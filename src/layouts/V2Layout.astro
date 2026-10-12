@@ -9,8 +9,8 @@ interface Props {
 }
 
 const {
-  title = 'fkealy — websites and web apps for businesses that need them to work',
-  description = 'fkealy builds websites and web apps for businesses that need them to work. Design through to hosting, one person to call. From first idea to launched product, built to work and keep working.',
+  title = 'fkealy — brand and website builds for businesses that need them to earn',
+  description = 'fkealy does brand and website builds for established businesses that need their site to bring in enquiries. Bristol-based, UK-wide. The person who designs it builds it, in 4 fixed-price phases.',
   waveAmp = 1.0,
 } = Astro.props;
 ---
@@ -58,7 +58,8 @@ const {
     </div>
     <nav class="topnav" aria-label="Primary">
       <a href="/#work" data-hover>Work</a>
-      <a href="/#about" class="topnav-secondary" data-hover>About</a>
+      <a href="/#services" class="topnav-secondary" data-hover>Services</a>
+      <a href="/#process" class="topnav-secondary" data-hover>Process</a>
       <a href="/blog" data-hover>Blog</a>
       <a href="/#contact" data-hover>Contact</a>
     </nav>
@@ -230,7 +231,7 @@ const {
       .topbar-cta { display: none; }
       .topnav { gap: 1rem; }
     }
-    /* Not enough room for five nav items on small phones; Work, Blog and
+    /* Not enough room for six nav items on small phones; Work, Blog and
        Contact cover it. */
     @media (max-width: 480px) {
       .topnav-secondary { display: none; }

@@ -1,20 +1,84 @@
 ---
 import V2Layout from '../layouts/V2Layout.astro';
 import { featuredProjects as projects } from '../data/projects';
+
+const services = [
+  { title: 'Brand identity', text: 'Positioning, tone of voice, logo, colour and type. It all ends up in a guidelines document anyone on the team can follow.' },
+  { title: 'Websites', text: 'Sites built to bring in enquiries and bookings, and measured on how many they bring in.' },
+  { title: 'Web apps', text: 'Booking systems, client portals and internal tools, for when the site has to do more than describe the business.' },
+  { title: 'Ongoing care', text: 'Hosting, updates and a monthly report on what the site brought in.' },
+];
+
+const phases = [
+  {
+    title: 'Discover',
+    aim: 'Understanding the business',
+    items: [
+      'Kick-off workshop and goals',
+      'A look at the current site and how enquiries come in',
+      'What competitors and the local market are doing',
+      'What success means in your numbers: tours booked, enquiries per location',
+    ],
+    note: 'Fixed price. Can be booked on its own.',
+  },
+  {
+    title: 'Brand',
+    aim: 'Deciding how the business looks and sounds',
+    items: [
+      'Positioning and tone of voice',
+      'Logo, colour and type, refreshed or redrawn',
+      'Direction for photography',
+      'Brand guidelines',
+    ],
+  },
+  {
+    title: 'Design & prototype',
+    aim: 'Shaping the site',
+    items: [
+      'Site map and how people move through it',
+      'The key pages, designed',
+      'A clickable prototype to try on your phone',
+      'Feedback rounds, and sign-off before anything is built',
+    ],
+  },
+  {
+    title: 'Build & launch',
+    aim: 'Making it live and keeping it working',
+    items: [
+      'The full build',
+      'Booking, enquiry tracking and the tools you already use',
+      'Moving content across, redirects and analytics',
+      'Launch, training and handover',
+    ],
+  },
+];
+
+// No question marks: the brand voice allows one per page, and the contact
+// kicker has it.
+const faqs = [
+  {
+    q: 'What it costs',
+    a: 'Each phase has a fixed price, agreed before it starts, so there are no open-ended invoices. Discover is a small fixed-price first step, and it ends with a firm quote for everything after it.',
+  },
+  {
+    q: 'Where to start',
+    a: 'With Discover: 3 days on the business, its current site and its local market. Send a few lines below and we\'ll set up a call.',
+  },
+];
 ---
 
 <V2Layout>
   <!-- HERO -->
   <section class="hero" id="top">
-    <p class="hero-eyebrow"><span class="eyebrow-line"></span><span class="eyebrow-text">Websites and web apps for businesses that need them to work. Design through to hosting, one person to call.</span></p>
+    <p class="hero-eyebrow"><span class="eyebrow-line"></span><span class="eyebrow-text">Brand and website builds for businesses that need them to earn.</span></p>
     <h1 class="hero-title" aria-label="fkealy">
       <span class="line"><span class="word" data-split>fkealy</span><button class="hero-dot" type="button" aria-label="Invert the colours" data-theme-toggle data-hover>.</button></span>
     </h1>
     <div class="hero-foot">
-      <p class="hero-tagline">From first idea to launched product.<br />Built to work, and keep working.</p>
+      <p class="hero-tagline">No handoff. The person who designs it builds it,<br />and keeps it working after launch.</p>
       <div class="hero-meta">
-        <p>Design + engineering</p>
-        <p>UK / remote</p>
+        <p>Brand + build</p>
+        <p>Bristol-based, UK-wide</p>
       </div>
     </div>
     <a class="scroll-hint" href="#work" data-hover aria-label="Scroll to work">
@@ -128,6 +192,50 @@ import { featuredProjects as projects } from '../data/projects';
     </div>
   </section>
 
+  <!-- SERVICES -->
+  <section class="services" id="services">
+    <div class="section-head">
+      <h2 class="section-title" data-reveal>Services</h2>
+      <span class="section-count">04</span>
+    </div>
+    <ol class="service-list">
+      {services.map((s, i) => (
+        <li class="service" data-row>
+          <span class="service-index">0{i + 1}</span>
+          <h3 class="service-title">{s.title}</h3>
+          <p class="service-text">{s.text}</p>
+        </li>
+      ))}
+    </ol>
+  </section>
+
+  <!-- PROCESS -->
+  <section class="process" id="process">
+    <div class="section-head">
+      <h2 class="section-title" data-reveal>Process</h2>
+      <span class="section-count">04</span>
+    </div>
+    <p class="process-intro" data-reveal>
+      Every project runs in the same 4 phases. Each one ends with a sign-off and a payment, and nothing moves on until you're happy with it.
+      Most design processes stop at the handover to a developer. This one ends with the site live and taking enquiries.
+    </p>
+    <ol class="phase-list">
+      {phases.map((ph, i) => (
+        <li class="phase" data-row>
+          <div class="phase-head">
+            <span class="phase-index">0{i + 1}</span>
+            <h3 class="phase-title">{ph.title}</h3>
+            <p class="phase-aim">{ph.aim}</p>
+          </div>
+          <ul class="phase-items">
+            {ph.items.map((item) => <li>{item}</li>)}
+          </ul>
+          {ph.note && <p class="phase-note">{ph.note}</p>}
+        </li>
+      ))}
+    </ol>
+  </section>
+
   <!-- ABOUT / STATEMENT -->
   <section class="about" id="about">
     <p class="statement">
@@ -138,19 +246,55 @@ import { featuredProjects as projects } from '../data/projects';
     </p>
   </section>
 
+  <!-- FAQ -->
+  <section class="faq" id="faq">
+    <div class="section-head">
+      <h2 class="section-title" data-reveal>FAQ</h2>
+    </div>
+    <div class="faq-list">
+      {faqs.map((f) => (
+        <details class="faq-item" data-row>
+          <summary data-hover>
+            <span>{f.q}</span>
+            <span class="faq-arrow" aria-hidden="true">+</span>
+          </summary>
+          <p>{f.a}</p>
+        </details>
+      ))}
+    </div>
+  </section>
+
   <!-- CONTACT -->
   <section class="contact" id="contact">
     <p class="contact-kicker" data-reveal>Got something to build?</p>
-    <a class="contact-big" href="mailto:fkealy.dev@gmail.com?subject=Project%20enquiry" data-hover data-magnetic>
+    <h2 class="contact-big">
       <span class="word" data-split>START</span> <span class="word" data-split>A</span> <span class="word" data-split>PROJECT</span>
-    </a>
-    <div class="contact-links">
-      <a href="https://github.com/fkealy" target="_blank" rel="noopener noreferrer" data-hover>GitHub</a>
-      <a href="https://www.linkedin.com/in/freddie-kealy-140b05b5/" target="_blank" rel="noopener noreferrer" data-hover>LinkedIn</a>
-      <a href="/blog" data-hover>Blog</a>
-      <a href="/cv" data-hover>CV</a>
-    </div>
-    <p class="contact-foot">© {new Date().getFullYear()} fkealy · Built with Astro, GSAP & three.js</p>
+    </h2>
+    <form class="enquiry" id="enquiry" data-reveal>
+      <div class="enquiry-row">
+        <label>
+          <span>Name</span>
+          <input name="name" type="text" autocomplete="name" required />
+        </label>
+        <label>
+          <span>Email</span>
+          <input name="email" type="email" autocomplete="email" required />
+        </label>
+      </div>
+      <label>
+        <span>Business</span>
+        <input name="business" type="text" autocomplete="organization" />
+      </label>
+      <label>
+        <span>What do you need</span>
+        <textarea name="message" rows="4" required placeholder="A few lines is plenty."></textarea>
+      </label>
+      <div class="enquiry-foot">
+        <button class="ghost-link enquiry-send" type="submit" data-hover>Send enquiry →</button>
+        <p class="enquiry-note">Opens in your email app. Or write to <a href="mailto:fkealy.dev@gmail.com" data-hover>fkealy.dev@gmail.com</a>.</p>
+      </div>
+    </form>
+    <p class="contact-foot">© {new Date().getFullYear()} fkealy · Bristol</p>
   </section>
 
   <style is:global>
@@ -487,6 +631,126 @@ import { featuredProjects as projects } from '../data/projects';
       gap: 0.8rem;
     }
 
+    /* Services */
+    .service-list { list-style: none; }
+    .service {
+      display: grid;
+      grid-template-columns: 3rem minmax(0, 1fr) minmax(0, 1.4fr);
+      gap: clamp(1rem, 3vw, 2.5rem);
+      align-items: baseline;
+      padding: clamp(1.2rem, 2.6vw, 1.8rem) 0.5rem;
+      border-bottom: 1px solid var(--line);
+    }
+    .service-index, .phase-index {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--ink-dim);
+    }
+    .service-title, .phase-title {
+      font-family: var(--font-display);
+      font-size: clamp(2rem, 5vw, 3.4rem);
+      font-weight: 800;
+      line-height: 1;
+      text-transform: uppercase;
+    }
+    .service-text {
+      color: var(--ink-dim);
+      line-height: 1.6;
+      max-width: 48ch;
+      font-size: clamp(0.9rem, 1.9vw, 1.05rem);
+    }
+    @media (max-width: 700px) {
+      .service { grid-template-columns: 2.2rem minmax(0, 1fr); }
+      .service-text { grid-column: 2; }
+    }
+
+    /* Process */
+    .process-intro {
+      color: var(--ink-dim);
+      line-height: 1.6;
+      max-width: 62ch;
+      font-size: clamp(0.95rem, 2vw, 1.15rem);
+    }
+    .process-intro { margin-bottom: clamp(1.5rem, 4vw, 3rem); }
+    .phase-list {
+      list-style: none;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      border-top: 1px solid var(--line);
+    }
+    .phase {
+      display: flex;
+      flex-direction: column;
+      gap: 1.2rem;
+      padding: clamp(1.2rem, 2.4vw, 1.8rem) clamp(0.8rem, 1.6vw, 1.4rem);
+      border-bottom: 1px solid var(--line);
+    }
+    .phase + .phase { border-left: 1px solid var(--line); }
+    .phase-head { display: flex; flex-direction: column; gap: 0.6rem; }
+    .phase-title { font-size: clamp(1.8rem, 3vw, 2.6rem); }
+    .phase-aim { color: var(--accent-text); font-size: 0.9rem; }
+    .phase-items {
+      list-style: none;
+      color: var(--ink-dim);
+      font-size: 0.92rem;
+      line-height: 1.5;
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+      flex: 1;
+    }
+    .phase-items li { padding-left: 1rem; position: relative; }
+    .phase-items li::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 0.6em;
+      width: 0.4rem;
+      height: 1px;
+      background: var(--ink-dim);
+    }
+    .phase-note {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      color: var(--ink);
+      border-top: 1px solid var(--line);
+      padding-top: 1rem;
+    }
+    @media (max-width: 1000px) {
+      .phase-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .phase:nth-child(3) { border-left: 0; }
+    }
+    @media (max-width: 600px) {
+      .phase-list { grid-template-columns: minmax(0, 1fr); }
+      .phase + .phase { border-left: 0; }
+    }
+
+    /* FAQ */
+    .faq-item { border-bottom: 1px solid var(--line); }
+    .faq-item summary {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      padding: clamp(1.1rem, 2.4vw, 1.6rem) 0.5rem;
+      cursor: pointer;
+      list-style: none;
+      font-size: clamp(1.15rem, 2.6vw, 1.6rem);
+      font-weight: 500;
+    }
+    .faq-item summary::-webkit-details-marker { display: none; }
+    .faq-item summary:hover { color: var(--accent-text); }
+    .faq-item summary:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+    .faq-arrow { transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1); }
+    .faq-item[open] .faq-arrow { transform: rotate(45deg); color: var(--accent); }
+    .faq-item p {
+      color: var(--ink-dim);
+      line-height: 1.6;
+      max-width: 62ch;
+      padding: 0 0.5rem clamp(1.1rem, 2.4vw, 1.6rem);
+      font-size: clamp(0.95rem, 2vw, 1.1rem);
+    }
+
     /* About statement */
     .about { text-align: left; }
     .statement {
@@ -526,10 +790,55 @@ import { featuredProjects as projects } from '../data/projects';
       transition: color 0.4s ease, -webkit-text-stroke-color 0.4s ease;
       will-change: transform;
     }
-    .contact-big:hover {
-      color: var(--accent);
-      -webkit-text-stroke-color: var(--accent);
+    /* Enquiry form */
+    .enquiry {
+      max-width: 760px;
+      margin: clamp(2rem, 5vw, 3.5rem) auto 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1.2rem;
+      text-align: left;
     }
+    .enquiry-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.2rem;
+    }
+    @media (max-width: 600px) {
+      .enquiry-row { grid-template-columns: minmax(0, 1fr); }
+    }
+    .enquiry label { display: flex; flex-direction: column; gap: 0.5rem; }
+    .enquiry label > span {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--ink-dim);
+    }
+    .enquiry input, .enquiry textarea {
+      font: inherit;
+      font-size: 1rem;
+      color: var(--ink);
+      background: var(--bg-soft);
+      border: 1px solid var(--line);
+      padding: 0.85rem 1rem;
+      border-radius: 0;
+      resize: vertical;
+    }
+    .enquiry input:focus-visible, .enquiry textarea:focus-visible {
+      outline: 2px solid var(--accent-text);
+      outline-offset: 0;
+    }
+    .enquiry textarea::placeholder { color: var(--ink-dim); }
+    .enquiry-foot {
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
+      flex-wrap: wrap;
+    }
+    .enquiry-send { margin-top: 0; background: none; cursor: pointer; color: var(--ink); }
+    .enquiry-note { color: var(--ink-dim); font-size: 0.85rem; }
+    .enquiry-note a { color: inherit; }
+    .enquiry-note a:hover { color: var(--accent-text); }
     /* Each word is its own split span, so a narrow screen wraps between
        words and never inside one. */
     .contact-big .word { white-space: nowrap; }
@@ -540,25 +849,6 @@ import { featuredProjects as projects } from '../data/projects';
         -webkit-text-stroke-width: 1.2px;
       }
     }
-    .contact-links {
-      display: flex;
-      justify-content: center;
-      flex-wrap: wrap;
-      gap: clamp(1.2rem, 4vw, 2.5rem);
-      margin-top: clamp(2rem, 5vw, 3.5rem);
-    }
-    .contact-links a {
-      color: var(--ink);
-      text-decoration: none;
-      font-family: var(--font-body);
-      font-size: 0.85rem;
-      text-transform: uppercase;
-      letter-spacing: 0.14em;
-      border-bottom: 1px solid var(--line);
-      padding-bottom: 0.3rem;
-      transition: color 0.25s, border-color 0.25s;
-    }
-    .contact-links a:hover { color: var(--accent-text); border-color: var(--accent-text); }
     .contact-foot {
       margin-top: clamp(2.5rem, 6vw, 4rem);
       font-family: var(--font-body);
@@ -579,6 +869,17 @@ import { featuredProjects as projects } from '../data/projects';
     import { initWorkList } from '../scripts/work-preview';
 
     gsap.registerPlugin(ScrollTrigger);
+
+    // The enquiry form has no backend: it opens a pre-filled email.
+    const enquiry = document.getElementById('enquiry') as HTMLFormElement | null;
+    enquiry?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const d = new FormData(enquiry);
+      const v = (k: string) => String(d.get(k) || '').trim();
+      const subject = `Project enquiry${v('business') ? ` — ${v('business')}` : ''}`;
+      const body = [v('message'), '', v('name'), v('email'), v('business')].filter((l, i) => i < 2 || l).join('\n');
+      window.location.href = `mailto:fkealy.dev@gmail.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    });
 
     // Work rows: one panel open at a time, screenshots on WebGL planes with
     // the cursor-trailing card. See scripts/work-preview.ts.
