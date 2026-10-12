@@ -1,0 +1,79 @@
+---
+// Case study: Agreed. Linked from its panel on the front page.
+import CaseStudy, { type Phase } from '../../components/CaseStudy.astro';
+import { projects } from '../../data/projects';
+
+const project = projects.find((p) => p.slug === 'agreed')!;
+
+const phases: Phase[] = [
+  {
+    n: '01',
+    name: 'Discover',
+    strap: 'Finding the real problem',
+    body: [
+      'Groups are good at coming up with options. Picking one is the hard part, because nobody wants to be the one who chose the bad restaurant.',
+      'So Agreed gives everyone the same options and keeps the ones they all said yes to. Nobody chose it alone, so nobody gets the blame.',
+      'We started with one audience: couples deciding what to do tonight. Everything else could wait.',
+    ],
+    artefacts: ['Problem statement', 'First audience: couples', 'Success: 2 people finishing a decision together'],
+  },
+  {
+    n: '02',
+    name: 'Brand',
+    strap: 'How it looks and sounds',
+    body: [
+      'The name is the outcome: Agreed. The store line, decide together, covers how it gets there.',
+      'The brand is built against the feed. No endless scroll and no streaks for the sake of streaks. Find the thing, agree on it, then put the phone down and go and do it.',
+      'It has a character too, a capybara with poses for agreed, disagreed and idle, so the moment of agreement has someone to celebrate it. Orange marks everything you can tap. Green is kept for yes.',
+    ],
+    artefacts: ['Name and line', 'Character sheet', 'Colour and type', 'Tone of voice'],
+    // Sampled from the live app.
+    swatches: [
+      { name: 'Orange', hex: '#e8550f' },
+      { name: 'Green', hex: '#1d9e75' },
+      { name: 'Paper', hex: '#faf8f4', light: true },
+      { name: 'Ink', hex: '#1c1b22' },
+    ],
+  },
+  {
+    n: '03',
+    name: 'Design',
+    strap: 'Shaping the experience',
+    body: [
+      "Everyone swipes on their own phone. Nobody sees anyone else's answers, so nobody gets talked into anything.",
+      'When the yeses overlap, the app shows the match. The rest of the product leads up to that screen, so it got the most design time.',
+      'Every screen was designed for a phone held in one hand, in a noisy room.',
+    ],
+    artefacts: ['Swipe flow', 'Match reveal', 'Mobile-first screens'],
+    shots: [
+      { src: '/assets/work/agreed/swipe.jpeg', alt: 'Swiping on a series: right for yes, left for no', width: 644, height: 1400 },
+      { src: '/assets/work/agreed/reveal.jpeg', alt: "The match reveal: It's agreed, you both said yes", width: 644, height: 1400 },
+    ],
+  },
+  {
+    n: '04',
+    name: 'Build & launch',
+    strap: 'Making it live and keeping it working',
+    body: [
+      'One codebase runs the web app and the apps on the App Store and Google Play.',
+      'Subscriptions are built in, and new features go live without breaking the ones people already use.',
+      'No handoff. The person who designed it built it, so nothing got lost between the screens and the code.',
+    ],
+    artefacts: ['Web app', 'iOS app', 'Android app', 'Subscriptions'],
+  },
+];
+---
+
+<CaseStudy
+  project={project}
+  description="How Agreed went from a sketch to a brand, a web app and native apps on iOS and Android. Designed and built by fkealy."
+  sub="A brand, a web app and native apps on iOS and Android, from a sketch to both app stores. Designed and built by us."
+  facts={[
+    { label: 'Scope', value: 'Strategy, brand, design, build' },
+    { label: 'Platforms', value: 'Web, iOS, Android' },
+    { label: 'Year', value: project.year },
+    { label: 'Status', value: 'Live' },
+  ]}
+  phases={phases}
+  stack={['Vite', 'three.js', 'GSAP', 'Capacitor', 'Cloudflare', 'Paddle']}
+/>

@@ -1,0 +1,391 @@
+---
+// Shared case study page: hero, screenshots, the 4 phases, live links and
+// a closing CTA. Each page under src/pages/work/ passes its own copy.
+// The hero shots are the same /assets/work/{slug}-desktop|mobile.jpeg files
+// the front-page panel uses; extra shots live in /assets/work/{slug}/.
+import V2Layout from '../layouts/V2Layout.astro';
+import type { Project } from '../data/projects';
+
+export interface Swatch {
+  name: string;
+  hex: string;
+  /** Light swatches get dark labels. */
+  light?: boolean;
+}
+
+export interface Shot {
+  src: string;
+  alt: string;
+  width: number;
+  height: number;
+}
+
+export interface Phase {
+  n: string;
+  name: string;
+  strap: string;
+  body: string[];
+  artefacts: string[];
+  swatches?: Swatch[];
+  shots?: Shot[];
+}
+
+interface Props {
+  project: Project;
+  description: string;
+  sub: string;
+  facts: { label: string; value: string }[];
+  phases: Phase[];
+  stack: string[];
+}
+
+const { project, description, sub, facts, phases, stack } = Astro.props;
+
+const links = [
+  project.link && { label: 'On the web', href: project.link },
+  project.appStore && { label: 'App Store', href: project.appStore },
+  project.playStore && { label: 'Google Play', href: project.playStore },
+].filter(Boolean) as { label: string; href: string }[];
+---
+
+<V2Layout title={`${project.title} case study — fkealy`} description={description} waveAmp={0.45}>
+  <section class="cs-hero">
+    <p class="cs-eyebrow"><span class="eyebrow-line"></span>Case study</p>
+    <h1 class="cs-title">
+      <span class="line"><span class="word" data-split>{project.title.toUpperCase()}</span></span>
+    </h1>
+    <p class="cs-sub">{sub}</p>
+    <dl class="cs-facts">
+      {facts.map((f) => (
+        <div><dt>{f.label}</dt><dd>{f.value}</dd></div>
+      ))}
+    </dl>
+  </section>
+
+  <section class="cs-shots-wrap">
+    <figure class="cs-shots" data-reveal>
+      <img src={`/assets/work/${project.slug}-desktop.jpeg`} alt={`${project.title} in a desktop browser`} width="1440" height="900" />
+      <img class="cs-phone" src={`/assets/work/${project.slug}-mobile.jpeg`} alt={`${project.title} on a phone`} width="390" height="844" />
+    </figure>
+  </section>
+
+  <section class="cs-process" aria-label="How it was made">
+    {phases.map((p) => (
+      <article class="phase" data-row>
+        <div class="phase-head">
+          <span class="phase-num">{p.n}</span>
+          <h2 class="phase-name">{p.name}</h2>
+          <p class="phase-strap">{p.strap}</p>
+        </div>
+        <div class="phase-body">
+          {p.body.map((para) => <p>{para}</p>)}
+          <ul class="phase-tags">
+            {p.artefacts.map((a) => <li>{a}</li>)}
+          </ul>
+
+          {p.swatches && (
+            <ul class="swatches" aria-label="Brand colours">
+              {p.swatches.map((s) => (
+                <li class:list={{ 'is-light': s.light }} style={`--c:${s.hex}`}>
+                  <span class="swatch-name">{s.name}</span>
+                  <span class="swatch-hex">{s.hex}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {p.shots && (
+            <div class="pair">
+              {p.shots.map((s) => (
+                <img src={s.src} alt={s.alt} width={s.width} height={s.height} loading="lazy" />
+              ))}
+            </div>
+          )}
+        </div>
+      </article>
+    ))}
+  </section>
+
+  <section class="cs-proof">
+    <div class="section-head">
+      <h2 class="section-title" data-reveal>Try it</h2>
+      <p class="section-count">({links.length})</p>
+    </div>
+    <div class="cs-links">
+      {links.map((l) => (
+        <a class="ghost-link" href={l.href} target="_blank" rel="noopener noreferrer" data-hover>{l.label} ↗</a>
+      ))}
+    </div>
+    <p class="cs-stack">{stack.join(' · ')}</p>
+  </section>
+
+  <section class="cs-cta">
+    <h2 class="cs-cta-title" data-reveal>Got something that needs a brand and a build?</h2>
+    <p class="cs-cta-sub">4 phases, each with a fixed price agreed before it starts.</p>
+    <div class="cs-cta-links">
+      <a class="cs-button" href="/#contact" data-hover data-magnetic>Start a project</a>
+      <a class="ghost-link" href="/#work" data-hover>← All work</a>
+    </div>
+  </section>
+
+  <style is:global>
+    .cs-hero {
+      min-height: 62svh;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding-top: 8rem;
+      padding-bottom: clamp(2rem, 4vw, 3.5rem);
+    }
+    .cs-eyebrow {
+      display: flex;
+      align-items: center;
+      gap: 0.9rem;
+      font-size: clamp(0.7rem, 1.4vw, 0.85rem);
+      text-transform: uppercase;
+      letter-spacing: 0.18em;
+      color: var(--accent-text);
+      margin-bottom: clamp(1rem, 3vw, 2rem);
+      opacity: 0;
+    }
+    .eyebrow-line {
+      display: inline-block;
+      width: 3rem;
+      height: 1px;
+      background: var(--accent-text);
+    }
+    .cs-title {
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: clamp(4.8rem, 20vw, 17rem);
+      line-height: 0.92;
+      letter-spacing: 0;
+      text-transform: uppercase;
+    }
+    .cs-title .line { display: block; overflow: hidden; }
+    .word { display: inline-block; }
+    .cs-sub {
+      margin-top: clamp(1.2rem, 3vw, 2rem);
+      font-size: clamp(1rem, 2.2vw, 1.4rem);
+      line-height: 1.45;
+      color: var(--ink-dim);
+      max-width: 44ch;
+      opacity: 0;
+    }
+    .cs-facts {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 1.25rem;
+      margin-top: clamp(2rem, 5vw, 3.5rem);
+      padding-top: 1.2rem;
+      border-top: 1px solid var(--line);
+      opacity: 0;
+    }
+    .cs-facts dt {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--ink-dim);
+      margin-bottom: 0.35rem;
+    }
+    .cs-facts dd { font-size: 0.95rem; line-height: 1.4; }
+
+    .cs-shots-wrap { padding-top: 0; padding-bottom: clamp(5rem, 10vw, 8rem); }
+    .cs-shots { position: relative; }
+    .cs-shots img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border: 1px solid var(--line);
+    }
+    .cs-shots .cs-phone {
+      position: absolute;
+      right: 4%;
+      bottom: -3rem;
+      width: 22%;
+      border-radius: 1.2rem;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+    }
+
+    .cs-process { padding-top: 0; }
+    .phase {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+      gap: clamp(1.5rem, 4vw, 4rem);
+      padding: clamp(2.5rem, 6vw, 4.5rem) 0;
+      border-top: 1px solid var(--line);
+    }
+    .phase-num {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--accent-text);
+    }
+    .phase-name {
+      margin-top: 0.6rem;
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: clamp(2.4rem, 5.5vw, 4.2rem);
+      line-height: 1;
+      text-transform: uppercase;
+    }
+    .phase-strap {
+      margin-top: 0.6rem;
+      color: var(--ink-dim);
+      font-size: 0.95rem;
+    }
+    .phase-body p {
+      font-size: clamp(1rem, 1.7vw, 1.15rem);
+      line-height: 1.6;
+      max-width: 60ch;
+    }
+    .phase-body p + p { margin-top: 1rem; }
+    .phase-tags {
+      list-style: none;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 1.6rem;
+    }
+    .phase-tags li {
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 0.3rem 0.85rem;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--ink-dim);
+    }
+
+    .swatches {
+      list-style: none;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.6rem;
+      margin-top: 2rem;
+    }
+    .swatches li {
+      aspect-ratio: 3 / 2;
+      background: var(--c);
+      border: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 0.7rem;
+      color: #fff;
+    }
+    .swatches li.is-light { color: #1c1b22; }
+    .swatch-name { font-size: 0.8rem; font-weight: 600; }
+    .swatch-hex { font-family: var(--font-mono); font-size: 0.7rem; opacity: 0.8; }
+
+    .pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+      margin-top: 2rem;
+      max-width: 40rem;
+    }
+    .pair img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border: 1px solid var(--line);
+    }
+
+    .cs-links { display: flex; flex-wrap: wrap; gap: 0 2rem; }
+    .cs-links .ghost-link { margin-top: 0; }
+    .cs-stack {
+      margin-top: 2rem;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--ink-dim);
+    }
+
+    .cs-cta { border-top: 1px solid var(--line); }
+    .cs-cta-title {
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: clamp(2.6rem, 7vw, 5.5rem);
+      line-height: 1;
+      text-transform: uppercase;
+      max-width: 16ch;
+    }
+    .cs-cta-sub {
+      margin-top: 1.2rem;
+      color: var(--ink-dim);
+      font-size: clamp(1rem, 2vw, 1.2rem);
+    }
+    .cs-cta-links {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 1rem 2.5rem;
+      margin-top: 2.5rem;
+    }
+    .cs-cta-links .ghost-link { margin-top: 0; }
+    .cs-button {
+      display: inline-block;
+      padding: 1rem 2rem;
+      background: var(--accent);
+      color: var(--bg);
+      text-decoration: none;
+      font-size: 0.85rem;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      border-radius: 999px;
+    }
+    [data-theme='inverted'] .cs-button { background: var(--ink); color: var(--accent); }
+
+    @media (max-width: 760px) {
+      .cs-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .phase { grid-template-columns: 1fr; }
+      .cs-shots .cs-phone { width: 30%; bottom: -1.5rem; }
+      .swatches { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+
+  <script>
+    import gsap from 'gsap';
+    import { ScrollTrigger } from 'gsap/ScrollTrigger';
+    import { reduceMotion, splitChars } from '../scripts/v2';
+
+    gsap.registerPlugin(ScrollTrigger);
+
+    if (reduceMotion) {
+      gsap.set('.cs-eyebrow, .cs-sub, .cs-facts', { opacity: 1 });
+    } else {
+      const chars = Array.from(document.querySelectorAll('.cs-title [data-split]')).flatMap(splitChars);
+      const tl = gsap.timeline({ defaults: { ease: 'power4.out' } });
+      tl.from(chars, { yPercent: 115, rotate: 4, duration: 1.1, stagger: 0.04, delay: 0.15 })
+        .to('.cs-eyebrow', { opacity: 1, duration: 0.7 }, '-=0.7')
+        .to('.cs-sub', { opacity: 1, duration: 0.7 }, '-=0.45')
+        .to('.cs-facts', { opacity: 1, duration: 0.7 }, '-=0.45');
+
+      // Keep the header visible if rAF stalls before the timeline finishes.
+      setTimeout(() => {
+        if (tl.progress() < 1) tl.progress(1);
+      }, 3500);
+
+      document.querySelectorAll('[data-reveal]').forEach((el) => {
+        gsap.from(el, {
+          y: 50,
+          opacity: 0,
+          duration: 0.9,
+          ease: 'power3.out',
+          scrollTrigger: { trigger: el, start: 'top 88%' },
+        });
+      });
+
+      document.querySelectorAll('[data-row]').forEach((el) => {
+        gsap.from(el, {
+          y: 24,
+          opacity: 0,
+          duration: 1,
+          ease: 'power2.out',
+          scrollTrigger: { trigger: el, start: 'top 92%' },
+        });
+      });
+    }
+  </script>
+</V2Layout>

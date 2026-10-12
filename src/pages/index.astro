@@ -145,6 +145,11 @@ const faqs = [
               <div class="work-panel-text">
                 <p class="work-story">{p.story}</p>
                 <div class="work-links">
+                {p.caseStudy && (
+                  <a class="ghost-link work-live" href={p.caseStudy} data-hover>
+                    Read the case study →
+                  </a>
+                )}
                 {p.link && (
                   <a
                     class="ghost-link work-live"

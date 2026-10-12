@@ -1,0 +1,80 @@
+---
+// Case study: YotPoint. Linked from its panel on the front page.
+// Facts come from yotpoint.com (counts as of October 2026) and Freddie.
+import CaseStudy, { type Phase } from '../../components/CaseStudy.astro';
+import { projects } from '../../data/projects';
+
+const project = projects.find((p) => p.slug === 'yotpoint')!;
+
+const phases: Phase[] = [
+  {
+    n: '01',
+    name: 'Discover',
+    strap: 'Finding the real problem',
+    body: [
+      'Getting a job quoted on a superyacht took too long, and it still ran the old way: one call or email per provider, then a wait to hear back. Meanwhile the yacht is only in port until Friday.',
+      'So we started from what each side needs. Crew want the job sorted while they are still alongside, and they want to ask the way they already message: WhatsApp, a voice note, a line of shorthand. Tradespeople want enquiries for work they actually cover, and room to price it honestly, as a range or after a site visit.',
+      'The job was to make quoting quick for the crew without making it more work for the trades. Every decision after that had to suit both.',
+    ],
+    artefacts: ['Crew priorities', 'Trade priorities', 'Success: a quote the same morning'],
+  },
+  {
+    n: '02',
+    name: 'Brand',
+    strap: 'How it looks and sounds',
+    body: [
+      'YotPoint, the marine service register. The line says plainly what it is.',
+      'Deep navy carries the page. Teal marks anything you can act on, from the search bar to the button that messages Yotto. A single coral full stop finishes the headline.',
+      "The copy is written the way crew actually message each other: “Stabilizer weeping. Palma until Friday.”",
+    ],
+    artefacts: ['Name and line', 'Y mark', 'Colour and type', 'Tone of voice'],
+    // Sampled from the live site.
+    swatches: [
+      { name: 'Navy', hex: '#043361' },
+      { name: 'Night', hex: '#092039' },
+      { name: 'Teal', hex: '#60beb4', light: true },
+      { name: 'Coral', hex: '#ff6e61', light: true },
+    ],
+  },
+  {
+    n: '03',
+    name: 'Design',
+    strap: 'Shaping the experience',
+    body: [
+      'It works by port and by problem. Every port has its own page, and Palma alone lists 84 providers.',
+      'Describe the job once and it goes to every provider who covers that work. They come back with a price range, and the crew picks who to take forward.',
+      'Anyone can browse without an account. The homepage shows how it goes: a request at 07:42, a quote back at 08:31.',
+    ],
+    artefacts: ['Port pages', 'One brief, many quotes', 'Mobile-first screens'],
+    shots: [
+      { src: '/assets/work/yotpoint/port.jpeg', alt: 'The Palma de Mallorca port page, listing 84 providers', width: 780, height: 880 },
+      { src: '/assets/work/yotpoint/yotto.jpeg', alt: 'A crew message to Yotto on WhatsApp and the quote that came back', width: 780, height: 880 },
+    ],
+  },
+  {
+    n: '04',
+    name: 'Build & launch',
+    strap: 'Making it live and keeping it working',
+    body: [
+      'Crews can skip the site entirely. They message Yotto on WhatsApp, typed or as a voice note, and it finds the providers and asks them for a quote.',
+      'Crew, management companies and providers each get their own login. Management sees jobs from every vessel in one place, and card payments are built in.',
+      'Live since 2024 and now listing 292 companies across 129 ports. New features go live without breaking the ones captains already rely on.',
+    ],
+    artefacts: ['Website', 'WhatsApp assistant', '3 kinds of login', 'Card payments'],
+  },
+];
+---
+
+<CaseStudy
+  project={project}
+  description="How YotPoint became the marine service register: superyacht crews find providers by port and get quotes back the same morning. Designed and built by fkealy."
+  sub="A marine service register for superyacht crews, with an assistant on WhatsApp that brings the quotes back. Designed and built by us."
+  facts={[
+    { label: 'Scope', value: 'Strategy, brand, design, build' },
+    { label: 'Platforms', value: 'Web, WhatsApp' },
+    { label: 'Year', value: project.year },
+    { label: 'Status', value: 'Live' },
+  ]}
+  phases={phases}
+  stack={['Next.js', 'AWS Lambda', 'DynamoDB', 'Stripe', 'WhatsApp']}
+/>

@@ -4,8 +4,25 @@
     {
       "name": "astro-dev",
       "runtimeExecutable": "bun",
-      "runtimeArgs": ["run", "dev"],
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
       "port": 4321
+    },
+    {
+      "name": "astro-dev-alt",
+      "runtimeExecutable": "bun",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--",
+        "--ignore-lock",
+        "--port",
+        "4330"
+      ],
+      "port": 4330,
+      "autoPort": false
     }
   ]
 }

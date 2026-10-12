@@ -17,6 +17,8 @@ export interface Project {
   extra?: boolean;
   slug?: string;
   story?: string;
+  /** Path to a case study page, shown first in the front-page panel. */
+  caseStudy?: string;
 }
 
 export const projects: Project[] = [
@@ -32,6 +34,7 @@ export const projects: Project[] = [
     tags: ['three.js', 'GSAP', 'Vite', 'Cloudflare', 'iOS', 'Android', 'Paddle'],
     deploy: 'Web + iOS + Android',
     slug: 'agreed',
+    caseStudy: '/work/agreed',
     story: 'Everyone swipes on their own phone and it finds the overlap. No arguing, no spreadsheet. Designed and built by us, from a sketch to a live web app and native apps on iOS and Android, with paid subscriptions through Paddle.',
   },
   {
@@ -63,14 +66,15 @@ export const projects: Project[] = [
     story: 'Lifting and running in one plan, instead of 2 apps that ignore each other. It writes the programme, the tracker keeps you honest. In beta now, launching soon.',
   },
   {
-    title: 'Yotpoint',
+    title: 'YotPoint',
     year: '2024',
     blurb: 'Where superyacht crews find a vetted service provider by port and get a quote the same morning. Designed and built by us.',
     link: 'https://yotpoint.com',
     tags: ['Next.js', 'AWS Lambda', 'DynamoDB', 'Stripe'],
     deploy: 'Website + WhatsApp',
     slug: 'yotpoint',
-    story: 'A crew member with a fault at 8am wants 4 electricians in La Ciotat by 9, not a directory to scroll. So it works by port and by problem: 250 companies across 129 ports, quotes back the same morning. Or message Yotto on WhatsApp, an AI assistant that takes the problem and finds the providers for you. Separate logins for crew, management and providers, card payments through Stripe. Designed and built by us, and new features go live without breaking the ones captains already rely on.',
+    caseStudy: '/work/yotpoint',
+    story: 'A crew member with a fault at 8am wants 4 electricians in La Ciotat by 9, not a directory to scroll. So it works by port and by problem: 292 companies across 129 ports, quotes back the same morning. Or message Yotto on WhatsApp, an AI assistant that takes the problem and finds the providers for you. Separate logins for crew, management and providers, card payments through Stripe. Designed and built by us, and new features go live without breaking the ones captains already rely on.',
   },
   {
     title: 'Emotional Scripture',
