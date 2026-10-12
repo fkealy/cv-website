@@ -13,7 +13,7 @@ My personal website and portfolio, built with modern web technologies to showcas
 
 - 🏠 Modern, responsive homepage with hero section
 - 📝 Blog with markdown support
-- 🚀 Featured projects showcase (Yotpoint, Latch Log, Emotional Scripture, etc.)
+- 🚀 Featured projects showcase (YotPoint, Latch Log, Emotional Scripture, etc.)
 - 💼 Work experience and education timeline
 - 🐝 Flappy Bee game (migrated from old site)
 - ⚡ Fast build times with Bun

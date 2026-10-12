@@ -13,7 +13,7 @@ What used to take months to build now takes a weekend and a Claude Code subscrip
 
 When your competitor can clone your product that fast, features stop mattering. What matters is who you're building for and whether they trust you.
 
-Building [Yotpoint](https://yotpoint.com), we learned this the hard way. We could build scheduling tools for trades, but so could everyone else. The Instagram ad wall proved that.
+Building [YotPoint](https://yotpoint.com), we learned this the hard way. We could build scheduling tools for trades, but so could everyone else. The Instagram ad wall proved that.
 
 Our brand narrative became clearer when we focused on who we serve: yacht management companies coordinating sensitive trade networks. Security-first platform they can trust. That's a different story than "scheduling and invoicing."
 
