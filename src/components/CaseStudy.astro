@@ -51,8 +51,11 @@ const links = [
 <V2Layout title={`${project.title} case study — fkealy`} description={description} waveAmp={0.45}>
   <section class="cs-hero">
     <p class="cs-eyebrow"><span class="eyebrow-line"></span>Case study</p>
-    <h1 class="cs-title">
-      <span class="line"><span class="word" data-split>{project.title.toUpperCase()}</span></span>
+    <!-- One line per word: splitChars turns a space into an empty inline-block. -->
+    <h1 class="cs-title" aria-label={project.title}>
+      {project.title.toUpperCase().split(' ').map((w) => (
+        <span class="line"><span class="word" data-split>{w}</span></span>
+      ))}
     </h1>
     <p class="cs-sub">{sub}</p>
     <dl class="cs-facts">

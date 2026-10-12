@@ -1,0 +1,80 @@
+---
+// Case study: Studio Rowan. Linked from its panel on the front page.
+// A client build: the brand came from Studio Rowan's own guidelines, so the
+// Brand phase is about applying them, not making them. Facts come from
+// studiorowan.co.uk.
+import CaseStudy, { type Phase } from '../../components/CaseStudy.astro';
+import { projects } from '../../data/projects';
+
+const project = projects.find((p) => p.slug === 'studio-rowan')!;
+
+const phases: Phase[] = [
+  {
+    n: '01',
+    name: 'Discover',
+    strap: 'Finding the real problem',
+    body: [
+      'Studio Rowan came with their first product, the Reusable Slider, and a date for the first shipment: April 2027. Before then the site had to find hotels and spas to pilot it, and take preorders.',
+      'Less waste gets a hotel interested. To switch, the buyer still has to know the slider suits guests and the budget. So the page makes the case in that order: the waste, then the product, then the money.',
+    ],
+    artefacts: ['Audience: hotels and spas', 'One page, one ask', 'Success: pilot applications'],
+  },
+  {
+    n: '02',
+    name: 'Brand',
+    strap: 'Working from their guidelines',
+    body: [
+      'The brand was already done. Studio Rowan handed over their guidelines, and the job was to bring them to the web as they are: the colours, the type and the line, Leave less behind.',
+      'Guidelines are written for print and slides. A page that scrolls and moves needs things they don’t cover, like how the type holds up on a phone and how fast things move. We made those calls and kept each one inside the rules of the document.',
+    ],
+    artefacts: ['Their brand guidelines', 'Type on screen', 'Motion'],
+    // Sampled from the live site.
+    swatches: [
+      { name: 'Moss', hex: '#40531b' },
+      { name: 'Cream', hex: '#ebead7', light: true },
+      { name: 'Orange', hex: '#fc814a', light: true },
+      { name: 'Charcoal', hex: '#2c302e' },
+    ],
+  },
+  {
+    n: '03',
+    name: 'Design',
+    strap: 'Shaping the experience',
+    body: [
+      'One page that tells the story as you scroll. It opens on 70,000 dots, one for every pair of disposable slippers a single hotel throws away in a year.',
+      'Further down, the slider turns in 3D. On a phone it turns as you scroll. On a desktop you can drag it round and look at it from every side.',
+      'Then the money. Put in how many pairs the hotel gets through and the page works out the saving, in pounds and in kilos of landfill.',
+    ],
+    artefacts: ['Scroll story', '3D slider', 'Savings calculator'],
+    shots: [
+      { src: '/assets/work/studio-rowan/slider.jpeg', alt: 'The Reusable Slider in 3D, turning as the page scrolls', width: 780, height: 600 },
+      { src: '/assets/work/studio-rowan/calculator.jpeg', alt: 'The savings calculator, set to 8,500 pairs a year', width: 780, height: 600 },
+    ],
+  },
+  {
+    n: '04',
+    name: 'Build & launch',
+    strap: 'Making it live and keeping it working',
+    body: [
+      'The dots and the slider run live in the browser, on phones as well as desktops.',
+      'The last section takes pilot applications in 6 quick questions, and preorders for the first shipment.',
+      'The person who designed the page built it, so what got signed off is what went live.',
+    ],
+    artefacts: ['Single-page site', 'Pilot application', 'Preorders'],
+  },
+];
+---
+
+<CaseStudy
+  project={project}
+  description="How we built Studio Rowan's launch site for the Reusable Slider from their brand guidelines: a scroll story, a 3D slider and a savings calculator for hotels."
+  sub="A launch site for a reusable hotel slider, built from Studio Rowan's own brand guidelines. Designed and built by us."
+  facts={[
+    { label: 'Scope', value: 'Design and build' },
+    { label: 'Brand', value: "Studio Rowan's guidelines" },
+    { label: 'Year', value: project.year },
+    { label: 'Status', value: 'Live' },
+  ]}
+  phases={phases}
+  stack={['three.js', 'Cloudflare']}
+/>

@@ -45,6 +45,7 @@ export const projects: Project[] = [
     tags: ['three.js', 'Cloudflare'],
     deploy: 'Single-page website',
     slug: 'studio-rowan',
+    caseStudy: '/work/studio-rowan',
     story: 'Studio Rowan handed over their brand guidelines and their first product: a washable slider for hotels and spas, made to replace the disposable slippers that get worn for a few minutes and binned. We built it as one page that tells the story as you scroll. It opens on 70,000 dots, one for every pair a single hotel throws away in a year. Further down you can drag the slider round and look at it from every side, then put in how many pairs a hotel gets through and see the saving in pounds and in kilos of landfill. The last section takes pilot applications and preorders for the first shipment in April 2027.',
   },
   {
