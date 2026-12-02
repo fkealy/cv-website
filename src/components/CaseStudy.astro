@@ -36,10 +36,11 @@ interface Props {
   sub: string;
   facts: { label: string; value: string }[];
   phases: Phase[];
-  stack: string[];
+  /** The build strip under the live links: what it runs on, in plain labels. */
+  build: { label: string; value: string }[];
 }
 
-const { project, description, sub, facts, phases, stack } = Astro.props;
+const { project, description, sub, facts, phases, build } = Astro.props;
 
 const links = [
   project.link && { label: 'On the web', href: project.link },
@@ -119,7 +120,11 @@ const links = [
         <a class="ghost-link" href={l.href} target="_blank" rel="noopener noreferrer" data-hover>{l.label} ↗</a>
       ))}
     </div>
-    <p class="cs-stack">{stack.join(' · ')}</p>
+    <dl class="cs-build" aria-label="How it's built">
+      {build.map((b) => (
+        <div><dt>{b.label}</dt><dd>{b.value}</dd></div>
+      ))}
+    </dl>
   </section>
 
   <section class="cs-cta">
@@ -296,12 +301,25 @@ const links = [
 
     .cs-links { display: flex; flex-wrap: wrap; gap: 0 2rem; }
     .cs-links .ghost-link { margin-top: 0; }
-    .cs-stack {
-      margin-top: 2rem;
-      font-size: 0.75rem;
+    .cs-build {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+      gap: 1.25rem 2rem;
+      margin-top: clamp(2rem, 4vw, 3rem);
+      padding-top: 1.2rem;
+      border-top: 1px solid var(--line);
+    }
+    .cs-build dt {
+      font-size: 0.72rem;
       text-transform: uppercase;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.12em;
       color: var(--ink-dim);
+      margin-bottom: 0.35rem;
+    }
+    .cs-build dd {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      line-height: 1.5;
     }
 
     .cs-cta { border-top: 1px solid var(--line); }

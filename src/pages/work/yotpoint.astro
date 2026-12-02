@@ -76,5 +76,12 @@ const phases: Phase[] = [
     { label: 'Status', value: 'Live' },
   ]}
   phases={phases}
-  stack={['Next.js', 'AWS Lambda', 'DynamoDB', 'Stripe', 'WhatsApp']}
+  build={[
+    { label: 'Built with', value: 'Next.js, Tailwind CSS' },
+    { label: 'Data', value: 'PostgreSQL on Supabase' },
+    { label: 'AI', value: 'LLMs through OpenRouter' },
+    { label: 'WhatsApp', value: 'Direct to the WhatsApp API' },
+    { label: 'Payments', value: 'Stripe' },
+    { label: 'Runs on', value: 'Vercel and AWS Lambda' },
+  ]}
 />

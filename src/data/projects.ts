@@ -71,7 +71,7 @@ export const projects: Project[] = [
     year: '2024',
     blurb: 'Where superyacht crews find a vetted service provider by port and get a quote the same morning. Designed and built by us.',
     link: 'https://yotpoint.com',
-    tags: ['Next.js', 'AWS Lambda', 'DynamoDB', 'Stripe'],
+    tags: ['Next.js', 'AWS Lambda', 'Stripe'],
     deploy: 'Website + WhatsApp',
     slug: 'yotpoint',
     caseStudy: '/work/yotpoint',
