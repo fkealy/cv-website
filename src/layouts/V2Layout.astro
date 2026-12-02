@@ -241,7 +241,9 @@ const ogImage = new URL(ogImagePath, site).href;
       align-items: center;
       justify-content: space-between;
       gap: 1.5rem;
-      padding: 1.1rem clamp(1.25rem, 4vw, 3rem);
+      /* Same edges as the page content (sections stop at 1500px and centre),
+         so the logo lines up with everything below it on wide screens. */
+      padding: 1.1rem calc(max(0px, (100% - 1500px) / 2) + clamp(1.25rem, 4vw, 3rem));
       mix-blend-mode: difference;
       transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
     }

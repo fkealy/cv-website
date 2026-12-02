@@ -210,15 +210,19 @@ const faqs = [
 
   <style is:global>
     /* Hero: statement on the left, a short paragraph on the right */
+    /* The hero sits on the work list's grid: the statement spans the name and
+       description columns, the paragraph starts where the thumbnails do. */
     .hero {
       display: grid;
-      grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
-      gap: clamp(2rem, 5vw, 5rem);
+      grid-template-columns: var(--work-cols);
+      column-gap: var(--work-gap);
+      row-gap: 2rem;
       align-items: end;
       padding-top: clamp(8rem, 18vh, 11rem);
       padding-bottom: clamp(2.5rem, 5vw, 4rem);
     }
     .hero-statement {
+      grid-column: 1 / 4;
       font-family: var(--font-display);
       font-weight: 800;
       font-size: clamp(2.3rem, 3.9vw, 4.8rem);
@@ -242,21 +246,26 @@ const faqs = [
     }
     .hero-dot:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 4px; }
     .hero-para {
+      grid-column: 4 / 6;
       font-size: clamp(0.95rem, 1.15vw, 1.1rem);
       line-height: 1.55;
       color: var(--ink-dim);
-      max-width: 36ch;
-      justify-self: end;
       padding-bottom: 0.3em;
       opacity: 0;
     }
     .no-motion .hero-para { opacity: 1; }
     @media (max-width: 860px) {
       .hero { grid-template-columns: 1fr; }
-      .hero-para { justify-self: start; }
+      .hero-statement, .hero-para { grid-column: 1; }
     }
     @media (max-width: 600px) {
       .hero-statement { font-size: 7vw; }
+    }
+
+    /* One set of columns for the hero and the work rows */
+    :root {
+      --work-cols: 2.5rem minmax(0, 1fr) minmax(0, 1.15fr) clamp(180px, 24vw, 340px) 1.5rem;
+      --work-gap: clamp(1rem, 2.5vw, 2.25rem);
     }
 
     /* Work index: number, name, what it is, a dot thumbnail, an arrow */
@@ -265,9 +274,9 @@ const faqs = [
     .work-row { border-bottom: 1px solid var(--line); }
     .work-link {
       display: grid;
-      grid-template-columns: 2.5rem minmax(0, 1fr) minmax(0, 1.15fr) clamp(180px, 24vw, 340px) 1.5rem;
+      grid-template-columns: var(--work-cols);
       align-items: center;
-      gap: clamp(1rem, 2.5vw, 2.25rem);
+      gap: var(--work-gap);
       padding: clamp(0.9rem, 1.4vw, 1.2rem) 0;
       color: var(--ink);
       text-decoration: none;
