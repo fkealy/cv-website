@@ -159,18 +159,23 @@ const {
       z-index: 100;
       pointer-events: none;
       display: none;
+      /* The blend has to sit on the fixed element itself: it forms its own
+         stacking context, so a blend on the dot inside would only mix with
+         this empty wrapper, never the page. Difference keeps the dot amber
+         on the dark page and flips whatever it covers, so a hovered button
+         or headline stays readable through it. */
+      mix-blend-mode: difference;
     }
     .cursor-dot {
       width: 14px; height: 14px;
       margin: -7px 0 0 -7px;
       border-radius: 50%;
       background: var(--accent);
-      mix-blend-mode: difference;
       transition: transform 0.25s ease;
     }
     .cursor.is-hover .cursor-dot { transform: scale(3.2); }
     /* Difference blending only reads right over the dark theme. */
-    [data-theme='inverted'] .cursor-dot,
+    [data-theme='inverted'] .cursor,
     [data-theme='inverted'] .topbar { mix-blend-mode: normal; }
     @media (pointer: fine) {
       .cursor { display: block; }
