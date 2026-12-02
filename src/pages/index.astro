@@ -5,7 +5,7 @@ import { featuredProjects as projects } from '../data/projects';
 const services = [
   { title: 'Brand identity', text: 'Positioning, tone of voice, logo, colour and type. It all ends up in a guidelines document anyone on the team can follow.' },
   { title: 'Websites', text: 'Sites built to bring in enquiries and bookings, and measured on how many they bring in.' },
-  { title: 'Web apps', text: 'Booking systems, client portals and internal tools, for when the site has to do more than describe the business.' },
+  { title: 'Apps and tools', text: 'Booking systems, client portals, internal tools and AI assistants, for when the business needs more than a website.' },
   { title: 'Ongoing care', text: 'Hosting, updates and a monthly report on what the site brought in.' },
 ];
 
@@ -15,8 +15,8 @@ const phases = [
     aim: 'Understanding the business',
     items: [
       'Kick-off workshop and goals',
-      'A look at the current site and how enquiries come in',
-      'What competitors and the local market are doing',
+      'A look at what\'s there now and where it costs time or money',
+      'What competitors are doing',
       'What success means in your numbers: tours booked, enquiries per location',
     ],
     note: 'Fixed price. Can be booked on its own.',
@@ -33,7 +33,7 @@ const phases = [
   },
   {
     title: 'Design & prototype',
-    aim: 'Shaping the site',
+    aim: 'Shaping the site or app',
     items: [
       'Site map and how people move through it',
       'The key pages, designed',
@@ -64,21 +64,24 @@ const faqs = [
     q: 'Where to start',
     a: 'With Discover: 3 days on the business, its current site and its local market. Send a few lines below and we\'ll set up a call.',
   },
+  {
+    q: 'Contract work inside a team',
+    a: 'For founders and product teams with more to build than people to build it. Prototypes, AI tools and internal automation, built in your codebase to your standards. Day rate, agreed up front.',
+  },
 ];
 ---
 
 <V2Layout>
   <!-- HERO -->
   <section class="hero" id="top">
-    <p class="hero-eyebrow"><span class="eyebrow-line"></span><span class="eyebrow-text">Brand and website builds for businesses that need them to earn.</span></p>
+    <p class="hero-eyebrow"><span class="eyebrow-line"></span><span class="eyebrow-text">Brands, websites and apps for businesses that need them to earn.</span></p>
     <h1 class="hero-title" aria-label="fkealy">
       <span class="line"><span class="word" data-split>fkealy</span><button class="hero-dot" type="button" aria-label="Invert the colours" data-theme-toggle data-hover>.</button></span>
     </h1>
     <div class="hero-foot">
-      <p class="hero-tagline">No handoff. The person who designs it builds it,<br />and keeps it working after launch.</p>
       <div class="hero-meta">
-        <p>Brand + build</p>
-        <p>Bristol-based, UK-wide</p>
+        <p>Brand, product, build</p>
+        <p>Freddie Kealy · Bristol, UK-wide</p>
       </div>
     </div>
     <a class="scroll-hint" href="#work" data-hover aria-label="Scroll to work">
@@ -223,6 +226,7 @@ const faqs = [
     <p class="process-intro" data-reveal>
       Every project runs in the same 4 phases. Each one ends with a sign-off and a payment, and nothing moves on until you're happy with it.
       Most design processes stop at the handover to a developer. This one ends with the site live and taking enquiries.
+      Contract work runs on your team's process instead.
     </p>
     <ol class="phase-list">
       {phases.map((ph, i) => (
@@ -370,18 +374,12 @@ const faqs = [
     }
     .hero-foot {
       display: flex;
-      justify-content: space-between;
+      justify-content: flex-end;
       align-items: flex-end;
       gap: 2rem;
       margin-top: clamp(2rem, 5vw, 4rem);
       flex-wrap: wrap;
       opacity: 0;
-    }
-    .hero-tagline {
-      font-size: clamp(1.05rem, 2.4vw, 1.6rem);
-      line-height: 1.4;
-      max-width: 34ch;
-      color: var(--ink);
     }
     .hero-meta {
       font-family: var(--font-body);
