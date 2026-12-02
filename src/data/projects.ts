@@ -103,6 +103,7 @@ export const projects: Project[] = [
     tags: ['Vue', 'React', 'Convex'],
     deploy: 'Responsive website',
     slug: 'villa-la-mole',
+    caseStudy: '/work/villa-la-mole',
     story: 'A holiday home that wanted to take bookings directly. Guests check dates and book on the site, on a phone or a laptop, and the owner has a dashboard for the calendar, prices and enquiries. Live since 2020 and still taking bookings, which is the whole point.',
   },
 ];

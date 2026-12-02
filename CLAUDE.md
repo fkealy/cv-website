@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Website for fkealy, Freddie Kealy's brand and website practice (claim: brand and website builds for businesses that need them to earn; no handoff, the person who designs it builds it; Bristol-based, UK-wide), built with Astro 5: selected work with expanding case panels, a concepts page, a blog, and a quiet /cv page. Dark, animation-heavy design (GSAP + three.js), deployed to Cloudflare Pages. Positioning and copy rules live in the brand-voice skill and auto-memory. Homepage order: hero → work → services (4, numbered) → process (4 fixed-price phases) → about → FAQ → contact (enquiry form that opens a pre-filled email; there is no form backend).
+Website for fkealy, Freddie Kealy's brand, website and app practice (claim: brands, websites and apps for businesses that need them to earn; the person who designs it builds it; Bristol-based, UK-wide), built with Astro 5: selected work with expanding case panels, a concepts page, a blog, and a quiet /cv page. Dark, animation-heavy design (GSAP + three.js), deployed to Cloudflare Pages. Positioning and copy rules live in the brand-voice skill and auto-memory. Homepage order: hero → work → services (4, numbered) → process (4 fixed-price phases) → about → FAQ → contact (enquiry form that opens a pre-filled email; there is no form backend).
 
 ## Tech Stack
 

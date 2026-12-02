@@ -1,0 +1,80 @@
+---
+// Case study: Villa La Mole. Linked from its panel on the front page.
+// Facts come from villalamole.com (October 2026) and Freddie. Don't add
+// anything about the owners' situation that isn't on the site.
+import CaseStudy, { type Phase } from '../../components/CaseStudy.astro';
+import { projects } from '../../data/projects';
+
+const project = projects.find((p) => p.slug === 'villa-la-mole')!;
+
+const phases: Phase[] = [
+  {
+    n: '01',
+    name: 'Discover',
+    strap: 'Finding the real problem',
+    body: [
+      'The owners wanted guests to book the villa directly, through a site of their own.',
+      'A guest choosing a holiday home wants 3 answers quickly: what it looks like, what it costs and whether it is free that week. The owners want to keep the dates and prices right without ringing anyone.',
+    ],
+    artefacts: ['Goal: direct bookings', 'Guest questions: photos, price, dates', 'Owner needs: calendar and prices'],
+  },
+  {
+    n: '02',
+    name: 'Brand',
+    strap: 'How it looks and sounds',
+    body: [
+      "The site carries the villa's own name, La Gargoulette, in a quiet serif with La Môle · Côte d'Azur set small underneath.",
+      'The palette takes its cues from the house and the hills: cream for the page, olive for the text, terracotta for anything you can press.',
+      'A postage stamp of the valley sits in the corner of the enquiry form, so asking about dates feels a bit like writing a postcard.',
+    ],
+    artefacts: ['Wordmark', 'Stamp illustration', 'Colour and type'],
+    // Sampled from the live site.
+    swatches: [
+      { name: 'Cream', hex: '#f7f3ea', light: true },
+      { name: 'Olive', hex: '#40453b' },
+      { name: 'Terracotta', hex: '#a5663f' },
+      { name: 'Sage', hex: '#717950' },
+    ],
+  },
+  {
+    n: '03',
+    name: 'Design',
+    strap: 'Shaping the experience',
+    body: [
+      'The photo leads, and the booking button sits right under it.',
+      'Prices and availability share one page: 2 seasons with a weekly rate each, and a calendar showing which dates are free. The enquiry form sits underneath.',
+      'A guide to La Môle does the job a host would do in person, pointing guests to the villages, markets and beaches nearby.',
+    ],
+    artefacts: ['Booking page', 'Availability calendar', 'Area guide'],
+    shots: [
+      { src: '/assets/work/villa-la-mole/prices.jpeg', alt: 'Weekly prices for the 2 seasons, with the deposit and cleaning noted', width: 780, height: 680 },
+      { src: '/assets/work/villa-la-mole/calendar.jpeg', alt: 'The availability calendar for October 2026', width: 780, height: 680 },
+    ],
+  },
+  {
+    n: '04',
+    name: 'Build & launch',
+    strap: 'Making it live and keeping it working',
+    body: [
+      'Behind the site, the owners have a dashboard for the calendar, the prices and the enquiries, so the dates guests see are the real ones.',
+      'It reads in 5 languages: English, French, German, Dutch and Norwegian.',
+      'Live since 2020 and still taking bookings, which is the whole point.',
+    ],
+    artefacts: ['Website', 'Owner dashboard', '5 languages'],
+  },
+];
+---
+
+<CaseStudy
+  project={project}
+  description="How we built direct bookings for La Gargoulette, a holiday villa near Saint-Tropez: brand, booking page, availability calendar and an owner dashboard. Live since 2020."
+  sub="A booking site for La Gargoulette, a holiday villa in the hills near Saint-Tropez, with a dashboard for the owners. Designed and built by us."
+  facts={[
+    { label: 'Scope', value: 'Strategy, brand, design, build' },
+    { label: 'Platforms', value: 'Website, owner dashboard' },
+    { label: 'Year', value: project.year },
+    { label: 'Status', value: 'Live, taking bookings' },
+  ]}
+  phases={phases}
+  stack={project.tags}
+/>
