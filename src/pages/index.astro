@@ -287,30 +287,17 @@ const faqs = [
     <h2 class="contact-big">
       <span class="word" data-split>START</span> <span class="word" data-split>A</span> <span class="word" data-split>PROJECT</span>
     </h2>
-    <form class="enquiry" id="enquiry" data-reveal>
-      <div class="enquiry-row">
-        <label>
-          <span>Name</span>
-          <input name="name" type="text" autocomplete="name" required />
-        </label>
-        <label>
-          <span>Email</span>
-          <input name="email" type="email" autocomplete="email" required />
-        </label>
+    <div class="contact-mail" data-reveal>
+      <div class="contact-actions">
+        <a class="mail-button" href="mailto:fkealy.dev@gmail.com?subject=Project%20enquiry" data-hover data-magnetic>Send an email ↗</a>
+        <button class="copy-mail" type="button" data-copy="fkealy.dev@gmail.com" aria-label="Copy the email address fkealy.dev@gmail.com" data-hover>
+          <span class="copy-addr">fkealy.dev@gmail.com</span>
+          <span class="copy-tag" aria-hidden="true"><span class="copy-tag-idle">Copy</span><span class="copy-tag-done">Copied</span></span>
+        </button>
       </div>
-      <label>
-        <span>Business</span>
-        <input name="business" type="text" autocomplete="organization" />
-      </label>
-      <label>
-        <span>What do you need</span>
-        <textarea name="message" rows="4" required placeholder="A few lines is plenty."></textarea>
-      </label>
-      <div class="enquiry-foot">
-        <button class="ghost-link enquiry-send" type="submit" data-hover>Send enquiry →</button>
-        <p class="enquiry-note">Opens in your email app. Or write to <a href="mailto:fkealy.dev@gmail.com" data-hover>fkealy.dev@gmail.com</a>.</p>
-      </div>
-    </form>
+      <p class="contact-note" id="contact-note">The button opens your email app. Or copy the address for Gmail and friends.</p>
+      <p class="sr-only" aria-live="polite" id="copy-status"></p>
+    </div>
     <p class="contact-foot">© {new Date().getFullYear()} fkealy · Bristol</p>
   </section>
 
@@ -835,55 +822,93 @@ const faqs = [
       transition: color 0.4s ease, -webkit-text-stroke-color 0.4s ease;
       will-change: transform;
     }
-    /* Enquiry form */
-    .enquiry {
-      max-width: 760px;
-      margin: clamp(2rem, 5vw, 3.5rem) auto 0;
+    .contact-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 0.9rem;
+    }
+    .mail-button {
+      display: inline-block;
+      padding: 1.05rem 2rem;
+      background: var(--accent);
+      color: var(--bg);
+      text-decoration: none;
+      font-size: 0.85rem;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      border-radius: 999px;
+      transition: transform 0.2s ease;
+    }
+    [data-theme='inverted'] .mail-button { background: var(--ink); color: var(--accent); }
+    .mail-button:active, .copy-mail:active { transform: scale(0.97); }
+    .mail-button:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 3px; }
+    .contact-note { transition: color 0.3s ease; }
+    .contact-note.is-live { color: var(--ink); }
+    /* Copy the address: the tag flips to "Copied" and the address gets a
+       quick underline sweep, then both settle back. */
+    .contact-mail {
+      margin-top: clamp(2rem, 5vw, 3.5rem);
       display: flex;
       flex-direction: column;
-      gap: 1.2rem;
-      text-align: left;
-    }
-    .enquiry-row {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 1.2rem;
-    }
-    @media (max-width: 600px) {
-      .enquiry-row { grid-template-columns: minmax(0, 1fr); }
-    }
-    .enquiry label { display: flex; flex-direction: column; gap: 0.5rem; }
-    .enquiry label > span {
-      font-size: 0.75rem;
-      text-transform: uppercase;
-      letter-spacing: 0.14em;
-      color: var(--ink-dim);
-    }
-    .enquiry input, .enquiry textarea {
-      font: inherit;
-      font-size: 1rem;
-      color: var(--ink);
-      background: var(--bg-soft);
-      border: 1px solid var(--line);
-      padding: 0.85rem 1rem;
-      border-radius: 0;
-      resize: vertical;
-    }
-    .enquiry input:focus-visible, .enquiry textarea:focus-visible {
-      outline: 2px solid var(--accent-text);
-      outline-offset: 0;
-    }
-    .enquiry textarea::placeholder { color: var(--ink-dim); }
-    .enquiry-foot {
-      display: flex;
       align-items: center;
-      gap: 1.5rem;
-      flex-wrap: wrap;
+      gap: 1rem;
     }
-    .enquiry-send { margin-top: 0; background: none; cursor: pointer; color: var(--ink); }
-    .enquiry-note { color: var(--ink-dim); font-size: 0.85rem; }
-    .enquiry-note a { color: inherit; }
-    .enquiry-note a:hover { color: var(--accent-text); }
+    .copy-mail {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 1rem;
+      font: inherit;
+      color: var(--ink);
+      background: none;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 0.75rem 0.75rem 0.75rem 1.5rem;
+      cursor: pointer;
+      transition: border-color 0.3s ease;
+    }
+    .copy-mail:hover, .copy-mail.is-copied { border-color: var(--accent-text); }
+    .copy-mail:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 3px; }
+    .copy-addr {
+      font-size: clamp(1rem, 2.4vw, 1.25rem);
+      background: linear-gradient(var(--accent-text), var(--accent-text)) left bottom / 0 1px no-repeat;
+      padding-bottom: 2px;
+    }
+    .copy-mail.is-copied .copy-addr {
+      background-size: 100% 1px;
+      transition: background-size 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .copy-tag {
+      position: relative;
+      display: inline-grid;
+      overflow: hidden;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      border-radius: 999px;
+      background: var(--bg-soft);
+      padding: 0.45rem 0.9rem;
+      min-width: 6.5em;
+    }
+    .copy-tag > span {
+      grid-area: 1 / 1;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+    }
+    .copy-tag-done { transform: translateY(110%); opacity: 0; color: var(--accent-text); }
+    .copy-mail.is-copied .copy-tag-idle { transform: translateY(-110%); opacity: 0; }
+    .copy-mail.is-copied .copy-tag-done { transform: translateY(0); opacity: 1; }
+    .contact-note { color: var(--ink-dim); font-size: 0.85rem; }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
     /* Each word is its own split span, so a narrow screen wraps between
        words and never inside one. */
     .contact-big .word { white-space: nowrap; }
@@ -915,15 +940,62 @@ const faqs = [
 
     gsap.registerPlugin(ScrollTrigger);
 
-    // The enquiry form has no backend: it opens a pre-filled email.
-    const enquiry = document.getElementById('enquiry') as HTMLFormElement | null;
-    enquiry?.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const d = new FormData(enquiry);
-      const v = (k: string) => String(d.get(k) || '').trim();
-      const subject = `Project enquiry${v('business') ? ` — ${v('business')}` : ''}`;
-      const body = [v('message'), '', v('name'), v('email'), v('business')].filter((l, i) => i < 2 || l).join('\n');
-      window.location.href = `mailto:fkealy.dev@gmail.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    // Copying the address: the pill flips to "Copied" for a couple of
+    // seconds. Falls back to selecting the text if the clipboard is
+    // blocked, so it can still be copied by hand.
+    const copyBtn = document.querySelector<HTMLButtonElement>('.copy-mail');
+    const copyStatus = document.getElementById('copy-status');
+    const address = copyBtn?.dataset.copy || 'fkealy.dev@gmail.com';
+    let copyTimer: number | undefined;
+    async function copyAddress(): Promise<boolean> {
+      try {
+        await navigator.clipboard.writeText(address);
+      } catch {
+        return false;
+      }
+      if (copyBtn) {
+        copyBtn.classList.add('is-copied');
+        window.clearTimeout(copyTimer);
+        copyTimer = window.setTimeout(() => {
+          copyBtn.classList.remove('is-copied');
+          if (copyStatus) copyStatus.textContent = '';
+        }, 2400);
+      }
+      if (copyStatus) copyStatus.textContent = 'Email address copied';
+      return true;
+    }
+    copyBtn?.addEventListener('click', async () => {
+      if (await copyAddress()) return;
+      const range = document.createRange();
+      range.selectNodeContents(copyBtn.querySelector('.copy-addr')!);
+      const sel = window.getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(range);
+    });
+
+    // The email button opens the visitor's email app, which can take a
+    // second or do nothing on a machine without one. So the address is
+    // copied as well, and the note says both.
+    const mailButton = document.querySelector<HTMLAnchorElement>('.mail-button');
+    const contactNote = document.getElementById('contact-note');
+    const noteDefault = contactNote?.textContent || '';
+    let noteTimers: number[] = [];
+    function setNote(text: string, live: boolean) {
+      if (!contactNote) return;
+      contactNote.textContent = text;
+      contactNote.classList.toggle('is-live', live);
+    }
+    mailButton?.addEventListener('click', async () => {
+      noteTimers.forEach((t) => window.clearTimeout(t));
+      setNote('Opening your email app.', true);
+      const copied = await copyAddress();
+      if (copied) setNote("Opening your email app. The address is copied too, if you'd rather paste it.", true);
+      noteTimers = [
+        window.setTimeout(() => {
+          if (!copied) setNote('If nothing opened, copy the address instead.', true);
+        }, 2500),
+        window.setTimeout(() => setNote(noteDefault, false), 9000),
+      ];
     });
 
     // Work rows: one panel open at a time, screenshots on WebGL planes with
