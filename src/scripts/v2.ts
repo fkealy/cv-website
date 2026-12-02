@@ -149,6 +149,19 @@ export function initGL({ amp = 1.0, calmOnScroll = '' } = {}) {
     }, { passive: true });
   }
 
+  // The wave's energy is the scroll calm times a "hold" the page can set:
+  // hovering a piece of work stills the field (finished things hold still),
+  // and arriving on a page through a transition starts it with a little
+  // extra energy that settles. See holdWave() below.
+  let scrollAmp = amp;
+  let hold = 1;
+  let holdTarget = 1;
+  document.addEventListener('fk:wave', (e) => {
+    const d = (e as CustomEvent<{ hold?: number; surge?: number }>).detail ?? {};
+    if (typeof d.hold === 'number') holdTarget = d.hold;
+    if (typeof d.surge === 'number') hold = d.surge;
+  });
+
   // Calm the wave as you scroll past the given section
   if (calmOnScroll && document.querySelector(calmOnScroll)) {
     ScrollTrigger.create({
@@ -158,7 +171,7 @@ export function initGL({ amp = 1.0, calmOnScroll = '' } = {}) {
       scrub: true,
       onUpdate: (self) => {
         // Nearly still once the hero is gone: impact on arrival, calm after.
-        material.uniforms.uAmp.value = amp * (1.0 - self.progress * 0.88);
+        scrollAmp = amp * (1.0 - self.progress * 0.88);
         points.position.y = -self.progress * 2.5;
       },
     });
@@ -171,6 +184,8 @@ export function initGL({ amp = 1.0, calmOnScroll = '' } = {}) {
   function tick() {
     const t = (performance.now() - t0) / 1000;
     material.uniforms.uTime.value = reduceMotion ? 0 : t;
+    hold += (holdTarget - hold) * 0.035;
+    material.uniforms.uAmp.value = scrollAmp * hold;
     camera.position.x += (target.x * 0.9 - camera.position.x) * 0.04;
     camera.position.y += (4.2 - target.y * 0.6 - camera.position.y) * 0.04;
     camera.lookAt(0, 0, 0);
@@ -200,6 +215,12 @@ export function initGL({ amp = 1.0, calmOnScroll = '' } = {}) {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.5 : 2));
     material.uniforms.uPixelRatio.value = renderer.getPixelRatio();
   });
+}
+
+// Calm (hold < 1) or release (hold = 1) the background wave from anywhere
+// on the page; surge starts it from a given energy and lets it settle.
+export function holdWave(hold: number, surge?: number) {
+  document.dispatchEvent(new CustomEvent('fk:wave', { detail: { hold, surge } }));
 }
 
 export function splitChars(el: Element) {

@@ -73,131 +73,44 @@ const faqs = [
 
 <V2Layout>
   <!-- HERO -->
+  <!-- HERO: the statement, with a short paragraph beside it. The final full
+       stop is the theme switch, like the one by the topbar logo. -->
   <section class="hero" id="top">
-    <p class="hero-eyebrow"><span class="eyebrow-line"></span><span class="eyebrow-text">Brands, websites and apps for businesses that need them to earn.</span></p>
-    <h1 class="hero-title" aria-label="fkealy">
-      <span class="line"><span class="word" data-split>fkealy</span><button class="hero-dot" type="button" aria-label="Invert the colours" data-theme-toggle data-hover>.</button></span>
+    <h1 class="hero-statement">
+      <span class="line"><span>I take ideas</span></span>
+      <span class="line"><span>from first sketch</span></span>
+      <span class="line"><span>to a product that</span></span>
+      <span class="line"><span>works, and keeps working<button class="hero-dot" type="button" aria-label="Invert the colours" data-theme-toggle data-hover>.</button></span></span>
     </h1>
-    <div class="hero-foot">
-      <div class="hero-meta">
-        <p>Brand, product, build</p>
-        <p>Freddie Kealy · Bristol, UK-wide</p>
-      </div>
-    </div>
-    <a class="scroll-hint" href="#work" data-hover aria-label="Scroll to work">
-      <span>Scroll</span>
-      <svg width="12" height="32" viewBox="0 0 12 32" fill="none" aria-hidden="true">
-        <path d="M6 0v28m0 0l5-5m-5 5l-5-5" stroke="currentColor" stroke-width="1.5"/>
-      </svg>
-    </a>
+    <p class="hero-para">Websites, apps and the brands around them, for businesses that need them to earn. I design and build the whole thing, so nothing gets lost between the screens and the code. Based in Bristol, working UK-wide, and available for contract work.</p>
   </section>
 
-  <!-- WORK -->
+  <!-- WORK: an index. Each thumbnail is a field of dots made from the
+       screenshot, and resolves into the picture on hover; the full thing is
+       on the case study page (scripts/work-preview.ts, initWorkThumbs). -->
   <section class="work" id="work">
-    <div class="section-head">
-      <h2 class="section-title" data-reveal>Selected work</h2>
-    </div>
-    <ul class="work-list">
-      {projects.map((p, i) => (
-        <li class="work-row" data-row id={p.slug}>
-          <button
-            class="work-link work-toggle"
-            type="button"
-            aria-expanded="false"
-            aria-controls={`panel-${p.slug}`}
-            data-hover
-          >
-            <span class="work-index">0{i + 1}</span>
-            <span class="work-main">
-              <span class="work-title">{p.title}</span>
-              <span class="work-blurb">{p.blurb}</span>
-            </span>
-            <span class="work-side">
-              {p.deploy && <span class="work-tags">{p.deploy}</span>}
-            </span>
-            <span class="work-arrow" aria-hidden="true">+</span>
-          </button>
-          <div class="work-panel" id={`panel-${p.slug}`}>
-            <div class="work-panel-inner">
-              <div class="work-shots">
-                <div class="shot shot-desktop" data-src={`/assets/work/${p.slug}-desktop.jpeg`}>
-                  <img
-                    src={`/assets/work/${p.slug}-desktop.jpeg`}
-                    alt={`${p.title} on desktop`}
-                    loading="lazy"
-                    width="1440"
-                    height="900"
-                  />
-                  <i class="tick"></i><i class="tick"></i><i class="tick"></i><i class="tick"></i>
-                </div>
-                <div class="shot shot-mobile" data-src={`/assets/work/${p.slug}-mobile.jpeg`}>
-                  <img
-                    src={`/assets/work/${p.slug}-mobile.jpeg`}
-                    alt={`${p.title} on a phone`}
-                    loading="lazy"
-                    width="390"
-                    height="844"
-                  />
-                </div>
-              </div>
-              <p class="work-shots-meta" aria-hidden="true">
-                <span>0{i + 1} — {p.title}</span>
-                <span>1440 × 900<span class="work-shots-mobdim"> <b>/</b> 390 × 844</span></span>
-                <span class="work-shots-stack">{p.tags.join(' · ')}</span>
-              </p>
-              <div class="work-panel-text">
-                <p class="work-story">{p.story}</p>
-                <div class="work-links">
-                {p.caseStudy && (
-                  <a class="ghost-link work-live" href={p.caseStudy} data-hover>
-                    Read the case study →
-                  </a>
-                )}
-                {p.link && (
-                  <a
-                    class="ghost-link work-live"
-                    href={p.link}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    data-hover
-                  >
-                    See it live ↗
-                  </a>
-                )}
-                {p.appStore && (
-                  <a
-                    class="ghost-link work-live"
-                    href={p.appStore}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    data-hover
-                  >
-                    App Store ↗
-                  </a>
-                )}
-                {p.playStore && (
-                  <a
-                    class="ghost-link work-live"
-                    href={p.playStore}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    data-hover
-                  >
-                    Google Play ↗
-                  </a>
-                )}
-                </div>
-              </div>
-            </div>
-          </div>
-        </li>
-      ))}
-    </ul>
-    <div class="ghost-row">
-      <a class="ghost-link" href="/concepts" data-hover>
-        Concepts →
-      </a>
-    </div>
+    <ol class="work-list">
+      {projects.map((p, i) => {
+        const href = p.caseStudy ?? p.link;
+        const external = !p.caseStudy;
+        return (
+          <li class="work-row" data-row id={p.slug}>
+            <a class="work-link" href={href} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})} data-hover>
+              <span class="work-index">0{i + 1}</span>
+              <span class="work-title" style={p.caseStudy ? `view-transition-name: title-${p.slug}` : undefined}>{p.title}</span>
+              <span class="work-meta">
+                <span class="work-kind">{p.kind}</span>
+                <span class="work-role">{p.role}</span>
+              </span>
+              <span class="work-thumb" data-src={`/assets/work/${p.slug}-desktop.jpeg`} data-slug={p.slug} style={p.caseStudy ? `view-transition-name: shot-${p.slug}` : undefined} aria-hidden="true">
+                <img src={`/assets/work/${p.slug}-desktop.jpeg`} alt="" loading={i < 2 ? 'eager' : 'lazy'} width="1440" height="900" />
+              </span>
+              <span class="work-arrow" aria-hidden="true">{external ? '↗' : '→'}</span>
+            </a>
+          </li>
+        );
+      })}
+    </ol>
   </section>
 
   <!-- SERVICES -->
@@ -296,56 +209,26 @@ const faqs = [
   </section>
 
   <style is:global>
-    /* Hero */
+    /* Hero: statement on the left, a short paragraph on the right */
     .hero {
-      min-height: 100svh;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      position: relative;
-      padding-top: 6rem;
+      display: grid;
+      grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
+      gap: clamp(2rem, 5vw, 5rem);
+      align-items: end;
+      padding-top: clamp(8rem, 18vh, 11rem);
+      padding-bottom: clamp(2.5rem, 5vw, 4rem);
     }
-    .hero-eyebrow {
-      display: flex;
-      align-items: center;
-      gap: 0.9rem;
-      font-family: var(--font-body);
-      font-size: clamp(0.7rem, 1.4vw, 0.85rem);
-      text-transform: uppercase;
-      letter-spacing: 0.18em;
-      color: var(--accent-text);
-      margin-bottom: clamp(1rem, 3vw, 2rem);
-      opacity: 0;
-    }
-    .eyebrow-line {
-      display: inline-block;
-      flex: 0 0 3rem;
-      height: 1px;
-      background: var(--accent-text);
-    }
-    /* Two even lines when it wraps, never a lone word on the second. */
-    .eyebrow-text {
-      max-width: 64ch;
-      text-wrap: balance;
-      line-height: 1.6;
-    }
-    .hero-title {
+    .hero-statement {
       font-family: var(--font-display);
       font-weight: 800;
-      font-size: clamp(6rem, 22vw, 19rem);
-      line-height: 1.02;
+      font-size: clamp(2.3rem, 3.9vw, 4.8rem);
+      line-height: 0.94;
+      text-transform: uppercase;
       letter-spacing: 0;
-      text-transform: none;
     }
-    /* The mask reaches below the line box so the y's descender isn't clipped;
-       the negative margin keeps the spacing tight. */
-    .hero-title .line {
-      display: block;
-      overflow: hidden;
-      padding-bottom: 0.14em;
-      margin-bottom: -0.14em;
-    }
-    .word { display: inline-block; }
+    /* Each line rises out of its own mask on load */
+    .hero-statement .line { display: block; white-space: nowrap; overflow: hidden; padding-bottom: 0.04em; margin-bottom: -0.04em; }
+    .hero-statement .line > span { display: inline-block; }
     /* The full stop is the theme switch (scripts/theme.ts). */
     .hero-dot {
       display: inline-block;
@@ -357,266 +240,67 @@ const faqs = [
       padding: 0;
       cursor: pointer;
     }
-    .hero-dot:focus-visible {
-      outline: 2px solid var(--accent-text);
-      outline-offset: 4px;
-    }
-    .hero-foot {
-      display: flex;
-      justify-content: flex-end;
-      align-items: flex-end;
-      gap: 2rem;
-      margin-top: clamp(2rem, 5vw, 4rem);
-      flex-wrap: wrap;
+    .hero-dot:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 4px; }
+    .hero-para {
+      font-size: clamp(0.95rem, 1.15vw, 1.1rem);
+      line-height: 1.55;
+      color: var(--ink-dim);
+      max-width: 36ch;
+      justify-self: end;
+      padding-bottom: 0.3em;
       opacity: 0;
     }
-    .hero-meta {
-      font-family: var(--font-body);
-      font-size: 0.78rem;
-      text-transform: uppercase;
-      letter-spacing: 0.14em;
-      color: var(--ink-dim);
-      text-align: right;
-      line-height: 1.9;
+    .no-motion .hero-para { opacity: 1; }
+    @media (max-width: 860px) {
+      .hero { grid-template-columns: 1fr; }
+      .hero-para { justify-self: start; }
     }
-    .scroll-hint {
-      position: absolute;
-      bottom: 2rem;
-      left: clamp(1.25rem, 4vw, 3rem);
-      display: inline-flex;
-      align-items: center;
-      gap: 0.7rem;
-      color: var(--ink-dim);
-      text-decoration: none;
-      font-family: var(--font-body);
-      font-size: 0.72rem;
-      text-transform: uppercase;
-      letter-spacing: 0.2em;
-      opacity: 0;
-    }
-    .scroll-hint svg { animation: bob 2s ease-in-out infinite; }
-    @keyframes bob {
-      0%, 100% { transform: translateY(0); }
-      50% { transform: translateY(5px); }
+    @media (max-width: 600px) {
+      .hero-statement { font-size: 7vw; }
     }
 
-    /* Work list */
-    .work-list { list-style: none; }
-    .work-row { border-bottom: 1px solid var(--line); position: relative; }
-    .work-toggle {
-      width: 100%;
-      background: none;
-      border: none;
-      font: inherit;
-      text-align: left;
-      cursor: pointer;
-    }
+    /* Work index: number, name, what it is, a dot thumbnail, an arrow */
+    .work { padding-top: 0; }
+    .work-list { list-style: none; border-top: 1px solid var(--line); }
+    .work-row { border-bottom: 1px solid var(--line); }
     .work-link {
       display: grid;
-      grid-template-columns: auto 1fr auto auto;
+      grid-template-columns: 2.5rem minmax(0, 1fr) minmax(0, 1.15fr) clamp(180px, 24vw, 340px) 1.5rem;
       align-items: center;
-      gap: clamp(1rem, 3vw, 2.5rem);
-      padding: clamp(1.4rem, 3vw, 2.2rem) 0.5rem;
+      gap: clamp(1rem, 2.5vw, 2.25rem);
+      padding: clamp(0.9rem, 1.4vw, 1.2rem) 0;
       color: var(--ink);
       text-decoration: none;
-      position: relative;
-      transition: padding-left 0.35s cubic-bezier(0.22, 1, 0.36, 1);
     }
-    .work-link > * { position: relative; z-index: 1; }
-    .work-link::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(90deg, rgba(245, 185, 66, 0.09), transparent 65%);
-      opacity: 0;
-      transition: opacity 0.35s ease;
-      pointer-events: none;
-    }
-    @media (hover: hover) {
-      .work-link:hover { padding-left: 1.6rem; }
-      .work-link:hover::before { opacity: 1; }
-      .work-link:hover .work-title { color: var(--accent); }
-      .work-link:hover .work-arrow { transform: translate(4px, -4px); color: var(--accent); text-shadow: 0 0 14px rgba(10, 10, 14, 0.95); }
-      /* The strip comes in under the label, so the label steps aside. */
-      .work-link:hover .work-side { opacity: 0; }
-    }
-    .work-index {
-      font-family: var(--font-mono);
-      font-size: 0.8rem;
-      color: var(--ink-dim);
-    }
+    .work-index { font-family: var(--font-mono); font-size: 0.8rem; color: var(--ink-dim); }
     .work-title {
-      display: block;
       font-family: var(--font-display);
-      font-size: clamp(2.4rem, 7vw, 5rem);
       font-weight: 800;
+      font-size: clamp(1.8rem, 2.9vw, 3.2rem);
       line-height: 1;
-      letter-spacing: 0;
       text-transform: uppercase;
       transition: color 0.3s ease;
     }
-    .work-blurb {
-      display: block;
-      margin-top: 0.4rem;
-      color: var(--ink-dim);
-      font-size: clamp(0.85rem, 1.8vw, 1rem);
-      max-width: 52ch;
-      line-height: 1.5;
-    }
-    .work-side {
-      transition: opacity 0.3s ease;
-      text-align: right;
-      font-family: var(--font-body);
-      font-size: 0.75rem;
-      color: var(--ink-dim);
-      line-height: 1.9;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-    }
+    .work-meta { display: flex; flex-direction: column; gap: 0.3rem; }
+    .work-kind { font-size: 0.95rem; }
+    .work-role { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink-dim); white-space: nowrap; }
     .work-arrow {
-      font-size: clamp(1.2rem, 3vw, 1.8rem);
+      font-size: clamp(1.1rem, 2vw, 1.5rem);
+      color: var(--ink-dim);
       transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), color 0.3s ease;
     }
-    .work-row.is-open .work-arrow {
-      transform: rotate(45deg);
-      color: var(--accent);
-    }
     @media (hover: hover) {
-      .work-row.is-open .work-link:hover .work-arrow { transform: rotate(45deg); }
+      .work-link:hover .work-title { color: var(--accent-text); }
+      .work-link:hover .work-arrow { color: var(--accent-text); transform: translateX(4px); }
+      .work-link[target]:hover .work-arrow { transform: translate(4px, -4px); }
     }
-    @media (max-width: 700px) {
-      .work-link { grid-template-columns: auto 1fr auto; }
-      .work-side { display: none; }
+    .work-link:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 4px; }
+    @media (max-width: 760px) {
+      .work-link { grid-template-columns: 1.8rem minmax(0, 1fr) 1.2rem; row-gap: 0.8rem; }
+      .work-meta { grid-column: 2 / 3; }
+      .work-thumb { grid-column: 2 / 3; grid-row: 3; }
+      .work-arrow { grid-column: 3; grid-row: 1; }
     }
-
-    /* Expanding panel: first click gets the story, second gets the live site */
-    .work-panel {
-      display: grid;
-      grid-template-rows: 0fr;
-      transition: grid-template-rows 0.55s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    .work-row.is-open .work-panel { grid-template-rows: 1fr; }
-    .work-panel-inner {
-      overflow: hidden;
-      min-height: 0;
-    }
-    .work-shots {
-      --bleed: 24px;
-      position: relative;
-      display: flex;
-      gap: clamp(0.8rem, 2vw, 1.4rem);
-      align-items: flex-start;
-      padding-top: 0.5rem;
-    }
-    .shot {
-      position: relative;
-      background: var(--bg-soft);
-    }
-    .shot img {
-      border: 1px solid var(--line);
-      display: block;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-    .shot-desktop {
-      flex: 1 1 0;
-      min-width: 0;
-      max-width: 720px;
-      aspect-ratio: 1440 / 900;
-    }
-    .shot-mobile {
-      flex: 0 0 clamp(90px, 18vw, 200px);
-      max-width: 200px;
-      aspect-ratio: 390 / 844;
-    }
-    /* With WebGL the planes draw the shots; the imgs stay for layout and
-       as the no-GL / reduced-motion fallback. */
-    .has-work-gl .shot img { visibility: hidden; }
-    .work-gl {
-      position: absolute;
-      top: calc(0.5rem - var(--bleed));
-      left: calc(-1 * var(--bleed));
-      pointer-events: none;
-      z-index: 1;
-    }
-    /* Corner ticks around the desktop shot: draw in once the row opens */
-    .tick {
-      position: absolute;
-      width: 10px;
-      height: 10px;
-      border: 1px solid var(--accent);
-      opacity: 0;
-      transition: opacity 0.4s ease 0.5s, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.5s;
-      pointer-events: none;
-      z-index: 2;
-    }
-    .tick:nth-child(2) { top: -6px; left: -6px; border-width: 1px 0 0 1px; transform: translate(6px, 6px); }
-    .tick:nth-child(3) { top: -6px; right: -6px; border-width: 1px 1px 0 0; transform: translate(-6px, 6px); }
-    .tick:nth-child(4) { bottom: -6px; left: -6px; border-width: 0 0 1px 1px; transform: translate(6px, -6px); }
-    .tick:nth-child(5) { bottom: -6px; right: -6px; border-width: 0 1px 1px 0; transform: translate(-6px, -6px); }
-    .work-row.is-open .tick { opacity: 1; transform: translate(0, 0); }
-    .work-shots-meta {
-      display: flex;
-      justify-content: space-between;
-      gap: 1.5rem;
-      flex-wrap: wrap;
-      margin-top: 0.9rem;
-      font-family: var(--font-mono);
-      font-size: 0.68rem;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: var(--ink-dim);
-      opacity: 0;
-      transition: opacity 0.6s ease 0.55s;
-    }
-    .work-shots-meta b { font-weight: 400; color: var(--accent-text); padding: 0 0.3em; }
-    .work-row.is-open .work-shots-meta { opacity: 1; }
-    /* The strip of screenshot that peels open inside a hovered row
-       (desktop only). It sits under the row's text. */
-    .work-strip {
-      position: absolute;
-      pointer-events: none;
-      z-index: 0;
-    }
-    .work-story,
-    .work-live {
-      opacity: 0;
-      transform: translateY(14px);
-      transition: opacity 0.6s ease 0.4s, transform 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.4s;
-    }
-    .work-live { transition-delay: 0.5s; }
-    .work-row.is-open .work-story,
-    .work-row.is-open .work-live { opacity: 1; transform: translateY(0); }
-    .work-panel-text {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: clamp(1rem, 3vw, 2.5rem);
-      flex-wrap: wrap;
-      padding-bottom: clamp(1.4rem, 3vw, 2.2rem);
-    }
-    .work-story {
-      color: var(--ink-dim);
-      line-height: 1.6;
-      max-width: 58ch;
-      font-size: clamp(0.9rem, 1.9vw, 1.05rem);
-      margin-top: clamp(1rem, 2.5vw, 1.6rem);
-    }
-    .work-links {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.6rem;
-    }
-    .work-live { margin-top: clamp(1rem, 2.5vw, 1.6rem); }
-    @media (max-width: 700px) {
-      .shot-mobile, .work-shots-mobdim, .work-shots-stack { display: none; }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .work-panel, .work-arrow, .work-story, .work-live, .tick, .work-shots-meta { transition: none !important; }
-    }
-    .no-motion .work-panel, .no-motion .work-arrow, .no-motion .work-story,
-    .no-motion .work-live, .no-motion .tick, .no-motion .work-shots-meta { transition: none !important; }
     .ghost-row {
       display: flex;
       flex-wrap: wrap;
@@ -908,7 +592,7 @@ const faqs = [
     }
     /* Each word is its own split span, so a narrow screen wraps between
        words and never inside one. */
-    .contact-big .word { white-space: nowrap; }
+    .contact-big .word { display: inline-block; white-space: nowrap; }
     @media (max-width: 600px) {
       .contact-big {
         font-size: clamp(3.6rem, 22vw, 7rem);
@@ -925,7 +609,6 @@ const faqs = [
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .scroll-hint svg { animation: none !important; }
     }
   </style>
 
@@ -933,7 +616,7 @@ const faqs = [
     import gsap from 'gsap';
     import { ScrollTrigger } from 'gsap/ScrollTrigger';
     import { reduceMotion, splitChars } from '../scripts/v2';
-    import { initWorkList } from '../scripts/work-preview';
+    import { initWorkThumbs } from '../scripts/work-preview';
 
     gsap.registerPlugin(ScrollTrigger);
 
@@ -997,39 +680,21 @@ const faqs = [
 
     // Work rows: one panel open at a time, screenshots on WebGL planes with
     // the cursor-trailing card. See scripts/work-preview.ts.
-    initWorkList();
+    initWorkThumbs();
 
     if (reduceMotion) {
-      gsap.set('.hero-eyebrow, .hero-foot, .scroll-hint', { opacity: 1 });
+      gsap.set('.hero-para', { opacity: 1 });
     } else {
-      // Hero intro
-      const heroChars = Array.from(document.querySelectorAll('.hero-title [data-split]')).flatMap(splitChars);
+      // Hero intro: the statement rises line by line, then the paragraph
       const tl = gsap.timeline({ defaults: { ease: 'power4.out' } });
-      tl.from(heroChars, {
-        yPercent: 115,
-        rotate: 4,
-        duration: 1.1,
-        stagger: 0.035,
-        delay: 0.15,
-      })
-        .from('.hero-dot', { yPercent: 115, duration: 0.7 }, '-=0.6')
-        .to('.hero-eyebrow', { opacity: 1, duration: 0.7 }, '-=0.7')
-        .to('.hero-foot', { opacity: 1, duration: 0.7 }, '-=0.45')
-        .to('.scroll-hint', { opacity: 1, duration: 0.7 }, '-=0.4');
+      tl.from('.hero-statement .line > span', { yPercent: 110, duration: 1, stagger: 0.08, delay: 0.15 })
+        .to('.hero-para', { opacity: 1, duration: 0.8 }, '-=0.6');
 
       // If rAF stalls (background tab on load, odd embedded contexts), make
       // sure the hero never stays hidden.
       setTimeout(() => {
         if (tl.progress() < 1) tl.progress(1);
       }, 3500);
-
-      // Hero parallax out
-      gsap.to('.hero-title', {
-        yPercent: -18,
-        opacity: 0.25,
-        ease: 'none',
-        scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true },
-      });
 
       // Section title reveals
       document.querySelectorAll('[data-reveal]').forEach((el) => {

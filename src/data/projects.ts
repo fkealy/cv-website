@@ -19,11 +19,17 @@ export interface Project {
   story?: string;
   /** Path to a case study page, shown first in the front-page panel. */
   caseStudy?: string;
+  /** What it is, in a few words, for the front-page work index. */
+  kind?: string;
+  /** What was done, for the front-page work index. */
+  role?: string;
 }
 
 export const projects: Project[] = [
   {
     title: 'Agreed',
+    kind: 'Group decision app',
+    role: 'Strategy · Brand · Design · Build',
     year: '2026',
     blurb: 'Swipe to match on group decisions: baby names, where to do your stag do, where to eat when you get there. On the web, iOS and Android. Designed and built by us.',
     link: 'https://getagreed.app',
@@ -39,6 +45,8 @@ export const projects: Project[] = [
   },
   {
     title: 'Studio Rowan',
+    kind: 'Product launch site',
+    role: 'Design · Build',
     year: '2026',
     blurb: 'A single-page launch site for a reusable hotel slider, built from the brand guidelines. The slider turns in 3D, and the case for switching builds as you scroll.',
     link: 'https://studiorowan.co.uk',
@@ -68,6 +76,8 @@ export const projects: Project[] = [
   },
   {
     title: 'YotPoint',
+    kind: 'Marine services marketplace',
+    role: 'Strategy · Brand · Design · Build',
     year: '2024',
     blurb: 'Where superyacht crews find a vetted service provider by port and get a quote the same morning. Designed and built by us.',
     link: 'https://yotpoint.com',
@@ -79,6 +89,8 @@ export const projects: Project[] = [
   },
   {
     title: 'Emotional Scripture',
+    kind: 'Scripture for how you feel',
+    role: 'Design · Build',
     year: '2024',
     blurb: 'Pick how you feel and get scripture that meets you there, from 5 traditions. A small build, done properly.',
     link: 'https://emotionalscripture.pages.dev/',
@@ -97,6 +109,8 @@ export const projects: Project[] = [
   },
   {
     title: 'Villa La Mole',
+    kind: 'Holiday villa booking site',
+    role: 'Strategy · Brand · Design · Build',
     year: '2020',
     blurb: 'Direct bookings for a holiday home in the south of France, with a dashboard for the owner.',
     link: 'https://www.villalamole.com',

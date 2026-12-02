@@ -1,10 +1,13 @@
 ---
-// Shared case study page: hero, screenshots, the 4 phases, live links and
-// a closing CTA. Each page under src/pages/work/ passes its own copy.
-// The hero shots are the same /assets/work/{slug}-desktop|mobile.jpeg files
-// the front-page panel uses; extra shots live in /assets/work/{slug}/.
+// Shared case study page. The top is two columns: the facts stay in place
+// on the left while the screenshots run down the right, each one assembling
+// out of dots as it scrolls into view (scripts/work-preview.ts,
+// initCaseShots). Then the 4 phases, the next project and a closing CTA.
+// Each page under src/pages/work/ passes its own copy. The main shots are
+// /assets/work/{slug}-desktop|mobile.jpeg; extra shots live in
+// /assets/work/{slug}/.
 import V2Layout from '../layouts/V2Layout.astro';
-import type { Project } from '../data/projects';
+import { featuredProjects, type Project } from '../data/projects';
 
 export interface Swatch {
   name: string;
@@ -47,30 +50,71 @@ const links = [
   project.appStore && { label: 'App Store', href: project.appStore },
   project.playStore && { label: 'Google Play', href: project.playStore },
 ].filter(Boolean) as { label: string; href: string }[];
+
+// Every shot for the right-hand column: the main desktop and phone shots,
+// then each phase's extra shots in order.
+const shots = [
+  { src: `/assets/work/${project.slug}-desktop.jpeg`, alt: `${project.title} in a desktop browser`, width: 1440, height: 900, phone: false },
+  { src: `/assets/work/${project.slug}-mobile.jpeg`, alt: `${project.title} on a phone`, width: 390, height: 844, phone: true },
+  ...phases.flatMap((p) => (p.shots ?? []).map((s) => ({ ...s, phone: s.height > s.width }))),
+];
+
+// Runs of phone shots share a row (two or three across, never one left on
+// its own) so the column stays full; anything wide takes a row of its own.
+type ShotItem = (typeof shots)[number];
+const rows: ShotItem[][] = [];
+let run: ShotItem[] = [];
+const flush = () => {
+  while (run.length) {
+    const n = run.length === 4 ? 2 : Math.min(3, run.length);
+    rows.push(run.splice(0, n));
+  }
+};
+for (const s of shots) {
+  if (s.phone) run.push(s);
+  else { flush(); rows.push([s]); }
+}
+flush();
+
+// The next case study in front-page order, wrapping round.
+const withCases = featuredProjects.filter((p) => p.caseStudy);
+const here = withCases.findIndex((p) => p.slug === project.slug);
+const next = withCases[(here + 1) % withCases.length];
 ---
 
 <V2Layout title={`${project.title} case study — fkealy`} description={description} waveAmp={0.45}>
-  <section class="cs-hero">
-    <p class="cs-eyebrow"><span class="eyebrow-line"></span>Case study</p>
-    <!-- One line per word: splitChars turns a space into an empty inline-block. -->
-    <h1 class="cs-title" aria-label={project.title}>
-      {project.title.toUpperCase().split(' ').map((w) => (
-        <span class="line"><span class="word" data-split>{w}</span></span>
+  <section class="cs-top">
+    <aside class="cs-info">
+      <p class="cs-eyebrow"><span class="eyebrow-line"></span>Case study</p>
+      <h1 class="cs-title" style={`view-transition-name: title-${project.slug}`}><span class="line"><span>{project.title}</span></span></h1>
+      <p class="cs-sub">{sub}</p>
+      <dl class="cs-facts">
+        {facts.map((f) => (
+          <div><dt>{f.label}</dt><dd>{f.value}</dd></div>
+        ))}
+        {build.map((b) => (
+          <div><dt>{b.label}</dt><dd class="cs-spec">{b.value}</dd></div>
+        ))}
+      </dl>
+      {links.length > 0 && (
+        <div class="cs-links">
+          {links.map((l) => (
+            <a class="ghost-link" href={l.href} target="_blank" rel="noopener noreferrer" data-hover>{l.label} ↗</a>
+          ))}
+        </div>
+      )}
+    </aside>
+    <div class="cs-shots">
+      {rows.map((row, r) => (
+        <div class:list={['cs-shot-row', { 'is-set': row.length > 1, 'is-single-phone': row.length === 1 && row[0].phone }]} style={row.length > 1 ? `--n: ${row.length}` : undefined}>
+          {row.map((s) => (
+            <figure class="cs-shot" data-src={s.src} style={`aspect-ratio: ${s.width} / ${s.height}` + (r === 0 ? `; view-transition-name: shot-${project.slug}` : '')}>
+              <img src={s.src} alt={s.alt} width={s.width} height={s.height} loading={r < 2 ? 'eager' : 'lazy'} />
+            </figure>
+          ))}
+        </div>
       ))}
-    </h1>
-    <p class="cs-sub">{sub}</p>
-    <dl class="cs-facts">
-      {facts.map((f) => (
-        <div><dt>{f.label}</dt><dd>{f.value}</dd></div>
-      ))}
-    </dl>
-  </section>
-
-  <section class="cs-shots-wrap">
-    <figure class="cs-shots" data-reveal>
-      <img src={`/assets/work/${project.slug}-desktop.jpeg`} alt={`${project.title} in a desktop browser`} width="1440" height="900" />
-      <img class="cs-phone" src={`/assets/work/${project.slug}-mobile.jpeg`} alt={`${project.title} on a phone`} width="390" height="844" />
-    </figure>
+    </div>
   </section>
 
   <section class="cs-process" aria-label="How it was made">
@@ -98,33 +142,21 @@ const links = [
             </ul>
           )}
 
-          {p.shots && (
-            <div class="pair">
-              {p.shots.map((s) => (
-                <img src={s.src} alt={s.alt} width={s.width} height={s.height} loading="lazy" />
-              ))}
-            </div>
-          )}
         </div>
       </article>
     ))}
   </section>
 
-  <section class="cs-proof">
-    <div class="section-head">
-      <h2 class="section-title" data-reveal>Try it</h2>
-      <p class="section-count">({links.length})</p>
-    </div>
-    <div class="cs-links">
-      {links.map((l) => (
-        <a class="ghost-link" href={l.href} target="_blank" rel="noopener noreferrer" data-hover>{l.label} ↗</a>
-      ))}
-    </div>
-    <dl class="cs-build" aria-label="How it's built">
-      {build.map((b) => (
-        <div><dt>{b.label}</dt><dd>{b.value}</dd></div>
-      ))}
-    </dl>
+  <section class="cs-next">
+    <a class="cs-next-link" href={next.caseStudy} data-hover>
+      <span class="cs-next-label">Next project</span>
+      <span class="cs-next-title">{next.title}</span>
+      <span class="cs-next-kind">{next.kind}</span>
+      <span class="work-thumb cs-next-thumb" data-src={`/assets/work/${next.slug}-desktop.jpeg`} data-slug={next.slug} style={`view-transition-name: shot-${next.slug}`} aria-hidden="true">
+        <img src={`/assets/work/${next.slug}-desktop.jpeg`} alt="" loading="lazy" width="1440" height="900" />
+      </span>
+      <span class="cs-next-arrow" aria-hidden="true">→</span>
+    </a>
   </section>
 
   <section class="cs-cta">
@@ -137,82 +169,81 @@ const links = [
   </section>
 
   <style is:global>
-    .cs-hero {
-      min-height: 62svh;
-      display: flex;
-      flex-direction: column;
-      justify-content: flex-end;
-      padding-top: 8rem;
-      padding-bottom: clamp(2rem, 4vw, 3.5rem);
+    /* Top: facts on the left stay put while the shots run down the right */
+    .cs-top {
+      display: grid;
+      grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+      gap: clamp(2rem, 5vw, 5rem);
+      align-items: start;
+      padding-top: clamp(7.5rem, 16vh, 10rem);
     }
+    .cs-info { position: sticky; top: 6.5rem; }
     .cs-eyebrow {
       display: flex;
       align-items: center;
       gap: 0.9rem;
-      font-size: clamp(0.7rem, 1.4vw, 0.85rem);
+      font-size: 0.78rem;
       text-transform: uppercase;
       letter-spacing: 0.18em;
       color: var(--accent-text);
-      margin-bottom: clamp(1rem, 3vw, 2rem);
       opacity: 0;
     }
-    .eyebrow-line {
-      display: inline-block;
-      width: 3rem;
-      height: 1px;
-      background: var(--accent-text);
-    }
+    .eyebrow-line { display: inline-block; width: 2.5rem; height: 1px; background: var(--accent-text); }
     .cs-title {
+      margin-top: 1rem;
       font-family: var(--font-display);
       font-weight: 800;
-      font-size: clamp(4.8rem, 20vw, 17rem);
-      line-height: 0.92;
-      letter-spacing: 0;
+      font-size: clamp(2.6rem, 4.6vw, 4.8rem);
+      line-height: 0.95;
       text-transform: uppercase;
     }
-    .cs-title .line { display: block; overflow: hidden; }
-    .word { display: inline-block; }
+    .cs-title .line { display: block; overflow: hidden; padding-bottom: 0.04em; margin-bottom: -0.04em; }
+    .cs-title .line > span { display: inline-block; }
     .cs-sub {
-      margin-top: clamp(1.2rem, 3vw, 2rem);
-      font-size: clamp(1rem, 2.2vw, 1.4rem);
-      line-height: 1.45;
+      margin-top: 1.2rem;
+      font-size: clamp(1rem, 1.4vw, 1.15rem);
+      line-height: 1.55;
       color: var(--ink-dim);
-      max-width: 44ch;
+      max-width: 40ch;
       opacity: 0;
     }
     .cs-facts {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 1.25rem;
-      margin-top: clamp(2rem, 5vw, 3.5rem);
-      padding-top: 1.2rem;
+      margin-top: 1.8rem;
       border-top: 1px solid var(--line);
       opacity: 0;
     }
+    .cs-facts > div {
+      display: grid;
+      grid-template-columns: 7.5rem minmax(0, 1fr);
+      gap: 1rem;
+      padding: 0.7rem 0;
+      border-bottom: 1px solid var(--line);
+    }
     .cs-facts dt {
-      font-size: 0.72rem;
+      font-size: 0.7rem;
       text-transform: uppercase;
       letter-spacing: 0.12em;
       color: var(--ink-dim);
-      margin-bottom: 0.35rem;
+      padding-top: 0.15rem;
     }
-    .cs-facts dd { font-size: 0.95rem; line-height: 1.4; }
+    .cs-facts dd { font-size: 0.92rem; line-height: 1.45; }
+    .cs-facts .cs-spec { font-family: var(--font-mono); font-size: 0.78rem; line-height: 1.6; }
+    .cs-links { display: flex; flex-wrap: wrap; gap: 0.6rem 1.2rem; margin-top: 1.6rem; opacity: 0; }
+    .cs-links .ghost-link { margin-top: 0; padding: 0.55rem 1rem; font-size: 0.72rem; }
 
-    .cs-shots-wrap { padding-top: 0; padding-bottom: clamp(5rem, 10vw, 8rem); }
-    .cs-shots { position: relative; }
-    .cs-shots img {
-      display: block;
-      width: 100%;
-      height: auto;
-      border: 1px solid var(--line);
-    }
-    .cs-shots .cs-phone {
-      position: absolute;
-      right: 4%;
-      bottom: -3rem;
-      width: 22%;
-      border-radius: 1.2rem;
-      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+    /* Shots: one column, each drawn from dots when WebGL is on */
+    .cs-shots { display: flex; flex-direction: column; gap: clamp(1.25rem, 3vw, 2.5rem); }
+    .cs-shot { position: relative; margin: 0; background: var(--bg-soft); }
+    .cs-shot-row.is-set { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: clamp(0.8rem, 2vw, 1.6rem); }
+    .cs-shot-row.is-single-phone .cs-shot { width: calc(50% - clamp(0.5rem, 1.2vw, 1rem)); }
+    .cs-shot img { display: block; width: 100%; height: 100%; object-fit: cover; border: 1px solid var(--line); }
+    .cs-shot canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .has-case-gl .cs-shot.gl-on { background: none; }
+    .has-case-gl .cs-shot.gl-on img { visibility: hidden; }
+
+    @media (max-width: 900px) {
+      .cs-top { grid-template-columns: 1fr; }
+      .cs-info { position: static; }
     }
 
     .cs-process { padding-top: 0; }
@@ -285,22 +316,7 @@ const links = [
     .swatch-name { font-size: 0.8rem; font-weight: 600; }
     .swatch-hex { font-family: var(--font-mono); font-size: 0.7rem; opacity: 0.8; }
 
-    .pair {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 0.75rem;
-      margin-top: 2rem;
-      max-width: 40rem;
-    }
-    .pair img {
-      display: block;
-      width: 100%;
-      height: auto;
-      border: 1px solid var(--line);
-    }
 
-    .cs-links { display: flex; flex-wrap: wrap; gap: 0 2rem; }
-    .cs-links .ghost-link { margin-top: 0; }
     .cs-build {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
@@ -320,6 +336,31 @@ const links = [
       font-family: var(--font-mono);
       font-size: 0.8rem;
       line-height: 1.5;
+    }
+
+    /* Next project */
+    .cs-next { padding-top: 0; }
+    .cs-next-link {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) clamp(160px, 22vw, 300px) auto;
+      grid-template-areas: "label label label label" "title kind thumb arrow";
+      align-items: baseline;
+      column-gap: clamp(1rem, 3vw, 2.5rem);
+      row-gap: 0.8rem;
+      padding: clamp(1.6rem, 3vw, 2.4rem) 0;
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      color: var(--ink);
+      text-decoration: none;
+    }
+    .cs-next-label { grid-area: label; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.16em; color: var(--ink-dim); }
+    .cs-next-title { grid-area: title; font-family: var(--font-display); font-weight: 800; font-size: clamp(2rem, 4vw, 3.6rem); line-height: 1; text-transform: uppercase; transition: color 0.3s ease; }
+    .cs-next-kind { grid-area: kind; color: var(--ink-dim); }
+    .cs-next-thumb { grid-area: thumb; align-self: center; }
+    .cs-next-arrow { grid-area: arrow; font-size: 1.5rem; color: var(--ink-dim); transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), color 0.3s ease; }
+    @media (hover: hover) {
+      .cs-next-link:hover .cs-next-title, .cs-next-link:hover .cs-next-arrow { color: var(--accent-text); }
+      .cs-next-link:hover .cs-next-arrow { transform: translateX(6px); }
     }
 
     .cs-cta { border-top: 1px solid var(--line); }
@@ -359,9 +400,7 @@ const links = [
     [data-theme='inverted'] .cs-button { background: var(--ink); color: var(--accent); }
 
     @media (max-width: 760px) {
-      .cs-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .phase { grid-template-columns: 1fr; }
-      .cs-shots .cs-phone { width: 30%; bottom: -1.5rem; }
       .swatches { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
   </style>
@@ -369,19 +408,29 @@ const links = [
   <script>
     import gsap from 'gsap';
     import { ScrollTrigger } from 'gsap/ScrollTrigger';
-    import { reduceMotion, splitChars } from '../scripts/v2';
+    import { reduceMotion } from '../scripts/v2';
+    import { initCaseShots, initWorkThumbs } from '../scripts/work-preview';
+    import { holdWave } from '../scripts/v2';
 
     gsap.registerPlugin(ScrollTrigger);
+    // Arrived through the page transition from this project's thumbnail:
+    // the title and first shot are already in place, so skip their intro,
+    // and start the wave with a little energy that settles.
+    const arrived = sessionStorage.getItem('fk:arrived') === location.pathname.match(/\/work\/([^/?#]+)/)?.[1];
+    sessionStorage.removeItem('fk:arrived');
+    if (arrived && !reduceMotion) holdWave(1, 2.2);
+    initCaseShots({ firstInPlace: arrived });
+    initWorkThumbs();
 
     if (reduceMotion) {
-      gsap.set('.cs-eyebrow, .cs-sub, .cs-facts', { opacity: 1 });
+      gsap.set('.cs-eyebrow, .cs-sub, .cs-facts, .cs-links', { opacity: 1 });
     } else {
-      const chars = Array.from(document.querySelectorAll('.cs-title [data-split]')).flatMap(splitChars);
       const tl = gsap.timeline({ defaults: { ease: 'power4.out' } });
-      tl.from(chars, { yPercent: 115, rotate: 4, duration: 1.1, stagger: 0.04, delay: 0.15 })
-        .to('.cs-eyebrow', { opacity: 1, duration: 0.7 }, '-=0.7')
-        .to('.cs-sub', { opacity: 1, duration: 0.7 }, '-=0.45')
-        .to('.cs-facts', { opacity: 1, duration: 0.7 }, '-=0.45');
+      if (!arrived) tl.from('.cs-title .line > span', { yPercent: 110, duration: 1, delay: 0.15 });
+      tl
+        .to('.cs-eyebrow', { opacity: 1, duration: 0.6 }, '-=0.7')
+        .to('.cs-sub', { opacity: 1, duration: 0.6 }, '-=0.45')
+        .to('.cs-facts, .cs-links', { opacity: 1, duration: 0.6 }, '-=0.4');
 
       // Keep the header visible if rAF stalls before the timeline finishes.
       setTimeout(() => {

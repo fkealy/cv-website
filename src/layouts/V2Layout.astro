@@ -6,13 +6,24 @@ interface Props {
   title?: string;
   description?: string;
   waveAmp?: number;
+  /** Path of the link-preview image, e.g. '/og-cv.png'. Defaults to the fkealy card. */
+  ogImage?: string;
+  /** Alt text for that image. */
+  ogImageAlt?: string;
 }
 
 const {
-  title = 'fkealy — brands, websites and apps for businesses that need them to earn',
-  description = 'fkealy makes brands, websites and apps for established businesses that need them to bring in enquiries. Bristol-based, UK-wide. The person who designs it builds it, in 4 fixed-price phases.',
+  title = 'fkealy · Freddie Kealy, product engineer in Bristol',
+  description = 'Freddie Kealy designs and builds web apps, websites and brands for businesses, and takes on contract work inside product teams. Bristol-based, UK-wide.',
   waveAmp = 1.0,
+  ogImage: ogImagePath = '/og-image.png?v=6',
+  ogImageAlt = 'The fkealy wordmark on a grid of dots, settling from a wave into stillness',
 } = Astro.props;
+
+// Absolute URLs for link previews (WhatsApp, iMessage, Slack, LinkedIn).
+const site = 'https://fkealy.com';
+const pageUrl = new URL(Astro.url.pathname, site).href;
+const ogImage = new URL(ogImagePath, site).href;
 ---
 
 <!DOCTYPE html>
@@ -33,8 +44,16 @@ const {
     } catch (e) {}
   </script>
   <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="fkealy" />
+  <meta property="og:url" content={pageUrl} />
   <meta property="og:title" content={title} />
   <meta property="og:description" content={description} />
+  <meta property="og:image" content={ogImage} />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content={ogImageAlt} />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="canonical" href={pageUrl} />
   <title>{title}</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -106,6 +125,38 @@ const {
       animation: none;
       mix-blend-mode: normal;
     }
+
+    /* Page to page: a piece of work's thumbnail grows into its case study's
+       main shot and its name moves into the page title (view-transition-name
+       shot-{slug} / title-{slug} on both pages); the rest of the page fades.
+       The theme switch above uses its own transition with no type. */
+    @view-transition { navigation: auto; types: page; }
+    @media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
+    html:active-view-transition-type(page)::view-transition-old(root) { animation: fk-vt-out 0.3s ease both; }
+    html:active-view-transition-type(page)::view-transition-new(root) { animation: fk-vt-in 0.45s 0.2s ease both; }
+    html:active-view-transition-type(page)::view-transition-group(*) {
+      animation-duration: 0.8s;
+      animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes fk-vt-out { to { opacity: 0; } }
+    @keyframes fk-vt-in { from { opacity: 0; } }
+
+    /* Dot thumbnails of a piece of work (scripts/work-preview.ts,
+       initWorkThumbs): an even field of dots that resolves on hover. */
+    .work-thumb {
+      position: relative;
+      display: block;
+      aspect-ratio: 16 / 10;
+      overflow: hidden;
+    }
+    .work-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; border: 1px solid var(--line); }
+    /* With WebGL the dots draw the thumbnail; the img is the fallback */
+    .has-thumb-gl .work-thumb img { visibility: hidden; }
+    .work-thumb canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+    /* The thumbnail a visitor clicked shows its real picture for the page
+       transition snapshot. */
+    .is-leaving .work-thumb img { visibility: visible; }
+    .is-leaving .work-thumb canvas { visibility: hidden; }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -306,6 +357,20 @@ const {
     initCursor();
     initTopbar();
     initThemeToggle();
+
+    // Leaving for a case study through a page transition: let the clicked
+    // thumbnail show its real picture in the snapshot, and tell the next
+    // page it was arrived at this way (it then skips its own title intro and
+    // first-shot assembly, since the transition has already brought them in).
+    window.addEventListener('pageswap', (e: Event) => {
+      const ev = e as Event & { viewTransition?: unknown; activation?: { entry?: { url?: string } } };
+      if (!ev.viewTransition) return;
+      const url = ev.activation?.entry?.url ?? '';
+      const slug = url.match(/\/work\/([^/?#]+)/)?.[1];
+      if (!slug) return;
+      document.querySelector(`.work-thumb[data-slug="${slug}"]`)?.closest('a')?.classList.add('is-leaving');
+      sessionStorage.setItem('fk:arrived', slug);
+    });
   </script>
 </body>
 </html>
