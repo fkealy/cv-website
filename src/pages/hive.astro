@@ -195,6 +195,9 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-patchtag b { font-size: 0.88rem; font-weight: 600; color: #f2efe8; }
   .hg-patchtag span { font-size: 0.72rem; color: rgba(242, 239, 232, 0.7); }
   .hg-patchtag.is-dry span { color: #f5b942; }
+  /* spray's name, in its ring */
+  .hg-sprtag { position: absolute; left: 0; top: 0; padding: 0.2rem 0.55rem; border-radius: 999px; background: rgba(120, 20, 10, 0.75); color: #ffd9cf; font-size: 0.66rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.16em; opacity: 0; transition: opacity 0.3s; pointer-events: none; white-space: nowrap; will-change: transform; }
+  .hg-sprtag.is-on { opacity: 1; }
   /* the haul flying home */
   .hg-dot { position: absolute; left: 0; top: 0; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50% 50% 50% 0; transform-origin: center; pointer-events: none; will-change: transform; opacity: 0; }
   .hg-dot.is-n { background: radial-gradient(circle at 35% 35%, #ffe08a, #f0a92a 60%, #b8670e); box-shadow: 0 0 8px rgba(245, 185, 66, 0.75); border-radius: 50%; }

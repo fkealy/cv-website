@@ -223,7 +223,7 @@ type Enemy = {
 };
 type Shot = { x: number; z: number; vx: number; vz: number; dmg: number; life: number };
 type Drop = { x: number; z: number; y: number; vx: number; vz: number; spin: number };
-type Cloud = { x: number; z: number; tx: number; tz: number; r: number; hold: number; sprites: THREE.Sprite[]; tick: number; fade: number; mark: THREE.Group; warned: boolean };
+type Cloud = { x: number; z: number; tx: number; tz: number; r: number; hold: number; sprites: THREE.Sprite[]; tick: number; fade: number; mark: THREE.Mesh; tag: HTMLElement; warned: boolean; wall: boolean; ang: number; half: number; side: number };
 type Spark = { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; max: number; col: THREE.Color; g?: number };
 type Tower = { slot: number; kind: TowerKind; lvl: number; cd: number; caught: number; obj: THREE.Object3D; fill?: THREE.Mesh };
 
@@ -2569,7 +2569,8 @@ export function createHiveGame(o: Opts) {
   const clearCloud = (c: Cloud) => {
     c.sprites.forEach((s) => { scene.remove(s); s.material.dispose(); });
     scene.remove(c.mark);
-    c.mark.children.forEach((m: THREE.Object3D) => ((m as THREE.Mesh).material as THREE.Material).dispose());
+    (c.mark.material as THREE.Material).dispose();
+    c.tag.remove();
   };
   const clearField = () => {
     enemies.forEach(dropSprites);
@@ -2938,14 +2939,33 @@ export function createHiveGame(o: Opts) {
     toast('46°C. Hornets can\'t take it.');
     found('heat');
   };
-  const markDisc = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2);
-  const markEdge = new THREE.RingGeometry(0.9, 1, 48).rotateX(-Math.PI / 2);
+  // where spray will settle, marked on the ground from the start: a red hazard ring, dashed and hatched
+  const markTex = (() => {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 256;
+    const g = cv.getContext('2d')!;
+    g.save();
+    g.beginPath(); g.arc(128, 128, 112, 0, Math.PI * 2); g.clip();
+    g.strokeStyle = 'rgba(255, 90, 60, 0.35)'; g.lineWidth = 7;
+    for (let k = -256; k < 512; k += 26) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k + 256, 256); g.stroke(); }
+    g.restore();
+    g.strokeStyle = '#ff5a3c'; g.lineWidth = 12; g.setLineDash([26, 16]);
+    g.beginPath(); g.arc(128, 128, 118, 0, Math.PI * 2); g.stroke();
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
+  const markGeo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
   const spray = (x: number, z: number, tx: number, tz: number, hold: number) => {
-    // where it'll settle, marked on the ground from the start, so there's time to keep clear
-    const mark = new THREE.Group();
-    mark.add(new THREE.Mesh(markDisc, new THREE.MeshBasicMaterial({ color: '#9fc25a', transparent: true, opacity: 0, depthWrite: false, fog: false })));
-    mark.add(new THREE.Mesh(markEdge, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.1, 1.5, 0.5), transparent: true, opacity: 0, depthWrite: false, toneMapped: false, fog: false })));
-    const c: Cloud = { x, z, tx, tz, r: 1.3 + Math.random() * 0.4, hold, sprites: [], tick: 0, fade: 1, mark, warned: false };
+    const mark = new THREE.Mesh(markGeo, new THREE.MeshBasicMaterial({ map: markTex, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, fog: false }));
+    const tag = document.createElement('span');
+    tag.className = 'hg-sprtag';
+    tag.textContent = 'Spray';
+    elWorld.appendChild(tag);
+    // at the hive it settles on the swarm's half circle and walls off that stretch of it
+    const wall = phase === 'defend';
+    const c: Cloud = { x, z, tx, tz, r: 1.3 + Math.random() * 0.4, hold, sprites: [], tick: 0, fade: 1, mark, tag, warned: false, wall, ang: Math.atan2(tx, -tz), half: 0, side: 0 };
+    c.half = Math.asin(Math.min(1, c.r / Math.hypot(tx, tz))) + 0.1;
     mark.position.set(tx, 0.06, tz);
     mark.scale.setScalar(c.r);
     scene.add(mark);
@@ -3276,7 +3296,7 @@ export function createHiveGame(o: Opts) {
         nextCloud = (16 + Math.random() * 8) * (1 + Math.min(1, save.up.farmer));
         const ux = Math.sin(P.a), uz = -Math.cos(P.a);
         spray(P.x + ux * 9, P.z + uz * 9, P.x + ux * 6, P.z + uz * 6, 8);
-        toast('Spray ahead. Steer round the green circle', true);
+        toast('Spray ahead. Steer round the red ring', true);
       }
     } else if (phase === 'home') {
       P.tx = 0; P.tz = -ARC;
@@ -3302,6 +3322,17 @@ export function createHiveGame(o: Opts) {
       if (keys.l) P.ta -= 2.6 * dt;
       if (keys.r) P.ta += 2.6 * dt;
       P.ta = THREE.MathUtils.clamp(P.ta, -SWEEP, SWEEP);
+      // spray on the half circle is a wall: the swarm stays on its side of it
+      for (const c of clouds) {
+        if (!c.wall || c.fade <= 0.5 || Math.hypot(c.tx - c.x, c.tz - c.z) > 2) { c.side = 0; continue; }
+        if (!c.side) c.side = P.a < c.ang ? -1 : 1;
+        const edge = c.ang + c.side * c.half, want = P.ta;
+        P.ta = c.side < 0 ? Math.min(P.ta, edge) : Math.max(P.ta, edge);
+        if (Math.abs(want - P.ta) > 0.08 && !c.warned) {
+          c.warned = true;
+          toast(`The bees won't fly into spray. ${heat >= 1 ? `${coarse ? 'The heat ball' : 'Space'} burns it off` : 'It clears in a few seconds'}`, true);
+        }
+      }
       const na = P.a + (P.ta - P.a) * (1 - Math.pow(0.0008, dt));
       P.va = (na - P.a) / Math.max(dt, 1e-4);
       P.a = na;
@@ -3536,10 +3567,16 @@ export function createHiveGame(o: Opts) {
         if (swarm.length < base) setSwarm(swarm.length + 1);
       }
       if ((nextCloud -= dt) <= 0) {
-        const a = randA(0.8);
-        spray(Math.sin(a) * 22, -Math.cos(a) * 22, Math.sin(a) * (ARC + 0.2), -Math.cos(a) * (ARC + 0.2), 7);
+        // somewhere along the half circle, but never on top of the swarm: it takes away ground, it doesn't ambush
+        let a = 0, best = -1;
+        for (let k = 0; k < 12; k++) {
+          const tryA = (Math.random() * 2 - 1) * SWEEP * 0.85, gap = Math.abs(tryA - P.ta);
+          if (gap > best) { best = gap; a = tryA; }
+          if (gap > 0.75) break;
+        }
+        spray(Math.sin(a) * 22, -Math.cos(a) * 22, Math.sin(a) * (ARC + 0.2), -Math.cos(a) * (ARC + 0.2), 9);
         nextCloud = endless_ && save.up.farmer < 2 ? (24 + Math.random() * 10) * (1 + save.up.farmer) : 999;
-        toast('Spray drifting in. Keep the swarm off the green circle', true);
+        toast('Spray coming. The bees won\'t fly through it, so the defences hold that side', true);
       }
       if (endless_ && (nextBoss -= dt) <= 0) { spawn('giant', randA(0.5)); nextBoss = 70; toast('Giant hornet'); }
     }
@@ -3724,25 +3761,20 @@ export function createHiveGame(o: Opts) {
         s.scale.setScalar(u.s * (1 + Math.sin(t + u.p) * 0.05));
         s.material.opacity = 0.5 * Math.max(0, c.fade);
       });
-      const inIt = fighting && c.fade > 0.5 && (P.x - c.x) ** 2 + (P.z - c.z) ** 2 < c.r * c.r;
+      const inIt = fighting && !c.wall && c.fade > 0.5 && (P.x - c.x) ** 2 + (P.z - c.z) ** 2 < c.r * c.r;
       if (inIt) {
         c.tick -= dt;
         if (c.tick <= 0) { c.tick = 0.7; P.inv = 0; lose(P.x, P.z); }
         if (!c.warned) {
           c.warned = true;
-          const out = phase === 'defend' ? (coarse ? 'Drag sideways out of it' : '← or → to get out') : 'Fly out of it';
-          toast(`In the spray. ${out}${heat >= 1 ? `, or ${coarse ? 'the heat ball' : 'Space'} burns it off` : ''}`, true);
+          toast(`In the spray. Fly out of it${heat >= 1 ? `, or ${coarse ? 'the heat ball' : 'Space'} burns it off` : ''}`, true);
         }
       } else c.tick = 0.9; // a moment's grace on the way in, to get out again
-      // the ground marker: pulses while the spray's on its way, goes red with the swarm inside
-      const [disc, edge] = c.mark.children as THREE.Mesh[];
-      const dm = disc.material as THREE.MeshBasicMaterial, em = edge.material as THREE.MeshBasicMaterial;
+      // the ground marker turns slowly, and pulses while the spray's on its way or the swarm's in it
       const on = Math.max(0, Math.min(1, c.fade * 1.5 - 0.3));
-      const pulse = d > 0.1 ? 0.5 + Math.sin(t * 6) * 0.5 : inIt ? 0.5 + Math.sin(t * 14) * 0.5 : 0.7;
-      dm.color.set(inIt ? '#d0503a' : '#9fc25a');
-      em.color.setRGB(inIt ? 2 : 1.1, inIt ? 0.6 : 1.5, inIt ? 0.4 : 0.5);
-      dm.opacity = (0.12 + pulse * 0.1) * on;
-      em.opacity = (0.45 + pulse * 0.45) * on;
+      const pulse = d > 0.1 || inIt ? 0.5 + Math.sin(t * (inIt ? 14 : 6)) * 0.5 : 0.6;
+      (c.mark.material as THREE.MeshBasicMaterial).opacity = (0.55 + pulse * 0.4) * on;
+      c.mark.rotation.y = t * 0.25;
       if (c.fade <= 0) { clearCloud(c); clouds.splice(i, 1); }
     }
 
@@ -3927,6 +3959,12 @@ export function createHiveGame(o: Opts) {
       elTagName.textContent = g?.name ?? spc.name;
       elTagNote.textContent = dry ? 'Drunk dry' : g?.does ?? '';
       elTag.classList.toggle('is-dry', dry);
+    }
+    // spray's name, in the middle of its ring
+    for (const c of clouds) {
+      const show = onStage && c.fade > 0.4;
+      c.tag.classList.toggle('is-on', show);
+      if (show) { const q = at(c.tx, 0.1, c.tz); c.tag.style.transform = `translate(${q.x.toFixed(1)}px, ${q.y.toFixed(1)}px) translate(-50%, -50%)`; }
     }
     // the haul, flying home
     const gathering = onStage && (phase === 'forage' || phase === 'home');
