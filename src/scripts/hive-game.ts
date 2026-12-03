@@ -1,0 +1,3032 @@
+// Hold the hive: a game at /hive/, out the back of the journey's hive.
+//
+// Two ways to play.
+//
+// Days. Each level is a day in the life of the hive, the way it goes for real
+// bees with Asian hornets about:
+//   morning    the hornets aren't out yet. The swarm flies out over the meadow
+//              to the flower patches for nectar, and a forager's waggle dance
+//              shows where the next patch is (a couple of scouts and some
+//              spray to keep clear of)
+//   midday     back at the hive, nectar buys defences on the rings round it
+//   afternoon  the hornets come, from down the meadow, and the swarm keeps a
+//              half circle in front of the hive and stings whatever comes
+//   night      the tally. Nectar that wasn't spent is fanned into honey and
+//              the queen lays, so there's one more bee in the morning
+// Lose the hive and that day can be tried again.
+//
+// Endless. Just the afternoon, getting harder, until the hornets get in.
+//
+// Some hornets glow and carry something: bring one down and the hive keeps it.
+// Honey charges the heat ball: the swarm balls up and shivers until it's too
+// hot for anything near it, which is what real honeybees do to hornets.
+import * as THREE from 'three';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { Bee } from './bee';
+
+type Opts = {
+  bee: Bee;
+  env: THREE.Texture;
+  texLoader: THREE.TextureLoader;
+  root: HTMLElement; // the HUD goes in here
+  reduceMotion: boolean;
+  exitLabel: string;
+  onExit: () => void;
+  /** someone else's score, from a shared link */
+  beat?: number;
+  beatDays?: number;
+};
+
+// ---------------- saved between visits ----------------
+const SAVE = 'fk-hive-game';
+type Save = { best: number; bestDay: number; bank: number; up: { bees: number; stings: number; heat: number }; guide: string[]; worked: Record<string, number>; read: string[] };
+const load = (): Save => {
+  try {
+    const s = JSON.parse(localStorage.getItem(SAVE) || '');
+    return { best: s.best || 0, bestDay: s.bestDay || 0, bank: s.bank || 0, up: { bees: s.up?.bees || 0, stings: s.up?.stings || 0, heat: s.up?.heat || 0 }, guide: Array.isArray(s.guide) ? s.guide : [], worked: s.worked && typeof s.worked === 'object' ? s.worked : {}, read: Array.isArray(s.read) ? s.read : [] };
+  } catch {
+    return { best: 0, bestDay: 0, bank: 0, up: { bees: 0, stings: 0, heat: 0 }, guide: [], worked: {}, read: [] };
+  }
+};
+const store = (s: Save) => { try { localStorage.setItem(SAVE, JSON.stringify(s)); } catch { /* private mode */ } };
+// a run of days, saved each morning so a lost day can be tried again
+const RUN = 'fk-hive-run';
+type TowerKind = 'guard' | 'patch' | 'trap';
+type Run = { day: number; base: number; honey: number; reducer: boolean; dmg: number; fireEvery: number; towers: { slot: number; kind: TowerKind; lvl: number }[]; place?: number; queens?: number; moves?: number };
+const loadRun = (): Run | null => { try { const r = JSON.parse(localStorage.getItem(RUN) || ''); return r && r.day ? r : null; } catch { return null; } };
+const storeRun = (r: Run | null) => { try { if (r) localStorage.setItem(RUN, JSON.stringify(r)); else localStorage.removeItem(RUN); } catch { /* private mode */ } };
+
+// The field guide: what you've come across so far. Each card is one real
+// fact and what it means in the game, and you only get it by running into
+// the thing itself. Kept between visits.
+type Entry = { key: string; kind: 'flower' | 'foe' | 'bee'; name: string; fact: string; does: string; col: string; more?: [string, string] };
+const GUIDE: Entry[] = [
+  { key: 'lavender', kind: 'flower', name: 'Lavender', col: '#8a70d6', fact: 'Flowers for weeks through the summer, and bees work it from morning to evening.', does: 'Steady nectar.', more: ['It isn\'t from England at all. English lavender comes from the Mediterranean.', 'Lavender honey is a speciality of Provence, in the south of France.'] },
+  { key: 'knapweed', kind: 'flower', name: 'Knapweed', col: '#b0479c', fact: 'One of the best nectar plants in a British meadow.', does: 'Rich in nectar.', more: ['Also called hardheads, after its tough, knobbly flower heads.', 'It flowers from June to September, long after many meadow flowers are over.'] },
+  { key: 'daisies', kind: 'flower', name: 'Ox-eye daisies', col: '#efeadb', fact: "Flat and open, so anything can land and drink. There isn't much in each one.", does: 'Quick to drink. Not much in it.', more: ['The yellow middle is hundreds of tiny flowers packed together.', 'Often one of the first wild flowers on a new road verge.'] },
+  { key: 'poppies', kind: 'flower', name: 'Poppies', col: '#d63b26', fact: 'No nectar at all. Bees come for the pollen, which is what the young are fed on.', does: 'Pollen only. Pollen means more bees.', more: ['Their seeds can lie in the soil for decades and come up when it\'s dug.', 'Their pollen is dark, nearly black, so the bees come home with sooty legs.'] },
+  { key: 'clover', kind: 'flower', name: 'White clover', col: '#eedde2', fact: 'Once the biggest source of honey in Britain. It grows low, in lawns and pasture.', does: 'Rich in nectar.', more: ['It feeds the soil as well. Its roots take nitrogen from the air.', 'Honeybees go for white clover. Red clover\'s flowers are mostly too deep for them.'] },
+  { key: 'foxgloves', kind: 'flower', name: 'Foxgloves', col: '#d8679c', fact: 'Built for bumblebees. A honeybee has to climb right in to reach the nectar.', does: 'Slow to drink.', more: ['Every part of it is poisonous. It\'s also where the heart drug digitalis comes from.', 'The spots inside each bell lead a bee in to the nectar.'] },
+  { key: 'heather', kind: 'flower', name: 'Heather', col: '#b45ea8', fact: 'Heather honey is so thick it has to be pressed out of the comb rather than spun.', does: 'Rich, but slow to drink.', more: ['Beekeepers carry their hives up onto the moors in August just for it.', 'Ling, the commonest heather, turns whole hillsides purple in late summer.'] },
+  { key: 'gorse', kind: 'flower', name: 'Gorse', col: '#f4c41c', fact: 'In flower almost all year. Most of what bees get from it is pollen.', does: 'Mostly pollen.', more: ['Hence the old saying: when gorse is out of bloom, kissing\'s out of fashion.', 'On a warm day its flowers smell of coconut.'] },
+  { key: 'willowherb', kind: 'flower', name: 'Rosebay willowherb', col: '#d35a9c', fact: "First to grow back after a fire, which is why it's also called fireweed.", does: 'Good nectar.', more: ['It spread across London\'s bomb sites during the Second World War.', 'Each seed has a tuft of silky hairs and can drift a long way.'] },
+  { key: 'apple', kind: 'flower', name: 'Apple blossom', col: '#eec9d4', fact: 'Out for a week or two, then gone. Bees have to be quick.', does: 'Goes over on its own. Get there early.', more: ['Most apple trees can\'t pollinate themselves. They need pollen from a different variety.', 'Some orchards bring hives in each spring just for the blossom.'] },
+  { key: 'dandelions', kind: 'flower', name: 'Dandelions', col: '#f5c418', fact: 'Each head is 100 or more tiny flowers, and one of the first big feeds of spring.', does: 'Nectar and some pollen.', more: ['A dandelion closes up at night and in dull weather.', 'Each seed rides its own tiny parachute, and can travel a long way.'] },
+  { key: 'borage', kind: 'flower', name: 'Borage', col: '#5b7fe2', fact: 'Refills its nectar within a couple of minutes of being drunk.', does: 'Refills while you wait.', more: ['Its flowers are edible and taste faintly of cucumber.', 'It\'s also called starflower, for the shape of its flowers.'] },
+  { key: 'rape', kind: 'flower', name: 'Oilseed rape', col: '#f4d71f', fact: 'Its honey sets hard in the comb within days, so beekeepers take it off quickly.', does: 'Rich in nectar.', more: ['The bright yellow fields of spring are nearly all oilseed rape, grown for cooking oil.', 'One field can keep a hive busy for weeks in April and May.'] },
+  { key: 'bramble', kind: 'flower', name: 'Bramble', col: '#f3dde6', fact: 'Flowers for months and is the big summer feed in a hedgerow.', does: 'Good nectar.', more: ['There are more than 300 kinds of bramble in Britain, and experts argue over plenty of them.', 'A well-visited flower makes a full, plump blackberry. A missed one makes a lumpy one.'] },
+  { key: 'ivy', kind: 'flower', name: 'Ivy', col: '#c3cc62', fact: 'The last big feed of the year, in autumn. Ivy honey sets rock hard.', does: 'Rich in nectar.', more: ['Ivy doesn\'t feed off the tree it climbs. It just uses it to reach the light.', 'Its berries ripen in winter, when birds have little else to eat.'] },
+  { key: 'hornet', kind: 'foe', name: 'Asian hornet', col: '#d97f24', fact: 'Hangs about outside a hive and picks off bees as they fly in and out. It reached Britain in 2016.', does: 'Hunts the swarm, then the hive.' },
+  { key: 'euro', kind: 'foe', name: 'European hornet', col: '#c99a3a', fact: "Britain's own hornet. Bigger than the Asian one and slower, and it only takes the odd bee.", does: 'Tough and slow. Hits the hive hard.' },
+  { key: 'wasp', kind: 'foe', name: 'Common wasp', col: '#f2c21d', fact: 'Late in summer, wasps raid hives for honey. A narrow entrance is easier for the guards to hold.', does: 'Goes for the hive. The entrance reducer keeps most out.' },
+  { key: 'dance', kind: 'bee', name: 'Waggle dance', col: '#f5b942', fact: 'A forager dances to show the others where the flowers are. The straight run points the way, and the longer it lasts, the further it is.', does: 'Follow the line.' },
+  { key: 'heat', kind: 'bee', name: 'Heat ball', col: '#ff8a3c', fact: "Honeybees can cook a hornet. They ball up round it and shiver until it's about 46°C, which they can survive and it can't.", does: 'Clears everything near the swarm.' },
+  { key: 'swarm', kind: 'bee', name: 'Swarming', col: '#f5b942', fact: 'When a hive gets crowded, the workers raise a new queen. Then the old queen leaves with about half the bees to find a new home.', does: 'Roll 4 to 6 and you go with her.' },
+  { key: 'queen', kind: 'bee', name: 'The queen', col: '#f5b942', fact: "A queen never forages. She stays in the hive and can lay up to 2,000 eggs a day in summer.", does: 'She waits at the hive while the swarm goes out.' },
+  { key: 'nuc', kind: 'bee', name: 'Nuc', col: '#e0a24a', fact: 'A small box of bees with a spare queen, kept in case a hive loses its own.', does: 'If the hive falls, she takes over.' },
+];
+// a real photo of it, from Wikimedia Commons (credits in the guide)
+// CREDITS:START
+const CREDITS: Record<string, { by: string; licence: string; url: string }> = {
+  lavender: { by: "Andrey Butko", licence: "CC BY-SA 3.0", url: "https://commons.wikimedia.org/wiki/File:Lavandula_angustifolia_in_Sedovo_1.jpg" },
+  knapweed: { by: "Robert Flogaus-Faust", licence: "CC BY 4.0", url: "https://commons.wikimedia.org/wiki/File:Centaurea_nigra_RF.jpg" },
+  daisies: { by: "The Cosmonaut", licence: "CC BY-SA 2.5", url: "https://commons.wikimedia.org/wiki/File:Leucanthemum_vulgare.jpeg" },
+  poppies: { by: "Robert Flogaus-Faust", licence: "CC BY 4.0", url: "https://commons.wikimedia.org/wiki/File:Papaver_rhoeas_RF.jpg" },
+  clover: { by: "Hans Hillewaert", licence: "CC BY-SA 3.0", url: "https://commons.wikimedia.org/wiki/File:Trifolium_repens_(inflorescense)_Edit.jpg" },
+  foxgloves: { by: "H. Zell", licence: "CC BY-SA 3.0", url: "https://commons.wikimedia.org/wiki/File:Digitalis_purpurea_-_Panoramic_trail_-_Northern_Black_Forest_01.jpg" },
+  heather: { by: "Dietmar Rabich", licence: "CC BY-SA 4.0", url: "https://commons.wikimedia.org/wiki/File:Haltern_am_See,_Westruper_Heide,_Besenheide_--_2025_--_8735.jpg" },
+  gorse: { by: "Fernando Losada Rodríguez", licence: "CC BY-SA 4.0", url: "https://commons.wikimedia.org/wiki/File:Ulex_europaeus.003_-_Zapateira.JPG" },
+  willowherb: { by: "kallerna", licence: "CC BY-SA 3.0", url: "https://commons.wikimedia.org/wiki/File:Maitohorsma_(Epilobium_angustifolium).JPG" },
+  apple: { by: "George Chernilevsky", licence: "Public domain", url: "https://commons.wikimedia.org/wiki/File:Apple-tree_blossoms_2017_G3.jpg" },
+  dandelions: { by: "Ivar Leidus", licence: "CC BY-SA 4.0", url: "https://commons.wikimedia.org/wiki/File:Bombus_ruderarius_-_Taraxacum_officinale_-_Keila.jpg" },
+  borage: { by: "PROPOLI87", licence: "CC BY-SA 4.0", url: "https://commons.wikimedia.org/wiki/File:Borago_officinalis_-_Fior_di_Borraggine.jpg" },
+  rape: { by: "Didier Descouens", licence: "CC BY-SA 4.0", url: "https://commons.wikimedia.org/wiki/File:(MHNT)_Brassica_napus_-_Flower.jpg" },
+  bramble: { by: "Evelyn Simak", licence: "CC BY-SA 2.0", url: "https://commons.wikimedia.org/wiki/File:Blackberry_(Rubus_fruticosus)_-_flowers_-_geograph.org.uk_-_5798992.jpg" },
+  ivy: { by: "Krzysztof Ziarnek (Kenraiz)", licence: "CC BY-SA 4.0", url: "https://commons.wikimedia.org/wiki/File:Hedera_helix_kz16.jpg" },
+  hornet: { by: "Vespa-Watch", licence: "CC0", url: "https://commons.wikimedia.org/wiki/File:Vespa_velutina_165382529.jpg" },
+  euro: { by: "Aconcagua", licence: "CC BY-SA 3.0", url: "https://commons.wikimedia.org/wiki/File:European_hornet_090621.jpg" },
+  wasp: { by: "Magne Flåten", licence: "CC BY-SA 3.0", url: "https://commons.wikimedia.org/wiki/File:Vespula_vulgaris-m.jpg" },
+  dance: { by: "J. Tautz and M. Kleinhenz, Beegroup Würzburg", licence: "CC BY 2.5", url: "https://commons.wikimedia.org/wiki/File:Waggle_dance_photo.png" },
+  heat: { by: "Takahashi", licence: "CC BY-SA 3.0", url: "https://commons.wikimedia.org/wiki/File:Honeybee_thermal_defence01_cropped.jpg" },
+  swarm: { by: "Bob Embleton", licence: "CC BY-SA 2.0", url: "https://commons.wikimedia.org/wiki/File:Swarm_of_Bees,_Watery_Lane_-_geograph.org.uk_-_442465.jpg" },
+  nuc: { by: "CityBeeSavers", licence: "CC BY-SA 4.0", url: "https://commons.wikimedia.org/wiki/File:Nucleus_hives_CityBeeSavers.jpg" },
+  queen: { by: "Scott Bauer, USDA Agricultural Research Service", licence: "Public domain", url: "https://commons.wikimedia.org/wiki/File:Apis_mellifera_scutellata_1355021.jpg" },
+};
+// CREDITS:END
+const photo = (g: Entry) => `<img class="hg-photo" src="/assets/hive/guide/${g.key}.webp" alt="${g.name}" width="240" height="240" loading="lazy" decoding="async">`;
+const glyph = (g: Entry | null) => {
+  if (!g) return '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="14" fill="none" stroke="#6b6672" stroke-dasharray="2 3"/><text x="20" y="25" text-anchor="middle" fill="#8b8692" font-size="14">?</text></svg>';
+  if (g.kind === 'flower') return `<svg viewBox="0 0 40 40" aria-hidden="true">${[0, 1, 2, 3, 4].map((i) => `<circle cx="${20 + Math.sin(i * 1.2566) * 8}" cy="${20 - Math.cos(i * 1.2566) * 8}" r="7" fill="${g.col}"/>`).join('')}<circle cx="20" cy="20" r="4.5" fill="#f5b942"/></svg>`;
+  if (g.kind === 'foe') return `<svg viewBox="0 0 40 40" aria-hidden="true"><g transform="rotate(-30 20 20)"><ellipse cx="18" cy="20" rx="12" ry="6.5" fill="${g.col}"/><path d="M13 13.8v12.4M19 13.6v12.8" stroke="#160c06" stroke-width="2.6"/><circle cx="31" cy="20" r="4.5" fill="#160c06"/><circle cx="32.5" cy="18.8" r="1.4" fill="#ff3a1c"/></g></svg>`;
+  return `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 6l12 7v14l-12 7-12-7V13z" fill="none" stroke="${g.col}" stroke-width="2.4"/><circle cx="20" cy="20" r="4.5" fill="${g.col}"/></svg>`;
+};
+
+// hive upgrades, bought with banked honey between runs (and at night)
+const UPGRADES = [
+  { key: 'bees', name: 'Bigger colony', what: (l: number) => `Start with ${5 + (l + 1) * 2} bees`, cost: (l: number) => 40 + l * 40, max: 5 },
+  { key: 'stings', name: 'Deeper stores', what: (l: number) => `Start with ${80 + (l + 1) * 25} stings`, cost: (l: number) => 30 + l * 30, max: 5 },
+  { key: 'heat', name: 'Warmer hive', what: (l: number) => `Heat ball charges ${(l + 1) * 20}% faster`, cost: (l: number) => 50 + l * 50, max: 4 },
+] as const;
+
+// defences, bought with nectar at midday
+const TOWERS: Record<TowerKind, { name: string; what: string; cost: number[] }> = {
+  guard: { name: 'Guard post', what: 'Guard bees that sting anything in reach', cost: [30, 40, 60] },
+  patch: { name: 'Propolis', what: 'Sticky ground. Hornets crossing it slow right down', cost: [20, 30] },
+  trap: { name: 'Hornet trap', what: 'A jar that catches the first few that come close', cost: [25, 35] },
+};
+const REDUCER_COST = 50;
+// where defences can go: rings in front of the hive, on the hornets' way in
+const SLOTS = [
+  { a: -0.7, d: 6.4 }, { a: -0.23, d: 6.4 }, { a: 0.23, d: 6.4 }, { a: 0.7, d: 6.4 },
+  { a: -0.46, d: 10 }, { a: 0, d: 10 }, { a: 0.46, d: 10 },
+].map((s) => ({ ...s, x: Math.sin(s.a) * s.d, z: -Math.cos(s.a) * s.d }));
+
+type Prize = { label: string; apply: () => void };
+type Enemy = {
+  kind: 'hornet' | 'scout' | 'giant' | 'prize' | 'euro' | 'wasp';
+  x: number; z: number; t: number; v: number; weave: number;
+  hp: number; hpMax: number; r: number; scale: number; hit: number; alive: boolean;
+  hx: number; hz: number; // heading, for drawing
+  prize?: Prize; tag?: THREE.Sprite; glow?: THREE.Sprite;
+};
+type Shot = { x: number; z: number; vx: number; vz: number; dmg: number; life: number };
+type Drop = { x: number; z: number; y: number; vx: number; vz: number; spin: number };
+type Cloud = { x: number; z: number; tx: number; tz: number; r: number; hold: number; sprites: THREE.Sprite[]; tick: number; fade: number };
+type Spark = { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; max: number; col: THREE.Color; g?: number };
+type Tower = { slot: number; kind: TowerKind; lvl: number; cd: number; caught: number; obj: THREE.Object3D; fill?: THREE.Mesh };
+
+const MAX_SWARM = 60;
+const MAX_GUARDS = 40; // guard bees round the posts, drawn with the swarm
+const MAX_ENEMY = 160;
+const MAX_SHOT = 900;
+const MAX_DROP = 160;
+const MAX_SPARK = 1400;
+const FLY = 0.7; // how high everything flies
+const ARC = 3.3; // the swarm's half circle round the hive
+const SWEEP = 1.05; // how far round it goes each way, in radians (about 60°)
+const COME = 0.85; // how far round the hornets come from, each way (about 50°): not from the sides, where there's no time to see them
+const HIVE_HP = 20;
+const FORAGE_T = 40;
+const BUILD_T = 30;
+const FIELD = 44; // how far out the swarm can forage
+
+export function createHiveGame(o: Opts) {
+  const { bee } = o;
+  const scene = new THREE.Scene();
+  const HAZE = new THREE.Color('#2f2622');
+  scene.fog = new THREE.Fog(HAZE, 30, 330); // out to near the ground's far edge, so it fades into the hills with no strip
+  scene.environment = o.env;
+  scene.environmentIntensity = 0.5;
+  const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 500);
+  const hemi = new THREE.HemisphereLight('#ffe1b8', '#2a1c10', 1.5);
+  scene.add(hemi);
+  const sun = new THREE.DirectionalLight('#ffc48a', 2.4);
+  sun.position.set(-3, 8, -6);
+  scene.add(sun);
+
+  // ---------------- the sky: morning, sunset and night, crossfaded ----------------
+  const skyPlane = (name: string, order: number, opaque: boolean) => {
+    const t = o.texLoader.load(`/assets/journey/${name}.webp`);
+    t.colorSpace = THREE.SRGBColorSpace;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: t, fog: false, depthWrite: false, transparent: !opaque, opacity: opaque ? 1 : 0 }));
+    m.position.z = -390;
+    m.renderOrder = order;
+    scene.add(m);
+    return m;
+  };
+  const sky = skyPlane('sky', -10, true); // sunset, underneath the others
+  const skyAm = skyPlane('sky-morning', -9, false);
+  const skyPm = skyPlane('sky-night', -8, false);
+  const skies = [sky, skyAm, skyPm];
+
+  // ---------------- the meadow ----------------
+  const groundTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 1024;
+    const g = c.getContext('2d')!;
+    g.fillStyle = '#3d4a1f';
+    g.fillRect(0, 0, 1024, 1024);
+    let s = 7;
+    const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 9000; i++) {
+      const x = rnd() * 1024, y = rnd() * 1024;
+      g.strokeStyle = `hsl(${70 + rnd() * 35}, ${30 + rnd() * 25}%, ${16 + rnd() * 22}%)`;
+      g.lineWidth = 1 + rnd() * 2;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(x + (rnd() - 0.5) * 6, y - 6 - rnd() * 14);
+      g.stroke();
+    }
+    const petals = ['#f4f0e6', '#e9a6c4', '#b98ad8', '#f2c94c', '#f6e7a8', '#e7798f'];
+    for (let i = 0; i < 500; i++) {
+      g.fillStyle = petals[Math.floor(rnd() * petals.length)];
+      g.globalAlpha = 0.3 + rnd() * 0.35;
+      g.beginPath();
+      g.arc(rnd() * 1024, rnd() * 1024, 1.5 + rnd() * 3.5, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.globalAlpha = 1;
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(26, 26);
+    t.anisotropy = 8;
+    return t;
+  })();
+  // broad light and dark drifts across it, so the grass texture doesn't read as tiles
+  const groundGeo = new THREE.PlaneGeometry(400, 400, 160, 160);
+  {
+    const p = groundGeo.attributes.position as THREE.BufferAttribute;
+    const c = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), z = -p.getY(i) - 180;
+      const n = 0.5 + 0.22 * Math.sin(x * 0.085 + Math.sin(z * 0.05) * 2) + 0.18 * Math.sin(z * 0.11 + x * 0.03) + 0.1 * Math.sin((x + z) * 0.23);
+      c.set([0.78 + n * 0.45, 0.8 + n * 0.38, 0.72 + n * 0.25], i * 3);
+    }
+    groundGeo.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  }
+  const ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({ map: groundTex, vertexColors: true, roughness: 1 }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.set(0, 0, -180);
+  scene.add(ground);
+  const paintGeo = (g: THREE.BufferGeometry, hex: string) => {
+    const c = new THREE.Color(hex);
+    const n = g.attributes.position.count;
+    const a = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3);
+    g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+    g.deleteAttribute('uv');
+    return g;
+  };
+  const m4 = new THREE.Matrix4();
+  const m4b = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const e3 = new THREE.Euler();
+  const v3 = new THREE.Vector3();
+  const s3 = new THREE.Vector3();
+  const col = new THREE.Color();
+  const UP = new THREE.Vector3(0, 1, 0);
+  const col2 = new THREE.Color();
+  // everything that grows moves in the same breeze, in the shader, so none of
+  // it costs anything per frame. Taller things sway more, from the ground up.
+  const wind = { value: 0 };
+  const cloud = { value: 1 }; // how strong the cloud shadows are: none at night
+  // Cloud shadows drift across the meadow: broad soft patches of shade,
+  // the same on the grass, the flowers, the hedge and the trees.
+  const CLOUDS = `
+    uniform float uWind;
+    uniform float uCloud;
+    varying vec2 vGround;
+    float cloudShade(vec2 p) {
+      p += vec2(uWind * 1.1, uWind * 0.35);
+      float n = sin(p.x * 0.045 + sin(p.y * 0.03) * 1.7) + sin(p.y * 0.052 - p.x * 0.021 + 1.3) + 0.6 * sin((p.x + p.y) * 0.09 + 2.1);
+      return mix(1.0, 0.6, smoothstep(0.3, 1.3, n) * uCloud);
+    }
+  `;
+  const windy = <M extends THREE.Material>(mat: M, k = 1) => {
+    mat.onBeforeCompile = (sh: { uniforms: Record<string, unknown>; vertexShader: string; fragmentShader: string }) => {
+      sh.uniforms.uWind = wind;
+      sh.uniforms.uCloud = cloud;
+      sh.vertexShader = 'uniform float uWind;\nvarying vec2 vGround;\n' + sh.vertexShader
+        .replace('#include <begin_vertex>', k ? `#include <begin_vertex>
+          #ifdef USE_INSTANCING
+            vec3 wp = instanceMatrix[3].xyz;
+          #else
+            vec3 wp = vec3(0.0);
+          #endif
+          float sway = sin(uWind * 1.3 + wp.x * 0.31 + wp.z * 0.23) + 0.45 * sin(uWind * 2.7 + wp.x * 0.83 - wp.z * 0.4);
+          float hh = max(position.y, 0.0);
+          transformed.x += sway * ${(0.06 * k).toFixed(3)} * hh * hh;
+          transformed.z += sway * ${(0.035 * k).toFixed(3)} * hh * hh;` : '#include <begin_vertex>')
+        .replace('#include <project_vertex>', `#include <project_vertex>
+          #ifdef USE_INSTANCING
+            vGround = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xz;
+          #else
+            vGround = (modelMatrix * vec4(transformed, 1.0)).xz;
+          #endif`);
+      sh.fragmentShader = CLOUDS + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= cloudShade(vGround);');
+    };
+    mat.customProgramCacheKey = () => `meadow-${k}`;
+    return mat;
+  };
+  windy(ground.material as THREE.Material, 0);
+  const rand = (a: number, b: number) => a + Math.random() * (b - a);
+  const nearRing = (x: number, z: number, r = 2.2) => SLOTS.some((s) => (s.x - x) ** 2 + (s.z - z) ** 2 < r);
+  // lumpy, the same way at the same point, so shared corners stay joined
+  const jitter = (g: THREE.BufferGeometry, k: number) => {
+    const p = g.attributes.position as THREE.BufferAttribute, seed = rand(0, 100);
+    const n = (x: number, y: number, z: number, o: number) => { const s = Math.sin((x * 12.99 + y * 78.23 + z * 37.72) * 3.1 + seed + o) * 43758.5; return (s - Math.floor(s)) * 2 - 1; };
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), f = 1 + n(x, y, z, 0) * k;
+      p.setXYZ(i, x * f, y * f, z * f);
+    }
+    return g;
+  };
+  const solid = (parts: THREE.BufferGeometry[]) => {
+    const m = mergeGeometries(parts.map((g) => { g.deleteAttribute('normal'); return g.index ? g.toNonIndexed() : g; }))!;
+    m.computeVertexNormals();
+    return m;
+  };
+  // ---- the grass: tufts of blades, thick everywhere the camera goes ----
+  const TUFTS = 4000;
+  const tuftGeo = (() => {
+    const pos: number[] = [], cols: number[] = [];
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2 + rand(-0.4, 0.4);
+      const lean = rand(0.15, 0.4), w = 0.03, cx = Math.cos(a), cz = Math.sin(a), h = rand(0.6, 1);
+      pos.push(-cz * w, 0, cx * w, cz * w, 0, -cx * w, cx * lean, h, cz * lean);
+      cols.push(0.16, 0.2, 0.07, 0.16, 0.2, 0.07, 0.55, 0.62, 0.26);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+    g.computeVertexNormals();
+    return g;
+  })();
+  const tuftMesh = new THREE.InstancedMesh(tuftGeo, windy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), 0.8), TUFTS);
+  tuftMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(TUFTS * 3), 3);
+  for (let i = 0; i < TUFTS; i++) {
+    let x = 0, z = 0;
+    for (let k = 0; k < 10; k++) {
+      x = rand(-46, 46); z = rand(-50, 7);
+      if (Math.hypot(x, z) > 1.6 && !nearRing(x, z, 1.4)) break;
+    }
+    const near = Math.hypot(x, z) < ARC + 1.5;
+    q.setFromAxisAngle(UP, rand(0, 6.3));
+    const w = rand(0.5, 0.9);
+    m4.compose(v3.set(x, 0, z), q, s3.set(w, near ? rand(0.07, 0.14) : rand(0.16, 0.42), w));
+    tuftMesh.setMatrixAt(i, m4);
+    tuftMesh.setColorAt(i, col.setHSL(rand(0.17, 0.25), rand(0.35, 0.6), rand(0.32, 0.55)));
+  }
+  tuftMesh.frustumCulled = false;
+  scene.add(tuftMesh);
+
+  // ---- wild flowers, everywhere, for colour. The nectar's in the patches ----
+  const FLOWERS = 340;
+  const petalHead = (r: number, n: number, y: number, petal: string, eye: string) => {
+    const ps: THREE.BufferGeometry[] = [];
+    for (let i = 0; i < n; i++) {
+      const p = new THREE.CircleGeometry(r * 0.32, 5);
+      p.scale(1, 1.9, 1);
+      p.translate(0, r * 0.55, 0);
+      p.rotateZ((i / n) * Math.PI * 2);
+      p.rotateX(-Math.PI / 2 + 0.25);
+      ps.push(paintGeo(p, petal));
+    }
+    const c = new THREE.SphereGeometry(r * 0.3, 6, 4);
+    c.scale(1, 0.6, 1);
+    ps.push(paintGeo(c, eye));
+    ps.forEach((g) => g.translate(0, y, 0));
+    return ps;
+  };
+  const tube = (pts: number[][], r: number) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(q[0], q[1], q[2]))), 10, r, 5);
+  const stemGeo = (h: number, lean = 0, r = 0.016) => {
+    const s = new THREE.CylinderGeometry(r * 0.8, r, h, 4);
+    s.translate(0, h / 2, 0);
+    s.rotateZ(lean);
+    return paintGeo(s, '#4f6a2a');
+  };
+  const flowerGeo = solid([stemGeo(1), ...petalHead(0.13, 7, 1.0, '#e8e4d6', '#e8a92a')]);
+  const flowerMesh = new THREE.InstancedMesh(flowerGeo, windy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide })), FLOWERS);
+  flowerMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(FLOWERS * 3), 3);
+  flowerMesh.frustumCulled = false;
+  scene.add(flowerMesh);
+  for (let i = 0; i < FLOWERS; i++) {
+    let x = 0, z = 0;
+    for (let k = 0; k < 20; k++) {
+      const a = (Math.random() * 2 - 1) * 1.9, d = 2.2 + Math.pow(Math.random(), 0.7) * 50;
+      x = Math.sin(a) * d; z = -Math.cos(a) * d;
+      if (!nearRing(x, z)) break;
+    }
+    const h = Math.hypot(x, z) < ARC + 1.5 ? rand(0.12, 0.27) : rand(0.3, 0.9);
+    q.setFromAxisAngle(UP, rand(0, 6.3));
+    m4.compose(v3.set(x, 0, z), q, s3.set(1, h, 1));
+    flowerMesh.setMatrixAt(i, m4);
+    flowerMesh.setColorAt(i, col.set(['#f4f0e6', '#f6d6e4', '#d9c4f0', '#f7e08a', '#f2a7b6', '#ffffff'][i % 6]));
+  }
+
+  // ---- the hedge round the meadow, and trees in and behind it ----
+  // Foliage: soft round lumps, welded so they shade smooth, coloured by
+  // height and by which way they face: shadowed underneath, sunlit on top.
+  const lumps = (n: number, spread: number, rad: number, y: number, detail: number) => Array.from({ length: n }, (_, k) => {
+    const b = jitter(new THREE.IcosahedronGeometry(rad * (k ? rand(0.65, 0.95) : 1), detail), 0.1);
+    if (k) b.translate(rand(-spread, spread), y + rand(-0.2, 0.35) * rad, rand(-spread, spread) * 0.7);
+    else b.translate(0, y, 0);
+    return b;
+  });
+  const leafy = (parts: THREE.BufferGeometry[], dark: string, light: string) => {
+    const g = mergeVertices(mergeGeometries(parts.map((p) => { for (const a of Object.keys(p.attributes)) if (a !== 'position') p.deleteAttribute(a); return p.index ? p.toNonIndexed() : p; }))!, 1e-4);
+    g.computeVertexNormals();
+    g.computeBoundingBox();
+    const { min, max } = g.boundingBox!;
+    const pos = g.attributes.position as THREE.BufferAttribute, nor = g.attributes.normal as THREE.BufferAttribute;
+    const c = new Float32Array(pos.count * 3), a = new THREE.Color(dark), b = new THREE.Color(light);
+    for (let i = 0; i < pos.count; i++) {
+      const h = (pos.getY(i) - min.y) / (max.y - min.y || 1);
+      const lit = THREE.MathUtils.clamp(nor.getY(i) * 0.5 + 0.5 + nor.getZ(i) * 0.15, 0, 1);
+      const k = THREE.MathUtils.clamp(h * 0.55 + lit * 0.55 - 0.1, 0, 1);
+      col.copy(a).lerp(b, k * k);
+      c.set([col.r, col.g, col.b], i * 3);
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    return g.toNonIndexed();
+  };
+  const bushGeo = leafy(lumps(5, 0.55, 0.55, 0.42, 1), '#16260d', '#8aa046');
+  const treeGeo = (() => {
+    const crown = leafy(lumps(7, 0.75, 0.7, 1.95, 2), '#142209', '#9db054');
+    const trunk = new THREE.CylinderGeometry(0.09, 0.17, 1.6, 7);
+    trunk.translate(0, 0.8, 0);
+    trunk.deleteAttribute('uv');
+    paintGeo(trunk, '#3b2a1c');
+    return mergeGeometries([crown, trunk.toNonIndexed()])!;
+  })();
+  const leafMat = windy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), 0.12);
+  const HEDGE = 200;
+  const HEDGE_R = FIELD + 4.5; // the hedge is the edge of the meadow: the swarm goes no further
+  const hedgeMesh = new THREE.InstancedMesh(bushGeo, leafMat, HEDGE);
+  for (let i = 0; i < HEDGE; i++) {
+    const a = -1.8 + (i / HEDGE) * 3.6, r = HEDGE_R + Math.sin(a * 3.1) * 1.2 + rand(-0.5, 0.5);
+    q.setFromAxisAngle(UP, rand(0, 6.3));
+    const w = rand(1.6, 2.4);
+    m4.compose(v3.set(Math.sin(a) * r, 0, -Math.cos(a) * r), q, s3.set(w, w * rand(0.75, 1.05), w));
+    hedgeMesh.setMatrixAt(i, m4);
+  }
+  scene.add(hedgeMesh);
+  const TREES = 34;
+  const treeMesh = new THREE.InstancedMesh(treeGeo, leafMat, TREES);
+  for (let i = 0; i < TREES; i++) {
+    const inHedge = i < 9;
+    const a = inHedge ? -1.6 + (i / 8) * 3.2 + rand(-0.12, 0.12) : rand(-1.75, 1.75);
+    const r = inHedge ? HEDGE_R + 1 + Math.sin(a * 3.1) * 1.2 : rand(75, 135);
+    q.setFromAxisAngle(UP, rand(0, 6.3));
+    m4.compose(v3.set(Math.sin(a) * r, 0, -Math.cos(a) * r), q, s3.setScalar(inHedge ? rand(2.4, 3.6) : rand(3, 4.6)));
+    treeMesh.setMatrixAt(i, m4);
+  }
+  scene.add(treeMesh);
+
+  const puffTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g = c.getContext('2d')!;
+    const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gr.addColorStop(0, 'rgba(255,255,255,0.9)');
+    gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 128, 128);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
+  // the swarm's shadow on the grass, so it reads as up in the air
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: puffTex, color: '#000000', transparent: true, opacity: 0.3, depthWrite: false }));
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.renderOrder = 1;
+  scene.add(shadow);
+
+  // ---- the flower patches: where the nectar is. New ones each morning ----
+  type Species = { key: string; name: string; geo: THREE.BufferGeometry; h: [number, number]; mote: string; head?: number; per?: number; nectar: number; sip: number; pollen: number; refill?: boolean; fade?: boolean };
+  const clump = (n: number, make: (k: number) => THREE.BufferGeometry[]) => {
+    const parts: THREE.BufferGeometry[] = [];
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2, d = k ? 0.16 : 0, h = k ? rand(0.75, 0.95) : 1;
+      make(k).forEach((g) => { g.scale(1, h, 1); g.translate(Math.cos(a) * d, 0, Math.sin(a) * d); parts.push(g); });
+    }
+    return solid(parts);
+  };
+  // Real flowers, doing what they really do. Nectar's how much is in a patch,
+  // sip how fast bees can drink it, pollen the share that's pollen (it feeds
+  // the young: more bees). Borage refills; apple blossom goes over on its own.
+  const NORMAL = { nectar: 1, sip: 1, pollen: 0 };
+  const SPECIES: Species[] = [
+    { key: 'lavender', name: 'lavender', h: [0.8, 1.1], mote: '#c9b6ff', ...NORMAL, geo: clump(4, (k) => {
+      const lean = (k - 1.5) * 0.08;
+      const parts = [stemGeo(0.62, lean, 0.012)];
+      for (let i = 0; i < 9; i++) {
+        const b = new THREE.SphereGeometry(0.045 * (1 - i / 14), 5, 4);
+        b.scale(1, 1.4, 1);
+        b.translate(0, 0.6 + i * 0.05, 0);
+        b.rotateZ(lean);
+        parts.push(paintGeo(b, i % 2 ? '#8a70d6' : '#7b5fc9'));
+      }
+      return parts;
+    }) },
+    { key: 'foxgloves', name: 'foxgloves', h: [1.2, 1.6], mote: '#ffb3d1', head: 0.72, ...NORMAL, sip: 0.45, geo: clump(2, () => {
+      const parts = [stemGeo(1, 0, 0.018)];
+      for (let i = 0; i < 8; i++) {
+        const bell = new THREE.ConeGeometry(0.06, 0.15, 7, 1, true);
+        bell.rotateZ(Math.PI + 0.5);
+        bell.translate(0.06, 0.42 + i * 0.07, 0);
+        bell.rotateY(i * 2.4);
+        parts.push(paintGeo(bell, i % 3 ? '#d8679c' : '#c9558c'));
+      }
+      const bud = new THREE.ConeGeometry(0.025, 0.1, 5);
+      bud.translate(0, 1.02, 0);
+      parts.push(paintGeo(bud, '#6b8a3a'));
+      return parts;
+    }) },
+    { key: 'knapweed', name: 'knapweed', h: [0.6, 0.9], mote: '#e7a3ff', ...NORMAL, nectar: 1.35, geo: clump(4, (k) => {
+      const lean = Math.sin(k * 2.1) * 0.15;
+      const head = jitter(new THREE.IcosahedronGeometry(0.075, 1), 0.15);
+      head.translate(0, 1, 0);
+      head.rotateZ(lean);
+      const cup = new THREE.SphereGeometry(0.05, 6, 4);
+      cup.translate(0, 0.95, 0);
+      cup.rotateZ(lean);
+      return [stemGeo(0.95, lean, 0.012), paintGeo(head, '#b0479c'), paintGeo(cup, '#3e5422')];
+    }) },
+    { key: 'daisies', name: 'ox-eye daisies', h: [0.55, 0.8], mote: '#fff1b0', ...NORMAL, nectar: 0.8, sip: 1.6, geo: clump(5, (k) => {
+      const lean = Math.sin(k * 1.7) * 0.14;
+      const ps = [stemGeo(1, lean, 0.012), ...petalHead(0.16, 12, 1, '#e6e1cf', '#e8a92a')];
+      ps.slice(1).forEach((g) => g.rotateZ(lean));
+      return ps;
+    }) },
+    { key: 'poppies', name: 'poppies', h: [0.6, 0.85], mote: '#ffc2a0', ...NORMAL, nectar: 0.6, pollen: 1, geo: clump(3, (k) => {
+      const lean = Math.sin(k * 2.3) * 0.18;
+      const cup = new THREE.CylinderGeometry(0.13, 0.05, 0.11, 9, 1, true);
+      cup.translate(0, 1.0, 0);
+      cup.rotateZ(lean);
+      const eye = new THREE.SphereGeometry(0.04, 6, 4);
+      eye.translate(0, 1.0, 0);
+      eye.rotateZ(lean);
+      return [stemGeo(0.96, lean, 0.012), paintGeo(cup, '#d63b26'), paintGeo(eye, '#1c1410')];
+    }) },
+    { key: 'clover', name: 'white clover', h: [0.3, 0.42], mote: '#f3e9f0', ...NORMAL, nectar: 1.4, geo: clump(6, (k) => {
+      const lean = Math.sin(k * 1.9) * 0.2;
+      const head = jitter(new THREE.IcosahedronGeometry(0.075, 1), 0.12);
+      head.translate(0, 1, 0);
+      head.rotateZ(lean);
+      const parts = [stemGeo(0.95, lean, 0.014), paintGeo(head, k % 2 ? '#f1ece4' : '#eedde2')];
+      for (let i = 0; i < 3; i++) {
+        const leaf = new THREE.CircleGeometry(0.07, 6);
+        leaf.translate(0, 0.06, 0);
+        leaf.rotateX(-Math.PI / 2);
+        leaf.rotateY((i / 3) * Math.PI * 2 + k);
+        leaf.translate(0, 0.3, 0);
+        parts.push(paintGeo(leaf, '#4e7a2e'));
+      }
+      return parts;
+    }) },
+    { key: 'heather', name: 'heather', h: [0.55, 0.8], mote: '#e6a6e0', ...NORMAL, nectar: 1.7, sip: 0.6, geo: clump(1, () => {
+      const base = jitter(new THREE.IcosahedronGeometry(0.42, 1), 0.2);
+      base.scale(1.2, 0.55, 1.2);
+      base.translate(0, 0.3, 0);
+      const parts = [paintGeo(base, '#3d4a28')];
+      for (let s = 0; s < 9; s++) {
+        const a = s * 2.4, r = 0.12 + (s % 3) * 0.13, lean = (s % 2 ? 1 : -1) * 0.25;
+        for (let i = 0; i < 6; i++) {
+          const b = new THREE.SphereGeometry(0.035, 5, 4);
+          b.translate(Math.cos(a) * r + Math.sin(lean) * i * 0.04, 0.55 + i * 0.075, Math.sin(a) * r);
+          parts.push(paintGeo(b, (i + s) % 2 ? '#b45ea8' : '#c97bbb'));
+        }
+      }
+      return parts;
+    }) },
+    { key: 'gorse', name: 'gorse', h: [0.85, 1.15], mote: '#ffe066', ...NORMAL, nectar: 0.9, pollen: 0.6, geo: clump(1, () => {
+      const bush = jitter(new THREE.IcosahedronGeometry(0.5, 2), 0.18);
+      bush.scale(1, 0.85, 1);
+      bush.translate(0, 0.45, 0);
+      const parts = [paintGeo(bush, '#3a5524')];
+      for (let i = 0; i < 26; i++) {
+        const a = i * 2.39996, y = 0.2 + (i / 26) * 0.75, r = Math.sqrt(Math.max(0, 1 - ((y - 0.45) / 0.45) ** 2)) * 0.5 + 0.01;
+        const b = new THREE.SphereGeometry(0.045, 5, 4);
+        b.translate(Math.cos(a) * r, y, Math.sin(a) * r);
+        parts.push(paintGeo(b, i % 3 ? '#f4c41c' : '#f8d84a'));
+      }
+      return parts;
+    }) },
+    { key: 'willowherb', name: 'rosebay willowherb', h: [1.2, 1.55], mote: '#ff9fd0', head: 0.8, ...NORMAL, nectar: 1.15, geo: clump(3, (k) => {
+      const lean = (k - 1) * 0.06;
+      const parts = [stemGeo(1, lean, 0.016)];
+      for (let i = 0; i < 11; i++) {
+        const f = new THREE.SphereGeometry(0.05 * (1 - i / 16), 5, 4);
+        f.scale(1, 0.7, 1);
+        f.translate(Math.cos(i * 2.4) * 0.05, 0.6 + i * 0.04, Math.sin(i * 2.4) * 0.05);
+        f.rotateZ(lean);
+        parts.push(paintGeo(f, i > 8 ? '#a5406e' : i % 2 ? '#d35a9c' : '#e070ad'));
+      }
+      return parts;
+    }) },
+    { key: 'borage', name: 'borage', h: [0.6, 0.85], mote: '#a8c0ff', ...NORMAL, refill: true, geo: clump(3, (k) => {
+      const lean = Math.sin(k * 2.1) * 0.15;
+      const parts = [stemGeo(0.95, lean, 0.02)];
+      for (let i = 0; i < 4; i++) {
+        const head = petalHead(0.1, 5, 0, '#5b7fe2', '#25233a');
+        head.forEach((g) => { g.rotateX(0.9 + i * 0.2); g.rotateY(i * 1.7); g.translate(Math.cos(i * 1.7) * 0.08, 0.85 + (i % 2) * 0.1, Math.sin(i * 1.7) * 0.08); g.rotateZ(lean); parts.push(g); });
+      }
+      return parts;
+    }) },
+    { key: 'dandelions', name: 'dandelions', h: [0.35, 0.55], mote: '#ffe14a', ...NORMAL, nectar: 0.9, pollen: 0.35, geo: clump(4, (k) => {
+      const lean = Math.sin(k * 1.3) * 0.22;
+      const ps = [stemGeo(1, lean, 0.014), ...petalHead(0.13, 16, 1, '#f5c418', '#e8a50f')];
+      ps.slice(1).forEach((g) => g.rotateZ(lean));
+      const leaf = new THREE.CircleGeometry(0.1, 5);
+      leaf.scale(0.5, 2.2, 1);
+      leaf.rotateX(-Math.PI / 2 + 0.2);
+      leaf.translate(0, 0.02, 0.12);
+      leaf.rotateY(k * 1.6);
+      ps.push(paintGeo(leaf, '#4b6f2a'));
+      return ps;
+    }) },
+    { key: 'rape', name: 'oilseed rape', h: [1.1, 1.4], mote: '#fff06a', ...NORMAL, nectar: 1.5, geo: clump(3, (k) => {
+      const lean = (k - 1) * 0.07;
+      const parts = [stemGeo(0.9, lean, 0.016)];
+      for (let i = 0; i < 12; i++) {
+        const b = new THREE.SphereGeometry(0.04, 5, 4);
+        const r = 0.02 + (i % 4) * 0.025;
+        b.translate(Math.cos(i * 2.4) * r, 0.88 + Math.floor(i / 4) * 0.06, Math.sin(i * 2.4) * r);
+        b.rotateZ(lean);
+        parts.push(paintGeo(b, i % 2 ? '#f4d71f' : '#f9e449'));
+      }
+      return parts;
+    }) },
+    { key: 'apple', name: 'apple blossom', h: [1.5, 1.9], mote: '#ffe0ea', head: 0.85, per: 7, ...NORMAL, nectar: 1.3, fade: true, geo: clump(1, () => {
+      const trunk = new THREE.CylinderGeometry(0.04, 0.07, 0.8, 6);
+      trunk.translate(0, 0.4, 0);
+      const parts = [paintGeo(trunk, '#4a3424')];
+      lumps(6, 0.35, 0.26, 0.85, 1).forEach((b, i) => { b.scale(1, 0.75, 1); parts.push(paintGeo(b, i % 3 === 2 ? '#7d9a4e' : i % 2 ? '#f3e2e7' : '#eec9d4')); });
+      return parts;
+    }) },
+    { key: 'bramble', name: 'bramble', h: [0.7, 1], mote: '#ffd6e6', ...NORMAL, nectar: 1.25, geo: clump(3, (k) => {
+      const s = k % 2 ? 1 : -1;
+      const parts = [paintGeo(tube([[0, 0, 0], [0.1 * s, 0.7, 0.05], [0.35 * s, 0.85, 0.1], [0.55 * s, 0.45, 0.12]], 0.018), '#5b3b34')];
+      for (let i = 0; i < 4; i++) {
+        const head = petalHead(0.09, 5, 0, '#f3dde6', '#e6d27a');
+        const at = [[0.12 * s, 0.78], [0.3 * s, 0.9], [0.45 * s, 0.75], [0.2 * s, 0.6]][i];
+        head.forEach((g) => { g.translate(at[0], at[1], 0.08); parts.push(g); });
+      }
+      return parts;
+    }) },
+    { key: 'ivy', name: 'ivy', h: [0.8, 1.1], mote: '#e4f08a', ...NORMAL, nectar: 1.4, geo: clump(1, () => {
+      const parts = lumps(4, 0.35, 0.28, 0.4, 1).map((b) => paintGeo(b, '#1f3a1a'));
+      for (let u = 0; u < 7; u++) {
+        const a = u * 0.9, r = 0.1 + (u % 3) * 0.12;
+        for (let i = 0; i < 5; i++) {
+          const b = new THREE.SphereGeometry(0.03, 5, 4);
+          b.translate(Math.cos(a) * r + Math.cos(i * 1.26) * 0.05, 0.78 + Math.sin(i * 1.7) * 0.02, Math.sin(a) * r + Math.sin(i * 1.26) * 0.05);
+          parts.push(paintGeo(b, '#c3cc62'));
+        }
+      }
+      return parts;
+    }) },
+  ];
+  const PATCHES = 6;
+  const workedIn = new Float32Array(SPECIES.length);
+  const PER = 22; // clumps in a patch
+  const patchMat = windy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide }));
+  const speciesMesh = SPECIES.map((s) => {
+    const m = new THREE.InstancedMesh(s.geo, patchMat, PER * 2);
+    m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(PER * 2 * 3).fill(1), 3);
+    m.count = 0;
+    m.frustumCulled = false;
+    scene.add(m);
+    return m;
+  });
+  // ---- places: where the hive is. A swarm moves it on to the next ----
+  type Foe = 'hornet' | 'euro' | 'wasp';
+  type Place = { name: string; short: string; flowers: string[]; foes: Partial<Record<Foe, number>>; ground: string; grass: [number, number, number, number]; leaf: string; wild: string[] };
+  const PLACES: Place[] = [
+    { name: 'the meadow', short: 'Meadow', flowers: ['lavender', 'knapweed', 'daisies', 'poppies', 'clover', 'foxgloves'], foes: { hornet: 1 }, ground: '#ffffff', grass: [0.17, 0.25, 0.35, 0.6], leaf: '#ffffff', wild: ['#f4f0e6', '#f6d6e4', '#d9c4f0', '#f7e08a', '#f2a7b6', '#ffffff'] },
+    { name: 'the heath', short: 'Heath', flowers: ['heather', 'gorse', 'willowherb', 'foxgloves', 'clover'], foes: { hornet: 0.6, euro: 0.4 }, ground: '#d8b49a', grass: [0.09, 0.15, 0.25, 0.45], leaf: '#c9b28c', wild: ['#c879b8', '#b45ea8', '#f2c21d', '#e8e0d0', '#d35a9c', '#c879b8'] },
+    { name: 'the orchard', short: 'Orchard', flowers: ['apple', 'dandelions', 'borage', 'rape', 'clover'], foes: { hornet: 0.5, wasp: 0.5 }, ground: '#f2ffe0', grass: [0.2, 0.27, 0.4, 0.62], leaf: '#f0ffe6', wild: ['#f5c418', '#ffffff', '#5b7fe2', '#f5c418', '#f3e2e7', '#ffffff'] },
+    { name: "the wood's edge", short: "Wood's edge", flowers: ['bramble', 'ivy', 'willowherb', 'foxgloves', 'knapweed'], foes: { hornet: 0.4, euro: 0.3, wasp: 0.3 }, ground: '#aab59a', grass: [0.2, 0.3, 0.3, 0.5], leaf: '#a9b59a', wild: ['#f3dde6', '#e070ad', '#c3cc62', '#ffffff', '#d8679c', '#f3dde6'] },
+  ];
+  let place = 0;
+  const spIndex = (key: string) => SPECIES.findIndex((sp) => sp.key === key);
+  // dress the ground, the grass, the wild flowers and the hedge for a place
+  const dressPlace = () => {
+    const pl = PLACES[place];
+    (ground.material as THREE.MeshStandardMaterial).color.set(pl.ground);
+    leafMat.color.set(pl.leaf);
+    for (let i = 0; i < TUFTS; i++) tuftMesh.setColorAt(i, col.setHSL(rand(pl.grass[0], pl.grass[1]), rand(pl.grass[2], pl.grass[3]), rand(0.32, 0.55)));
+    tuftMesh.instanceColor!.needsUpdate = true;
+    for (let i = 0; i < FLOWERS; i++) flowerMesh.setColorAt(i, col.set(pl.wild[i % pl.wild.length]));
+    flowerMesh.instanceColor!.needsUpdate = true;
+    elMapLabel.textContent = pl.short;
+  };
+  type Patch = { x: number; z: number; r: number; sp: number; n: number; max: number; known: boolean; seen: number; at: Flower[]; shown: number };
+  // one clump in a patch: its own nectar, and where a bee lands on it
+  type Flower = { m: number; i: number; mat: THREE.Matrix4; x: number; z: number; hy: number; n: number; max: number; shown: number; on: number };
+  const patches: Patch[] = [];
+  const MOTES = 18; // pollen rising off each patch
+  const moteGeo = new THREE.BufferGeometry();
+  const motePos = new Float32Array(PATCHES * MOTES * 3);
+  const moteCol = new Float32Array(PATCHES * MOTES * 3);
+  const moteSeed = Array.from({ length: PATCHES * MOTES }, () => ({ a: rand(0, 6.3), d: Math.sqrt(Math.random()), ph: Math.random() }));
+  moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
+  moteGeo.setAttribute('color', new THREE.BufferAttribute(moteCol, 3));
+  const motePts = new THREE.Points(moteGeo, new THREE.PointsMaterial({ size: 0.16, map: puffTex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }));
+  motePts.frustumCulled = false;
+  scene.add(motePts);
+  const growPatches = () => {
+    speciesMesh.forEach((m) => (m.count = 0));
+    patches.length = 0;
+    const order = PLACES[place].flowers.map(spIndex).sort(() => Math.random() - 0.5);
+    for (let p = 0; p < PATCHES; p++) {
+      let x = 0, z = 0;
+      for (let k = 0; k < 60; k++) {
+        // the first one near enough to find, the rest further out, richer the further
+        const d = p === 0 ? rand(12.5, 15) : rand(15, FIELD - 3), a = rand(-1.2, 1.2);
+        x = Math.sin(a) * d; z = -Math.cos(a) * d;
+        if (!patches.some((o) => (o.x - x) ** 2 + (o.z - z) ** 2 < 9 * 9)) break;
+      }
+      const d = Math.hypot(x, z);
+      const sp = order[p % order.length];
+      const max = Math.round((7 + d * 0.3 + rand(0, 4)) * SPECIES[sp].nectar);
+      const pt: Patch = { x, z, r: rand(2.2, 2.9), sp, n: max, max, known: false, seen: 0, at: [], shown: 1 };
+      const sm = speciesMesh[sp], s = SPECIES[sp];
+      for (let i = 0; i < (s.per ?? PER) && sm.count < PER * 2; i++) {
+        const a = rand(0, 6.3), rr = pt.r * Math.sqrt(Math.random()) * (i ? 1 : 0);
+        q.setFromAxisAngle(UP, rand(0, 6.3));
+        const w = rand(0.85, 1.2);
+        const fx = x + Math.cos(a) * rr, fz = z + Math.sin(a) * rr, h = rand(s.h[0], s.h[1]) * (1 - (rr / pt.r) * 0.3);
+        const mat = new THREE.Matrix4().compose(v3.set(fx, 0, fz), q, s3.set(w, h, w));
+        sm.setMatrixAt(sm.count, mat);
+        sm.setColorAt(sm.count, col.setRGB(1, 1, 1));
+        pt.at.push({ m: sp, i: sm.count, mat, x: fx, z: fz, hy: h * (s.head ?? 1), n: 0, max: 0, shown: 1, on: 0 });
+        sm.count++;
+      }
+      // the patch's nectar, shared out over its flowers
+      pt.at.forEach((f) => { f.n = f.max = max / pt.at.length; });
+      patches.push(pt);
+    }
+    speciesMesh.forEach((m) => { m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; });
+  };
+  // a flower that's been drunk goes over: browner, and droops
+  const wilt = (a: Flower, k: number) => {
+    {
+      const m = speciesMesh[a.m];
+      m.setColorAt(a.i, col.setRGB(1, 1, 1).lerp(col2.setRGB(0.55, 0.42, 0.3), k));
+      m4.copy(a.mat);
+      m4.scale(s3.set(1, 1 - k * 0.25, 1));
+      m.setMatrixAt(a.i, m4);
+      m.instanceMatrix.needsUpdate = true;
+      m.instanceColor!.needsUpdate = true;
+    }
+  };
+
+  // ---- the air: pollen and dust in the sun, and butterflies ----
+  const AIR = 110;
+  const airGeo = new THREE.BufferGeometry();
+  const airPos = new Float32Array(AIR * 3);
+  const airSeed = Array.from({ length: AIR }, () => ({ x: rand(-18, 18), y: rand(1, 4.5), z: rand(-24, 6), ph: rand(0, 6.3) }));
+  airGeo.setAttribute('position', new THREE.BufferAttribute(airPos, 3));
+  const airMat = new THREE.PointsMaterial({ size: 0.05, map: puffTex, color: new THREE.Color(1.6, 1.4, 0.9), transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+  const airPts = new THREE.Points(airGeo, airMat);
+  airPts.frustumCulled = false;
+  scene.add(airPts);
+  const wingGeoB = new THREE.CircleGeometry(0.16, 8);
+  wingGeoB.scale(1, 0.8, 1);
+  wingGeoB.translate(0.15, 0, 0);
+  wingGeoB.rotateX(-Math.PI / 2);
+  const butterflies = ['#f4f1e6', '#f4f1e6', '#f4f1e6', '#e98a2a', '#e98a2a', '#8fb0ea', '#f2d74e'].map((c) => {
+    const g = new THREE.Group();
+    const mat = new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, side: THREE.DoubleSide });
+    const wings = [1, -1].map((s) => { const w = new THREE.Mesh(wingGeoB, mat); w.scale.x = s; g.add(w); return w; });
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.018, 0.12, 2, 4), new THREE.MeshStandardMaterial({ color: '#1c1610' }));
+    body.rotation.x = Math.PI / 2;
+    g.add(body);
+    scene.add(g);
+    return { g, wings, x: rand(-14, 14), z: rand(-22, 2), ph: rand(0, 6.3) };
+  });
+
+  // ---------------- the hive: a straw skep on a board ----------------
+  const strawMat = new THREE.MeshStandardMaterial({ color: '#c79a52', roughness: 0.95 });
+  const skep = (k = 1) => {
+    const g = new THREE.Group();
+    for (let i = 0; i < 9; i++) {
+      const f = i / 9;
+      const r = 0.8 * Math.cos(f * Math.PI * 0.5) + 0.05;
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.1, 8, 36), strawMat);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = 0.13 + Math.sin(f * Math.PI * 0.5) * 0.9;
+      ring.scale.z = 1.25;
+      g.add(ring);
+    }
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 8), strawMat);
+    cap.position.y = 1.06;
+    g.add(cap);
+    const board = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 1.16, 0.1, 32), new THREE.MeshStandardMaterial({ color: '#5a3c22', roughness: 0.8 }));
+    g.add(board);
+    const door = new THREE.Mesh(new THREE.CircleGeometry(0.22, 16, 0, Math.PI), new THREE.MeshBasicMaterial({ color: '#120a05' }));
+    door.position.set(0, 0.06, -0.9);
+    door.rotation.y = Math.PI;
+    g.add(door);
+    g.scale.setScalar(k);
+    return g;
+  };
+  const hive = skep();
+  scene.add(hive);
+  // the entrance reducer, when there is one: a strip of wood across the door
+  const reducerMesh = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.14, 0.1), new THREE.MeshStandardMaterial({ color: '#7a5532', roughness: 0.7 }));
+  reducerMesh.position.set(0, 0.12, -0.95);
+  reducerMesh.visible = false;
+  scene.add(reducerMesh);
+
+  // ---------------- rings, where defences go ----------------
+  const ringGeo = new THREE.RingGeometry(0.85, 1, 6);
+  ringGeo.rotateX(-Math.PI / 2);
+  const rings = SLOTS.map((s) => {
+    const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.6, 0.6), transparent: true, opacity: 0, depthWrite: false, toneMapped: false, fog: false }));
+    m.position.set(s.x, 0.04, s.z);
+    m.rotation.y = Math.PI / 6;
+    scene.add(m);
+    return m;
+  });
+
+  // ---------------- insects, instanced ----------------
+  const stripes = (bands: string[]) => {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 16;
+    const x = c.getContext('2d')!;
+    bands.forEach((b, i) => { x.fillStyle = b; x.fillRect((i * 256) / bands.length, 0, 256 / bands.length + 1, 16); });
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  // stripes run along the abdomen from the tail (u = 0) to the waist (u = 1)
+  const stripeUV = (g: THREE.BufferGeometry) => {
+    g.computeBoundingBox();
+    const { min, max } = g.boundingBox!;
+    const pos = g.attributes.position as THREE.BufferAttribute;
+    const uv = g.attributes.uv as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) - min.x) / (max.x - min.x), 0.5);
+    return g;
+  };
+  // wings: clear, veined, with a faint rainbow sheen, fading out at the edges
+  const wingUV = (g: THREE.BufferGeometry) => {
+    g.computeBoundingBox();
+    const { min, max } = g.boundingBox!;
+    const pos = g.attributes.position as THREE.BufferAttribute, uv = g.attributes.uv as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) - min.x) / (max.x - min.x), (pos.getY(i) - min.y) / (max.y - min.y));
+    return g;
+  };
+  const wingTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 128;
+    const x = c.getContext('2d')!;
+    const gr = x.createLinearGradient(0, 128, 0, 0);
+    gr.addColorStop(0, 'rgba(255,255,255,0.55)');
+    gr.addColorStop(0.5, 'rgba(225,235,255,0.32)');
+    gr.addColorStop(0.8, 'rgba(255,220,240,0.24)');
+    gr.addColorStop(1, 'rgba(255,255,255,0.12)');
+    x.fillStyle = gr;
+    x.fillRect(0, 0, 64, 128);
+    x.strokeStyle = 'rgba(40,30,20,0.75)';
+    x.lineWidth = 2;
+    x.beginPath();
+    x.moveTo(32, 128); x.bezierCurveTo(26, 80, 22, 40, 26, 6); // the leading vein
+    x.moveTo(32, 128); x.bezierCurveTo(40, 90, 44, 60, 40, 30);
+    x.moveTo(26, 70); x.lineTo(40, 58);
+    x.moveTo(24, 40); x.lineTo(40, 34);
+    x.stroke();
+    x.lineWidth = 3;
+    x.strokeStyle = 'rgba(40,30,20,0.5)';
+    x.beginPath(); x.ellipse(32, 64, 30, 62, 0, 0, Math.PI * 2); x.stroke();
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
+  // a warm rim of light round the edges, as if the sun's behind them: lifts
+  // them off the grass at any size
+  const rimmed = <M extends THREE.MeshStandardMaterial>(m: M, rim: string, k: number) => {
+    const rc = new THREE.Color(rim);
+    m.onBeforeCompile = (sh: { fragmentShader: string }) => {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        float rimF = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.5);
+        totalEmissiveRadiance += vec3(${rc.r.toFixed(3)}, ${rc.g.toFixed(3)}, ${rc.b.toFixed(3)}) * rimF * ${k.toFixed(2)};`);
+    };
+    m.customProgramCacheKey = () => `rim-${rim}-${k}`;
+    return m;
+  };
+  type Geo = { ab: THREE.BufferGeometry; front: THREE.BufferGeometry; wing: THREE.BufferGeometry; eyes?: THREE.BufferGeometry };
+  // a honeybee, nose to +x, about 1 unit long
+  const beeGeo = (): Geo => {
+    const ab = new THREE.SphereGeometry(0.22, 16, 12);
+    ab.scale(0.5 / 0.22, 0.82, 0.82);
+    ab.translate(-0.28, -0.02, 0);
+    stripeUV(ab);
+    const th = new THREE.SphereGeometry(0.17, 14, 10);
+    th.translate(0.06, 0.02, 0);
+    const hd = new THREE.SphereGeometry(0.13, 14, 10);
+    hd.translate(0.3, 0, 0);
+    const parts = [paintGeo(th, '#5a3a16'), paintGeo(hd, '#16110b')];
+    [-1, 1].forEach((k) => {
+      // big dark eyes, feelers, and legs folded under with pollen on the back pair
+      const eye = new THREE.SphereGeometry(0.07, 10, 8);
+      eye.scale(0.7, 1.2, 0.6);
+      eye.translate(0.33, 0.03, 0.09 * k);
+      parts.push(paintGeo(eye, '#050407'));
+      parts.push(paintGeo(tube([[0.4, 0.06, 0.04 * k], [0.47, 0.2, 0.08 * k], [0.6, 0.22, 0.14 * k]], 0.012), '#16110b'));
+      for (let l = 0; l < 3; l++) {
+        const x0 = 0.12 - l * 0.1;
+        parts.push(paintGeo(tube([[x0, -0.1, 0.05 * k], [x0 - 0.02, -0.2, 0.16 * k], [x0 - 0.1 - l * 0.06, -0.3, 0.13 * k]], 0.016), '#1e150c'));
+      }
+      const pollen = new THREE.SphereGeometry(0.05, 8, 6);
+      pollen.translate(-0.12, -0.28, 0.12 * k);
+      parts.push(paintGeo(pollen, '#f2b330'));
+    });
+    const front = mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)))!;
+    const s = new THREE.Shape();
+    s.absellipse(0, 0.4, 0.16, 0.42, 0, Math.PI * 2, false, 0);
+    const wing = wingUV(new THREE.ShapeGeometry(s, 12));
+    wing.rotateZ(0.5); // swept back
+    wing.rotateX(Math.PI / 2); // flat, out to +z
+    wing.translate(0.04, 0.12, 0);
+    return { ab, front, wing };
+  };
+  // the Asian hornet, the one after British bees, and nothing cuddly about
+  // it: a long tapered body that ends in a sting, a hunched black thorax, a
+  // wide orange face with big eyes, splayed jaws, elbowed feelers and long
+  // yellow legs trailing under it. Nose to +x, about 1.1 units long.
+  const hornetGeo = (): Geo => {
+    const prof = [[0, -0.66], [0.04, -0.62], [0.1, -0.54], [0.16, -0.42], [0.2, -0.28], [0.2, -0.14], [0.16, -0.04], [0.08, 0.03], [0.03, 0.05], [0, 0.06]].map(([r, y]) => new THREE.Vector2(r, y));
+    const ab = new THREE.LatheGeometry(prof, 16);
+    ab.scale(1, 1, 0.88);
+    ab.rotateZ(-Math.PI / 2); // along +x
+    ab.translate(-0.12, -0.04, 0);
+    stripeUV(ab);
+    const parts: THREE.BufferGeometry[] = [];
+    const th = new THREE.SphereGeometry(0.17, 14, 10);
+    th.scale(1.15, 1.1, 0.95);
+    th.translate(0.06, 0.03, 0);
+    parts.push(paintGeo(th, '#1b110b'));
+    const hd = new THREE.SphereGeometry(0.14, 14, 10);
+    hd.scale(0.75, 0.95, 1.2);
+    hd.translate(0.3, 0.0, 0);
+    parts.push(paintGeo(hd, '#c0681f'));
+    const sting = new THREE.ConeGeometry(0.022, 0.16, 6);
+    sting.rotateZ(Math.PI / 2); // point -x
+    sting.translate(-0.84, -0.05, 0);
+    parts.push(paintGeo(sting, '#120a06'));
+    const eyes: THREE.BufferGeometry[] = [];
+    [-1, 1].forEach((k) => {
+      const eye = new THREE.SphereGeometry(0.07, 12, 8);
+      eye.scale(0.75, 1.4, 0.7);
+      eye.translate(0.33, 0.04, 0.115 * k);
+      eyes.push(eye);
+      // jaws: curved, open, pointing in
+      parts.push(paintGeo(tube([[0.38, -0.07, 0.07 * k], [0.47, -0.1, 0.08 * k], [0.5, -0.1, 0.01 * k]], 0.022), '#e0902e'));
+      parts.push(paintGeo(tube([[0.37, 0.09, 0.04 * k], [0.43, 0.25, 0.08 * k], [0.62, 0.3, 0.2 * k]], 0.013), '#140c08'));
+      for (let l = 0; l < 3; l++) {
+        const x0 = 0.13 - l * 0.08;
+        parts.push(paintGeo(tube([[x0, -0.1, 0.06 * k], [x0 - 0.04, -0.2, 0.17 * k], [x0 - 0.2 - l * 0.1, -0.36, 0.17 * k], [x0 - 0.34 - l * 0.14, -0.44, 0.12 * k]], 0.017), '#d9a838')); // trailing back under the body
+      }
+    });
+    const front = mergeGeometries(parts)!;
+    const s = new THREE.Shape();
+    s.absellipse(0, 0.42, 0.12, 0.46, 0, Math.PI * 2, false, 0);
+    const wing = wingUV(new THREE.ShapeGeometry(s, 12));
+    wing.rotateZ(1.0); // laid well back
+    wing.rotateX(Math.PI / 2);
+    wing.translate(0.06, 0.15, 0);
+    return { ab, front, wing, eyes: mergeGeometries(eyes)! };
+  };
+  const insectSet = (geo: Geo, abdoTex: THREE.Texture, cap: number, wingTint: string, wingOpacity: number, rim: string, rimK: number) => {
+    const fuzz = (opts: THREE.MeshPhysicalMaterialParameters) => rimmed(new THREE.MeshPhysicalMaterial({ roughness: 0.6, sheen: 1, sheenRoughness: 0.45, sheenColor: new THREE.Color(rim), ...opts }), rim, rimK);
+    const ab = new THREE.InstancedMesh(geo.ab, fuzz({ map: abdoTex }), cap);
+    const front = new THREE.InstancedMesh(geo.front, fuzz({ vertexColors: true }), cap);
+    const wings = new THREE.InstancedMesh(geo.wing, new THREE.MeshBasicMaterial({ map: wingTex, color: wingTint, transparent: true, opacity: wingOpacity, side: THREE.DoubleSide, depthWrite: false }), cap * 2);
+    // a glint of red in the eyes: they read as eyes, and as unfriendly, even small
+    const eyes = geo.eyes ? new THREE.InstancedMesh(geo.eyes, new THREE.MeshStandardMaterial({ color: '#1a0402', emissive: new THREE.Color('#ff2a0c'), emissiveIntensity: 0.2, roughness: 0.15 }), cap) : null;
+    for (const m of [ab, front, wings, eyes]) { if (!m) continue; m.count = 0; m.frustumCulled = false; scene.add(m); }
+    return { ab, front, wings, eyes };
+  };
+  const swarmMesh = insectSet(beeGeo(), stripes(['#1a1208', '#e9a21a', '#1a1208', '#f0b02a', '#1a1208', '#e09a18', '#1a1208', '#e9a21a']), MAX_SWARM + MAX_GUARDS + 1, '#ffffff', 1, '#ffc865', 0.9); // + 1 for the dancer
+  // tail to waist: a dark tip, the wide orange band, then black with thin yellow edges
+  const enemyMesh = insectSet(hornetGeo(), stripes(['#160c06', '#d97f24', '#e8902c', '#e8902c', '#160c06', '#160c06', '#b88a2c', '#160c06', '#160c06', '#b88a2c', '#160c06', '#160c06']), MAX_ENEMY, '#d9a66a', 1, '#ff6a2a', 0.45);
+  enemyMesh.ab.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX_ENEMY * 3).fill(1), 3);
+
+  // the yaw that points a model (nose down -z at 0) along (dx, dz)
+  const yawOf = (dx: number, dz: number) => Math.atan2(-dx, -dz);
+  // one insect, heading `yaw`, banked by `bank`, nose lifted by `pitch`, wings beating
+  const putInsect = (set: typeof swarmMesh, i: number, x: number, y: number, z: number, scale: number, yaw: number, bank: number, flap: number, pitch = 0) => {
+    e3.set(bank, yaw + Math.PI / 2, pitch, 'YXZ'); // the model's nose is +x; +π/2 turns it to -z
+    q.setFromEuler(e3);
+    m4.compose(v3.set(x, y, z), q, s3.setScalar(scale));
+    set.ab.setMatrixAt(i, m4);
+    set.front.setMatrixAt(i, m4);
+    set.eyes?.setMatrixAt(i, m4);
+    const a = 0.15 + (flap * 0.5 + 0.5) * 0.9;
+    m4b.makeRotationX(-a);
+    set.wings.setMatrixAt(i * 2, m4b.premultiply(m4));
+    m4b.makeRotationX(Math.PI + a);
+    set.wings.setMatrixAt(i * 2 + 1, m4b.premultiply(m4));
+  };
+
+  // ---------------- stings, honey, sparks ----------------
+  const shotGeo = new THREE.ConeGeometry(0.04, 0.45, 6);
+  shotGeo.rotateX(-Math.PI / 2); // point down -z
+  const shotMesh = new THREE.InstancedMesh(shotGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.9, 0.7), toneMapped: false, fog: false }), MAX_SHOT);
+  shotMesh.count = 0;
+  shotMesh.frustumCulled = false;
+  scene.add(shotMesh);
+  const dropGeo = new THREE.CylinderGeometry(0.16, 0.16, 0.07, 6);
+  dropGeo.rotateX(Math.PI / 2);
+  const dropMesh = new THREE.InstancedMesh(dropGeo, new THREE.MeshStandardMaterial({ color: '#f0a92a', roughness: 0.25, metalness: 0.1, emissive: new THREE.Color('#7a4300'), emissiveIntensity: 0.8 }), MAX_DROP);
+  dropMesh.count = 0;
+  dropMesh.frustumCulled = false;
+  scene.add(dropMesh);
+  const sparkGeo = new THREE.BufferGeometry();
+  const sparkPos = new Float32Array(MAX_SPARK * 3);
+  const sparkCol = new Float32Array(MAX_SPARK * 3);
+  sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
+  sparkGeo.setAttribute('color', new THREE.BufferAttribute(sparkCol, 3));
+  const sparkPts = new THREE.Points(sparkGeo, new THREE.PointsMaterial({ size: 0.12, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }));
+  sparkPts.frustumCulled = false;
+  scene.add(sparkPts);
+  // the heat ball: a hot ring out across the meadow from the swarm
+  const heatGeo = new THREE.RingGeometry(0.88, 1, 96);
+  heatGeo.rotateX(-Math.PI / 2);
+  const heatMesh = new THREE.Mesh(heatGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.4, 0.3), transparent: true, opacity: 0, toneMapped: false, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  scene.add(heatMesh);
+
+  // ---------------- the view ----------------
+  // Behind the hive and above it, looking out over the meadow: the hive near
+  // the bottom, the whole half circle across the screen, the horizon near the
+  // top. In the morning it follows the swarm out over the meadow.
+  let aspect = 1;
+  const camBase = new THREE.Vector3();
+  const camOff = new THREE.Vector3();
+  const project = (x: number, y: number, z: number) => v3.set(x, y, z).project(camera);
+  const aim = (dist: number, tz: number, pitch: number) => {
+    camera.position.set(0, Math.sin(pitch) * dist, -tz + Math.cos(pitch) * dist);
+    camera.lookAt(0, 0, -tz);
+    camera.updateMatrixWorld();
+  };
+  const resize = (w: number, h: number) => {
+    aspect = w / h;
+    camera.aspect = aspect;
+    camera.fov = aspect < 0.8 ? 64 : 48;
+    camera.updateProjectionMatrix();
+    const pitch = THREE.MathUtils.degToRad(camera.fov / 2) * 0.82; // the horizon a little under the top edge
+    // the nearest camera that keeps the arc's ends on screen, with the hive low
+    for (let dist = 6; dist < 60; dist += 0.25) {
+      let lo = -6, hi = Math.cos(pitch) * dist - 1; // never so far on that the hive is behind the camera
+      for (let k = 0; k < 24; k++) {
+        const tz = (lo + hi) / 2;
+        aim(dist, tz, pitch);
+        if (project(0, 0, 0).y > -0.8) lo = tz; else hi = tz;
+      }
+      aim(dist, (lo + hi) / 2, pitch);
+      const ex = Math.sin(SWEEP) * (ARC + 0.5), ez = -Math.cos(SWEEP) * (ARC + 0.5);
+      if (Math.abs(project(ex, FLY, ez).x) < 0.94 && Math.abs(project(-ex, FLY, ez).x) < 0.94) break;
+    }
+    camBase.copy(camera.position);
+    // the skies, wide enough for the view at their distance, with the hills
+    // in the photos (62% of the way down) on the meadow's horizon
+    const d = camera.position.z - sky.position.z;
+    const vh = 2 * d * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const ww = Math.max(vh * aspect * 1.6, vh * 1.6 * (16 / 9));
+    const H = ww / (16 / 9);
+    for (const s of skies) {
+      s.scale.set(ww, H, 1);
+      s.position.y = camera.position.y + H * 0.12;
+    }
+  };
+
+  // ---------------- time of day ----------------
+  // 0 morning, 0.5 midday, 1 sundown, 1.4 night
+  const LIGHT = {
+    am: { hemi: new THREE.Color('#eef2ff'), ground: new THREE.Color('#3a3420'), hemiI: 1.7, sun: new THREE.Color('#fff1da'), sunI: 2.6, haze: new THREE.Color('#9fb0b4') },
+    pm: { hemi: new THREE.Color('#ffe1b8'), ground: new THREE.Color('#2a1c10'), hemiI: 1.5, sun: new THREE.Color('#ffc48a'), sunI: 2.4, haze: new THREE.Color('#2f2622') },
+    nt: { hemi: new THREE.Color('#7f90c8'), ground: new THREE.Color('#10121c'), hemiI: 0.55, sun: new THREE.Color('#a8b8ff'), sunI: 0.5, haze: new THREE.Color('#0c0f1a') },
+  };
+  let tod = 0.8, todShown = 0.8;
+  const setTod = (k: number) => {
+    const am = THREE.MathUtils.clamp(1 - k / 0.6, 0, 1); // morning photo, gone by early afternoon
+    const nt = THREE.MathUtils.clamp((k - 1.05) / 0.3, 0, 1); // night photo, after sundown
+    (skyAm.material as THREE.MeshBasicMaterial).opacity = am;
+    (skyPm.material as THREE.MeshBasicMaterial).opacity = nt;
+    const a = nt > 0 ? LIGHT.pm : LIGHT.am, b = nt > 0 ? LIGHT.nt : LIGHT.pm, f = nt > 0 ? nt : 1 - am;
+    hemi.color.copy(a.hemi).lerp(b.hemi, f);
+    hemi.groundColor.copy(a.ground).lerp(b.ground, f);
+    hemi.intensity = THREE.MathUtils.lerp(a.hemiI, b.hemiI, f);
+    sun.color.copy(a.sun).lerp(b.sun, f);
+    sun.intensity = THREE.MathUtils.lerp(a.sunI, b.sunI, f);
+    (scene.fog as THREE.Fog).color.copy(a.haze).lerp(b.haze, f);
+    sun.position.set(-3, 8 - Math.min(1, k) * 4, -6);
+  };
+
+  // ---------------- state ----------------
+  const save = load();
+  type Mode = 'days' | 'endless';
+  type Phase = 'menu' | 'forage' | 'home' | 'build' | 'defend' | 'night' | 'over';
+  let mode: Mode = 'days';
+  let phase: Phase = 'menu';
+  let active = false;
+  // the swarm's centre and the way it faces (a: 0 = down the meadow). On the
+  // arc in the afternoon, anywhere over the meadow in the morning
+  const P = { a: 0, ta: 0, va: 0, inv: 0, x: 0, z: -ARC, tx: 0, tz: -ARC, vx: 0, vz: 0 };
+  // each bee: where it is, its slot in the swarm, and, over flowers, the one it's working
+  type SwarmBee = { x: number; z: number; y: number; ox: number; oz: number; ph: number; yaw: number; f: Flower | null; hop: number; landed: boolean };
+  let swarm: SwarmBee[] = [];
+  const enemies: Enemy[] = [];
+  const shots: Shot[] = [];
+  const drops: Drop[] = [];
+  const clouds: Cloud[] = [];
+  const sparks: Spark[] = [];
+  const towers: Tower[] = [];
+  let stings = 80, honey = 0, heat = 0, time = 0, volleyT = 0, fireEvery = 0.4, dmg = 1, wave = 0, peak = 1, hiveHp = HIVE_HP, base = 5;
+  let nextWave = 1.5, nextPrize = 9, nextCloud = 34, nextBoss = 60, nextBee = 3, nextScout = 6;
+  let shake = 0, heatT = -1, slow = 1, hiveHit = 0;
+  // days
+  let day = 1, stageT = 0, nectar = 0, reducer = false, waves = 0, wavesDone = 0;
+  // spare queens (lives), swarms so far, pollen gathered today, and whether
+  // tonight's roll sent the swarm somewhere new
+  let queens = 0, moves = 0, pollen = 0, moveNext = false, rolled = true;
+  const CROWD = 16; // bees, queen included, before the hive raises a new queen
+  const today = { down: 0, lost: 0, gathered: 0, honey0: 0 };
+  const keys = { l: false, r: false, u: false, d: false };
+  let drinkK = 0, edgeT = 0, focusY = 0.3;
+
+  // each bee's slot round the swarm's centre: across, and back behind it
+  const slotOf = (i: number) => {
+    const a = i * 2.39996;
+    const r = 0.34 * Math.sqrt(i + 1);
+    return { ox: Math.sin(a) * r * 1.4, oz: Math.abs(Math.cos(a)) * r * 0.55 + 0.25 };
+  };
+  const reslot = () => swarm.forEach((s, j) => Object.assign(s, slotOf(j)));
+  // round the hive the swarm sits on the arc and the queen hangs back behind
+  // it, by the hive. She never forages: the rest of the day she sits on the
+  // hive, with the workers round her
+  // and the workers go out without her. Either way the swarm is centred on
+  // where it's steered
+  const QBACK = 1.5;
+  const qBack = QBACK;
+  let qEase = 1; // eases up after she lifts off the hive, so she flies to her place rather than jumping
+  const slotPos = (b: { ox: number; oz: number }) => {
+    const ux = Math.sin(P.a), uz = -Math.cos(P.a); // the way it faces
+    const oz = b.oz - (qBack / QBACK) * 0.5;
+    return { x: P.x + Math.cos(P.a) * b.ox - ux * oz, z: P.z + Math.sin(P.a) * b.ox - uz * oz };
+  };
+
+  // ---------------- HUD ----------------
+  const coarse = matchMedia('(pointer: coarse)').matches;
+  const run0 = loadRun();
+  const hud = document.createElement('div');
+  hud.className = 'hg';
+  hud.innerHTML = `
+    <div class="hg-bar">
+      <span class="hg-stat"><i class="hg-hex"></i><b data-honey>0</b></span>
+      <span class="hg-stat hg-hive">Hive <b data-hive>${HIVE_HP}</b></span>
+      <span class="hg-stat">Bees <b data-bees>1</b></span>
+      <span class="hg-stat hg-queens" data-queens hidden>Spare queens <b>0</b></span>
+      <span class="hg-stat hg-stings">Stings <b data-stings>80</b></span>
+      <button class="hg-x" type="button" data-exit>${o.exitLabel}</button>
+    </div>
+    <p class="hg-clock" data-clock></p>
+    <div class="hg-time" data-time aria-hidden="true"><span></span></div>
+    <p class="hg-count" data-count aria-live="polite"></p>
+    <p class="hg-hint" data-hint></p>
+    <div class="hg-map" data-map aria-hidden="true"><canvas></canvas><span>Meadow</span></div>
+    <div class="hg-arrow" data-arrow aria-hidden="true"><i></i><span></span></div>
+    ${coarse
+      ? '<button class="hg-heat" type="button" data-heat aria-label="Heat ball"><span class="hg-heat-fill"></span><span class="hg-heat-label">Heat ball</span></button>'
+      : '<div class="hg-heatbar" data-heat aria-hidden="true"><span class="hg-heat-label">Heat ball</span><span class="hg-heatbar-track"><span class="hg-heat-fill"></span></span><kbd>Space</kbd></div>'}
+    <p class="hg-toast" data-toast></p>
+    <aside class="hg-card" data-card aria-live="polite" hidden></aside>
+    <div class="hg-buildbar" data-buildbar hidden>
+      <p>Spend nectar on defences: ${coarse ? 'tap' : 'click'} a ring.</p>
+      <div class="hg-buildbar-actions"><button type="button" data-reducer>Entrance reducer <span><i class="hg-hex hg-nectar"></i>${REDUCER_COST}</span></button><button type="button" class="hg-primary" data-done>Done</button></div>
+    </div>
+    <div class="hg-pop" data-pop hidden></div>
+    <div class="hg-panel" data-menu>
+      <h1>Hold the hive<span class="dot">.</span></h1>
+      ${o.beatDays ? `<p class="hg-beat">Someone held the hive for <b>${o.beatDays}</b> ${o.beatDays === 1 ? 'day' : 'days'}. Beat it.</p>` : o.beat ? `<p class="hg-beat">Someone held out for <b>${o.beat}</b> honey. Beat it.</p>` : ''}
+      <ol class="hg-steps">
+        <li>
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <path d="M4 14c3-7 9-7 9 0s6 7 9 0" fill="none" stroke="#f5b942" stroke-width="1.6" stroke-dasharray="2 3"/>
+            <path d="M24 46V28" stroke="#7da04a" stroke-width="2"/>
+            <g fill="#e9a6c4"><circle cx="24" cy="19" r="5"/><circle cx="31" cy="23.5" r="5"/><circle cx="17" cy="23.5" r="5"/><circle cx="20" cy="31" r="5"/><circle cx="28" cy="31" r="5"/></g>
+            <circle cx="24" cy="25.5" r="4" fill="#f5b942"/>
+            <g transform="translate(37 10) rotate(20)"><ellipse cx="-1" cy="-4.6" rx="3.2" ry="2" fill="#f2efe8" opacity=".75"/><ellipse rx="5.2" ry="3.4" fill="#f5b942"/><path d="M-1-3.3v6.6M2.2-3v6" stroke="#0a0a0e" stroke-width="1.5"/></g>
+          </svg>
+          <span class="hg-step-when">Morning</span>
+          <span class="hg-step-what">Gather nectar</span>
+        </li>
+        <li>
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <g fill="none" stroke="#f5b942" stroke-width="1.8"><path d="M9 11l5 3v6l-5 3-5-3v-6z"/><path d="M24 4l5 3v6l-5 3-5-3V7z"/><path d="M39 11l5 3v6l-5 3-5-3v-6z"/></g>
+            <path d="M24 16v6M12 22l5 5M36 22l-5 5" stroke="#f2efe8" stroke-width="1.4" stroke-dasharray="1.5 2.5" opacity=".6"/>
+            <path d="M12 44a12 12 0 0 1 24 0z" fill="#e0a24a"/><path d="M15 38h18M17.5 33h13" stroke="#b97a2a" stroke-width="1.4"/>
+          </svg>
+          <span class="hg-step-when">Midday</span>
+          <span class="hg-step-what">Build defences</span>
+        </li>
+        <li>
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <g transform="translate(10 9) rotate(35)"><ellipse rx="6" ry="3" fill="#d97f24"/><path d="M-2-3v6M1.5-3v6" stroke="#160c06" stroke-width="1.6"/><circle cx="6" cy="0" r="2.2" fill="#160c06"/><circle cx="6.8" cy="-.6" r=".8" fill="#ff3a1c"/></g>
+            <g transform="translate(38 8) rotate(145)"><ellipse rx="6" ry="3" fill="#d97f24"/><path d="M-2-3v6M1.5-3v6" stroke="#160c06" stroke-width="1.6"/><circle cx="6" cy="0" r="2.2" fill="#160c06"/><circle cx="6.8" cy=".6" r=".8" fill="#ff3a1c"/></g>
+            <path d="M10 33a14 14 0 0 1 28 0" fill="none" stroke="#f5b942" stroke-width="1.4" stroke-dasharray="1 3.2" stroke-linecap="round"/>
+            <path d="M16 27l-3-7M32 27l3-7" stroke="#ffd27a" stroke-width="1.6" stroke-linecap="round"/>
+            <path d="M15 46a9 9 0 0 1 18 0z" fill="#e0a24a"/>
+          </svg>
+          <span class="hg-step-when">Afternoon</span>
+          <span class="hg-step-what">Hold the hive</span>
+        </li>
+      </ol>
+      <p class="hg-keys">${coarse
+        ? '<span><i class="hg-drag"></i>Drag to fly</span><span><i class="hg-hex"></i>Heat ball</span>'
+        : '<span><kbd>Mouse</kbd> or <kbd>WASD</kbd> to fly</span><span><kbd>Space</kbd> heat ball</span>'}</p>
+      <div class="hg-actions">
+        <button type="button" data-start>${run0 && run0.day > 1 ? `Carry on: day ${run0.day}` : 'Start day 1'}</button>
+        ${run0 && run0.day > 1 ? '<button type="button" data-fresh>Start over</button>' : ''}
+        <button type="button" data-endless>Endless</button>
+      </div>
+      <button type="button" class="hg-guide-open" data-guide-open>Field guide <span data-guide-n></span></button>
+    </div>
+    <div class="hg-panel hg-guide" data-guide hidden>
+      <h2>Field guide<span class="dot">.</span></h2>
+      <p class="hg-small" data-guide-sum></p>
+      <div class="hg-guide-grid" data-guide-grid></div>
+      <div class="hg-actions"><button type="button" data-guide-back>Back</button></div>
+      <details class="hg-credits"><summary>Photo credits</summary><p>Photos from Wikimedia Commons.</p><ul data-credits></ul></details>
+    </div>
+    <div class="hg-panel" data-night hidden>
+      <h2 data-night-title>Day 1 held<span class="dot">.</span></h2>
+      <p data-night-tally></p>
+      <p class="hg-small" data-night-more></p>
+      <div class="hg-roll" data-roll hidden>
+        <p data-roll-text></p>
+        <div class="hg-roll-row"><div class="hg-die" data-die aria-hidden="true"></div><button type="button" class="hg-primary" data-roll-go>Roll</button></div>
+        <p class="hg-small hg-roll-key">1 to 3: she stays, as a spare queen. 4 to 6: the hive swarms and you go somewhere new.</p>
+      </div>
+      <p class="hg-new" data-night-new hidden><span></span> <button type="button" data-guide-night>Read them</button></p>
+      <div class="hg-ups" data-night-ups></div>
+      <div class="hg-actions"><button type="button" data-morning>Next morning</button><button type="button" data-share2>Share</button><button type="button" data-leave2>${o.exitLabel}</button></div>
+    </div>
+    <div class="hg-panel" data-over hidden>
+      <h2 data-over-title>The hornets got in<span class="dot">.</span></h2>
+      <p class="hg-score" data-over-score></p>
+      <div class="hg-ups" data-ups></div>
+      <div class="hg-actions"><button type="button" data-again>Again</button><button type="button" data-fresh2 hidden>Start over</button><button type="button" data-share>Share</button><button type="button" data-leave>${o.exitLabel}</button></div>
+    </div>`;
+  o.root.appendChild(hud);
+  const $ = <T extends HTMLElement>(s: string) => hud.querySelector<T>(s)!;
+  const elHoney = $('[data-honey]'), elBees = $('[data-bees]'), elStings = $('[data-stings]'), elHive = $('[data-hive]'), elClock = $('[data-clock]');
+  const elTime = $('[data-time]'), elTimeFill = elTime.firstElementChild as HTMLElement, elCount = $('[data-count]');
+  let countShown = -1;
+  const elHeat = $<HTMLElement>('[data-heat]'), elHeatFill = $('.hg-heat-fill'), elToast = $('[data-toast]');
+  const elMenu = $('[data-menu]'), elOver = $('[data-over]'), elNight = $('[data-night]'), elBuild = $('[data-buildbar]'), elPop = $('[data-pop]');
+  const elReducer = $<HTMLButtonElement>('[data-reducer]');
+  const elHint = $('[data-hint]'), elMap = $('[data-map]'), elArrow = $('[data-arrow]');
+  const mapCv = elMap.querySelector('canvas')!, mapCx = mapCv.getContext('2d')!;
+  const elArrowName = elArrow.querySelector('span')!;
+  let toastT = 0;
+  const toast = (msg: string, long = false) => { elToast.textContent = msg; elToast.classList.add('is-on'); toastT = long ? 3.2 : 1.6; };
+  const elQueens = $('[data-queens]'), elCard = $('[data-card]'), elGuide = $('[data-guide]'), elMapLabel = elMap.querySelector('span')!;
+  const elRoll = $('[data-roll]'), elRollText = $('[data-roll-text]'), elDie = $('[data-die]'), elRollGo = $<HTMLButtonElement>('[data-roll-go]'), elMorningBtn = $<HTMLButtonElement>('[data-morning]');
+  // ---- the field guide ----
+  const KIND = { flower: 'Flower', foe: 'Enemy', bee: 'Bees' } as const;
+  // Flowers have 3 levels: found, then a second and a third fact as the
+  // swarm works more of them, over every run. By the third the foragers know
+  // it well and drink it faster (real bees stick to one flower and get quicker).
+  const TIER = [12, 40]; // nectar and pollen worked, for levels 2 and 3
+  const tierOf = (key: string) => {
+    if (!save.guide.includes(key)) return 0;
+    const g = GUIDE.find((e) => e.key === key);
+    if (!g?.more) return 1;
+    const w = save.worked[key] || 0;
+    return 1 + (w >= TIER[0] ? 1 : 0) + (w >= TIER[1] ? 1 : 0);
+  };
+  const pips = (g: Entry) => g.more ? `<span class="hg-pips" aria-label="${tierOf(g.key)} of 3">${[1, 2, 3].map((i) => `<i${i <= tierOf(g.key) ? ' class="on"' : ''}></i>`).join('')}</span>` : '';
+  const cardHTML = (g: Entry, kick: string | false) => {
+    const t = tierOf(g.key);
+    const facts = [g.fact, ...(g.more && t >= 2 ? [g.more[0]] : []), ...(g.more && t >= 3 ? [g.more[1]] : [])];
+    const next = g.more && t < 3 ? '<p class="hg-card-next">Work more of it to learn more.</p>' : '';
+    const known = g.more && t >= 3 ? ' Known well: drunk 25% faster.' : '';
+    return `${photo(g)}<div><p class="hg-card-kick">${kick || KIND[g.kind]}${pips(g)}</p><h3>${g.name}</h3>${facts.map((f) => `<p>${f}</p>`).join('')}<p class="hg-card-does">${g.does}${known}</p>${next}</div>`;
+  };
+  const where = (g: Entry) => {
+    const at = PLACES.filter((pl) => (g.kind === 'flower' ? pl.flowers.includes(g.key) : g.kind === 'foe' ? g.key in pl.foes : false)).map((pl) => pl.short);
+    return at.length ? `Found in: ${at.join(', ')}` : 'Keep playing';
+  };
+  const cardQ: string[] = [];
+  let guideFrom: HTMLElement | null = null;
+  let cardT = 0, cardGap = 0;
+  // a small note that something's gone in the guide; the fact is there if you
+  // want it, on L (so the mouse doesn't have to cross the meadow and drag the
+  // swarm with it), and the game holds still while you read
+  let cardKey = '', cardKick = '', reading = false;
+  // Some cards pay for reading, once per save, and the gift follows from the
+  // fact: read about wasps and you fit the narrow entrance it talks about
+  const gift = (key: string): Prize | null => {
+    if (save.read.includes(key)) return null;
+    switch (key) {
+      case 'wasp': return reducer ? { label: '+20 nectar', apply: () => { nectar += 20; } } : { label: 'a free entrance reducer', apply: () => { reducer = true; reducerMesh.visible = true; elReducer.hidden = true; } };
+      case 'hornet': return { label: '+40 stings', apply: () => { stings += 40; } };
+      case 'dance': return { label: '+3 bees', apply: () => setSwarm(swarm.length + 3) };
+      case 'swarm': return { label: '+5 bees', apply: () => setSwarm(swarm.length + 5) };
+      case 'heat': return { label: 'heat +50%', apply: () => { heat = Math.min(1, heat + 0.5); } };
+      case 'queen': return { label: 'hive +2', apply: () => { hiveHp = Math.min(HIVE_HP, hiveHp + 2); } };
+      case 'clover': case 'borage': case 'ivy': return { label: '+20 nectar', apply: () => { nectar += 20; } };
+      default: return null;
+    }
+  };
+  const closeCard = () => {
+    if (!reading) return;
+    reading = false;
+    cardT = 0.01;
+  };
+  const openCard = () => {
+    const g = GUIDE.find((e) => e.key === cardKey);
+    if (!g || reading || !elCard.classList.contains('is-on')) return;
+    reading = true;
+    keys.l = keys.r = keys.u = keys.d = false;
+    elCard.classList.add('is-open');
+    const gf = gift(cardKey);
+    if (gf) { gf.apply(); save.read.push(cardKey); store(save); }
+    elCard.innerHTML = `${cardHTML(g, cardKick)}<button type="button" class="hg-card-close" aria-label="Close">✕</button>${gf ? `<p class="hg-card-gift">For reading it: ${gf.label}.</p>` : ''}<p class="hg-card-paused">Paused. ${coarse ? 'Close it' : 'Press <kbd>L</kbd>'} to carry on.</p>`;
+    elCard.querySelector('button')!.addEventListener('click', (ev) => { ev.stopPropagation(); closeCard(); });
+    cardT = Infinity;
+  };
+  const showCard = (key: string) => {
+    const g = GUIDE.find((e) => e.key === key);
+    if (!g) return;
+    cardKey = key;
+    elCard.classList.remove('is-open');
+    const t = tierOf(key);
+    cardKick = t > 1 ? `Level ${t} of 3` : 'New in the field guide';
+    elCard.innerHTML = `${photo(g)}<div><p class="hg-card-kick">${t > 1 ? `Level ${t} in the guide` : 'New in the guide'}${pips(g)}</p><h3>${g.name}</h3>${gift(key) ? `<p class="hg-card-gift">Read it for ${gift(key)!.label}</p>` : ''}</div><button type="button" class="hg-card-more">${coarse ? 'Tap to learn more' : 'Press <kbd>L</kbd> to learn more'}</button>`;
+    elCard.querySelector('button')!.addEventListener('click', (e) => { e.stopPropagation(); openCard(); });
+    elCard.hidden = false;
+    requestAnimationFrame(() => elCard.classList.add('is-on'));
+    cardT = 6;
+  };
+  // Every find gets its own small card, one at a time with a breath between
+  // them, so they never pile up. Up to 3 wait their turn; anything past that
+  // goes quietly in the guide and the night lists it
+  const todayNew: string[] = [];
+  const nameList = (keys: string[]) => {
+    const ns = keys.map((k) => GUIDE.find((e) => e.key === k)!.name);
+    return ns.length > 1 ? `${ns.slice(0, -1).join(', ')} and ${ns[ns.length - 1]}` : ns[0];
+  };
+  const renderNew = () => {
+    const el = $('[data-night-new]');
+    el.hidden = todayNew.length === 0;
+    el.querySelector('span')!.textContent = todayNew.length ? `New in the field guide today: ${nameList(todayNew)}.` : '';
+  };
+  const found = (key: string) => {
+    if (!GUIDE.some((e) => e.key === key) || save.guide.includes(key)) return;
+    save.guide.push(key);
+    store(save);
+    todayNew.push(key);
+    note(key);
+  };
+  // a flower worked up a level
+  const levelUp = (key: string) => {
+    store(save);
+    if (!todayNew.includes(key)) todayNew.push(key);
+    note(key);
+  };
+  const note = (key: string) => {
+    if ((phase === 'forage' || phase === 'defend') && !cardQ.includes(key) && cardQ.length < 3) cardQ.push(key);
+    renderNew();
+  };
+  const guideCount = () => `${GUIDE.filter((g) => save.guide.includes(g.key)).length} of ${GUIDE.length}`;
+  const openGuide = () => {
+    $('[data-guide-sum]').textContent = `${guideCount()} found. You find them by playing.`;
+    const has = (g: Entry) => save.guide.includes(g.key);
+    guideFrom = phase === 'night' ? elNight : elMenu;
+    $('[data-guide-grid]').innerHTML = [...GUIDE.filter(has), ...GUIDE.filter((g) => !has(g))].map((g) => has(g)
+      ? `<div class="hg-gcard${todayNew.includes(g.key) ? ' is-new' : ''}">${cardHTML(g, todayNew.includes(g.key) && 'New today')}</div>`
+      : `<div class="hg-gcard is-unknown">${glyph(null)}<div><p class="hg-card-kick">${KIND[g.kind]}</p><h3>Not found yet</h3><p>${where(g)}</p></div></div>`).join('');
+    const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+    $('[data-credits]').innerHTML = GUIDE.filter((g) => CREDITS[g.key]).map((g) => { const c = CREDITS[g.key]; return `<li>${g.name}: <a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.by || 'Unknown')}</a>, ${esc(c.licence)}</li>`; }).join('');
+    panels(elGuide);
+  };
+  // ---- the die, for a new queen ----
+  const PIPS = [[4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
+  const setDie = (v: number) => { elDie.innerHTML = Array.from({ length: 9 }, (_, i) => `<i${PIPS[v - 1].includes(i) ? ' class="on"' : ''}></i>`).join(''); };
+  const roll = () => {
+    if (rolled) return;
+    rolled = true;
+    elRollGo.disabled = true;
+    const v = 1 + Math.floor(Math.random() * 6);
+    const land = () => {
+      setDie(v);
+      elDie.classList.remove('is-rolling');
+      elDie.classList.add('is-landed');
+      if (v <= 3) {
+        queens = Math.min(3, queens + 1);
+        base = Math.max(4, base - 3);
+        setSwarm(swarm.length - 3);
+        elRollText.textContent = `${v}. She stays, in a nuc beside the hive with a few bees of her own. If the hive falls, she takes over.`;
+        found('nuc');
+      } else {
+        moveNext = true;
+        elRollText.textContent = `${v}. Swarm. The old queen leaves with half the bees, and you go with her. Tomorrow: ${PLACES[(place + 1) % PLACES.length].name}.`;
+      }
+      elMorningBtn.disabled = false;
+    };
+    if (o.reduceMotion) return land();
+    elDie.classList.add('is-rolling');
+    let n = 0;
+    const spin = setInterval(() => {
+      setDie(1 + Math.floor(Math.random() * 6));
+      if (++n >= 12) { clearInterval(spin); land(); }
+    }, 70);
+  };
+  const drawUps = (ups: HTMLElement) => {
+    ups.innerHTML = '';
+    UPGRADES.forEach((u) => {
+      const lvl = save.up[u.key];
+      const b = document.createElement('button');
+      b.type = 'button';
+      const maxed = lvl >= u.max;
+      const cost = u.cost(lvl);
+      b.disabled = maxed || save.bank < cost;
+      b.innerHTML = `<span class="hg-up-name">${u.name}</span><span class="hg-up-what">${maxed ? 'As good as it gets' : u.what(lvl)}</span><span class="hg-up-cost">${maxed ? '' : `<i class="hg-hex"></i>${cost}`}</span>`;
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (b.disabled) return;
+        save.bank -= cost;
+        save.up[u.key] = lvl + 1;
+        store(save);
+        if (u.key === 'bees') base += 2;
+        hud.querySelectorAll('[data-bank]').forEach((x) => (x.textContent = String(save.bank)));
+        drawUps(ups);
+      });
+      ups.appendChild(b);
+    });
+    const note = document.createElement('p');
+    note.className = 'hg-bank';
+    note.innerHTML = `Honey banked: <b data-bank>${save.bank}</b>`;
+    ups.appendChild(note);
+  };
+
+  // ---------------- the share card ----------------
+  const card = async () => {
+    const c = document.createElement('canvas');
+    c.width = 1080;
+    c.height = 1350;
+    const g = c.getContext('2d')!;
+    g.fillStyle = '#0a0a0e';
+    g.fillRect(0, 0, 1080, 1350);
+    // comb, fading in from the top right
+    const R = 46;
+    for (let row = -1; row < 22; row++) {
+      for (let k = -1; k < 16; k++) {
+        const x = k * R * Math.sqrt(3) + (row % 2 ? (R * Math.sqrt(3)) / 2 : 0);
+        const y = row * R * 1.5;
+        const a = Math.max(0, 0.35 - Math.hypot(1080 - x, y) / 2600);
+        if (a <= 0.01) continue;
+        g.strokeStyle = `rgba(245, 185, 66, ${a})`;
+        g.lineWidth = 3;
+        g.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const an = (Math.PI / 180) * (60 * i + 30);
+          g[i ? 'lineTo' : 'moveTo'](x + (R - 4) * Math.cos(an), y + (R - 4) * Math.sin(an));
+        }
+        g.closePath();
+        g.stroke();
+      }
+    }
+    await document.fonts.load('800 160px "Big Shoulders Display"').catch(() => {});
+    g.fillStyle = '#f2efe8';
+    g.font = '800 170px "Big Shoulders Display", "Arial Narrow", sans-serif';
+    g.textBaseline = 'alphabetic';
+    g.fillText('HOLD THE', 90, 330);
+    g.fillText('HIVE', 90, 490);
+    const w = g.measureText('HIVE').width;
+    g.fillStyle = '#f5b942';
+    g.fillText('.', 90 + w, 490);
+    const s = shareScore();
+    g.font = '800 380px "Big Shoulders Display", "Arial Narrow", sans-serif';
+    g.fillText(String(s.n), 82, 950);
+    g.fillStyle = '#f2efe8';
+    g.font = '500 54px Archivo, system-ui, sans-serif';
+    g.fillText(s.line, 92, 1040);
+    g.fillStyle = '#8d8a94';
+    g.font = '500 40px Archivo, system-ui, sans-serif';
+    g.fillText(s.sub, 92, 1110);
+    g.fillStyle = '#f5b942';
+    g.font = '500 40px "JetBrains Mono", ui-monospace, monospace';
+    g.fillText('fkealy.com/hive', 92, 1250);
+    return new Promise<Blob | null>((res) => c.toBlob(res, 'image/png'));
+  };
+  const daysHeld = () => (phase === 'night' ? day : day - 1);
+  const shareScore = () => mode === 'days'
+    ? { n: daysHeld(), line: `${daysHeld() === 1 ? 'day' : 'days'} with the hive held`, sub: `${honey} honey. ${peak} bees at the biggest.`, q: `days=${daysHeld()}`, text: `I held the hive for ${daysHeld()} ${daysHeld() === 1 ? 'day' : 'days'}. Beat it.` }
+    : { n: honey, line: 'honey before the hornets got in', sub: `Wave ${wave}. ${peak} bees at the biggest.`, q: `beat=${honey}`, text: `${honey} honey before the hornets got in. Beat it.` };
+  const share = async () => {
+    const s = shareScore();
+    const url = `${location.origin}/hive/?${s.q}`;
+    try {
+      const blob = await card();
+      const file = blob ? new File([blob], `hold-the-hive-${s.n}.png`, { type: 'image/png' }) : null;
+      if (file && navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], text: `${s.text} ${url}` });
+        return;
+      }
+      if (navigator.share) { await navigator.share({ text: s.text, url }); return; }
+    } catch (err) {
+      if ((err as Error).name === 'AbortError') return; // they changed their mind
+    }
+    try { await navigator.clipboard.writeText(`${s.text} ${url}`); toast('Link copied'); } catch { toast(url); }
+  };
+
+  // ---------------- prizes: what a glowing hornet carries ----------------
+  const prizes = (): Prize[] => [
+    { label: '+3 bees', apply: () => setSwarm(swarm.length + 3) },
+    { label: '+5 bees', apply: () => setSwarm(swarm.length + 5) },
+    { label: '+40 stings', apply: () => { stings += 40; } },
+    { label: '+80 stings', apply: () => { stings += 80; } },
+    { label: 'Faster stings', apply: () => { fireEvery = Math.max(0.15, fireEvery * 0.85); } },
+    { label: 'Sharper stings', apply: () => { dmg *= 1.3; } },
+    { label: 'Heat +50%', apply: () => { heat = Math.min(1, heat + 0.5); } },
+    { label: 'Hive +2', apply: () => { hiveHp = Math.min(HIVE_HP, hiveHp + 2); } },
+  ];
+  const pickPrize = (): Prize => {
+    const all = prizes();
+    if (stings < 25) return all[3]; // out of stings is no fun: the next one brings plenty
+    if (hiveHp <= 6 && Math.random() < 0.4) return all[7];
+    return all[Math.floor(Math.random() * 7)];
+  };
+  const tagSprite = (label: string) => {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 128;
+    const g = c.getContext('2d')!;
+    g.fillStyle = 'rgba(20, 12, 4, 0.72)';
+    g.beginPath();
+    g.roundRect(6, 14, 500, 100, 50);
+    g.fill();
+    g.strokeStyle = 'rgba(255, 206, 110, 0.95)';
+    g.lineWidth = 6;
+    g.stroke();
+    g.fillStyle = '#ffe2a0';
+    g.font = '800 70px "Big Shoulders Display", Archivo, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(label.toUpperCase(), 256, 68);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false, toneMapped: false, fog: false }));
+    s.scale.set(2.2, 0.55, 1);
+    s.renderOrder = 20;
+    scene.add(s);
+    return s;
+  };
+  const glowSprite = () => {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: new THREE.Color(2.2, 1.5, 0.5), transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }));
+    s.scale.setScalar(2.2);
+    scene.add(s);
+    return s;
+  };
+  const dropSprites = (e: Enemy) => {
+    for (const s of [e.tag, e.glow]) {
+      if (!s) continue;
+      scene.remove(s);
+      if (s.material.map !== puffTex) s.material.map?.dispose();
+      s.material.dispose();
+    }
+    e.tag = e.glow = undefined;
+  };
+
+  // ---------------- enemies ----------------
+  // they come in from angle `a` (0 = straight down the meadow), from far off:
+  // furthest straight ahead, where the meadow runs to the horizon
+  const spawnDist = (a: number) => 24 + 18 * Math.cos(Math.min(Math.abs(a), 1.5));
+  // gentle for the first few days, then it bites: the swarm and the defences
+  // keep growing, so the hornets have to grow faster
+  // a swarm to a new place costs half the bees and every defence, so the
+  // hornets there ease off a little to match
+  const dd = () => Math.max(1, day - moves * 2);
+  const late = () => Math.max(0, dd() - 4);
+  const tough = () => (mode === 'days' ? 1 + (dd() - 1) * 0.25 + late() ** 2 * 0.08 + time / 240 : 1 + time / 70);
+  const pace = () => (mode === 'days' ? 1 + Math.min(0.9, (dd() - 1) * 0.08) : 1 + Math.min(0.8, time / 200));
+  const makeEnemy = (kind: Enemy['kind'], x: number, z: number, extra: Partial<Enemy> = {}) => {
+    if (enemies.length >= MAX_ENEMY) return null;
+    const tg = tough(), pc = pace();
+    const b = kind === 'giant'
+      ? { hp: Math.round(90 * tg), r: 1.0, scale: 2.4, v: 2.2 }
+      : kind === 'scout'
+        ? { hp: Math.max(1, Math.round(tg)), r: 0.34, scale: 0.75, v: 5 * pc }
+        : kind === 'prize'
+          ? { hp: Math.round(10 * tg), r: 0.5, scale: 1.25, v: 2.4 * pc }
+          : kind === 'wasp'
+            ? { hp: Math.max(1, Math.round(1.5 * tg)), r: 0.32, scale: 0.6, v: (3.8 + Math.random() * 0.8) * pc }
+            : kind === 'euro'
+              ? { hp: Math.round(7 * tg), r: 0.58, scale: 1.3, v: (2.3 + Math.random() * 0.4) * pc }
+          : { hp: Math.round(3 * tg), r: 0.45, scale: 1, v: (3.2 + Math.random() * 0.8) * pc };
+    const e: Enemy = { kind, x, z, t: Math.random() * 6, weave: kind === 'scout' ? 1 : kind === 'prize' ? 0.6 : 0, hit: 0, alive: true, hpMax: b.hp, hx: 0, hz: 1, ...b, ...extra };
+    if (kind === 'prize') {
+      e.prize = pickPrize();
+      e.tag = tagSprite(e.prize.label);
+      e.glow = glowSprite();
+    }
+    enemies.push(e);
+    if (kind === 'hornet' || kind === 'euro' || kind === 'wasp') found(kind);
+    return e;
+  };
+  const spawn = (kind: Enemy['kind'], a: number, extraDist = 0, extra: Partial<Enemy> = {}) => {
+    const d = spawnDist(a) + extraDist;
+    return makeEnemy(kind, Math.sin(a) * d, -Math.cos(a) * d, extra);
+  };
+  const randA = (k = 1) => (Math.random() * 2 - 1) * COME * k;
+  // what comes, in the days: the place's own mix
+  const foe = (): Enemy['kind'] => {
+    if (mode !== 'days') return 'hornet';
+    const mix = PLACES[place].foes;
+    let r = Math.random();
+    for (const k of Object.keys(mix) as Foe[]) if ((r -= mix[k]!) <= 0) return k;
+    return 'hornet';
+  };
+  const formation = () => {
+    wave++;
+    const n = mode === 'days' ? Math.min(30, 1 + day + Math.floor(late() * 1.5) + wavesDone * 2) : Math.min(26, 2 + Math.floor(wave * 1.3));
+    const kind = Math.random();
+    if (kind < 0.3 || wave < 2) {
+      // a file down one line
+      const a = randA();
+      const f = foe();
+      for (let i = 0; i < n; i++) spawn(f, a + (Math.random() - 0.5) * 0.06, i * 1.5);
+    } else if (kind < 0.52) {
+      // from both sides at once
+      const a = 0.35 + Math.random() * (COME - 0.35);
+      const f = foe();
+      for (let i = 0; i < n; i++) spawn(f, (i % 2 ? a : -a) + (Math.random() - 0.5) * 0.06, Math.floor(i / 2) * 1.5);
+    } else if (kind < 0.74) {
+      // a line right across
+      for (let i = 0; i < n; i++) spawn(foe(), -COME + (i / Math.max(1, n - 1)) * COME * 2, (i % 3) * 1.2);
+    } else {
+      // scouts: small, fast, weaving, from all over
+      for (let i = 0; i < n + 3; i++) spawn('scout', randA(), Math.random() * 8);
+    }
+    // later days, scouts slip in round the edges while the swarm's busy
+    if (mode === 'days' && day >= 5) for (let i = 0; i < day - 3; i++) spawn('scout', (i % 2 ? 1 : -1) * COME * (0.7 + Math.random() * 0.3), 3 + Math.random() * 6);
+  };
+
+  // ---------------- effects ----------------
+  const burst = (x: number, y: number, z: number, n: number, hex: string, sp = 3) => {
+    col.set(hex);
+    for (let i = 0; i < n && sparks.length < MAX_SPARK; i++) {
+      const a = Math.random() * Math.PI * 2, b = Math.random() * Math.PI - Math.PI / 2, s = sp * (0.3 + Math.random());
+      sparks.push({ x, y, z, vx: Math.cos(a) * Math.cos(b) * s, vy: Math.sin(b) * s + 1, vz: Math.sin(a) * Math.cos(b) * s, life: 0, max: 0.4 + Math.random() * 0.4, col: col.clone() });
+    }
+  };
+  const setSwarm = (n: number) => {
+    n = Math.max(0, Math.min(MAX_SWARM, Math.round(n)));
+    while (swarm.length < n) {
+      // new bees come out of the hive
+      swarm.push({ x: (Math.random() - 0.5) * 0.4, z: -0.9, y: 0.4, ...slotOf(swarm.length), ph: Math.random() * 6, yaw: 0, f: null, hop: 0, landed: false });
+    }
+    while (swarm.length > n) {
+      const b = swarm.pop()!;
+      burst(b.x, FLY, b.z, 10, '#e9a21a');
+    }
+    peak = Math.max(peak, swarm.length + 1);
+  };
+  const kill = (e: Enemy) => {
+    e.alive = false;
+    today.down++;
+    const big = e.kind === 'giant';
+    burst(e.x, FLY, e.z, big ? 70 : e.kind === 'prize' ? 40 : 14, e.kind === 'prize' ? '#ffd27a' : '#f1c040', big ? 7 : 3);
+    const n = big ? 18 : e.kind === 'prize' ? 5 : e.kind === 'scout' ? (Math.random() < 0.4 ? 1 : 0) : 1;
+    for (let i = 0; i < n && drops.length < MAX_DROP; i++) drops.push({ x: e.x, z: e.z, y: FLY, vx: (Math.random() - 0.5) * 3, vz: (Math.random() - 0.5) * 3, spin: Math.random() * 6 });
+    heat = Math.min(1, heat + (big ? 0.3 : 0.01) * (1 + save.up.heat * 0.2));
+    if (big) { shake = 0.6; toast('Giant hornet down'); }
+    if (e.prize) { e.prize.apply(); toast(e.prize.label); }
+    dropSprites(e);
+  };
+  const lose = (x: number, z: number) => {
+    if (P.inv > 0) return;
+    if (swarm.length === 0) { P.inv = 0.8; shake = Math.max(shake, 0.25); return; } // the lead bee is knocked about, but carries on
+    let bi = 0, bd = 1e9;
+    swarm.forEach((b, i) => { const d = (b.x - x) ** 2 + (b.z - z) ** 2; if (d < bd) { bd = d; bi = i; } });
+    const b = swarm.splice(bi, 1)[0];
+    reslot();
+    today.lost++;
+    burst(b.x, FLY, b.z, 12, '#e9a21a');
+    P.inv = 0.3;
+    shake = Math.max(shake, 0.2);
+  };
+  const hitHive = (e: Enemy) => {
+    const harm = e.kind === 'giant' ? 4 : e.kind === 'wasp' ? 0.6 : e.kind === 'euro' ? 1.5 : 1;
+    hiveHp = Math.max(0, hiveHp - harm * (reducer ? (e.kind === 'wasp' ? 0.2 : 0.5) : 1));
+    hiveHit = 0.5;
+    shake = Math.max(shake, 0.45);
+    burst(e.x, 0.9, e.z, 24, '#f0a92a', 3);
+    e.alive = false;
+    dropSprites(e);
+    if (hiveHp <= 0 && mode === 'days' && queens > 0 && phase === 'defend') {
+      // the hive's lost, but there's a spare queen in the nuc: her bees carry on
+      queens--;
+      hiveHp = HIVE_HP * 0.5;
+      for (const o2 of enemies) if (o2.alive && Math.hypot(o2.x, o2.z) < 6) { o2.alive = false; burst(o2.x, FLY, o2.z, 8, '#f1c040'); }
+      shake = 0.7;
+      toast('The hive fell. The spare queen takes over', true);
+    } else if (hiveHp <= 0) gameOver();
+  };
+
+  // ---------------- defences ----------------
+  const towerObj = (kind: TowerKind, lvl: number) => {
+    const g = new THREE.Group();
+    if (kind === 'guard') {
+      g.add(skep(0.42 + lvl * 0.05));
+    } else if (kind === 'patch') {
+      const r = 1.4 + (lvl - 1) * 0.5;
+      const m = new THREE.Mesh(new THREE.CircleGeometry(r, 40), new THREE.MeshStandardMaterial({ color: '#8a4a16', roughness: 0.2, metalness: 0.1, transparent: true, opacity: 0.85, emissive: new THREE.Color('#3a1a04') }));
+      m.rotation.x = -Math.PI / 2;
+      m.position.y = 0.03;
+      g.add(m);
+    } else {
+      const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.85, 20, 1, true), new THREE.MeshStandardMaterial({ color: '#cfe6f0', transparent: true, opacity: 0.3, roughness: 0.05, side: THREE.DoubleSide, depthWrite: false }));
+      glass.position.y = 0.45;
+      const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.37, 0.08, 20), new THREE.MeshStandardMaterial({ color: '#b07a2a', roughness: 0.5, metalness: 0.4 }));
+      lid.position.y = 0.9;
+      g.add(glass, lid);
+    }
+    return g;
+  };
+  const placeTower = (slot: number, kind: TowerKind, lvl: number) => {
+    const old = towers.findIndex((t) => t.slot === slot);
+    if (old >= 0) { scene.remove(towers[old].obj); towers.splice(old, 1); }
+    const obj = towerObj(kind, lvl);
+    obj.position.set(SLOTS[slot].x, 0, SLOTS[slot].z);
+    scene.add(obj);
+    const t: Tower = { slot, kind, lvl, cd: Math.random() * 0.5, caught: 0, obj };
+    if (kind === 'trap') {
+      // the jar fills with what it catches
+      t.fill = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 1, 18), new THREE.MeshStandardMaterial({ color: '#d98a1c', roughness: 0.3, emissive: new THREE.Color('#4a2400') }));
+      t.fill.position.y = 0.06;
+      t.fill.scale.y = 0.02;
+      obj.add(t.fill);
+    }
+    towers.push(t);
+    return t;
+  };
+  const trapCap = (t: Tower) => 3 + (t.lvl - 1) * 2;
+  const clearTowers = () => { towers.forEach((t) => scene.remove(t.obj)); towers.length = 0; };
+
+  // ---------------- the morning's flowers ----------------
+  growPatches();
+
+  // ---------------- the waggle dance ----------------
+  // How bees tell each other where the flowers are. A forager back from a
+  // patch runs straight, waggling, in the patch's direction, then loops back
+  // round to the start, one side then the other: a figure of eight. The
+  // longer the waggle run, the further away the patch. Real bees dance it on
+  // the comb, relative to the sun; this one dances it on the grass in front
+  // of the swarm, and leaves a trail of pollen so it can be read.
+  const DANCE_LAP = 1.5;
+  const DANCE_LAPS = 3;
+  const dance = { on: false, t: 0, x: 0, z: 0, ux: 0, uz: -1, L: 1, wag: 3, patch: -1, lx: 0, lz: 0, beam: -1, bx: 0, bz: 0, bd: 0 };
+  let nextDance = 0, dances = 0;
+  const startDance = () => {
+    // the nearest patch nobody's danced yet, or failing that the nearest with nectar left
+    let best = -1, bd = Infinity;
+    for (const unknownOnly of [true, false]) {
+      patches.forEach((pt, i) => {
+        if (pt.n <= 0 || (unknownOnly && pt.known)) return;
+        const d = Math.hypot(pt.x - P.x, pt.z - P.z);
+        if (d > pt.r + 1 && d < bd) { bd = d; best = i; }
+      });
+      if (best >= 0) break;
+    }
+    if (best < 0) return false;
+    const pt = patches[best];
+    Object.assign(dance, { on: true, t: 0, patch: best, x: P.x, z: P.z - 1.9, beam: -1 });
+    const dx = pt.x - dance.x, dz = pt.z - dance.z, d = Math.hypot(dx, dz) || 1;
+    dance.ux = dx / d; dance.uz = dz / d;
+    dance.L = 0.55 + d * 0.028;
+    dance.wag = Math.round(THREE.MathUtils.clamp(d / 5, 2, 8));
+    dance.bd = d;
+    dance.lx = dance.x; dance.lz = dance.z;
+    if (dances++ === 0) toast("A forager's dancing. The waggle run points the way", true);
+    found('dance');
+    return true;
+  };
+  // where the dancer is, and which way it faces, `tau` seconds in
+  const dancePose = (tau: number) => {
+    const { ux, uz, L } = dance, nx = -uz, nz = ux;
+    const lap = Math.floor(tau / DANCE_LAP), f = (tau % DANCE_LAP) / DANCE_LAP, side = lap % 2 ? 1 : -1;
+    if (f < 0.45) {
+      const s = f / 0.45, along = -L / 2 + s * L, lat = Math.sin(s * Math.PI * 2 * dance.wag) * 0.09;
+      return { x: dance.x + ux * along + nx * lat, z: dance.z + uz * along + nz * lat, hx: ux, hz: uz, run: true, lat };
+    }
+    const th = ((f - 0.45) / 0.55) * Math.PI, R = 0.5;
+    const ax = -ux * (L / 2) * Math.sin(th) + nx * side * R * Math.cos(th), az = -uz * (L / 2) * Math.sin(th) + nz * side * R * Math.cos(th);
+    return { x: dance.x + ux * (L / 2) * Math.cos(th) + nx * side * R * Math.sin(th), z: dance.z + uz * (L / 2) * Math.cos(th) + nz * side * R * Math.sin(th), hx: ax, hz: az, run: false, lat: 0 };
+  };
+  const trail = (x: number, z: number, hex: string, life: number, y = 0.06) => {
+    if (sparks.length >= MAX_SPARK) return;
+    sparks.push({ x, y, z, vx: 0, vy: 0.05, vz: 0, life: 0, max: life, col: new THREE.Color(hex), g: 0 });
+  };
+
+  // ---------------- runs ----------------
+  const snapshot = (): Run => ({ day, base, honey, reducer, dmg, fireEvery, towers: towers.map(({ slot, kind, lvl }) => ({ slot, kind, lvl })), place, queens, moves });
+  const restore = (r: Run) => {
+    day = r.day; base = r.base; honey = r.honey; reducer = r.reducer; dmg = r.dmg; fireEvery = r.fireEvery;
+    place = r.place ?? 0; queens = r.queens ?? 0; moves = r.moves ?? 0;
+    dressPlace();
+    clearTowers();
+    r.towers.forEach((t) => placeTower(t.slot, t.kind, t.lvl));
+  };
+
+  // ---------------- flow ----------------
+  const clearCloud = (c: Cloud) => c.sprites.forEach((s) => { scene.remove(s); s.material.dispose(); });
+  const clearField = () => {
+    enemies.forEach(dropSprites);
+    enemies.length = 0; shots.length = 0; drops.length = 0;
+    clouds.forEach(clearCloud);
+    clouds.length = 0;
+  };
+  const panels = (show: HTMLElement | null) => {
+    for (const p of [elMenu, elOver, elNight, elGuide]) p.hidden = p !== show;
+    if (show) { elCard.classList.remove('is-on'); cardT = 0; reading = false; }
+    elBuild.hidden = true;
+    elPop.hidden = true;
+  };
+  const putSwarmHome = () => {
+    P.a = P.ta = P.va = 0; P.x = P.tx = 0; P.z = P.tz = -ARC; P.vx = P.vz = 0;
+    swarm.forEach((b) => Object.assign(b, slotPos(b)));
+    bee.place(v3.set(0, FLY, -ARC), s3.set(0, FLY, -20));
+  };
+  // a fresh hive: for a new run of days, or for endless
+  const freshHive = () => {
+    clearField();
+    sparks.length = 0;
+    clearTowers();
+    swarm = [];
+    stings = 80 + save.up.stings * 25;
+    base = 4 + save.up.bees * 2;
+    honey = 0; heat = 0; time = 0; volleyT = 0; fireEvery = 0.4; dmg = 1; wave = 0; peak = 1; hiveHp = HIVE_HP;
+    day = 1; nectar = 0; reducer = false;
+    queens = 0; moves = 0; pollen = 0; moveNext = false; rolled = true;
+    if (place !== 0) { place = 0; dressPlace(); }
+    shake = 0; heatT = -1; slow = 1; hiveHit = 0;
+    setSwarm(base);
+    putSwarmHome();
+  };
+  const menu = () => {
+    phase = 'menu';
+    mode = 'days';
+    freshHive();
+    tod = 0.8;
+    panels(elMenu);
+    $('[data-guide-n]').textContent = guideCount();
+    hud.classList.remove('is-playing');
+  };
+  // ---- days ----
+  const morning = () => {
+    phase = 'forage';
+    clearField();
+    // last night's swarm: half the bees, a new place, and no defences yet
+    const moved = moveNext;
+    if (moveNext) {
+      moveNext = false;
+      place = (place + 1) % PLACES.length;
+      moves++;
+      clearTowers();
+      reducer = false;
+      base = Math.max(4, Math.ceil(base / 2));
+      setSwarm(Math.ceil(swarm.length / 2));
+      dressPlace();
+    }
+    pollen = 0;
+    todayNew.length = 0;
+    storeRun(snapshot());
+    reducerMesh.visible = reducer;
+    hiveHp = HIVE_HP;
+    stings = Math.max(stings, 80 + save.up.stings * 25);
+    setSwarm(Math.max(swarm.length, base));
+    putSwarmHome();
+    growPatches();
+    dance.on = false; dance.beam = -1; nextDance = 3.4; drinkK = 0;
+    towers.forEach((t) => { t.caught = 0; if (t.fill) t.fill.scale.y = 0.02; });
+    Object.assign(today, { down: 0, lost: 0, gathered: 0, honey0: honey });
+    nectar = 0; time = 0; wave = 0; wavesDone = 0;
+    stageT = FORAGE_T; nextScout = 7; nextCloud = 14;
+    tod = 0;
+    panels(null);
+    hud.classList.add('is-playing');
+    toast(moved ? `Day ${day}. A new home: ${PLACES[place].name}` : `Day ${day}. Morning: out for nectar`, true);
+    found('queen');
+  };
+  const goHome = () => {
+    phase = 'home';
+    enemies.forEach((e) => { if (e.alive) { e.alive = false; burst(e.x, FLY, e.z, 6, '#f1c040'); } }); // the scouts go back to their nest
+    clouds.forEach((c) => (c.fade = Math.min(c.fade, 0.5)));
+    toast('Midday. Back to the hive');
+    store(save);
+  };
+  const midday = () => {
+    phase = 'build';
+    putSwarmHome();
+    setSwarm(Math.max(swarm.length, base)); // the hive tops the swarm up
+    stageT = BUILD_T;
+    tod = 0.45;
+    panels(null);
+    elBuild.hidden = false;
+    elReducer.hidden = reducer;
+    if (nectar > 0) toast(`${nectar} nectar to spend`);
+  };
+  const afternoon = () => {
+    phase = 'defend';
+    qEase = 0;
+    elBuild.hidden = true;
+    elPop.hidden = true;
+    waves = 2 + day;
+    wavesDone = 0;
+    nextWave = 2; nextPrize = 9; nextBee = 3; nextCloud = day >= 2 ? 18 : 999;
+    nextBoss = day % 3 === 0 || day >= 7 ? 1 : 999; // every third day a giant with the last wave, then every day
+    stageT = 0;
+    tod = 0.55;
+    toast('Afternoon. Here they come');
+  };
+  const night = () => {
+    phase = 'night';
+    clearField();
+    const fanned = Math.floor(nectar / 2);
+    honey += fanned;
+    save.bank += honey - today.honey0;
+    save.bestDay = Math.max(save.bestDay, day);
+    save.best = Math.max(save.best, honey);
+    store(save);
+    // pollen feeds the young: a new bee for every 3
+    const born = Math.floor(pollen / 3);
+    base += 1 + born;
+    pollen = 0;
+    $('[data-night-title]').innerHTML = `Day ${day} held<span class="dot">.</span>`;
+    $('[data-night-tally]').textContent = `${today.down} hornets down. ${today.lost} ${today.lost === 1 ? 'bee' : 'bees'} lost. ${today.gathered} nectar brought home.`;
+    $('[data-night-more]').textContent = `${nectar >= 1 ? `${Math.floor(nectar)} nectar left over, fanned into ${fanned} honey overnight. ` : ''}${born ? `The pollen fed the young: ${1 + born} more bees in the morning.` : "The queen's been laying: one more bee in the morning."}`;
+    // a crowded hive raises a new queen, and then it's down to the dice
+    const crowded = Math.max(swarm.length, base) + 1 >= CROWD;
+    elRoll.hidden = !crowded;
+    rolled = !crowded;
+    elMorningBtn.disabled = crowded;
+    elRollGo.disabled = !crowded;
+    if (crowded) {
+      elDie.classList.remove('is-landed', 'is-rolling');
+      setDie(6);
+      elRollText.textContent = "The hive's crowded, so the workers have raised a new queen.";
+      found('swarm');
+    }
+    drawUps($('[data-night-ups]'));
+    renderNew();
+    nectar = 0;
+    day++;
+    tod = 1.4;
+    panels(elNight);
+    hud.classList.remove('is-playing');
+  };
+  // ---- endless ----
+  const endless = () => {
+    mode = 'endless';
+    freshHive();
+    reducerMesh.visible = false;
+    phase = 'defend';
+    nextWave = 1.2; nextPrize = 8; nextCloud = 34; nextBoss = 60; nextBee = 3;
+    tod = 0.85;
+    panels(null);
+    hud.classList.add('is-playing');
+  };
+  const gameOver = () => {
+    if (phase !== 'defend' && phase !== 'forage') return;
+    phase = 'over';
+    slow = 0.25;
+    burst(0, 1, 0, 50, '#f0b02a', 4);
+    const wasBest = mode === 'endless' ? honey > save.best : false;
+    save.best = Math.max(save.best, honey);
+    save.bank += mode === 'days' ? honey - today.honey0 : honey;
+    store(save);
+    hud.classList.remove('is-playing');
+    setTimeout(() => {
+      if (!active) return;
+      $('[data-over-title]').innerHTML = `${wasBest ? 'Best run yet' : 'The hornets got in'}<span class="dot">.</span>`;
+      $('[data-over-score]').innerHTML = mode === 'days'
+        ? `<span>Day <b>${day}</b></span><span><b>${honey}</b> honey</span><span>Most days held <b>${save.bestDay}</b></span>`
+        : `<span><b>${honey}</b> honey</span><span>Best <b>${save.best}</b></span>`;
+      $('[data-again]').textContent = mode === 'days' ? `Try day ${day} again` : 'Again';
+      $('[data-fresh2]').hidden = mode !== 'days';
+      drawUps($('[data-ups]'));
+      panels(elOver);
+    }, 900);
+  };
+  const again = () => {
+    if (mode === 'endless') return endless();
+    const r = loadRun();
+    freshHive();
+    if (r) restore(r);
+    morning();
+  };
+  const startDays = (fresh: boolean) => {
+    mode = 'days';
+    freshHive();
+    const r = fresh ? null : loadRun();
+    if (r) restore(r);
+    else storeRun(null);
+    morning();
+  };
+  const heatBall = () => {
+    if ((phase !== 'defend' && phase !== 'forage') || heat < 1) return;
+    heat = 0;
+    heatT = 0;
+    shake = 0.5;
+    for (const e of enemies) {
+      if (!e.alive || (e.x - P.x) ** 2 + (e.z - P.z) ** 2 > 12 * 12) continue;
+      e.hp -= e.kind === 'giant' ? e.hpMax * 0.5 : e.kind === 'prize' ? e.hpMax * 0.6 : 999;
+      e.hit = 0.2;
+      if (e.hp <= 0) kill(e);
+    }
+    for (const c of clouds) c.fade = Math.min(c.fade, 0.3); // and it burns off the spray
+    toast('46°C. Hornets can\'t take it.');
+    found('heat');
+  };
+  const spray = (x: number, z: number, tx: number, tz: number, hold: number) => {
+    const c: Cloud = { x, z, tx, tz, r: 1.3 + Math.random() * 0.4, hold, sprites: [], tick: 0, fade: 1 };
+    for (let i = 0; i < 8; i++) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: '#a7b88a', transparent: true, opacity: 0.5, depthWrite: false }));
+      s.userData.o = { x: (Math.random() - 0.5) * c.r * 1.4, y: Math.random() * 0.8, z: (Math.random() - 0.5) * c.r * 1.4, s: c.r * (1.2 + Math.random()), p: Math.random() * 6 };
+      scene.add(s);
+      c.sprites.push(s);
+    }
+    clouds.push(c);
+  };
+
+  // ---------------- building ----------------
+  const ray = new THREE.Raycaster();
+  const flyPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -FLY);
+  const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const ndc = new THREE.Vector2();
+  const onPlane = (cx: number, cy: number, plane: THREE.Plane) => {
+    const r = o.root.getBoundingClientRect();
+    ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    return ray.ray.intersectPlane(plane, v3) ? v3 : null;
+  };
+  const openSlot = (slot: number) => {
+    const t = towers.find((x) => x.slot === slot);
+    const s = SLOTS[slot];
+    const opts: { label: string; what: string; cost: number; act: () => void }[] = [];
+    if (!t) {
+      (Object.keys(TOWERS) as TowerKind[]).forEach((k) => opts.push({ label: TOWERS[k].name, what: TOWERS[k].what, cost: TOWERS[k].cost[0], act: () => placeTower(slot, k, 1) }));
+    } else {
+      const def = TOWERS[t.kind];
+      if (t.lvl < def.cost.length) opts.push({ label: `${def.name}, level ${t.lvl + 1}`, what: t.kind === 'guard' ? 'More guards, further reach, faster stings' : t.kind === 'patch' ? 'A wider patch' : 'Holds 2 more', cost: def.cost[t.lvl], act: () => placeTower(slot, t.kind, t.lvl + 1) });
+    }
+    elPop.innerHTML = `<p class="hg-pop-title">${t ? `${TOWERS[t.kind].name}, level ${t.lvl}` : 'Build here'}</p>` + (opts.length
+      ? opts.map((x, i) => `<button type="button" data-i="${i}" ${nectar < x.cost ? 'disabled' : ''}><span class="hg-up-name">${x.label}</span><span class="hg-up-what">${x.what}</span><span class="hg-up-cost"><i class="hg-hex hg-nectar"></i>${x.cost}</span></button>`).join('')
+      : '<p class="hg-up-what">As good as it gets.</p>');
+    elPop.querySelectorAll<HTMLButtonElement>('button[data-i]').forEach((b) => b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const x = opts[Number(b.dataset.i)];
+      if (nectar < x.cost) return;
+      nectar -= x.cost;
+      x.act();
+      burst(s.x, 0.6, s.z, 20, '#f0b02a', 2);
+      elPop.hidden = true;
+    }));
+    // beside the ring, on screen
+    const p = project(s.x, 0.5, s.z);
+    const r = o.root.getBoundingClientRect();
+    elPop.hidden = false;
+    const pw = elPop.offsetWidth, ph = elPop.offsetHeight;
+    elPop.style.left = `${THREE.MathUtils.clamp(((p.x + 1) / 2) * r.width - pw / 2, 8, r.width - pw - 8)}px`;
+    elPop.style.top = `${THREE.MathUtils.clamp(((1 - p.y) / 2) * r.height - ph - 20, 60, r.height - ph - 8)}px`;
+  };
+  elReducer.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (nectar < REDUCER_COST) { toast(`${REDUCER_COST} nectar for that`); return; }
+    nectar -= REDUCER_COST;
+    reducer = true;
+    reducerMesh.visible = true;
+    elReducer.hidden = true;
+    toast('Hornets that get in do half the damage');
+  });
+  $('[data-done]').addEventListener('click', (e) => { e.stopPropagation(); if (phase === 'build') afternoon(); });
+
+  // ---------------- input ----------------
+  // In the afternoon the swarm goes round the arc: to the pointer's side of
+  // the hive with a mouse, or by as much as a finger drags across. In the
+  // morning it flies anywhere: to the pointer, or after a dragging finger.
+  let touch: { id: number; x: number; y: number } | null = null;
+  const onDown = (e: PointerEvent) => {
+    if (!active || (e.target as HTMLElement).closest('button, a, .hg-pop, .hg-panel, .hg-buildbar, .hg-card')) return;
+    if (phase === 'build') {
+      const g = onPlane(e.clientX, e.clientY, groundPlane);
+      let best = -1, bd = 2.2 * 2.2;
+      if (g) SLOTS.forEach((s, i) => { const d = (s.x - g.x) ** 2 + (s.z - g.z) ** 2; if (d < bd) { bd = d; best = i; } });
+      if (best >= 0) openSlot(best);
+      else elPop.hidden = true;
+      return;
+    }
+    if (e.pointerType !== 'mouse') { touch = { id: e.pointerId, x: e.clientX, y: e.clientY }; e.preventDefault(); }
+  };
+  const onMove = (e: PointerEvent) => {
+    if (!active || reading || (phase !== 'defend' && phase !== 'forage')) return;
+    if (e.pointerType === 'mouse') {
+      const p = onPlane(e.clientX, e.clientY, flyPlane);
+      if (!p) return;
+      if (phase === 'defend') P.ta = Math.atan2(p.x, -Math.min(p.z, -0.6));
+      else { P.tx = p.x; P.tz = p.z; }
+    } else if (touch && e.pointerId === touch.id) {
+      const r = o.root.getBoundingClientRect();
+      const dx = (e.clientX - touch.x) / r.width, dy = (e.clientY - touch.y) / r.width;
+      if (phase === 'defend') P.ta += dx * SWEEP * 2.6;
+      else { P.tx += dx * 22; P.tz += dy * 22; }
+      touch.x = e.clientX;
+      touch.y = e.clientY;
+      e.preventDefault();
+    }
+  };
+  const onUp = (e: PointerEvent) => { if (touch && e.pointerId === touch.id) touch = null; };
+  const onKey = (e: KeyboardEvent, down: boolean) => {
+    if (!active) return;
+    const k = e.code;
+    if (k === 'KeyL' || (k === 'Escape' && reading)) {
+      if (down) { e.preventDefault(); if (reading) closeCard(); else openCard(); }
+      return;
+    }
+    if (reading) return;
+    if (k === 'ArrowLeft' || k === 'KeyA') { keys.l = down; e.preventDefault(); }
+    else if (k === 'ArrowRight' || k === 'KeyD') { keys.r = down; e.preventDefault(); }
+    else if (k === 'ArrowUp' || k === 'KeyW') { keys.u = down; e.preventDefault(); }
+    else if (k === 'ArrowDown' || k === 'KeyS') { keys.d = down; e.preventDefault(); }
+    else if (!down) return;
+    else if (k === 'Space' || k === 'KeyE' || k === 'Enter') {
+      e.preventDefault();
+      if (phase === 'menu' && k === 'Enter') startDays(false);
+      else if (phase === 'night' && k === 'Enter') { if (!rolled) roll(); else if (!elMorningBtn.disabled) morning(); }
+      else if (phase === 'build' && k === 'Enter') afternoon();
+      else if (phase === 'over' && k === 'Enter') again();
+      else heatBall();
+    } else if (k === 'Escape') {
+      if (!elPop.hidden) elPop.hidden = true;
+      else o.onExit();
+    }
+  };
+  const onKeyDown = (e: KeyboardEvent) => onKey(e, true);
+  const onKeyUp = (e: KeyboardEvent) => onKey(e, false);
+  const on = (sel: string, fn: () => void) => hud.querySelector(sel)?.addEventListener('click', (e) => { e.stopPropagation(); fn(); });
+  elHeat.addEventListener('click', (e) => { e.stopPropagation(); heatBall(); });
+  on('[data-exit]', o.onExit);
+  on('[data-leave]', o.onExit);
+  on('[data-leave2]', o.onExit);
+  on('[data-start]', () => startDays(false));
+  on('[data-fresh]', () => startDays(true));
+  on('[data-fresh2]', () => startDays(true));
+  on('[data-endless]', endless);
+  on('[data-guide-open]', openGuide);
+  on('[data-guide-back]', () => panels(guideFrom ?? elMenu));
+  on('[data-guide-night]', openGuide);
+  on('[data-roll-go]', roll);
+  on('[data-again]', again);
+  on('[data-morning]', morning);
+  on('[data-share]', share);
+  on('[data-share2]', share);
+
+  // ---------------- the loop ----------------
+  const ahead = new THREE.Vector3();
+  const clock = (label: string, secs: number) => {
+    const s = Math.max(0, Math.ceil(secs));
+    return `${label} · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  };
+  // ---------------- the map of the meadow ----------------
+  // Up the map is up the screen (the camera always looks down the meadow).
+  // The hive at the bottom, the hedge round the edge, the patches you know
+  // about in their colours, how much is left in each, the swarm, and any
+  // hornets about.
+  const drawMap = (t: number, aimAt: Patch | null) => {
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    const W = Math.round(mapCv.clientWidth * dpr), H = Math.round(mapCv.clientHeight * dpr);
+    if (!W || !H) return;
+    if (mapCv.width !== W || mapCv.height !== H) { mapCv.width = W; mapCv.height = H; }
+    const g = mapCx, R = HEDGE_R + 1.5;
+    const k = Math.min(W / (2 * R + 2), H / (R + 6)), cx = W / 2, cy = H - 5.5 * k;
+    const X = (x: number) => cx + x * k, Y = (z: number) => cy + z * k;
+    g.clearRect(0, 0, W, H);
+    // the meadow inside the hedge
+    g.save();
+    g.beginPath();
+    g.arc(cx, cy, FIELD * k, Math.PI * 0.95, Math.PI * 2.05);
+    g.closePath();
+    g.fillStyle = 'rgba(132, 160, 70, 0.32)';
+    g.fill();
+    g.restore();
+    // the hedge
+    g.beginPath();
+    g.arc(cx, cy, HEDGE_R * k, Math.PI * 0.93, Math.PI * 2.07);
+    g.lineWidth = 3.2 * k;
+    g.strokeStyle = 'rgba(70, 104, 42, 0.95)';
+    g.setLineDash([2.2 * k, 1.2 * k]);
+    g.stroke();
+    g.setLineDash([]);
+    // the patches you know
+    for (const pt of patches) {
+      if (!pt.known) continue;
+      const left = pt.n / pt.max;
+      g.beginPath();
+      g.arc(X(pt.x), Y(pt.z), Math.max(4.5 * dpr, pt.r * k * 1.6), 0, Math.PI * 2);
+      if (left > 0) {
+        g.fillStyle = SPECIES[pt.sp].mote;
+        g.globalAlpha = 0.35 + 0.65 * left;
+        g.fill();
+        g.globalAlpha = 1;
+        if (pt === aimAt) { g.lineWidth = 1.5 * dpr; g.strokeStyle = `rgba(245, 185, 66, ${0.6 + Math.sin(t * 6) * 0.4})`; g.stroke(); }
+      } else {
+        g.lineWidth = 1 * dpr;
+        g.strokeStyle = 'rgba(242, 239, 232, 0.3)';
+        g.stroke();
+      }
+    }
+    // the dance, pointing out across the map
+    if (dance.on || dance.beam >= 0) {
+      const pt = patches[dance.patch];
+      if (pt) {
+        g.beginPath();
+        g.moveTo(X(dance.x), Y(dance.z));
+        g.lineTo(X(pt.x), Y(pt.z));
+        g.setLineDash([2 * dpr, 2.5 * dpr]);
+        g.lineDashOffset = -t * 12 * dpr;
+        g.lineWidth = 1.4 * dpr;
+        g.strokeStyle = 'rgba(245, 185, 66, 0.9)';
+        g.stroke();
+        g.setLineDash([]);
+      }
+    }
+    // spray, and hornets
+    for (const c of clouds) {
+      g.beginPath();
+      g.arc(X(c.x), Y(c.z), c.r * k, 0, Math.PI * 2);
+      g.fillStyle = 'rgba(167, 184, 138, 0.35)';
+      g.fill();
+    }
+    g.fillStyle = '#ff6a4a';
+    for (const e of enemies) {
+      if (!e.alive) continue;
+      g.beginPath();
+      g.arc(X(e.x), Y(e.z), 2 * dpr, 0, Math.PI * 2);
+      g.fill();
+    }
+    // the hive
+    g.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (Math.PI / 3) * i + Math.PI / 6;
+      g.lineTo(X(0) + Math.cos(a) * 4.5 * dpr, Y(0) + Math.sin(a) * 4.5 * dpr);
+    }
+    g.closePath();
+    g.fillStyle = '#f0a92a';
+    g.fill();
+    // the swarm: an arrowhead, the way it's flying
+    g.save();
+    g.translate(X(P.x), Y(P.z));
+    g.rotate(P.a);
+    g.beginPath();
+    g.moveTo(0, -6 * dpr);
+    g.lineTo(4.2 * dpr, 4.5 * dpr);
+    g.lineTo(0, 2.4 * dpr);
+    g.lineTo(-4.2 * dpr, 4.5 * dpr);
+    g.closePath();
+    g.fillStyle = '#f2efe8';
+    g.fill();
+    g.restore();
+  };
+
+  const update = (dtRaw: number, t: number) => {
+    if (!active) return;
+    const dt = reading ? 0 : Math.min(0.05, dtRaw) * slow;
+    if (phase === 'over') slow += (1 - slow) * 0.02;
+    const fighting = phase === 'defend' || phase === 'forage';
+    if (fighting) time += dt;
+
+    // the time of day, eased
+    todShown += (tod - todShown) * Math.min(1, dtRaw * 1.5);
+    setTod(todShown);
+
+    // the meadow sways (in the shaders)
+    wind.value = o.reduceMotion ? 0 : t;
+    // the hive shudders when it's hit
+    hiveHit = Math.max(0, hiveHit - dtRaw);
+    hive.rotation.z = Math.sin(t * 60) * hiveHit * 0.08;
+    hive.scale.setScalar(1 + hiveHit * 0.08);
+
+    // ---- stages ----
+    if (phase === 'forage') {
+      stageT -= dt;
+      tod = 0.05 + (1 - stageT / FORAGE_T) * 0.3;
+      if (stageT <= 0) goHome();
+      // scouts out looking, now and then, and the odd drift of spray
+      if ((nextScout -= dt) <= 0) {
+        nextScout = Math.max(4, 9 - day * 0.5);
+        const a = Math.random() * Math.PI * 2;
+        for (let i = 0; i < 1 + Math.floor(day / 3); i++) makeEnemy('scout', P.x + Math.sin(a) * 15 + i, P.z - Math.cos(a) * 15, { weave: 0.5 });
+      }
+      if ((nextCloud -= dt) <= 0) {
+        nextCloud = 16 + Math.random() * 8;
+        const ux = Math.sin(P.a), uz = -Math.cos(P.a);
+        spray(P.x + ux * 9, P.z + uz * 9, P.x + ux * 6, P.z + uz * 6, 8);
+        toast('Spray ahead. Keep out of it');
+      }
+    } else if (phase === 'home') {
+      P.tx = 0; P.tz = -ARC;
+      if (Math.hypot(P.x, P.z + ARC) < 0.6) midday();
+    } else if (phase === 'build') {
+      stageT -= dtRaw;
+      if (stageT <= 0) afternoon();
+    } else if (phase === 'defend' && mode === 'days') {
+      if (wavesDone < waves && (nextWave -= dt) <= 0) {
+        formation();
+        wavesDone++;
+        nextWave = Math.max(3, 8 - day * 0.45);
+        if (wavesDone === waves && nextBoss < 999) { spawn('giant', randA(0.5)); toast('Giant hornet'); nextBoss = 999; }
+      }
+      // the sun goes down as the waves go by
+      const left = waves - wavesDone;
+      tod = 0.55 + (wavesDone / waves) * 0.4 - (left === 0 ? 0 : Math.max(0, nextWave) * 0.004);
+      if (wavesDone >= waves && enemies.length === 0) { tod = 1; night(); }
+    }
+
+    // ---- moving the swarm ----
+    if (phase === 'defend') {
+      if (keys.l) P.ta -= 2.6 * dt;
+      if (keys.r) P.ta += 2.6 * dt;
+      P.ta = THREE.MathUtils.clamp(P.ta, -SWEEP, SWEEP);
+      const na = P.a + (P.ta - P.a) * (1 - Math.pow(0.0008, dt));
+      P.va = (na - P.a) / Math.max(dt, 1e-4);
+      P.a = na;
+      P.x = Math.sin(P.a) * ARC;
+      P.z = -Math.cos(P.a) * ARC;
+    } else if (phase === 'forage' || phase === 'home') {
+      if (phase === 'forage') {
+        P.tx += ((keys.r ? 1 : 0) - (keys.l ? 1 : 0)) * 9 * dt;
+        P.tz += ((keys.d ? 1 : 0) - (keys.u ? 1 : 0)) * 9 * dt;
+        const d = Math.hypot(P.tx, P.tz);
+        if (d > FIELD) { P.tx *= FIELD / d; P.tz *= FIELD / d; }
+        if (d > FIELD - 0.5 || P.tz > 3.9) edgeT = 1.8;
+        P.tz = Math.min(P.tz, 4);
+      }
+      // fly at it, up to a top speed
+      const dx = P.tx - P.x, dz = P.tz - P.z, d = Math.hypot(dx, dz);
+      const top = phase === 'home' ? 12 : 7.5;
+      const sp = Math.min(top, d * 3);
+      const wx = d > 0.01 ? (dx / d) * sp : 0, wz = d > 0.01 ? (dz / d) * sp : 0;
+      P.vx += (wx - P.vx) * Math.min(1, dt * 5);
+      P.vz += (wz - P.vz) * Math.min(1, dt * 5);
+      P.x += P.vx * dt;
+      P.z += P.vz * dt;
+      const moving = Math.hypot(P.vx, P.vz);
+      if (moving > 0.4) {
+        let da = Math.atan2(P.vx, -P.vz) - P.a;
+        da = Math.atan2(Math.sin(da), Math.cos(da));
+        P.va = da * 4;
+        P.a += da * Math.min(1, dt * 4);
+      } else P.va *= 0.9;
+    } else if (phase === 'menu') {
+      P.a = Math.sin(t * 0.5) * 0.7;
+      P.va = Math.cos(t * 0.5) * 0.35;
+      P.x = Math.sin(P.a) * ARC;
+      P.z = -Math.cos(P.a) * ARC;
+    }
+    P.inv = Math.max(0, P.inv - dt);
+    const ux = Math.sin(P.a), uz = -Math.cos(P.a); // facing
+    const bob = Math.sin(t * 3) * 0.06;
+    ahead.set(P.x + ux * 10 + Math.cos(P.a) * P.va * 2, FLY, P.z + uz * 10 + Math.sin(P.a) * P.va * 2);
+    if (phase === 'forage' || phase === 'home' || phase === 'build' || phase === 'night') {
+      bee.steer(v3.set(0, 1.2, -0.1), { t, ease: 0.04, face: s3.set(0, 1.2, -20), faceAmount: 1, settled: 1 });
+      bee.body.rotation.z *= 0.9;
+    } else {
+      qEase = Math.min(1, qEase + dt * 0.7);
+      bee.steer(v3.set(P.x - ux * qBack, FLY + bob + (phase === 'over' ? -0.6 : 0), P.z - uz * qBack), { t, ease: 0.03 + qEase * qEase * 0.97, face: ahead, faceAmount: 1 });
+      bee.body.rotation.z = THREE.MathUtils.clamp(-P.va * 0.25, -0.5, 0.5);
+    }
+    bee.bee.scale.setScalar(0.6);
+    bee.bee.visible = P.inv > 0 ? Math.floor(t * 20) % 2 === 0 : phase !== 'over';
+
+    // over a patch with nectar left, the swarm works it
+    let drinking: Patch | null = null;
+    if (phase === 'forage') {
+      for (const pt of patches) if (pt.n > 0 && (pt.x - P.x) ** 2 + (pt.z - P.z) ** 2 < (pt.r + 0.4) ** 2) { drinking = pt; pt.known = true; found(SPECIES[pt.sp].key); }
+    }
+    let sipped = 0, pollenIn = 0;
+    workedIn.fill(0);
+    // ---- the swarm ----
+    // In flight each bee keeps its slot round the lead bee. Over flowers each
+    // one picks a flower of its own, lands on it and drinks, then hops to the
+    // next: the more bees, the more flowers worked at once, and the faster a
+    // patch is done. Midday and night, they're home: fanning at the door to
+    // dry the nectar into honey, and the rest clustered round the hive.
+    const home = phase === 'build' || phase === 'night';
+    const kFly = 1 - Math.pow(0.004, dt), kHop = 1 - Math.pow(0.03, dt), kY = 1 - Math.pow(0.002, dt);
+    let fanners = 0;
+    swarm.forEach((b, bi) => {
+      let tx: number, tz: number, ty = FLY + Math.sin(t * 3 + b.ph) * 0.07, ease = kFly;
+      if (b.f && (!drinking || !drinking.at.includes(b.f))) { b.f.on--; b.f = null; }
+      if (drinking) {
+        b.hop -= dt;
+        if (!b.f || b.f.n <= 0 || b.hop <= 0) {
+          // somewhere new: a flower with nectar left, one nobody's on if there is one
+          if (b.f) b.f.on--;
+          let pick: Flower | null = null, best = Infinity;
+          for (const f of drinking.at) {
+            if (f.n <= 0 || f === b.f) continue;
+            const score = f.on * 40 + (f.x - b.x) ** 2 + (f.z - b.z) ** 2 + Math.random() * 3;
+            if (score < best) { best = score; pick = f; }
+          }
+          b.f = pick;
+          if (pick) pick.on++;
+          b.hop = rand(1.6, 3);
+          b.landed = false;
+        }
+      }
+      const f = b.f;
+      if (f) {
+        const ox = Math.sin(b.ph * 3.7) * 0.05, oz = Math.cos(b.ph * 2.3) * 0.05;
+        tx = f.x + ox; tz = f.z + oz;
+        const d = Math.hypot(b.x - tx, b.z - tz);
+        ease = kHop;
+        if (d < 0.1) {
+          if (!b.landed) { b.landed = true; burst(tx, f.hy + 0.05, tz, 3, '#ffd27a', 0.7); }
+          ty = f.hy * (1 - 0.25 * (1 - f.n / f.max)) + 0.05 + Math.abs(Math.sin(t * 9 + b.ph)) * 0.012;
+          const spc = SPECIES[f.m];
+          const take = Math.min(f.n, dt * 0.42 * spc.sip * (tierOf(spc.key) >= 3 ? 1.25 : 1));
+          workedIn[f.m] += take;
+          f.n -= take;
+          sipped += take * (1 - spc.pollen);
+          pollenIn += take * spc.pollen;
+          if (Math.random() < dt * 0.8) burst(tx, f.hy + 0.08, tz, 1, '#ffd27a', 0.5);
+        } else {
+          b.landed = false;
+          ty = f.hy + 0.12 + Math.min(1, d) * 0.45; // a little hop up and over
+        }
+      } else if (home) {
+        // on the board round the hive. The first dozen fan at the door
+        const fan = fanners < 12;
+        const a = fan ? -0.95 + (fanners / 11) * 1.9 : ((bi * 2.39996) % (Math.PI * 2));
+        if (fan) fanners++;
+        const r = fan ? 1.02 : 0.95 + (bi % 3) * 0.08;
+        tx = Math.sin(a) * r; tz = -Math.cos(a) * r;
+        ty = fan ? 0.11 : 0.11 + (bi % 3) * 0.22;
+        ease = kHop;
+      } else {
+        const s = slotPos(b);
+        tx = s.x + Math.sin(t * 2.1 + b.ph) * 0.06; tz = s.z + Math.cos(t * 2.7 + b.ph) * 0.06;
+      }
+      const dx = tx - b.x, dz = tz - b.z;
+      b.x += dx * ease;
+      b.z += dz * ease;
+      b.y += (ty - b.y) * kY;
+      // face the way it's going over flowers; at home, face the hive
+      if (home && !f) b.yaw = yawOf(-b.x, -b.z);
+      else if (f && !b.landed && dx * dx + dz * dz > 0.0004) {
+        let da = yawOf(dx, dz) - b.yaw;
+        da = Math.atan2(Math.sin(da), Math.cos(da));
+        b.yaw += da * Math.min(1, dt * 10);
+      } else if (!f) b.yaw = -P.a;
+    });
+    // the lead bee drinks too, a little, so even on its own the swarm gets something
+    if (drinking) {
+      const f = drinking.at.find((x) => x.n > 0);
+      if (f) { const take = Math.min(f.n, dt * 0.35); f.n -= take; sipped += take; }
+    }
+
+    // ---- nectar: what the bees drank this frame ----
+    if (sipped > 0) {
+      const before = Math.floor(nectar);
+      nectar += sipped;
+      if (Math.floor(nectar) > before) today.gathered += Math.floor(nectar) - before;
+    }
+    pollen += pollenIn;
+    workedIn.forEach((w, i) => {
+      if (!w) return;
+      const key = SPECIES[i].key, before = tierOf(key);
+      save.worked[key] = (save.worked[key] || 0) + w;
+      if (tierOf(key) > before && before > 0) levelUp(key);
+    });
+    for (const pt of patches) {
+      if (pt.n <= 0) continue;
+      const spc = SPECIES[pt.sp];
+      if (phase === 'forage') {
+        // borage fills back up once the bees move off; apple blossom goes over whether it's drunk or not
+        if (spc.refill) for (const f of pt.at) if (f.on === 0 && f.n < f.max) f.n = Math.min(f.max, f.n + (dt * f.max) / 20);
+        if (spc.fade) for (const f of pt.at) f.n = Math.max(0, f.n - (dt * f.max) / 38);
+      }
+      pt.n = pt.at.reduce((a, f) => a + Math.max(0, f.n), 0);
+      // flowers go over as they're drunk
+      for (const f of pt.at) {
+        const left = f.max ? Math.max(0, f.n) / f.max : 0;
+        if (Math.abs(left - f.shown) > 0.2 || (left === 0 && f.shown !== 0)) { f.shown = left; wilt(f, 1 - left); }
+      }
+      if (pt.n <= 0.01) {
+        pt.n = 0;
+        pt.at.forEach((f) => { f.n = 0; if (f.shown !== 0) { f.shown = 0; wilt(f, 1); } });
+        toast(`That's the ${SPECIES[pt.sp].name} done`);
+        nextDance = Math.min(nextDance, 0.5);
+      }
+    }
+    drinkK += ((drinking ? 1 : 0) - drinkK) * Math.min(1, dt * 4);
+    if (phase === 'forage') {
+      // a patch you've flown near is on the map from then on
+      for (const pt of patches) if (!pt.known && (pt.x - P.x) ** 2 + (pt.z - P.z) ** 2 < 8 * 8) pt.known = true;
+      if (patches.every((pt) => pt.n <= 0)) { toast('Every patch is dry. Home early'); goHome(); }
+    }
+
+    // ---- the dance: when the swarm's not drinking, a forager shows it where to go next ----
+    if (phase === 'forage') {
+      if (!dance.on && !drinking && (nextDance -= dt) <= 0) {
+        nextDance = 7;
+        startDance();
+      }
+    } else dance.on = false;
+    let dancer: ReturnType<typeof dancePose> | null = null;
+    if (dance.on) {
+      dance.t += dt;
+      const fly = 0.45, laps = DANCE_LAP * DANCE_LAPS;
+      if (dance.t < fly) {
+        // out of the swarm and down onto the grass
+        const p0 = dancePose(0), k = dance.t / fly;
+        dancer = { ...p0, x: P.x + (p0.x - P.x) * k, z: P.z + (p0.z - P.z) * k, run: false };
+      } else if (dance.t < fly + laps) {
+        dancer = dancePose(dance.t - fly);
+        if ((dancer.x - dance.lx) ** 2 + (dancer.z - dance.lz) ** 2 > 0.045 ** 2) {
+          trail(dancer.x, dancer.z, dancer.run ? '#ffc23d' : '#8a7a58', dancer.run ? 3.2 : 1.6);
+          dance.lx = dancer.x; dance.lz = dancer.z;
+        }
+        // after the first lap, the way it points runs out across the meadow
+        if (dance.beam < 0 && dance.t > fly + DANCE_LAP) dance.beam = 0;
+      } else {
+        dance.on = false;
+        patches[dance.patch].known = true;
+      }
+    }
+    if (dance.beam >= 0) {
+      const was = dance.beam;
+      dance.beam += dt * 26;
+      const end = Math.min(dance.beam, dance.bd - patches[dance.patch]?.r);
+      for (let d = Math.ceil(was / 0.7) * 0.7; d < end; d += 0.7) trail(dance.x + dance.ux * d, dance.z + dance.uz * d, '#ffd27a', 2.4, 0.1);
+      if (dance.beam >= dance.bd) { dance.beam = -1; if (patches[dance.patch]) patches[dance.patch].known = true; }
+    }
+    nectar = Math.round(nectar * 100) / 100;
+
+    // ---- what comes for the hive ----
+    if (phase === 'defend') {
+      const endless_ = mode === 'endless';
+      if (endless_ && (nextWave -= dt) <= 0) { formation(); nextWave = Math.max(2.4, 5.5 - time * 0.02); }
+      if ((nextPrize -= dt) <= 0) { spawn('prize', randA(0.85)); nextPrize = 10 + Math.random() * 5; }
+      if ((nextBee -= dt) <= 0) {
+        // the hive sends out a new bee now and then, up to the colony's size
+        nextBee = 3;
+        if (swarm.length < base) setSwarm(swarm.length + 1);
+      }
+      if ((nextCloud -= dt) <= 0) {
+        const a = randA(0.8);
+        spray(Math.sin(a) * 22, -Math.cos(a) * 22, Math.sin(a) * (ARC + 0.2), -Math.cos(a) * (ARC + 0.2), 7);
+        nextCloud = endless_ ? 24 + Math.random() * 10 : 999;
+        toast('Spray drifting in. Keep the swarm out of it');
+      }
+      if (endless_ && (nextBoss -= dt) <= 0) { spawn('giant', randA(0.5)); nextBoss = 70; toast('Giant hornet'); }
+    }
+
+    // ---- stings: a volley at a time, out of the shared stock, when there's something to sting ----
+    if (fighting && stings > 0) {
+      volleyT -= dt;
+      if (volleyT <= 0) {
+        // the nearest hornet in front of the swarm (in the morning, any way round)
+        let tgt: Enemy | null = null, best = phase === 'forage' ? 14 : 30;
+        for (const e of enemies) {
+          if (!e.alive) continue;
+          const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz);
+          if (d < best && (phase === 'forage' || (dx * ux + dz * uz) / (d || 1) > 0.86)) { best = d; tgt = e; }
+        }
+        if (tgt) {
+          volleyT = fireEvery;
+          stings--;
+          const n = swarm.length + 1;
+          const shotsN = Math.min(n, 24);
+          const each = (dmg * n) / shotsN;
+          for (let i = 0; i < shotsN && shots.length < MAX_SHOT; i++) {
+            const from = i === 0 ? P : swarm[Math.floor(Math.random() * swarm.length)];
+            const lead = best / 24;
+            let sx = tgt.x + tgt.hx * tgt.v * lead - from.x, sz = tgt.z + tgt.hz * tgt.v * lead - from.z;
+            const d = Math.hypot(sx, sz) || 1, sp = (Math.random() - 0.5) * 0.06;
+            sx /= d; sz /= d;
+            shots.push({ x: from.x, z: from.z, vx: (sx - sz * sp) * 24, vz: (sz + sx * sp) * 24, dmg: each, life: 0 });
+          }
+          if (stings === 0) toast('Out of stings');
+        }
+      }
+    }
+
+    // ---- defences ----
+    let gi = swarm.length; // guard bees are drawn after the swarm
+    for (const tw of towers) {
+      const s = SLOTS[tw.slot];
+      if (tw.kind === 'guard') {
+        const range = 5 + tw.lvl * 1.2;
+        tw.cd -= dt;
+        if (phase === 'defend' && tw.cd <= 0) {
+          let tgt: Enemy | null = null, bd = range;
+          for (const e of enemies) { if (!e.alive) continue; const d = Math.hypot(e.x - s.x, e.z - s.z); if (d < bd) { bd = d; tgt = e; } }
+          if (tgt) {
+            tw.cd = 0.7 / (1 + 0.35 * (tw.lvl - 1));
+            const n = 1 + tw.lvl;
+            for (let i = 0; i < n && shots.length < MAX_SHOT; i++) {
+              const sx = tgt.x - s.x, sz = tgt.z - s.z, d = Math.hypot(sx, sz) || 1, sp = (Math.random() - 0.5) * 0.1;
+              shots.push({ x: s.x, z: s.z, vx: (sx / d - (sz / d) * sp) * 24, vz: (sz / d + (sx / d) * sp) * 24, dmg: 0.8 + 0.4 * (tw.lvl - 1), life: 0 });
+            }
+          }
+        }
+        // the guards, circling their post
+        const n = 1 + tw.lvl;
+        for (let i = 0; i < n && gi < MAX_SWARM + MAX_GUARDS; i++, gi++) {
+          const a = t * 1.6 + (i / n) * Math.PI * 2 + tw.slot;
+          putInsect(swarmMesh, gi, s.x + Math.cos(a) * 0.9, FLY + 0.2 + Math.sin(t * 3 + i) * 0.08, s.z + Math.sin(a) * 0.9, 0.45, yawOf(-Math.sin(a), Math.cos(a)), 0.3, Math.sin(t * 50 + i));
+        }
+      } else if (tw.kind === 'trap' && tw.fill) {
+        tw.fill.scale.y = Math.max(0.02, (tw.caught / trapCap(tw)) * 0.8);
+        tw.fill.position.y = 0.06 + tw.fill.scale.y / 2;
+      }
+    }
+
+    for (let i = shots.length - 1; i >= 0; i--) {
+      const s = shots[i];
+      s.x += s.vx * dt;
+      s.z += s.vz * dt;
+      s.life += dt;
+      let gone = s.life > 2;
+      if (!gone) {
+        for (const e of enemies) {
+          if (!e.alive) continue;
+          const dx = s.x - e.x, dz = s.z - e.z;
+          if (dx * dx + dz * dz < e.r * e.r * 1.4) {
+            e.hp -= s.dmg;
+            e.hit = 0.08;
+            if (e.hp <= 0) kill(e);
+            else if (Math.random() < 0.25) burst(s.x, FLY, s.z, 2, '#ffd27a', 1.5);
+            gone = true;
+            break;
+          }
+        }
+      }
+      if (gone) shots.splice(i, 1);
+    }
+
+    // ---- hornets: for the hive in the afternoon, for the swarm in the morning ----
+    for (const e of enemies) {
+      if (!e.alive) continue;
+      e.t += dt;
+      e.hit = Math.max(0, e.hit - dt);
+      const gx = phase === 'defend' ? 0 : P.x, gz = phase === 'defend' ? 0 : P.z;
+      const d = Math.hypot(e.x - gx, e.z - gz) || 1;
+      let ix = (gx - e.x) / d, iz = (gz - e.z) / d;
+      // stuck in propolis?
+      let slowBy = 1;
+      for (const tw of towers) {
+        if (tw.kind !== 'patch') continue;
+        const r = 1.4 + (tw.lvl - 1) * 0.5, s = SLOTS[tw.slot];
+        if ((e.x - s.x) ** 2 + (e.z - s.z) ** 2 < r * r) slowBy = e.kind === 'giant' ? 0.6 : 0.3;
+      }
+      if (e.kind === 'giant') {
+        // it comes most of the way, then holds off, sending hornets in and lunging now and then
+        const hold = ARC + 5;
+        const want = d > hold + 0.5 ? d - e.v * slowBy * dt : hold - Math.max(0, Math.sin(e.t * 0.5)) ** 8 * 4.5;
+        const k = want / d;
+        e.x *= k; e.z *= k;
+        if (phase === 'defend' && Math.random() < dt * 0.6) makeEnemy('hornet', e.x, e.z);
+      } else {
+        const tx = -iz, tz = ix; // across
+        const w = e.weave * Math.cos(e.t * 2.2) * 1.6;
+        const v = e.v * slowBy;
+        e.x += (ix * v + tx * w) * dt;
+        e.z += (iz * v + tz * w) * dt;
+        ix = ix * v + tx * w; iz = iz * v + tz * w;
+      }
+      const hl = Math.hypot(ix, iz) || 1;
+      e.hx += (ix / hl - e.hx) * Math.min(1, dt * 6);
+      e.hz += (iz / hl - e.hz) * Math.min(1, dt * 6);
+      if (!fighting) continue;
+      // traps
+      if (e.kind !== 'giant') {
+        const tr = towers.find((tw) => tw.kind === 'trap' && tw.caught < trapCap(tw) && (e.x - SLOTS[tw.slot].x) ** 2 + (e.z - SLOTS[tw.slot].z) ** 2 < 0.9 * 0.9);
+        if (tr) { tr.caught++; kill(e); continue; }
+      }
+      if (phase === 'defend' && Math.hypot(e.x, e.z) < 0.9 + e.r * 0.5) { hitHive(e); continue; }
+      const rr = e.r + 0.3;
+      if ((e.x - P.x) ** 2 + (e.z - P.z) ** 2 < rr * rr) {
+        lose(e.x, e.z);
+        e.hp -= 2;
+        if (e.kind !== 'giant' && e.kind !== 'prize') { e.alive = false; burst(e.x, FLY, e.z, 8, '#f1c040'); }
+        else if (e.hp <= 0) kill(e);
+      } else {
+        for (let i = swarm.length - 1; i >= 0; i--) {
+          const b = swarm[i];
+          if ((e.x - b.x) ** 2 + (e.z - b.z) ** 2 < (e.r + 0.18) ** 2) {
+            swarm.splice(i, 1);
+            today.lost++;
+            reslot();
+            burst(b.x, FLY, b.z, 10, '#e9a21a');
+            e.hp -= 2;
+            if (e.hp <= 0) { kill(e); break; }
+          }
+        }
+      }
+    }
+    for (let i = enemies.length - 1; i >= 0; i--) if (!enemies[i].alive) { dropSprites(enemies[i]); enemies.splice(i, 1); }
+
+    // ---- honey: flies home to the hive ----
+    for (let i = drops.length - 1; i >= 0; i--) {
+      const d = drops[i];
+      const dist = Math.hypot(d.x, d.z) || 1;
+      const pull = dist > 12 ? 30 : 14;
+      d.vx += (-d.x / dist) * pull * dt;
+      d.vz += (-d.z / dist) * pull * dt;
+      d.vx *= 1 - dt * 1.2;
+      d.vz *= 1 - dt * 1.2;
+      d.x += d.vx * dt;
+      d.z += d.vz * dt;
+      d.y = FLY + 0.3 + Math.min(1, dist / 6) * 0.4;
+      d.spin += dt * 4;
+      if (dist < 0.7) {
+        if (phase !== 'menu') { honey++; heat = Math.min(1, heat + 0.035 * (1 + save.up.heat * 0.2)); }
+        burst(d.x, 1, d.z, 4, '#f0a92a', 1.2);
+        drops.splice(i, 1);
+      }
+    }
+
+    // ---- spray: drifts in and sits; a bee lost every so often while the swarm's in it ----
+    for (let i = clouds.length - 1; i >= 0; i--) {
+      const c = clouds[i];
+      const dx = c.tx - c.x, dz = c.tz - c.z, d = Math.hypot(dx, dz);
+      if (d > 0.1) { c.x += (dx / d) * Math.min(d, 2.4 * dt); c.z += (dz / d) * Math.min(d, 2.4 * dt); }
+      else if ((c.hold -= dt) <= 0) c.fade -= dt * 0.5;
+      if (c.fade < 1) c.fade -= dt * 0.5;
+      c.sprites.forEach((s) => {
+        const u = s.userData.o;
+        s.position.set(c.x + u.x + Math.sin(t * 0.7 + u.p) * 0.2, FLY + u.y, c.z + u.z);
+        s.scale.setScalar(u.s * (1 + Math.sin(t + u.p) * 0.05));
+        s.material.opacity = 0.5 * Math.max(0, c.fade);
+      });
+      if (fighting && c.fade > 0.5 && (P.x - c.x) ** 2 + (P.z - c.z) ** 2 < c.r * c.r) {
+        c.tick -= dt;
+        if (c.tick <= 0) { c.tick = 0.7; P.inv = 0; lose(P.x, P.z); }
+      } else c.tick = 0.25;
+      if (c.fade <= 0) { clearCloud(c); clouds.splice(i, 1); }
+    }
+
+    // ---- the heat ball ----
+    const hm = heatMesh.material as THREE.MeshBasicMaterial;
+    if (heatT >= 0) {
+      heatT += dtRaw;
+      const k = heatT / 1.0;
+      heatMesh.position.set(P.x, FLY, P.z);
+      heatMesh.scale.setScalar(0.5 + k * 13);
+      hm.opacity = Math.max(0, 1 - k) * 0.85;
+      for (const b of swarm) { b.x += (P.x - b.x) * 0.2 * (1 - k); b.z += (P.z - b.z) * 0.2 * (1 - k); }
+      if (k >= 1) heatT = -1;
+    } else hm.opacity = 0;
+
+    // sparks
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const s = sparks[i];
+      s.life += dt;
+      if (s.life > s.max) { sparks.splice(i, 1); continue; }
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.z += s.vz * dt;
+      s.vy -= 4 * dt * (s.g ?? 1);
+    }
+
+    // ---------- draw ----------
+    const homeNow = phase === 'build' || phase === 'night';
+    swarm.forEach((b, i) => {
+      if (b.landed) {
+        // head down in the flower, wings still but for the odd flick
+        putInsect(swarmMesh, i, b.x, b.y, b.z, 0.5, b.yaw, Math.sin(t * 2 + b.ph) * 0.08, -0.75 + Math.max(0, Math.sin(t * 3 + b.ph * 5) - 0.85) * 4, -0.35);
+      } else if (b.f) {
+        putInsect(swarmMesh, i, b.x, b.y, b.z, 0.5, b.yaw, 0, Math.sin(t * 50 + b.ph));
+      } else if (homeNow) {
+        // fanning: tail up, wings going hard
+        const fan = i < 12 && Math.hypot(b.x, b.z) < 1.1 && b.y < 0.2;
+        putInsect(swarmMesh, i, b.x, b.y, b.z, 0.5, b.yaw, 0, fan ? Math.sin(t * 70 + b.ph) : -0.7 + Math.sin(t * 4 + b.ph) * 0.1, fan ? -0.2 : 0);
+      } else {
+        putInsect(swarmMesh, i, b.x, b.y, b.z, 0.5, b.yaw, THREE.MathUtils.clamp(-P.va * 0.3, -0.6, 0.6), Math.sin(t * 50 + b.ph));
+      }
+    });
+    if (dancer) {
+      // on the grass, buzzing its wings and shaking its body through the waggle run
+      const k = Math.min(1, dance.t / 0.45);
+      putInsect(swarmMesh, gi++, dancer.x, FLY + (0.13 - FLY) * k, dancer.z, 0.55, yawOf(dancer.hx, dancer.hz), dancer.run ? dancer.lat * 5 : 0, dancer.run ? Math.sin(t * 90) * 0.5 + 0.5 : -0.6 + Math.sin(t * 30) * 0.2);
+    }
+    swarmMesh.ab.count = swarmMesh.front.count = gi;
+    swarmMesh.wings.count = gi * 2;
+    enemies.forEach((e, i) => {
+      const y = FLY + Math.sin(e.t * 4) * 0.08 + (e.kind === 'giant' ? 0.9 : e.kind === 'prize' ? 0.2 : 0);
+      // nose down, swooping in: from above that shows the striped back as well as the face
+      putInsect(enemyMesh, i, e.x, y, e.z, e.scale * 1.35, yawOf(e.hx, e.hz), Math.sin(e.t * 5) * 0.12, Math.sin(t * 46 + e.t * 3), -0.22);
+      if (e.kind === 'wasp') col.setRGB(1.25, 1.5, 0.35);
+      else if (e.kind === 'euro') col.setRGB(1.15, 0.95, 0.55);
+      else col.set(e.kind === 'scout' ? '#ffd890' : e.kind === 'prize' ? '#ffcf6a' : '#ffffff');
+      if (e.hit > 0) col.setScalar(2.2);
+      enemyMesh.ab.setColorAt(i, col);
+      if (e.tag) e.tag.position.set(e.x, y + 1.05, e.z);
+      if (e.glow) {
+        e.glow.position.set(e.x, y, e.z);
+        e.glow.material.opacity = 0.4 + Math.sin(t * 5) * 0.12;
+      }
+    });
+    enemyMesh.ab.count = enemyMesh.front.count = enemies.length;
+    if (enemyMesh.eyes) enemyMesh.eyes.count = enemies.length;
+    enemyMesh.wings.count = enemies.length * 2;
+    for (const set of [swarmMesh, enemyMesh]) {
+      set.ab.instanceMatrix.needsUpdate = true;
+      set.front.instanceMatrix.needsUpdate = true;
+      set.wings.instanceMatrix.needsUpdate = true;
+      if (set.eyes) set.eyes.instanceMatrix.needsUpdate = true;
+    }
+    if (enemyMesh.ab.instanceColor) enemyMesh.ab.instanceColor.needsUpdate = true;
+    shots.forEach((s, i) => {
+      q.setFromAxisAngle(UP, yawOf(s.vx, s.vz));
+      m4.compose(v3.set(s.x, FLY, s.z), q, s3.setScalar(1));
+      shotMesh.setMatrixAt(i, m4);
+    });
+    shotMesh.count = shots.length;
+    shotMesh.instanceMatrix.needsUpdate = true;
+    drops.forEach((d, i) => {
+      e3.set(0.2, d.spin, 0, 'XYZ');
+      q.setFromEuler(e3);
+      m4.compose(v3.set(d.x, d.y, d.z), q, s3.setScalar(1));
+      dropMesh.setMatrixAt(i, m4);
+    });
+    dropMesh.count = drops.length;
+    dropMesh.instanceMatrix.needsUpdate = true;
+    sparks.forEach((s, i) => {
+      sparkPos.set([s.x, s.y, s.z], i * 3);
+      const k = 1 - s.life / s.max;
+      sparkCol.set([s.col.r * k * 2, s.col.g * k * 2, s.col.b * k * 2], i * 3);
+    });
+    sparkGeo.setDrawRange(0, sparks.length);
+
+    // the meadow's life: pollen over the patches, dust in the sun, butterflies, the swarm's shadow
+    const morningish = phase === 'forage' || phase === 'home' ? 1 : phase === 'menu' ? 0.4 : 0.15;
+    patches.forEach((pt, p) => {
+      const glow = (pt.known ? 1 : 0.22) * (pt.n / pt.max) * morningish;
+      for (let i = 0; i < MOTES; i++) {
+        const m = moteSeed[p * MOTES + i], f = (t * 0.22 + m.ph) % 1, j = (p * MOTES + i) * 3;
+        motePos[j] = pt.x + Math.cos(m.a + f * 2) * m.d * pt.r * 0.8;
+        motePos[j + 1] = 0.7 + f * 3.2;
+        motePos[j + 2] = pt.z + Math.sin(m.a + f * 2) * m.d * pt.r * 0.8;
+        const b = glow * Math.sin(f * Math.PI) * 1.6;
+        col.set(SPECIES[pt.sp].mote);
+        moteCol[j] = col.r * b; moteCol[j + 1] = col.g * b; moteCol[j + 2] = col.b * b;
+      }
+    });
+    moteGeo.setDrawRange(0, patches.length * MOTES);
+    moteGeo.attributes.position.needsUpdate = true;
+    moteGeo.attributes.color.needsUpdate = true;
+    const fx = camOff.x, fz = camOff.z - ARC;
+    airSeed.forEach((a, i) => {
+      // they drift with the breeze, and wrap round the view
+      const x = a.x + t * 0.25 + Math.sin(t * 0.3 + a.ph) * 0.6, z = a.z + Math.cos(t * 0.23 + a.ph) * 0.6;
+      airPos[i * 3] = fx + ((((x - fx) % 36) + 54) % 36) - 18;
+      airPos[i * 3 + 1] = a.y + Math.sin(t * 0.5 + a.ph) * 0.25;
+      airPos[i * 3 + 2] = fz + ((((z - fz) % 30) + 54) % 30) - 24;
+    });
+    airGeo.attributes.position.needsUpdate = true;
+    airMat.opacity = 0.45 * THREE.MathUtils.clamp(1.15 - todShown, 0, 1);
+    cloud.value = THREE.MathUtils.clamp(1.2 - todShown, 0, 1);
+    butterflies.forEach((b, i) => {
+      if (Math.abs(b.x - fx) > 20 || b.z - fz > 8 || b.z - fz < -28) { b.x = fx + rand(-14, 14); b.z = fz + rand(-24, -4); }
+      const tt = t * 0.5 + b.ph;
+      const x = b.x + Math.sin(tt) * 2.2 + Math.sin(tt * 2.3) * 0.6, z = b.z + Math.cos(tt * 0.8) * 2.2;
+      const dx = Math.cos(tt) * 2.2 + Math.cos(tt * 2.3) * 1.4, dz = -Math.sin(tt * 0.8) * 1.76;
+      b.g.position.set(x, 0.6 + Math.abs(Math.sin(t * 2.2 + i)) * 0.5, z);
+      b.g.rotation.y = Math.atan2(dx, dz);
+      const flap = 0.15 + (Math.sin(t * 13 + i * 2) * 0.5 + 0.5) * 1.1;
+      b.wings[0].rotation.z = flap;
+      b.wings[1].rotation.z = -flap;
+      b.g.visible = todShown < 1.1;
+    });
+    shadow.position.set(P.x, 0.03, P.z + 0.35);
+    shadow.scale.set(2.2 + swarm.length * 0.04 + drinkK, 1.6 + swarm.length * 0.03 + drinkK, 1);
+    (shadow.material as THREE.MeshBasicMaterial).opacity = 0.28 * (1 - Math.max(0, todShown - 1) * 2);
+    sparkGeo.attributes.position.needsUpdate = true;
+    sparkGeo.attributes.color.needsUpdate = true;
+    // the rings glow at midday, and show where something's built the rest of the time
+    rings.forEach((r, i) => {
+      const built = towers.some((tw) => tw.slot === i);
+      (r.material as THREE.MeshBasicMaterial).opacity = phase === 'build' ? (built ? 0.35 : 0.55 + Math.sin(t * 4 + i) * 0.25) : 0;
+    });
+
+    // the view: out over the meadow with the swarm in the morning, back at the hive after
+    const followMeadow = phase === 'forage' || phase === 'home';
+    const ox = followMeadow ? P.x : 0, oz = followMeadow ? P.z + ARC : 0;
+    const kc = 1 - Math.pow(0.02, dtRaw);
+    camOff.x += (ox - camOff.x) * kc;
+    camOff.z += (oz - camOff.z) * kc;
+    shake = Math.max(0, shake - dtRaw);
+    const sh = o.reduceMotion ? 0 : shake * shake * 0.5;
+    camera.position.set(camBase.x + camOff.x + (Math.random() - 0.5) * sh, camBase.y, camBase.z + camOff.z);
+    for (const s of skies) s.position.x = camOff.x;
+
+    // HUD
+    elHoney.textContent = String(honey);
+    elHive.textContent = String(Math.ceil(hiveHp));
+    elHive.parentElement!.classList.toggle('is-out', hiveHp <= 5);
+    elBees.textContent = String(swarm.length + 1);
+    elStings.textContent = String(stings);
+    elStings.parentElement!.classList.toggle('is-out', stings === 0);
+    elHeatFill.style.transform = coarse ? `scaleY(${heat})` : `scaleX(${heat})`;
+    elHeat.classList.toggle('is-full', heat >= 1);
+    elHeat.style.visibility = phase === 'build' ? 'hidden' : '';
+    if (elHeat instanceof HTMLButtonElement) elHeat.disabled = heat < 1 || !fighting;
+    const nec = `${Math.floor(nectar)} nectar${pollen >= 1 ? ` · ${Math.floor(pollen)} pollen` : ''}`;
+    elQueens.hidden = queens === 0;
+    elQueens.querySelector('b')!.textContent = String(queens);
+    if (cardT > 0 && (cardT -= dtRaw) <= 0) { elCard.classList.remove('is-on'); cardGap = 2.5; }
+    if (cardT <= 0 && (cardGap -= dtRaw) <= 0 && cardQ.length && hud.classList.contains('is-playing')) showCard(cardQ.shift()!);
+    elClock.textContent = mode === 'endless'
+      ? (phase === 'defend' ? `Wave ${wave}` : '')
+      : phase === 'forage' ? `${clock(`Day ${day}, morning`, stageT)} · ${nec}`
+        : phase === 'home' ? `Day ${day}, midday · ${nec}`
+          : phase === 'build' ? `${clock(`Day ${day}, midday`, stageT)} · ${nec}`
+            : phase === 'defend' ? `Day ${day}, afternoon · ${waves - wavesDone ? `${waves - wavesDone} ${waves - wavesDone === 1 ? 'wave' : 'waves'} to sundown` : 'last of them'}`
+              : '';
+    // the time left, as a bar that drains: red for the last 10 seconds, and
+    // the last 5 of midday counted down big in the middle
+    const timed = mode === 'days' && (phase === 'forage' || phase === 'build' || phase === 'defend');
+    elTime.classList.toggle('is-on', timed);
+    if (timed) {
+      const frac = phase === 'forage' ? stageT / FORAGE_T : phase === 'build' ? stageT / BUILD_T : 1 - wavesDone / Math.max(1, waves);
+      elTimeFill.style.transform = `scaleX(${THREE.MathUtils.clamp(frac, 0, 1)})`;
+      elTime.classList.toggle('is-low', phase !== 'defend' && stageT <= 10);
+    }
+    const cnt = phase === 'build' && stageT <= 5 ? Math.max(1, Math.ceil(stageT)) : 0;
+    if (cnt !== countShown) {
+      countShown = cnt;
+      elCount.innerHTML = cnt ? `<small>Hornets in</small>${cnt}` : '';
+      elCount.classList.remove('is-tick');
+      if (cnt) { void elCount.offsetWidth; elCount.classList.add('is-tick'); }
+    }
+    if (toastT > 0 && (toastT -= dtRaw) <= 0) elToast.classList.remove('is-on');
+
+    // ---- the meadow: what to do, where the flowers are, how far you can go ----
+    edgeT = Math.max(0, edgeT - dtRaw);
+    const meadow = phase === 'forage' || phase === 'home';
+    const live = patches.filter((pt) => pt.known && pt.n > 0);
+    let aimAt: Patch | null = null;
+    if (phase === 'forage' && !drinking) {
+      const danced = patches[dance.patch];
+      if (danced && danced.n > 0 && (danced.known || dance.beam >= 0)) aimAt = danced;
+      else for (const pt of live) if (!aimAt || (pt.x - P.x) ** 2 + (pt.z - P.z) ** 2 < (aimAt.x - P.x) ** 2 + (aimAt.z - P.z) ** 2) aimAt = pt;
+    }
+    elHint.textContent = phase === 'home' ? 'Back to the hive for midday'
+      : phase !== 'forage' ? ''
+        : edgeT > 0 ? "That's the hedge. The meadow stops here"
+          : dance.on ? 'Watch the dance: the waggle run points at flowers'
+            : drinking ? 'Drinking. Keep the swarm over the flowers'
+              : aimAt ? 'Fly to the flowers. The map shows the patches you know'
+                : 'Look about, or wait for the next dance';
+    camera.updateMatrixWorld();
+    focusY = project(P.x, FLY, P.z).y * 0.5 + 0.5;
+    // a pointer at the screen's edge when the flowers it's heading for are off it
+    let arrowOn = false;
+    if (aimAt) {
+      const sx = v3.copy(project(P.x, FLY, P.z)).x, sy = v3.y;
+      const pp = project(aimAt.x, 0.6, aimAt.z), behind = pp.z > 1;
+      if (behind || Math.abs(pp.x) > 0.86 || Math.abs(pp.y) > 0.72) {
+        const W = o.root.clientWidth, H = o.root.clientHeight;
+        let dx = (behind ? -pp.x : pp.x) - sx, dy = (behind ? -pp.y : pp.y) - sy;
+        const m = Math.max(Math.abs(dx) / 0.82, Math.abs(dy) / 0.62) || 1;
+        dx /= m; dy /= m;
+        const px = ((sx + dx) * 0.5 + 0.5) * W, py = (1 - ((THREE.MathUtils.clamp(sy + dy, -0.62, 0.62)) * 0.5 + 0.5)) * H;
+        elArrow.style.transform = `translate(${px.toFixed(0)}px, ${py.toFixed(0)}px)`;
+        (elArrow.firstElementChild as HTMLElement).style.transform = `rotate(${Math.atan2(-dy * H, dx * W).toFixed(3)}rad)`;
+        elArrowName.textContent = SPECIES[aimAt.sp].name;
+        arrowOn = true;
+      }
+    }
+    elArrow.classList.toggle('is-on', arrowOn);
+    elMap.classList.toggle('is-on', meadow && mode === 'days');
+    if (meadow) drawMap(t, aimAt);
+  };
+
+  const start = () => {
+    active = true;
+    hud.classList.add('is-on');
+    scene.add(bee.bee);
+    bee.setReal(1);
+    window.addEventListener('pointerdown', onDown, { passive: false });
+    window.addEventListener('pointermove', onMove, { passive: false });
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    menu();
+  };
+  const stop = () => {
+    active = false;
+    hud.classList.remove('is-on', 'is-playing');
+    window.removeEventListener('pointerdown', onDown);
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onUp);
+    window.removeEventListener('keydown', onKeyDown);
+    window.removeEventListener('keyup', onKeyUp);
+  };
+
+  return { scene, camera, start, stop, update, resize, focus: () => focusY };
+}
