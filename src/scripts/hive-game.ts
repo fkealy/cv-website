@@ -50,14 +50,14 @@ type Royal = { id: string; n: string; mum: string | null; at: number; day: numbe
 type Fallen = { n: string; age: number; day: number; how: string; at?: number };
 type Reign = { n: string; days: number; raised: number; how: string };
 type Stats = { honey: number; down: number; lost: number; raised: number; days: number };
-type Save = { best: number; bestDay: number; bank: number; up: { bees: number; stings: number; heat: number; floor: number }; guide: string[]; worked: Record<string, number>; read: string[]; fallen: Fallen[]; reigns: Reign[]; stats: Stats; places: number[]; line: Royal[] };
+type Save = { best: number; bestDay: number; bank: number; up: { bees: number; stings: number; heat: number; floor: number; farmer: number }; guide: string[]; worked: Record<string, number>; read: string[]; fallen: Fallen[]; reigns: Reign[]; stats: Stats; places: number[]; line: Royal[] };
 const STATS0: Stats = { honey: 0, down: 0, lost: 0, raised: 0, days: 0 };
 const load = (): Save => {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE) || '');
-    return { best: s.best || 0, bestDay: s.bestDay || 0, bank: s.bank || 0, up: { bees: s.up?.bees || 0, stings: s.up?.stings || 0, heat: s.up?.heat || 0, floor: s.up?.floor || 0 }, guide: Array.isArray(s.guide) ? s.guide : [], worked: s.worked && typeof s.worked === 'object' ? s.worked : {}, read: Array.isArray(s.read) ? s.read : [], fallen: Array.isArray(s.fallen) ? s.fallen : [], reigns: Array.isArray(s.reigns) ? s.reigns : [], stats: { ...STATS0, ...(s.stats || {}) }, places: Array.isArray(s.places) ? s.places : [0], line: Array.isArray(s.line) ? s.line : [] };
+    return { best: s.best || 0, bestDay: s.bestDay || 0, bank: s.bank || 0, up: { bees: s.up?.bees || 0, stings: s.up?.stings || 0, heat: s.up?.heat || 0, floor: s.up?.floor || 0, farmer: s.up?.farmer || 0 }, guide: Array.isArray(s.guide) ? s.guide : [], worked: s.worked && typeof s.worked === 'object' ? s.worked : {}, read: Array.isArray(s.read) ? s.read : [], fallen: Array.isArray(s.fallen) ? s.fallen : [], reigns: Array.isArray(s.reigns) ? s.reigns : [], stats: { ...STATS0, ...(s.stats || {}) }, places: Array.isArray(s.places) ? s.places : [0], line: Array.isArray(s.line) ? s.line : [] };
   } catch {
-    return { best: 0, bestDay: 0, bank: 0, up: { bees: 0, stings: 0, heat: 0, floor: 0 }, guide: [], worked: {}, read: [], fallen: [], reigns: [], stats: { ...STATS0 }, places: [0], line: [] };
+    return { best: 0, bestDay: 0, bank: 0, up: { bees: 0, stings: 0, heat: 0, floor: 0, farmer: 0 }, guide: [], worked: {}, read: [], fallen: [], reigns: [], stats: { ...STATS0 }, places: [0], line: [] };
   }
 };
 const store = (s: Save) => { try { localStorage.setItem(SAVE, JSON.stringify(s)); } catch { /* private mode */ } };
@@ -194,6 +194,8 @@ const UPGRADES = [
   { key: 'heat', name: 'Warmer hive', what: (l: number) => `Heat ball charges ${(l + 1) * 20}% faster`, cost: (l: number) => 50 + l * 50, max: 4 },
   // a beekeeper's fix: mites that fall off the bees drop through the mesh and can't climb back
   { key: 'floor', name: 'Mesh floor', what: (l: number) => `Mites build up ${(l + 1) * 30}% slower`, cost: (l: number) => 60 + l * 60, max: 2 },
+  // what beekeepers actually do about spray: get the farmer to ring first, and shut the bees in that day
+  { key: 'farmer', name: 'Word with the farmer', what: (l: number) => (l === 0 ? 'The farmer rings before spraying. Half as much spray' : 'Bees shut in on spray days. No spray at the hive'), cost: (l: number) => 45 + l * 45, max: 2 },
 ] as const;
 
 // defences, bought with nectar at midday
@@ -207,6 +209,8 @@ const REDUCER_COST = 50;
 const SLOTS = [
   { a: -0.7, d: 6.4 }, { a: -0.23, d: 6.4 }, { a: 0.23, d: 6.4 }, { a: 0.7, d: 6.4 },
   { a: -0.46, d: 10 }, { a: 0, d: 10 }, { a: 0.46, d: 10 },
+  // the flanks, for hornets that come in wide (added last so saved defences keep their rings)
+  { a: -0.74, d: 11.5 }, { a: 0.74, d: 11.5 },
 ].map((s) => ({ ...s, x: Math.sin(s.a) * s.d, z: -Math.cos(s.a) * s.d }));
 
 type Prize = { label: string; apply: () => void };
@@ -219,7 +223,7 @@ type Enemy = {
 };
 type Shot = { x: number; z: number; vx: number; vz: number; dmg: number; life: number };
 type Drop = { x: number; z: number; y: number; vx: number; vz: number; spin: number };
-type Cloud = { x: number; z: number; tx: number; tz: number; r: number; hold: number; sprites: THREE.Sprite[]; tick: number; fade: number };
+type Cloud = { x: number; z: number; tx: number; tz: number; r: number; hold: number; sprites: THREE.Sprite[]; tick: number; fade: number; mark: THREE.Group; warned: boolean };
 type Spark = { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; max: number; col: THREE.Color; g?: number };
 type Tower = { slot: number; kind: TowerKind; lvl: number; cd: number; caught: number; obj: THREE.Object3D; fill?: THREE.Mesh };
 
@@ -1265,6 +1269,8 @@ export function createHiveGame(o: Opts) {
   let aspect = 1;
   const camBase = new THREE.Vector3();
   const camOff = new THREE.Vector3();
+  // at midday the view pulls back along its own line until every ring fits, whatever the screen's shape
+  const buildPull = new THREE.Vector3(), camPull = new THREE.Vector3(), v0 = new THREE.Vector3();
   const project = (x: number, y: number, z: number) => v3.set(x, y, z).project(camera);
   const aim = (dist: number, tz: number, pitch: number) => {
     camera.position.set(0, Math.sin(pitch) * dist, -tz + Math.cos(pitch) * dist);
@@ -1290,6 +1296,16 @@ export function createHiveGame(o: Opts) {
       if (Math.abs(project(ex, FLY, ez).x) < 0.94 && Math.abs(project(-ex, FLY, ez).x) < 0.94) break;
     }
     camBase.copy(camera.position);
+    const back = camera.getWorldDirection(new THREE.Vector3()).negate();
+    let pull = 0;
+    for (; pull < 30; pull += 0.25) {
+      camera.position.copy(camBase).addScaledVector(back, pull);
+      camera.updateMatrixWorld();
+      if (SLOTS.every((sl) => { const q = project(sl.x, 0, sl.z); return Math.abs(q.x) < 0.9 && q.y > -0.6 && q.y < 0.7; })) break;
+    }
+    buildPull.copy(back).multiplyScalar(pull);
+    camera.position.copy(camBase);
+    camera.updateMatrixWorld();
     // the skies, wide enough for the view at their distance, with the hills
     // in the photos (62% of the way down) on the meadow's horizon
     const d = camera.position.z - sky.position.z;
@@ -2550,7 +2566,11 @@ export function createHiveGame(o: Opts) {
   };
 
   // ---------------- flow ----------------
-  const clearCloud = (c: Cloud) => c.sprites.forEach((s) => { scene.remove(s); s.material.dispose(); });
+  const clearCloud = (c: Cloud) => {
+    c.sprites.forEach((s) => { scene.remove(s); s.material.dispose(); });
+    scene.remove(c.mark);
+    c.mark.children.forEach((m: THREE.Object3D) => ((m as THREE.Mesh).material as THREE.Material).dispose());
+  };
   const clearField = () => {
     enemies.forEach(dropSprites);
     enemies.length = 0; shots.length = 0; drops.length = 0;
@@ -2660,7 +2680,7 @@ export function createHiveGame(o: Opts) {
     towers.forEach((t) => { t.caught = 0; if (t.fill) t.fill.scale.y = 0.02; });
     Object.assign(today, { down: 0, lost: 0, gathered: 0, honey0: honey });
     nectar = 0; time = 0; wave = 0; wavesDone = 0;
-    stageT = FORAGE_T; nextScout = 7; nextCloud = 14;
+    stageT = FORAGE_T; nextScout = 7; nextCloud = 14 * (1 + Math.min(1, save.up.farmer));
     tod = 0;
     panels(null);
     hud.classList.add('is-playing');
@@ -2692,7 +2712,8 @@ export function createHiveGame(o: Opts) {
     elPop.hidden = true;
     waves = 2 + day;
     wavesDone = 0;
-    nextWave = 2; nextPrize = 9; nextBee = 3; nextCloud = day >= 2 ? 18 : 999;
+    // a spray at the hive most afternoons from day 2; the farmer's warning halves that, shutting the bees in stops it
+    nextWave = 2; nextPrize = 9; nextBee = 3; nextCloud = day >= 2 && (save.up.farmer === 0 || (save.up.farmer === 1 && day % 2 === 0)) ? 18 : 999;
     nextBoss = day % 3 === 0 || day >= 7 ? 1 : 999; // every third day a giant with the last wave, then every day
     stageT = 0;
     tod = 0.55;
@@ -2832,7 +2853,7 @@ export function createHiveGame(o: Opts) {
     freshHive();
     reducerMesh.visible = false;
     phase = 'defend';
-    nextWave = 1.2; nextPrize = 8; nextCloud = 34; nextBoss = 60; nextBee = 3;
+    nextWave = 1.2; nextPrize = 8; nextCloud = save.up.farmer >= 2 ? 999 : 34 * (1 + save.up.farmer); nextBoss = 60; nextBee = 3;
     tod = 0.85;
     panels(null);
     hud.classList.add('is-playing');
@@ -2917,8 +2938,17 @@ export function createHiveGame(o: Opts) {
     toast('46°C. Hornets can\'t take it.');
     found('heat');
   };
+  const markDisc = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2);
+  const markEdge = new THREE.RingGeometry(0.9, 1, 48).rotateX(-Math.PI / 2);
   const spray = (x: number, z: number, tx: number, tz: number, hold: number) => {
-    const c: Cloud = { x, z, tx, tz, r: 1.3 + Math.random() * 0.4, hold, sprites: [], tick: 0, fade: 1 };
+    // where it'll settle, marked on the ground from the start, so there's time to keep clear
+    const mark = new THREE.Group();
+    mark.add(new THREE.Mesh(markDisc, new THREE.MeshBasicMaterial({ color: '#9fc25a', transparent: true, opacity: 0, depthWrite: false, fog: false })));
+    mark.add(new THREE.Mesh(markEdge, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.1, 1.5, 0.5), transparent: true, opacity: 0, depthWrite: false, toneMapped: false, fog: false })));
+    const c: Cloud = { x, z, tx, tz, r: 1.3 + Math.random() * 0.4, hold, sprites: [], tick: 0, fade: 1, mark, warned: false };
+    mark.position.set(tx, 0.06, tz);
+    mark.scale.setScalar(c.r);
+    scene.add(mark);
     for (let i = 0; i < 8; i++) {
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: '#a7b88a', transparent: true, opacity: 0.5, depthWrite: false }));
       s.userData.o = { x: (Math.random() - 0.5) * c.r * 1.4, y: Math.random() * 0.8, z: (Math.random() - 0.5) * c.r * 1.4, s: c.r * (1.2 + Math.random()), p: Math.random() * 6 };
@@ -3243,10 +3273,10 @@ export function createHiveGame(o: Opts) {
         for (let i = 0; i < 1 + Math.floor(day / 3); i++) makeEnemy('scout', P.x + Math.sin(a) * 15 + i, P.z - Math.cos(a) * 15, { weave: 0.5 });
       }
       if (stageT > 0 && (nextCloud -= dt) <= 0) {
-        nextCloud = 16 + Math.random() * 8;
+        nextCloud = (16 + Math.random() * 8) * (1 + Math.min(1, save.up.farmer));
         const ux = Math.sin(P.a), uz = -Math.cos(P.a);
         spray(P.x + ux * 9, P.z + uz * 9, P.x + ux * 6, P.z + uz * 6, 8);
-        toast('Spray ahead. Keep out of it');
+        toast('Spray ahead. Steer round the green circle', true);
       }
     } else if (phase === 'home') {
       P.tx = 0; P.tz = -ARC;
@@ -3508,8 +3538,8 @@ export function createHiveGame(o: Opts) {
       if ((nextCloud -= dt) <= 0) {
         const a = randA(0.8);
         spray(Math.sin(a) * 22, -Math.cos(a) * 22, Math.sin(a) * (ARC + 0.2), -Math.cos(a) * (ARC + 0.2), 7);
-        nextCloud = endless_ ? 24 + Math.random() * 10 : 999;
-        toast('Spray drifting in. Keep the swarm out of it');
+        nextCloud = endless_ && save.up.farmer < 2 ? (24 + Math.random() * 10) * (1 + save.up.farmer) : 999;
+        toast('Spray drifting in. Keep the swarm off the green circle', true);
       }
       if (endless_ && (nextBoss -= dt) <= 0) { spawn('giant', randA(0.5)); nextBoss = 70; toast('Giant hornet'); }
     }
@@ -3694,10 +3724,25 @@ export function createHiveGame(o: Opts) {
         s.scale.setScalar(u.s * (1 + Math.sin(t + u.p) * 0.05));
         s.material.opacity = 0.5 * Math.max(0, c.fade);
       });
-      if (fighting && c.fade > 0.5 && (P.x - c.x) ** 2 + (P.z - c.z) ** 2 < c.r * c.r) {
+      const inIt = fighting && c.fade > 0.5 && (P.x - c.x) ** 2 + (P.z - c.z) ** 2 < c.r * c.r;
+      if (inIt) {
         c.tick -= dt;
         if (c.tick <= 0) { c.tick = 0.7; P.inv = 0; lose(P.x, P.z); }
-      } else c.tick = 0.25;
+        if (!c.warned) {
+          c.warned = true;
+          const out = phase === 'defend' ? (coarse ? 'Drag sideways out of it' : '← or → to get out') : 'Fly out of it';
+          toast(`In the spray. ${out}${heat >= 1 ? `, or ${coarse ? 'the heat ball' : 'Space'} burns it off` : ''}`, true);
+        }
+      } else c.tick = 0.9; // a moment's grace on the way in, to get out again
+      // the ground marker: pulses while the spray's on its way, goes red with the swarm inside
+      const [disc, edge] = c.mark.children as THREE.Mesh[];
+      const dm = disc.material as THREE.MeshBasicMaterial, em = edge.material as THREE.MeshBasicMaterial;
+      const on = Math.max(0, Math.min(1, c.fade * 1.5 - 0.3));
+      const pulse = d > 0.1 ? 0.5 + Math.sin(t * 6) * 0.5 : inIt ? 0.5 + Math.sin(t * 14) * 0.5 : 0.7;
+      dm.color.set(inIt ? '#d0503a' : '#9fc25a');
+      em.color.setRGB(inIt ? 2 : 1.1, inIt ? 0.6 : 1.5, inIt ? 0.4 : 0.5);
+      dm.opacity = (0.12 + pulse * 0.1) * on;
+      em.opacity = (0.45 + pulse * 0.45) * on;
       if (c.fade <= 0) { clearCloud(c); clouds.splice(i, 1); }
     }
 
@@ -3853,7 +3898,8 @@ export function createHiveGame(o: Opts) {
     camOff.z += (oz - camOff.z) * kc;
     shake = Math.max(0, shake - dtRaw);
     const sh = o.reduceMotion ? 0 : shake * shake * 0.5;
-    camera.position.set(camBase.x + camOff.x + (Math.random() - 0.5) * sh, camBase.y, camBase.z + camOff.z);
+    camPull.lerp(phase === 'build' ? buildPull : v0, 1 - Math.pow(0.03, dtRaw));
+    camera.position.set(camBase.x + camOff.x + camPull.x + (Math.random() - 0.5) * sh, camBase.y + camPull.y, camBase.z + camOff.z + camPull.z);
     for (const s of skies) s.position.x = camOff.x;
 
     // HUD
@@ -3886,7 +3932,7 @@ export function createHiveGame(o: Opts) {
     const gathering = onStage && (phase === 'forage' || phase === 'home');
     elNecStat.hidden = !(gathering || (onStage && phase === 'build'));
     elBrood.hidden = !gathering;
-    elStings.parentElement!.hidden = gathering; // stings are for the afternoon
+    elStings.parentElement!.hidden = gathering || phase === 'build'; // stings are for the afternoon
     if (!gathering || o.reduceMotion) { dotN = 0; dotP = 0; }
     const nr = elNecStat.getBoundingClientRect(), cr = elBroodCell.getBoundingClientRect();
     const goal = { n: { x: nr.left - rr.left + 16, y: nr.top - rr.top + nr.height / 2 }, p: { x: cr.left - rr.left + cr.width / 2, y: cr.top - rr.top + cr.height / 2 } };
