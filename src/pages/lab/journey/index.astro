@@ -307,7 +307,8 @@ const data = featuredProjects
           .sort((a, b) => hexDist(a.q - fq, a.r - fr) - hexDist(b.q - fq, b.r - fr) || Math.atan2(a.pos.y - o.y, a.pos.x - o.x) - Math.atan2(b.pos.y - o.y, b.pos.x - o.x));
       });
       flowerCells.forEach((list, f) => list.forEach((c, k) => (c.at = f * STRIDE + k)));
-      cells.filter((c) => c.flower < 0).forEach((c) => (c.at = c.logoOf >= 0 ? c.logoOf * STRIDE + 7 : 1000 + c.d + seed(c.idx + 41) * 1.2));
+      // a logo goes in with the flower's last cells, so it's finished by the time the scroll rests on the flower (at 9.4)
+      cells.filter((c) => c.flower < 0).forEach((c) => (c.at = c.logoOf >= 0 ? c.logoOf * STRIDE + 5.5 : 1000 + c.d + seed(c.idx + 41) * 1.2));
       const flowerDone = flowerCentres.map((_, f) => f * STRIDE + 6);
       const flowerCentrePos = (f: number) => ax(...flowerCentres[f]);
       const FLOWERS_END = (flowerCentres.length - 1) * STRIDE + 9.4;
@@ -991,7 +992,7 @@ const data = featuredProjects
       // across it to the hive and in at the entrance; in the dark the hive
       // switches on. Every value is keyed to scroll, so going back undoes it
       // exactly; only the bee is free, so it turns round rather than reversing.
-      const tl = gsap.timeline({ defaults: { ease: 'power2.inOut' } });
+      const tl = gsap.timeline({ paused: true, defaults: { ease: 'power2.inOut' } }); // the scroll drives it; left running it plays itself while the page loads
       tl.to(S, { flip: 1, duration: 0.7, ease: 'power2.inOut' }, 0)
         .to(S, { intro: 0, duration: 1.3, ease: 'power2.inOut' }, 0.45)
         .to(S, { world: 1, duration: 1.0, ease: 'power1.out' }, 0.5)
@@ -1030,6 +1031,13 @@ const data = featuredProjects
       const drunk = new Float32Array(N);
       const uncapped = new Float32Array(N);
       let busy: gsap.core.Timeline | null = null;
+      // the cell being drunk from: if the bee's sent off mid-drink, that cell still ends up empty
+      let sipping = -1;
+      const stopBusy = () => {
+        busy?.kill();
+        busy = null;
+        if (sipping >= 0) { gsap.to(drunk, { [sipping]: 1, duration: 0.5, ease: 'power1.out' }); sipping = -1; }
+      };
       const CRUMBS = 26;
       const crumbs = new THREE.InstancedMesh(new THREE.BoxGeometry(0.07, 0.07, 0.04), capMat, CRUMBS);
       crumbs.castShadow = true;
@@ -1046,7 +1054,7 @@ const data = featuredProjects
       const spike = (v = 1) => { if (!reduceMotion) gsap.fromTo(spikes, { v }, { v: 0, duration: 0.7, ease: 'expo.out', overwrite: true }); };
 
       const drink = (c: Cell) => {
-        busy?.kill();
+        stopBusy();
         Object.assign(T, { x: bz.pos.x, y: bz.pos.y, z: bz.pos.z, fx: c.pos.x, fy: c.pos.y - 0.6, fz: -2.5 });
         const capped = c.capped && uncapped[c.idx] < 0.5;
         const t2 = gsap.timeline({ onComplete: () => (busy = null) });
@@ -1061,16 +1069,16 @@ const data = featuredProjects
         }
         const d0 = capped ? 1.8 : 1.4;
         t2.to(T, { pump: 1, duration: 0.2 }, d0)
-          .to(drunk, { [c.idx]: Math.min(0.75, drunk[c.idx] + 0.6), duration: 1.6, ease: 'none' }, d0)
+          .call(() => { sipping = c.idx; }, [], d0)
+          .to(drunk, { [c.idx]: 1, duration: 1.6, ease: 'none' }, d0) // drunk dry, and it stays that way: the comb can be cleared out
+          .call(() => { sipping = -1; }, [], d0 + 1.6)
           .to(T, { pump: 0, duration: 0.2 }, d0 + 1.5)
           .to(T, { ...flyTo(c.pos.x + 0.8, c.pos.y + 1.4, 2.4, 0.7), face: 0, slow: 0 }, d0 + 1.6)
           .to(T, { on: 0, duration: 0.6 }, d0 + 2.1);
         busy = t2;
-        gsap.to(drunk, { [c.idx]: 0, duration: 3, delay: d0 + 4, ease: 'power1.inOut', overwrite: false });
-        if (c.capped) gsap.to(uncapped, { [c.idx]: 0, duration: 0.8, delay: d0 + 7, ease: 'back.out(2)', overwrite: false });
       };
       const waggle = (pt: THREE.Vector3) => {
-        busy?.kill();
+        stopBusy();
         Object.assign(T, { x: bz.pos.x, y: bz.pos.y, z: bz.pos.z, wx: pt.x, wy: pt.y, wag: 0 });
         busy = gsap.timeline({ onComplete: () => (busy = null) })
           .to(T, { on: 1, duration: 0.3 }, 0)
@@ -1102,7 +1110,7 @@ const data = featuredProjects
       const CORNER = { x: 3.5, y: 1.95, z: 0.7 };
       const dive = (f: number) => {
         if (D.active) return;
-        busy?.kill();
+        stopBusy();
         const p = projects[f];
         D.active = true;
         D.f = f;
@@ -1144,7 +1152,7 @@ const data = featuredProjects
         if (G.busy || D.active || !exitCell) return;
         G.busy = true;
         D.active = true; // the hive stops taking clicks
-        busy?.kill();
+        stopBusy();
         const c = exitCell.pos;
         Object.assign(T, { x: bz.pos.x, y: bz.pos.y, z: bz.pos.z, fx: c.x + 4, fy: c.y, fz: 0 });
         gsap.timeline()
@@ -1224,7 +1232,7 @@ const data = featuredProjects
         if (f >= 0 && S.B > flowerDone[f] + 3.2) return dive(f);
         if (S.free < 0.9 || reduceMotion) return;
         const ch = ray.intersectObjects([walls, honey, caps])[0];
-        if (ch && ch.instanceId !== undefined && cells[ch.instanceId].flower < 0) return drink(cells[ch.instanceId]);
+        if (ch && ch.instanceId !== undefined && cells[ch.instanceId].flower < 0 && drunk[ch.instanceId] < 0.99) return drink(cells[ch.instanceId]);
         if (ray.ray.intersectPlane(plane, hitPt)) waggle(hitPt.clone());
       });
 
@@ -1450,7 +1458,7 @@ const data = featuredProjects
           hoverCell = -1;
           if (canHover && next < 0 && S.free > 0.9) {
             const ch = ray.intersectObjects([walls, honey, caps])[0];
-            if (ch && ch.instanceId !== undefined && cells[ch.instanceId].flower < 0) hoverCell = ch.instanceId;
+            if (ch && ch.instanceId !== undefined && cells[ch.instanceId].flower < 0 && drunk[ch.instanceId] < 0.99) hoverCell = ch.instanceId;
           }
           const exitHover = !!exitCell && canHover && next < 0 && S.free > 0.9 && ray.intersectObject(exitMesh).length > 0;
           if (exitHover) hoverCell = -1;
