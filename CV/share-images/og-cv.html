@@ -1,0 +1,52 @@
+<!doctype html>
+<html><head><meta charset="utf-8" />
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800&display=block" rel="stylesheet" />
+<style>
+  html, body { margin: 0; width: 1200px; height: 630px; background: #0a0a0e; overflow: hidden; }
+  canvas { position: absolute; left: 0; top: 0; width: 1200px; height: 630px; }
+  .mark { position: absolute; left: 0; right: 0; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center;
+          font-family: 'Big Shoulders Display', sans-serif; font-weight: 800; font-size: 150px; line-height: 0.88; text-transform: uppercase; text-align: left; color: #f2efe8; }
+  .mark span { color: #f5b942; }
+</style></head>
+<body>
+  <canvas id="c" width="2400" height="1260"></canvas>
+  <div class="mark"><div>Freddie<br />Kealy<span>.</span></div></div>
+<script>
+  // The site's dot language, given its meaning: on fkealy.com a project's
+  // screenshot assembles out of dots on a wave that damps to still. Here the
+  // same dots start as a lively wave (the work in progress) on the left and
+  // settle into a still, even grid (the finished thing that keeps working)
+  // under the wordmark. Colour follows the site's shader: navy in the
+  // troughs, amber on the crests, so the amber only lives where there's
+  // still motion.
+  const c = document.getElementById('c'), x = c.getContext('2d');
+  x.scale(2, 2);
+  x.globalCompositeOperation = 'lighter';
+  const W = 1200, step = 22, top0 = 26, rows = 27;
+  for (let j = 0; j < rows; j++) {
+    const yRow = top0 + j * step;
+    for (let px = 6; px < W; px += step) {
+      const p = px / W;                                   // 0 left, 1 right
+      const amp = Math.pow(Math.max(0, 1 - p / 0.42), 1.5); // damps to still by ~60%
+      const wave = Math.sin(px * 0.016 + j * 0.42) * 0.65 + Math.sin(px * 0.007 - j * 0.31 + 1.7) * 0.35;
+      const py = yRow - wave * 34 * amp;
+      const elev = wave * amp * 1.6;
+      const seed = Math.abs((Math.sin(px * 12.9898 + j * 78.233) * 43758.5453) % 1);
+      const t = Math.min(1, Math.max(0, (elev + 0.4) / 1.6));
+      const k = Math.min(1, t * t * (3 - 2 * t) * (0.5 + seed * 0.7));
+      // settled dots sit in a quiet off-white grid; moving dots take the shader's navy-to-amber
+      const still = 1 - amp;
+      const rC = Math.round(255 * ((0.16 + 0.80 * k) * amp + 0.56 * still));
+      const gC = Math.round(255 * ((0.20 + 0.53 * k) * amp + 0.55 * still));
+      const bC = Math.round(255 * ((0.38 - 0.12 * k) * amp + 0.53 * still));
+      const fade = 0.85;
+      const r = 3.5 + amp * 1.4;
+      const g = x.createRadialGradient(px, py, 0, px, py, r);
+      g.addColorStop(0, `rgba(${rC},${gC},${bC},${0.95 * fade})`);
+      g.addColorStop(1, `rgba(${rC},${gC},${bC},0)`);
+      x.fillStyle = g;
+      x.beginPath(); x.arc(px, py, r, 0, Math.PI * 2); x.fill();
+    }
+  }
+</script>
+</body></html>

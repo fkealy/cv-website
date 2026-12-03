@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8" />
+<title>Freddie Kealy · CV</title>
+<!-- Version 6: Agreed's details nest under it; YotPoint leads with its
+     numbers; a name-and-page footer from page 2 on; Skills cut to what this
+     kind of role uses; one style for every address. Version 5: as version 4, but every bullet is a plain dash (amber only on
+     the full stop and section ticks), the summary sits one step closer to the
+     body size, and Skills has more room. Version 4. One grid from top to bottom (facts and who/when on the left,
+     words on the right); spacing on a 4pt scale; one headline point per role,
+     marked with the amber dot from the fkealy. wordmark; addresses printed in
+     grey beside each product name so they survive on paper. -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800&family=Archivo:wght@400;500;600&display=block" rel="stylesheet" />
+<style>
+  @page { size: A4; margin: 16mm 17mm 18mm;
+    @bottom-right { content: 'Freddie Kealy · ' counter(page) ' of ' counter(pages); font-family: 'Archivo', sans-serif; font-size: 7.5pt; color: #8a8791; }
+  }
+  @page :first { margin-bottom: 10mm; @bottom-right { content: none; } }
+  :root {
+    --ink: #0a0a0e;
+    --dim: #5a5761;
+    --faint: #8a8791;
+    --line: #dedbd4;
+    --accent: #f5b942;
+    --display: 'Big Shoulders Display', 'Arial Narrow', sans-serif;
+    --body: 'Archivo', system-ui, sans-serif;
+    --side: 38mm;
+    --gap: 7mm;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: var(--body); font-size: 9.5pt; line-height: 1.46; color: var(--ink); font-variant-numeric: tabular-nums; }
+  p, li { text-wrap: pretty; }
+  a { color: inherit; text-decoration: none; }
+
+  .row { display: grid; grid-template-columns: var(--side) 1fr; column-gap: var(--gap); }
+
+  /* Header: name and title only; contact moves into the facts column */
+  header { padding-bottom: 12pt; border-bottom: 0.6pt solid var(--line); }
+  .name { font-family: var(--display); font-weight: 800; font-size: 22pt; line-height: 1; text-transform: uppercase; }
+  .dot { color: var(--accent); }
+  .title { margin-top: 4pt; font-size: 10pt; }
+  .title span { color: var(--dim); }
+
+  /* Intro: facts on the left, summary as the opening paragraph on the right */
+  .intro { margin-top: 16pt; }
+  .facts { font-size: 8.6pt; line-height: 1.6; color: var(--dim); }
+  .facts a { color: var(--ink); }
+  .lede { font-size: 10pt; line-height: 1.55; }
+
+  section { margin-top: 16pt; }
+  h2 { display: flex; align-items: center; gap: 8pt; font-size: 7.6pt; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; margin-bottom: 8pt; }
+  h2::before { content: ''; width: 16pt; height: 1.4pt; background: var(--accent); }
+
+  /* Left column: company, then role a step down, then dates and address in grey */
+  .side { line-height: 1.4; }
+  .org { font-weight: 600; font-size: 10pt; }
+  .job { font-size: 8.6pt; margin-top: 1pt; }
+  .meta { font-size: 8pt; color: var(--dim); margin-top: 2pt; }
+  .meta a { color: var(--dim); }
+
+  .role { break-inside: avoid; margin-top: 12pt; }
+  .role:first-of-type { margin-top: 0; }
+
+  ul { list-style: none; }
+  li { position: relative; margin-top: 4pt; }
+  li:first-child { margin-top: 0; }
+  li::before { content: '–'; position: absolute; left: -3.6mm; color: var(--faint); }
+
+  /* A product inside a role: bold name, address beside it in grey */
+  .product { display: block; }
+  .product b { font-weight: 600; }
+  /* A product name is a heading, so it takes no dash */
+  li:has(> .product)::before { content: none; }
+  .url { color: var(--dim); font-size: 8pt; margin-left: 4pt; }
+
+  /* Details that belong to one product sit indented beneath it */
+  ul ul { margin-top: 4pt; padding-left: 4.4mm; }
+  ul ul li::before { left: -3.4mm; }
+  .edu-detail { color: var(--dim); }
+  .skills .row { margin-top: 6pt; }
+  .skills .row:first-child { margin-top: 0; }
+  .skills dt { font-weight: 600; font-size: 9pt; }
+</style>
+</head>
+<body>
+  <header>
+    <h1 class="name">Freddie Kealy<span class="dot">.</span></h1>
+    <p class="title">Product Engineer <span>· Available for contract</span></p>
+  </header>
+
+  <div class="row intro">
+    <div class="facts">
+      <a href="mailto:fkealy.dev@gmail.com">fkealy.dev@gmail.com</a><br />
+      <a href="https://fkealy.com">fkealy.com</a><br />
+      Bristol, UK
+    </div>
+    <p class="lede">Software engineer of 10 years who designs as well as builds. I make web apps that are fast, well designed and accessible, mostly in React, Vue and TypeScript, with the back end to match. Through my practice, fkealy, I’ve shipped apps for clients and for myself, including a paid app on the web and both app stores. I build with AI every day and put real time into learning how to use it well.</p>
+  </div>
+
+  <section>
+    <h2>Experience</h2>
+
+    <div class="row role">
+      <div class="side"><p class="org">fkealy</p><p class="job">Founder</p><p class="meta">2026 – Present</p></div>
+      <ul>
+        <li><span class="product"><b>Agreed</b><a class="url" href="https://getagreed.app">getagreed.app</a></span>A group decision app where everyone swipes on their own phone and it finds the overlap. Live on the web, the App Store and Google Play, with paid subscriptions through Paddle.
+          <ul>
+            <li>React and TypeScript with Tailwind, on Vite, with the iOS and Android apps made from the same code with Capacitor. Convex for data and auth, Cloudflare for hosting and server functions.</li>
+            <li>Tested with Vitest and Playwright, including automated accessibility checks&nbsp;with&nbsp;axe. Keyboard shortcuts throughout, and an MCP server so AI assistants can start a group decision.</li>
+            <li>Ran everything around the app too: PostHog analytics that stay off until cookie consent, search pages, a sitemap and share cards for links, Google Workspace, and iOS releases through GitHub Actions and fastlane.</li>
+          </ul>
+        </li>
+        <li><span class="product"><b>Villa La Mole</b><a class="url" href="https://www.villalamole.com">villalamole.com</a></span>A Vue and React booking site in 5 languages, built and looked after since 2020.</li>
+        <li><span class="product"><b>Studio Rowan</b><a class="url" href="https://studiorowan.co.uk">studiorowan.co.uk</a></span>A 3D launch site for a new hotel product, built from the brand’s guidelines.</li>
+      </ul>
+    </div>
+
+    <div class="row role">
+      <div class="side"><p class="org">YotPoint</p><p class="job">Technical Co-Founder</p><p class="meta">Jun 2024 – Present<br /><a href="https://www.yotpoint.com">yotpoint.com</a></p></div>
+      <ul>
+        <li>Sole developer of a marketplace connecting superyacht crews with 292 verified service companies across 129 ports, shaped by what crews tell us at trade shows.</li>
+        <li>Next.js (App Router), React 19 and Tailwind CSS on Vercel, with server components and server actions throughout. Accessible UI on Radix primitives, forms validated with Zod, tested with Jest and Testing Library.</li>
+        <li>Built Yotto, a WhatsApp assistant connected directly to the WhatsApp API. It takes job requests from crew, using LLMs through OpenRouter with tool calling to route messages, pull out job details and transcribe voice notes.</li>
+        <li>PostgreSQL on Supabase with pgvector for search, event-driven services on AWS Lambda, API Gateway, DynamoDB, S3 and CloudWatch, and an MCP server that lets AI propose profile updates for a person to review.</li>
+      </ul>
+    </div>
+
+    <div class="row role">
+      <div class="side"><p class="org">Career break</p><p class="job">Study and travel</p><p class="meta">2023 – Jun 2024</p></div>
+      <ul>
+        <li>MBA Essentials, London School of Economics (LSE).</li>
+        <li>Product building course, Barclays Eagle Labs.</li>
+      </ul>
+    </div>
+
+    <div class="row role">
+      <div class="side"><p class="org">Glofox</p><p class="job">Product Engineer</p><p class="meta">Apr 2020 – Dec 2022</p></div>
+      <ul>
+        <li>Led the design and build of new React, Node.js and AWS services to replace a legacy monolith on a global gym management SaaS platform.</li>
+        <li>Resolved over 50 P1 issues and 250+ bugs through the COVID-19 pandemic, working across the platform’s MongoDB&nbsp;data.</li>
+        <li>Worked with design, QA and product on UX improvements.</li>
+        <li>Mentored junior engineers and ran Agile planning and Scrum/Kanban ceremonies.</li>
+      </ul>
+    </div>
+
+    <div class="row role">
+      <div class="side"><p class="org">CGI</p><p class="job">Technical Consultant</p><p class="meta">Sep 2018 – Mar 2020</p></div>
+      <ul>
+        <li>Modernised UK government infrastructure with Spring Boot, Hibernate, MySQL and AWS (S3,&nbsp;CloudFront).</li>
+        <li>Built internal member management tools and REST APIs.</li>
+        <li>Certified Scrum Master; completed AWS Developer training.</li>
+      </ul>
+    </div>
+
+    <div class="row role">
+      <div class="side"><p class="org">Gamesys</p><p class="job">Software Engineer, Graduate Scheme</p><p class="meta">Aug 2015 – Aug 2018</p></div>
+      <ul>
+        <li>Built real-time event pipelines and payment provider integrations for a regulated gambling operator, with Java, Spring, Docker and MySQL.</li>
+        <li>Designed and tuned a BigQuery data pipeline on GCP that sped up reporting.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section>
+    <h2>Education</h2>
+    <div class="row">
+      <div class="side"><p class="meta" style="margin-top:0">2012 – 2015</p></div>
+      <p><b style="font-weight:600">Royal Holloway, University of London</b> <span class="edu-detail">· BSc Computer Science and Mathematics, 2:1</span></p>
+    </div>
+  </section>
+
+  <section class="skills">
+    <h2>Skills</h2>
+    <dl>
+      <div class="row"><dt>Frontend</dt><dd>React, Vue, Next.js, TypeScript, JavaScript, Tailwind CSS</dd></div>
+      <div class="row"><dt>Testing</dt><dd>Vitest, Jest, Playwright, Testing Library, axe (accessibility)</dd></div>
+      <div class="row"><dt>Backend</dt><dd>Node.js, Java, Spring Boot, REST APIs, Docker</dd></div>
+      <div class="row"><dt>AI and LLMs</dt><dd>OpenAI API, OpenRouter, tool calling, MCP servers, pgvector</dd></div>
+      <div class="row"><dt>Cloud</dt><dd>AWS (Lambda, API Gateway, S3, CloudWatch), GCP (BigQuery), Supabase, Vercel, Cloudflare</dd></div>
+      <div class="row"><dt>Databases</dt><dd>PostgreSQL, MongoDB, MySQL, DynamoDB</dd></div>
+      <div class="row"><dt>CI/CD</dt><dd>GitHub Actions</dd></div>
+    </dl>
+  </section>
+</body>
+</html>

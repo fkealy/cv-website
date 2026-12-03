@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8" />
+<title>Freddie Kealy · CV</title>
+<!-- Version 3: two columns (who and when on the left, what on the right) so
+     lines stay short; two typefaces only (Big Shoulders for the name, Archivo
+     for everything else, tabular figures for dates); amber only on the full
+     stop and the section ticks; dashes hang in the gutter so every line of
+     text shares one left edge. -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800&family=Archivo:wght@400;500;600&display=block" rel="stylesheet" />
+<style>
+  @page { size: A4; margin: 16mm 17mm 15mm; }
+  :root {
+    --ink: #0a0a0e;
+    --dim: #5a5761;
+    --line: #dedbd4;
+    --accent: #f5b942;
+    --display: 'Big Shoulders Display', 'Arial Narrow', sans-serif;
+    --body: 'Archivo', system-ui, sans-serif;
+    --side: 38mm;
+    --gap: 7mm;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: var(--body); font-size: 9.5pt; line-height: 1.5; color: var(--ink); font-variant-numeric: tabular-nums; }
+  p, li { text-wrap: pretty; }
+  a { color: inherit; text-decoration: none; }
+
+  /* One grid everywhere: who/when on the left, what on the right */
+  .row { display: grid; grid-template-columns: var(--side) 1fr; column-gap: var(--gap); }
+
+  header { padding-bottom: 4.5mm; border-bottom: 0.6pt solid var(--line); }
+  .name { font-family: var(--display); font-weight: 800; font-size: 22pt; line-height: 1; text-transform: uppercase; letter-spacing: 0; }
+  .dot { color: var(--accent); }
+  .title { margin-top: 1.6mm; font-size: 10pt; }
+  .title span { color: var(--dim); }
+  .contact { margin-top: 1.2mm; font-size: 8.8pt; color: var(--dim); }
+  .contact a { color: var(--ink); }
+  .contact .sep { margin: 0 1.8mm; color: var(--line); }
+
+  section { margin-top: 5.5mm; }
+  h2 { display: flex; align-items: center; gap: 2.4mm; font-size: 7.6pt; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; margin-bottom: 2.8mm; }
+  h2::before { content: ''; width: 6mm; height: 1.4pt; background: var(--accent); }
+
+  .side { font-size: 8.6pt; line-height: 1.4; }
+  .org { font-weight: 600; font-size: 9.8pt; }
+  .job { color: var(--ink); }
+  .when { color: var(--dim); margin-top: 0.6mm; }
+
+  .role { break-inside: avoid; margin-top: 4.2mm; }
+  .role:first-of-type { margin-top: 0; }
+
+  ul { list-style: none; }
+  li { position: relative; margin-top: 1.1mm; }
+  li:first-child { margin-top: 0; }
+  /* Hanging dash: sits in the gutter so the text keeps one left edge */
+  li::before { content: '–'; position: absolute; left: -3.6mm; color: var(--dim); }
+
+  .summary { font-size: 9.8pt; line-height: 1.55; }
+  .edu-detail { color: var(--dim); }
+  .skills .row { margin-top: 1.2mm; }
+  .skills .row:first-child { margin-top: 0; }
+  .skills dt { font-weight: 600; font-size: 9pt; }
+</style>
+</head>
+<body>
+  <header>
+    <h1 class="name">Freddie Kealy<span class="dot">.</span></h1>
+    <p class="title">Product Engineer <span>· Vue, React and TypeScript · Available for contract</span></p>
+    <p class="contact"><a href="mailto:fkealy.dev@gmail.com">fkealy.dev@gmail.com</a><span class="sep">/</span><a href="https://fkealy.com">fkealy.com</a><span class="sep">/</span>Bristol, UK</p>
+  </header>
+
+  <section>
+    <h2>Summary</h2>
+    <div class="row">
+      <div></div>
+      <p class="summary">Software engineer of 10 years who designs as well as builds. I make web apps that are fast, well designed and accessible, mostly in React, Vue and TypeScript, with the back end to match. Through my practice, fkealy, I've shipped apps for clients and for myself, including a paid app on the web and both app stores. I build with AI every day and put real time into learning how to use it well.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Experience</h2>
+
+    <div class="row role">
+      <div class="side"><p class="org">fkealy</p><p class="job">Founder</p><p class="when">2026 – Present</p></div>
+      <ul>
+        <li>Shipped Agreed (<a href="https://getagreed.app">getagreed.app</a>), a group decision app where everyone swipes on their own phone and it finds the overlap. Live on the web, the App Store and Google Play, with paid subscriptions through Paddle.</li>
+        <li>Built the web app in React and TypeScript with Tailwind, on Vite, and the iOS and Android apps from the same code with Capacitor. Convex for data and auth, Cloudflare for hosting and server functions.</li>
+        <li>Tested with Vitest and Playwright, including automated accessibility checks with axe. Keyboard shortcuts throughout, and an MCP server so AI assistants can start a group decision and add options to it.</li>
+        <li>Built and maintain Villa La Mole (<a href="https://www.villalamole.com">villalamole.com</a>), a Vue and React booking site in 5 languages, live since 2020.</li>
+        <li>Design and build websites and web apps for small businesses, including a 3D launch site for Studio&nbsp;Rowan (<a href="https://studiorowan.co.uk">studiorowan.co.uk</a>).</li>
+      </ul>
+    </div>
+
+    <div class="row role">
+      <div class="side"><p class="org">YotPoint</p><p class="job">Technical Co-Founder</p><p class="when">Jun 2024 – Present</p></div>
+      <ul>
+        <li>Sole developer of YotPoint (<a href="https://www.yotpoint.com">yotpoint.com</a>), a marketplace connecting superyacht crews with verified local contractors, built on Next.js (App Router), React 19 and Tailwind CSS, hosted on Vercel.</li>
+        <li>Server components and server actions throughout. Accessible UI built on Radix primitives, forms validated with Zod, tested with Jest and Testing Library.</li>
+        <li>Built Yotto, a WhatsApp assistant, connected directly to the WhatsApp API, that takes job requests from crew. It calls LLMs through OpenRouter with tool calling to route messages, extract job details and transcribe voice notes.</li>
+        <li>Wrote an MCP server that lets AI propose contractor profile updates for a person to review.</li>
+        <li>Data lives in PostgreSQL on Supabase, with pgvector for search. Event-driven services run on AWS Lambda, API Gateway, DynamoDB, S3 and CloudWatch.</li>
+        <li>Meet crews and contractors at trade shows and feed what they say straight into the roadmap.</li>
+      </ul>
+    </div>
+
+    <div class="row role">
+      <div class="side"><p class="org">Career break</p><p class="job">Study and travel</p><p class="when">2023 – Jun 2024</p></div>
+      <ul>
+        <li>MBA Essentials, London School of Economics (LSE).</li>
+        <li>Product building course, Barclays Eagle Labs.</li>
+      </ul>
+    </div>
+
+    <div class="row role">
+      <div class="side"><p class="org">Glofox</p><p class="job">Product Engineer</p><p class="when">Apr 2020 – Dec 2022</p></div>
+      <ul>
+        <li>Led the design and build of new React, Node.js and AWS services to replace a legacy monolith on a global gym management SaaS platform.</li>
+        <li>Resolved over 50 P1 issues and 250+ bugs through the COVID-19 pandemic, working across the platform's MongoDB&nbsp;data.</li>
+        <li>Worked with design, QA and product on UX improvements.</li>
+        <li>Mentored junior engineers and ran Agile planning and Scrum/Kanban ceremonies.</li>
+      </ul>
+    </div>
+
+    <div class="row role">
+      <div class="side"><p class="org">CGI</p><p class="job">Technical Consultant</p><p class="when">Sep 2018 – Mar 2020</p></div>
+      <ul>
+        <li>Modernised UK government infrastructure with Spring Boot, Hibernate, MySQL and AWS (S3, CloudFront).</li>
+        <li>Built internal member management tools and REST APIs.</li>
+        <li>Certified Scrum Master; completed AWS Developer training.</li>
+      </ul>
+    </div>
+
+    <div class="row role">
+      <div class="side"><p class="org">Gamesys</p><p class="job">Software Engineer, Graduate Scheme</p><p class="when">Aug 2015 – Aug 2018</p></div>
+      <ul>
+        <li>Built real-time event pipelines and payment provider integrations for a regulated gambling operator, with Java, Spring, Docker and MySQL.</li>
+        <li>Designed and tuned a BigQuery data pipeline on GCP that sped up reporting.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section>
+    <h2>Education</h2>
+    <div class="row">
+      <div class="side"><p class="when" style="margin-top:0">2012 – 2015</p></div>
+      <p><strong>Royal Holloway, University of London</strong> <span class="edu-detail">· BSc Computer Science and Mathematics, 2:1</span></p>
+    </div>
+  </section>
+
+  <section class="skills">
+    <h2>Skills</h2>
+    <dl>
+      <div class="row"><dt>Frontend</dt><dd>React, Vue, Next.js, Redux, TypeScript, JavaScript, Tailwind CSS</dd></div>
+      <div class="row"><dt>Testing</dt><dd>Vitest, Jest, Playwright, Testing Library, axe (accessibility)</dd></div>
+      <div class="row"><dt>Backend</dt><dd>Node.js, Java, Spring Boot, REST APIs, CQRS, Docker</dd></div>
+      <div class="row"><dt>AI and LLMs</dt><dd>OpenAI API, OpenRouter, tool calling, MCP servers, pgvector</dd></div>
+      <div class="row"><dt>Cloud</dt><dd>AWS (Lambda, API Gateway, DynamoDB, S3, EC2, RDS, CloudWatch), GCP (BigQuery, Dataflow), Supabase, Vercel, Cloudflare</dd></div>
+      <div class="row"><dt>Databases</dt><dd>PostgreSQL, MongoDB, MySQL, DynamoDB, Hibernate</dd></div>
+      <div class="row"><dt>CI/CD</dt><dd>GitHub Actions, CircleCI</dd></div>
+    </dl>
+  </section>
+</body>
+</html>
