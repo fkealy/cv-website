@@ -550,7 +550,7 @@ export function createHiveGame(o: Opts) {
   scene.add(shadow);
 
   // ---- the flower patches: where the nectar is. New ones each morning ----
-  type Species = { key: string; name: string; geo: THREE.BufferGeometry; h: [number, number]; mote: string; head?: number; per?: number; nectar: number; sip: number; pollen: number; refill?: boolean; fade?: boolean };
+  type Species = { key: string; name: string; geo: THREE.BufferGeometry; h: [number, number]; mote: string; head?: number; per?: number; nectar: number; sip: number; pollen: number; pb?: number; refill?: boolean; fade?: boolean };
   const clump = (n: number, make: (k: number) => THREE.BufferGeometry[]) => {
     const parts: THREE.BufferGeometry[] = [];
     for (let k = 0; k < n; k++) {
@@ -564,7 +564,7 @@ export function createHiveGame(o: Opts) {
   // the young: more bees). Borage refills; apple blossom goes over on its own.
   const NORMAL = { nectar: 1, sip: 1, pollen: 0 };
   const SPECIES: Species[] = [
-    { key: 'lavender', name: 'lavender', h: [0.8, 1.1], mote: '#c9b6ff', ...NORMAL, geo: clump(4, (k) => {
+    { key: 'lavender', name: 'lavender', h: [0.8, 1.1], mote: '#c9b6ff', ...NORMAL, pb: 0.06, geo: clump(4, (k) => {
       const lean = (k - 1.5) * 0.08;
       const parts = [stemGeo(0.62, lean, 0.012)];
       for (let i = 0; i < 9; i++) {
@@ -576,7 +576,7 @@ export function createHiveGame(o: Opts) {
       }
       return parts;
     }) },
-    { key: 'foxgloves', name: 'foxgloves', h: [1.2, 1.6], mote: '#ffb3d1', head: 0.72, ...NORMAL, sip: 0.45, geo: clump(2, () => {
+    { key: 'foxgloves', name: 'foxgloves', h: [1.2, 1.6], mote: '#ffb3d1', head: 0.72, ...NORMAL, pb: 0.08, sip: 0.45, geo: clump(2, () => {
       const parts = [stemGeo(1, 0, 0.018)];
       for (let i = 0; i < 8; i++) {
         const bell = new THREE.ConeGeometry(0.06, 0.15, 7, 1, true);
@@ -590,7 +590,7 @@ export function createHiveGame(o: Opts) {
       parts.push(paintGeo(bud, '#6b8a3a'));
       return parts;
     }) },
-    { key: 'knapweed', name: 'knapweed', h: [0.6, 0.9], mote: '#e7a3ff', ...NORMAL, nectar: 1.35, geo: clump(4, (k) => {
+    { key: 'knapweed', name: 'knapweed', h: [0.6, 0.9], mote: '#e7a3ff', ...NORMAL, pb: 0.1, nectar: 1.35, geo: clump(4, (k) => {
       const lean = Math.sin(k * 2.1) * 0.15;
       const head = jitter(new THREE.IcosahedronGeometry(0.075, 1), 0.15);
       head.translate(0, 1, 0);
@@ -600,7 +600,7 @@ export function createHiveGame(o: Opts) {
       cup.rotateZ(lean);
       return [stemGeo(0.95, lean, 0.012), paintGeo(head, '#b0479c'), paintGeo(cup, '#3e5422')];
     }) },
-    { key: 'daisies', name: 'ox-eye daisies', h: [0.55, 0.8], mote: '#fff1b0', ...NORMAL, nectar: 0.8, sip: 1.6, geo: clump(5, (k) => {
+    { key: 'daisies', name: 'ox-eye daisies', h: [0.55, 0.8], mote: '#fff1b0', ...NORMAL, pb: 0.12, nectar: 0.8, sip: 1.6, geo: clump(5, (k) => {
       const lean = Math.sin(k * 1.7) * 0.14;
       const ps = [stemGeo(1, lean, 0.012), ...petalHead(0.16, 12, 1, '#e6e1cf', '#e8a92a')];
       ps.slice(1).forEach((g) => g.rotateZ(lean));
@@ -616,7 +616,7 @@ export function createHiveGame(o: Opts) {
       eye.rotateZ(lean);
       return [stemGeo(0.96, lean, 0.012), paintGeo(cup, '#d63b26'), paintGeo(eye, '#1c1410')];
     }) },
-    { key: 'clover', name: 'white clover', h: [0.3, 0.42], mote: '#f3e9f0', ...NORMAL, nectar: 1.4, geo: clump(6, (k) => {
+    { key: 'clover', name: 'white clover', h: [0.3, 0.42], mote: '#f3e9f0', ...NORMAL, pb: 0.08, nectar: 1.4, geo: clump(6, (k) => {
       const lean = Math.sin(k * 1.9) * 0.2;
       const head = jitter(new THREE.IcosahedronGeometry(0.075, 1), 0.12);
       head.translate(0, 1, 0);
@@ -632,7 +632,7 @@ export function createHiveGame(o: Opts) {
       }
       return parts;
     }) },
-    { key: 'heather', name: 'heather', h: [0.55, 0.8], mote: '#e6a6e0', ...NORMAL, nectar: 1.7, sip: 0.6, geo: clump(1, () => {
+    { key: 'heather', name: 'heather', h: [0.55, 0.8], mote: '#e6a6e0', ...NORMAL, pb: 0.08, nectar: 1.7, sip: 0.6, geo: clump(1, () => {
       const base = jitter(new THREE.IcosahedronGeometry(0.42, 1), 0.2);
       base.scale(1.2, 0.55, 1.2);
       base.translate(0, 0.3, 0);
@@ -660,7 +660,7 @@ export function createHiveGame(o: Opts) {
       }
       return parts;
     }) },
-    { key: 'willowherb', name: 'rosebay willowherb', h: [1.2, 1.55], mote: '#ff9fd0', head: 0.8, ...NORMAL, nectar: 1.15, geo: clump(3, (k) => {
+    { key: 'willowherb', name: 'rosebay willowherb', h: [1.2, 1.55], mote: '#ff9fd0', head: 0.8, ...NORMAL, pb: 0.14, nectar: 1.15, geo: clump(3, (k) => {
       const lean = (k - 1) * 0.06;
       const parts = [stemGeo(1, lean, 0.016)];
       for (let i = 0; i < 11; i++) {
@@ -672,7 +672,7 @@ export function createHiveGame(o: Opts) {
       }
       return parts;
     }) },
-    { key: 'borage', name: 'borage', h: [0.6, 0.85], mote: '#a8c0ff', ...NORMAL, refill: true, geo: clump(3, (k) => {
+    { key: 'borage', name: 'borage', h: [0.6, 0.85], mote: '#a8c0ff', ...NORMAL, pb: 0.08, refill: true, geo: clump(3, (k) => {
       const lean = Math.sin(k * 2.1) * 0.15;
       const parts = [stemGeo(0.95, lean, 0.02)];
       for (let i = 0; i < 4; i++) {
@@ -693,7 +693,7 @@ export function createHiveGame(o: Opts) {
       ps.push(paintGeo(leaf, '#4b6f2a'));
       return ps;
     }) },
-    { key: 'rape', name: 'oilseed rape', h: [1.1, 1.4], mote: '#fff06a', ...NORMAL, nectar: 1.5, geo: clump(3, (k) => {
+    { key: 'rape', name: 'oilseed rape', h: [1.1, 1.4], mote: '#fff06a', ...NORMAL, pb: 0.12, nectar: 1.5, geo: clump(3, (k) => {
       const lean = (k - 1) * 0.07;
       const parts = [stemGeo(0.9, lean, 0.016)];
       for (let i = 0; i < 12; i++) {
@@ -705,14 +705,14 @@ export function createHiveGame(o: Opts) {
       }
       return parts;
     }) },
-    { key: 'apple', name: 'apple blossom', h: [1.5, 1.9], mote: '#ffe0ea', head: 0.85, per: 7, ...NORMAL, nectar: 1.3, fade: true, geo: clump(1, () => {
+    { key: 'apple', name: 'apple blossom', h: [1.5, 1.9], mote: '#ffe0ea', head: 0.85, per: 7, ...NORMAL, pb: 0.12, nectar: 1.3, fade: true, geo: clump(1, () => {
       const trunk = new THREE.CylinderGeometry(0.04, 0.07, 0.8, 6);
       trunk.translate(0, 0.4, 0);
       const parts = [paintGeo(trunk, '#4a3424')];
       lumps(6, 0.35, 0.26, 0.85, 1).forEach((b, i) => { b.scale(1, 0.75, 1); parts.push(paintGeo(b, i % 3 === 2 ? '#7d9a4e' : i % 2 ? '#f3e2e7' : '#eec9d4')); });
       return parts;
     }) },
-    { key: 'bramble', name: 'bramble', h: [0.7, 1], mote: '#ffd6e6', ...NORMAL, nectar: 1.25, geo: clump(3, (k) => {
+    { key: 'bramble', name: 'bramble', h: [0.7, 1], mote: '#ffd6e6', ...NORMAL, pb: 0.1, nectar: 1.25, geo: clump(3, (k) => {
       const s = k % 2 ? 1 : -1;
       const parts = [paintGeo(tube([[0, 0, 0], [0.1 * s, 0.7, 0.05], [0.35 * s, 0.85, 0.1], [0.55 * s, 0.45, 0.12]], 0.018), '#5b3b34')];
       for (let i = 0; i < 4; i++) {
@@ -722,7 +722,7 @@ export function createHiveGame(o: Opts) {
       }
       return parts;
     }) },
-    { key: 'ivy', name: 'ivy', h: [0.8, 1.1], mote: '#e4f08a', ...NORMAL, nectar: 1.4, geo: clump(1, () => {
+    { key: 'ivy', name: 'ivy', h: [0.8, 1.1], mote: '#e4f08a', ...NORMAL, pb: 0.08, nectar: 1.4, geo: clump(1, () => {
       const parts = lumps(4, 0.35, 0.28, 0.4, 1).map((b) => paintGeo(b, '#1f3a1a'));
       for (let u = 0; u < 7; u++) {
         const a = u * 0.9, r = 0.1 + (u % 3) * 0.12;
@@ -761,34 +761,149 @@ export function createHiveGame(o: Opts) {
   const FAR = [3, 2, 1, 0];
   const MAP_AT = [[112, 196], [116, 74], [296, 200], [292, 78]];
   const MAP_COL = ['#5f8f3e', '#7d5a78', '#7ea24c', '#3f6236'];
-  // the map: places you've reached in colour with your colonies on them, the
-  // rest under cloud. choose: places you can pick; sel: the one picked
-  const mapSVG = (opt: { choose?: number[]; sel?: number; wind?: boolean; here?: number } = {}) => {
+  // The map is comb. Each place is a cluster of cells with its own ground:
+  // flowers in the meadow, heather on the heath, blossom trees in rows in the
+  // orchard, dark trees along the wood's edge. What the colony hasn't seen is
+  // empty comb fading into the dark, so there's no telling how far it goes.
+  // choose: places you can pick; sel: the one picked; wind: gusts heading off
+  // into the fog; fly: the swarm flying from one place to another, and the
+  // new place filling in cell by cell as it lands
+  let mapN = 0;
+  const dirTo = (a: number, b: number) => {
+    const dx = MAP_AT[b][0] - MAP_AT[a][0], dy = MAP_AT[b][1] - MAP_AT[a][1];
+    return `${dy < -40 ? 'north' : dy > 40 ? 'south' : ''}${Math.abs(dx) > 40 && Math.abs(dy) > 40 ? '-' : ''}${dx > 40 ? 'east' : dx < -40 ? 'west' : ''}`;
+  };
+  const HR = 8.5, HW = HR * Math.sqrt(3); // cell radius and width
+  const hexPts = (r: number) => Array.from({ length: 6 }, (_, k) => { const a = (Math.PI / 3) * k + Math.PI / 6; return `${(Math.cos(a) * r).toFixed(2)},${(Math.sin(a) * r).toFixed(2)}`; }).join(' ');
+  const HEX_IN = hexPts(HR * 0.9), HEX_OUT = hexPts(HR * 0.94);
+  const mrnd = (k: number) => { const x = Math.sin(k * 91.7 + 13.1) * 43758.5453; return x - Math.floor(x); };
+  // every cell in the world, and which place it belongs to (worked out once)
+  type Cell = { x: number; y: number; k: number; own: number; d: number[] };
+  const CELLS: Cell[] = (() => {
+    const out: Cell[] = [];
+    for (let r = -14; r < 52; r++) for (let q = -26; q < 46; q++) {
+      const x = HW * (q + r / 2), y = HR * 1.5 * r;
+      if (x < -140 || x > 560 || y < -120 || y > 420) continue;
+      const k = (q + 100) * 1000 + r + 100;
+      // how far into each place, 1 at its edge, wobbled so the edges aren't round
+      const d = MAP_AT.map(([cx, cy]) => Math.hypot((x - cx) / 74, (y - cy) / 50) - (mrnd(k * 3.1 + cx) - 0.5) * 0.28);
+      const best = d.indexOf(Math.min(...d));
+      out.push({ x, y, k, own: d[best] < 1 ? best : -1, d });
+    }
+    return out;
+  })();
+  // what grows where: ground colour, how many trees, what the trees look like
+  const LOOK = [
+    { ground: ['#5c8c3a', '#6a9a42', '#527f33'], trees: 0.04, tree: '#3f6a2a', bloom: '' },
+    { ground: ['#6e4f6c', '#7d5a78', '#5f445e'], trees: 0.02, tree: '#4d3a3c', bloom: '' },
+    { ground: ['#7a9e48', '#86aa52', '#6e9240'], trees: 0.3, tree: '#55803a', bloom: '#f6e3ea' },
+    { ground: ['#4a6e3e', '#557a46', '#405f36'], trees: 0.5, tree: '#1f3a1c', bloom: '' },
+  ];
+  const mapFrame = (vis: number[]) => {
+    const xs = vis.map((i) => MAP_AT[i][0]), ys = vis.map((i) => MAP_AT[i][1]);
+    const x0 = Math.min(...xs) - 112, x1 = Math.max(...xs) + 112, y0 = Math.min(...ys) - 78, y1 = Math.max(...ys) + 84;
+    // keep it from getting too tall and thin, or too wide and flat
+    const w = Math.max(x1 - x0, (y1 - y0) * 1.25), h = Math.max(y1 - y0, w / 1.75);
+    return [(x0 + x1) / 2 - w / 2, (y0 + y1) / 2 - h / 2, w, h];
+  };
+  const mapSVG = (opt: { choose?: number[]; sel?: number; wind?: boolean; fly?: [number, number] } = {}) => {
     const w = loadWorld();
-    const rnd = (k: number) => { const x = Math.sin(k * 91.7 + 13.1) * 43758.5453; return x - Math.floor(x); };
-    const lines = [[0, 1], [0, 2], [1, 3], [2, 3]].map(([a, b]) => `<path class="hg-route" d="M${MAP_AT[a][0]} ${MAP_AT[a][1]} L${MAP_AT[b][0]} ${MAP_AT[b][1]}"/>`).join('');
-    const lands = PLACES.map((pl, i) => {
-      const [x, y] = MAP_AT[i];
-      const known = save.places.includes(i) || opt.sel === i;
-      const blob = Array.from({ length: 10 }, (_, k) => { const a = (k / 10) * Math.PI * 2, rr = 62 + rnd(i * 10 + k) * 14; return `${(x + Math.cos(a) * rr * 1.15).toFixed(1)},${(y + Math.sin(a) * rr * 0.62).toFixed(1)}`; }).join(' ');
-      const cols = w.cols.filter((c) => (c.place ?? 0) === i);
-      const can = opt.choose?.includes(i);
-      const dots = known ? Array.from({ length: 16 }, (_, k) => `<circle cx="${(x - 55 + rnd(i * 40 + k) * 110).toFixed(1)}" cy="${(y - 26 + rnd(i * 70 + k + 500) * 52).toFixed(1)}" r="${(1.6 + rnd(k + i) * 1.6).toFixed(1)}" fill="${pl.wild[k % pl.wild.length]}" opacity=".85"/>`).join('') : '';
-      const skeps = cols.map((c, k) => `<g transform="translate(${x - (cols.length - 1) * 13 + k * 26} ${y + 4})"><path d="M-9 6a9 9 0 0 1 18 0z" fill="${c.id === w.active ? '#f5b942' : '#d9a04a'}"/><path d="M-7 2.5h14M-5 -1h10" stroke="#8a5a1c" stroke-width="1.2"/><circle cx="0" cy="4.5" r="1.6" fill="#1a1208"/></g>`).join('');
-      const label = known ? pl.short : 'Not reached yet';
-      const sub = known ? (cols.length ? cols.map((c) => `Queen ${c.queen?.n ?? ''}`.trim()).slice(0, 2).join(', ') + (cols.length > 2 ? ` +${cols.length - 2}` : '') : 'No colony here') : '';
-      return `<g class="hg-land${known ? ' is-known' : ' is-fog'}${can ? ' is-choice' : ''}${opt.sel === i ? ' is-sel' : ''}"${can ? ` data-place="${i}" tabindex="0" role="button" aria-label="${pl.short}"` : ''}>
-        <polygon points="${blob}" fill="${known ? MAP_COL[i] : '#2b2a30'}"/>${dots}
-        ${known ? '' : `<g class="hg-cloud" fill="#4a4852"><circle cx="${x - 22}" cy="${y - 4}" r="16"/><circle cx="${x}" cy="${y - 12}" r="20"/><circle cx="${x + 24}" cy="${y - 2}" r="15"/><rect x="${x - 36}" y="${y - 4}" width="72" height="14" rx="7"/></g><text class="hg-q" x="${x}" y="${y + 2}">?</text>`}
+    const id = `m${++mapN}`;
+    const still = o.reduceMotion;
+    const known = (i: number) => save.places.includes(i);
+    const fly = opt.fly, to = fly?.[1];
+    const arriving = (i: number) => i === to && !known(i) && !still;
+    const lit = (i: number) => known(i) || i === to || (!!fly && i === fly[0]);
+    const choice = (i: number) => !!opt.choose?.includes(i) && !lit(i);
+    const vis = PLACES.map((_, i) => i).filter((i) => lit(i) || choice(i) || (opt.choose?.includes(i) ?? false));
+    const [fx, fy, fw, fh] = mapFrame(vis);
+    const T0 = 1.7; // when the swarm gets there
+    let ground = '', fog = '', trees = '';
+    for (const c of CELLS) {
+      if (c.x < fx - HW || c.x > fx + fw + HW || c.y < fy - HR * 2 || c.y > fy + fh + HR * 2) continue;
+      const tr = `translate(${c.x.toFixed(1)} ${c.y.toFixed(1)})`;
+      if (c.own >= 0 && lit(c.own)) {
+        const L = LOOK[c.own], pl = PLACES[c.own], v = mrnd(c.k);
+        // a new place fills in from the middle out, as the swarm lands
+        const anim = arriving(c.own) ? ` class="hg-hx-in" style="animation-delay:${(T0 + c.d[c.own] * 0.9).toFixed(2)}s"` : '';
+        let deco = '';
+        const tv = mrnd(c.k + 7);
+        // trees: the wood's are thick on its far side, the orchard's in rows
+        const treeHere = c.own === 2 ? Math.round(c.y / (HR * 1.5)) % 2 === 0 && tv < 0.55 : c.own === 3 ? tv < L.trees + (c.y < MAP_AT[3][1] ? 0.35 : -0.25) : tv < L.trees;
+        if (treeHere) {
+          deco = `<ellipse rx="${(HR * 0.6).toFixed(1)}" ry="${(HR * 0.3).toFixed(1)}" cy="3" fill="#000" opacity=".3"/><circle r="${(HR * 0.66).toFixed(1)}" cy="-1" fill="${L.tree}" stroke="#0d1a0b" stroke-width=".6"/><circle r="${(HR * 0.32).toFixed(1)}" cx="-1.8" cy="-3" fill="#fff" opacity=".18"/>${L.bloom ? [0, 1, 2].map((n) => `<circle r="1" cx="${((mrnd(c.k + n) - 0.5) * 8).toFixed(1)}" cy="${((mrnd(c.k + n + 4) - 0.5) * 7 - 1).toFixed(1)}" fill="${L.bloom}"/>`).join('') : ''}`;
+          trees += `<g transform="${tr}"><g${anim}>${deco}</g></g>`;
+          deco = '';
+        } else {
+          const n = c.own === 1 ? 4 : 1 + Math.floor(mrnd(c.k + 2) * 3);
+          deco = Array.from({ length: n }, (_, m) => `<circle r="${(c.own === 1 ? 1.1 : 1.3 + mrnd(c.k + m) * 0.6).toFixed(1)}" cx="${((mrnd(c.k + m + 11) - 0.5) * 10).toFixed(1)}" cy="${((mrnd(c.k + m + 17) - 0.5) * 9).toFixed(1)}" fill="${pl.wild[Math.floor(mrnd(c.k + m + 23) * pl.wild.length)]}"/>`).join('');
+        }
+        ground += `<g transform="${tr}"><g${anim}><polygon points="${HEX_IN}" fill="${L.ground[Math.floor(v * 3)]}"/>${deco}</g></g>`;
+        // under the new place, the empty comb it was before
+        if (arriving(c.own)) fog += `<polygon class="hg-hx-fog hg-hx-out" style="animation-delay:${(T0 + c.d[c.own] * 0.9).toFixed(2)}s" transform="${tr}" points="${HEX_OUT}" opacity=".5"/>`;
+        continue;
+      }
+      // a place you could swarm to: its cells outlined, waiting
+      if (c.own >= 0 && choice(c.own)) {
+        fog += `<polygon class="hg-hx-choice${opt.sel === c.own ? ' is-sel' : ''}" data-cell-of="${c.own}" transform="${tr}" points="${HEX_OUT}"/>`;
+        continue;
+      }
+      // empty comb, fading out the further it is from anything the colony knows
+      const near = Math.min(...vis.map((i) => c.d[i]));
+      const fade = 1 - (near - 1) / 0.85;
+      if (fade > 0.05) fog += `<polygon class="hg-hx-fog" transform="${tr}" points="${HEX_OUT}" opacity="${(Math.min(1, fade) ** 1.6 * 0.45).toFixed(2)}"/>`;
+    }
+    // flight lines between places the colony knows, and trails off into the fog
+    const ROUTES = [[0, 1], [0, 2], [1, 3], [2, 3]];
+    const routes = ROUTES.map(([a, b]) => {
+      const [ax, ay] = MAP_AT[a], [bx, by] = MAP_AT[b];
+      if (lit(a) && lit(b) && !arriving(a) && !arriving(b)) return `<path class="hg-route" d="M${ax} ${ay} L${bx} ${by}"/>`;
+      // a trail of dots heading off, getting fainter
+      const [sx, sy, ex, ey] = lit(a) && !arriving(a) ? [ax, ay, bx, by] : lit(b) && !arriving(b) ? [bx, by, ax, ay] : [0, 0, 0, 0];
+      if (!sx && !sy) return '';
+      return Array.from({ length: 7 }, (_, k) => { const t = 0.36 + k * 0.06; return `<circle class="hg-trail" cx="${(sx + (ex - sx) * t).toFixed(1)}" cy="${(sy + (ey - sy) * t).toFixed(1)}" r="1.5" opacity="${(0.6 - k * 0.08).toFixed(2)}"/>`; }).join('');
+    }).join('');
+    // the names, on labels, and the colonies' skeps
+    const pins = vis.map((i) => {
+      const [x, y] = MAP_AT[i], pl = PLACES[i];
+      const cols = lit(i) ? w.cols.filter((c) => (c.place ?? 0) === i) : [];
+      const name = lit(i) ? pl.short : `To the ${dirTo(place, i)}`;
+      const sub = lit(i) && !arriving(i) ? (cols.length ? cols.map((c) => `Queen ${c.queen?.n ?? ''}`.trim()).slice(0, 2).join(', ') + (cols.length > 2 ? ` +${cols.length - 2}` : '') : '') : !lit(i) ? (known(i) ? '' : 'Not been yet') : '';
+      const nw = name.length * 6.4 + 20;
+      const skeps = cols.map((c, k) => `<g class="hg-skep${c.id === w.active ? ' is-active' : ''}" transform="translate(${x - (cols.length - 1) * 14 + k * 28} ${y - 4})">${c.id === w.active ? '<circle class="hg-skep-ring" r="13"/>' : ''}<path d="M-10 7a10 10 0 0 1 20 0z" fill="${c.id === w.active ? '#f5b942' : '#d9a04a'}" stroke="#1a1208" stroke-width="1"/><path d="M-8 3h16M-5.5-1h11" stroke="#8a5a1c" stroke-width="1.3"/><circle cy="5" r="1.8" fill="#1a1208"/></g>`).join('');
+      const pinAnim = arriving(i) ? ` class="hg-hx-in" style="animation-delay:${(T0 + 0.8).toFixed(2)}s"` : '';
+      return `<g class="hg-pin${choice(i) ? ' is-choice' : ''}${opt.sel === i ? ' is-sel' : ''}"${choice(i) || (opt.choose?.includes(i) ?? false) ? ` data-place="${i}" tabindex="0" role="button" aria-label="${lit(i) ? pl.short : `The place to the ${dirTo(place, i)}`}"` : ''}>
+        ${choice(i) ? `<ellipse cx="${x}" cy="${y}" rx="80" ry="54" fill="transparent"/><text class="hg-pin-q" x="${x}" y="${y + 6}">?</text>` : ''}
         ${skeps}
-        <text class="hg-land-name" x="${x}" y="${y + 36}">${label}</text>${sub ? `<text class="hg-land-sub" x="${x}" y="${y + 49}">${sub}</text>` : ''}
+        <g transform="translate(${x} ${y + 26})"><g${pinAnim}><rect x="${-nw / 2}" y="-10" width="${nw}" height="20" rx="10"/><text class="hg-pin-name" y="4.6">${name}</text>${sub ? `<text class="hg-pin-sub" y="21">${sub}</text>` : ''}</g></g>
       </g>`;
     }).join('');
-    const wind = opt.wind && opt.sel !== undefined ? (() => {
-      const [ax, ay] = MAP_AT[place], [bx, by] = MAP_AT[opt.sel!];
-      return `<path class="hg-wind" d="M${ax} ${ay} Q${(ax + bx) / 2 + 40} ${(ay + by) / 2 - 60} ${bx} ${by}"/>${[0, 1, 2].map((k) => `<path class="hg-gust" d="M${(ax + bx) / 2 - 30 + k * 18} ${(ay + by) / 2 - 30 + k * 14} q12 -8 24 0 t24 0" />`).join('')}`;
+    const wind = opt.wind && !fly ? (() => {
+      const [ax, ay] = MAP_AT[place], far = MAP_AT[FAR[place]];
+      const dx = far[0] - ax, dy = far[1] - ay, len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len;
+      const bx = ax + ux * 170, by = ay + uy * 170;
+      return `<path class="hg-wind" d="M${ax} ${ay} Q${(ax + bx) / 2 - uy * 40} ${(ay + by) / 2 + ux * 40} ${bx} ${by}"/>${[0, 1, 2].map((k) => `<path class="hg-gust" d="M${ax + ux * (50 + k * 32) - uy * (22 - k * 14)} ${ay + uy * (50 + k * 32) + ux * (22 - k * 14)} q10 -7 20 0 t20 0" />`).join('')}`;
     })() : '';
-    return `<svg class="hg-world-map" viewBox="0 0 410 280" role="img" aria-label="Map">${lines}${lands}${wind}</svg>`;
+    // the swarm on the wing: a cloud of bees, strung out a little, landing at the new place
+    const swarmGo = fly ? (() => {
+      const [ax, ay] = MAP_AT[fly[0]], [bx, by] = MAP_AT[fly[1]];
+      const len = Math.hypot(bx - ax, by - ay), bend = opt.wind ? 80 : 30;
+      const path = `M${ax} ${ay - 6} Q${(ax + bx) / 2 - ((by - ay) / len) * bend} ${(ay + by) / 2 + ((bx - ax) / len) * bend - 6} ${bx} ${by - 6}`;
+      const bees = Array.from({ length: 22 }, (_, k) => {
+        const ox = (mrnd(k + 900) - 0.5) * 20, oy = (mrnd(k + 950) - 0.5) * 13, lag = 0.1 + mrnd(k + 990) * 0.14;
+        if (still) return `<circle cx="${bx + ox}" cy="${by + oy - 6}" r="1.8"/>`;
+        return `<g transform="translate(${ox.toFixed(1)} ${oy.toFixed(1)})"><circle r="1.8"><animateMotion dur="${T0 + 0.5}s" fill="freeze" path="${path}" keyPoints="0;0;1" keyTimes="0;${lag.toFixed(2)};1" calcMode="spline" keySplines="0 0 1 1;.45 0 .25 1"/><animate attributeName="r" values="1.8;1.2;1.8" dur="${(0.16 + mrnd(k) * 0.12).toFixed(2)}s" repeatCount="indefinite"/></circle></g>`;
+      }).join('');
+      return `<path class="hg-flightpath${still ? '' : ' is-drawing'}" d="${path}" pathLength="1"/><g class="hg-flyswarm">${bees}</g>`;
+    })() : '';
+    const vig = `<defs><radialGradient id="${id}v" gradientUnits="userSpaceOnUse" cx="${(fx + fw / 2).toFixed(1)}" cy="${(fy + fh / 2).toFixed(1)}" r="${(Math.max(fw, fh) * 0.62).toFixed(1)}"><stop offset=".55" stop-color="#0d0c10" stop-opacity="0"/><stop offset="1" stop-color="#0d0c10" stop-opacity=".95"/></radialGradient></defs>`;
+    const pad = 200;
+    return `<svg class="hg-world-map" viewBox="${fx.toFixed(1)} ${fy.toFixed(1)} ${fw.toFixed(1)} ${fh.toFixed(1)}" data-frame="${[fx, fy, fw, fh].map((n) => n.toFixed(1)).join(' ')}" role="img" aria-label="Map">${vig}
+      <rect x="${fx - pad}" y="${fy - pad}" width="${fw + pad * 2}" height="${fh + pad * 2}" fill="#100f14"/>
+      <g class="hg-fogcells">${fog}</g><g>${ground}</g>${routes}<g>${trees}</g>${wind}${swarmGo}${pins}
+      <rect class="hg-vig" x="${fx - pad}" y="${fy - pad}" width="${fw + pad * 2}" height="${fh + pad * 2}" fill="url(#${id}v)"/>
+      <g class="hg-compass" transform="translate(${(fx + fw - 18).toFixed(1)} ${(fy + 20).toFixed(1)})"><path d="M0 -9 L3 1 L0 -1 L-3 1z"/><text y="11">N</text></g>
+    </svg>`;
   };
   let place = 0;
   const spIndex = (key: string) => SPECIES.findIndex((sp) => sp.key === key);
@@ -1235,6 +1350,9 @@ export function createHiveGame(o: Opts) {
   // spare queens (lives), swarms so far, pollen gathered today, and whether
   // tonight's roll sent the swarm somewhere new
   let queens = 0, moves = 0, pollen = 0, moveNext = false, rolled = true;
+  // what the swarm's getting from the patch it's on: for the label over it and the numbers that pop up
+  // the patch you're drinking from, and what it's given that hasn't been drawn flying home yet
+  let tagPatch: Patch | null = null, tagT = 0, dotN = 0, dotP = 0;
   // varroa: how badly the colony has mites, 0 to 100. And how far the swarm flew this morning
   let mites = 4, flown = 0, treated = false;
   const TREAT_COST = 40;
@@ -1276,11 +1394,14 @@ export function createHiveGame(o: Opts) {
     <div class="hg-world" aria-hidden="true">
       <div class="hg-hivebar" data-hivebar><span>Hive <b data-hivebar-num>${HIVE_HP}</b>/${HIVE_HP}</span><i><em class="hg-hivebar-lag"></em><em class="hg-hivebar-fill"></em></i></div>
       <div class="hg-badge" data-badge><b>1</b><small>bees</small></div>
+      <div class="hg-patchtag" data-patchtag><b data-pt-name></b><span data-pt-note></span></div>
     </div>
     <div class="hg-bar">
-      <span class="hg-stat"><i class="hg-hex"></i><b data-honey>0</b></span>
+      <span class="hg-stat" title="Honey: pays for upgrades and mite treatment"><i class="hg-hex"></i><span class="hg-lbl">Honey</span> <b data-honey>0</b></span>
       <span class="hg-stat hg-hive">Hive <b data-hive>${HIVE_HP}</b></span>
       <span class="hg-stat">Bees <b data-bees>1</b></span>
+      <span class="hg-stat hg-nec" data-nec-stat hidden><i class="hg-drop"></i><span class="hg-lbl">Nectar</span> <b data-nec>0</b></span>
+      <span class="hg-stat hg-brood" data-brood hidden title="Every 3 pollen raises a bee overnight"><i class="hg-broodcell" data-brood-cell><s data-brood-fill></s></i><span class="hg-lbl">Brood</span> <b data-brood-n>0</b></span>
       <span class="hg-stat hg-queens" data-queens hidden>Spare queens <b>0</b></span>
       <span class="hg-stat hg-stings">Stings <b data-stings>80</b></span>
       <button class="hg-x" type="button" data-exit>${o.exitLabel}</button>
@@ -1378,6 +1499,10 @@ export function createHiveGame(o: Opts) {
         <p class="hg-small">New in the field guide. ${coarse ? 'Tap' : 'Click'} one to read it.</p>
         <div class="hg-finds" data-night-finds></div>
       </section>
+      <section data-step="flight" hidden>
+        <div class="hg-flightmap" data-flightmap></div>
+        <p data-flight-text></p>
+      </section>
       <section data-step="spend" hidden>
         <p class="hg-small">You're the beekeeper. Banked honey pays for the hive's upkeep, and upgrades that last between runs.</p>
         <div class="hg-ups hg-treat" data-night-treat hidden><button type="button" data-treat></button></div>
@@ -1393,6 +1518,13 @@ export function createHiveGame(o: Opts) {
     </div>`;
   o.root.appendChild(hud);
   const $ = <T extends HTMLElement>(s: string) => hud.querySelector<T>(s)!;
+  const elTag = $('[data-patchtag]'), elTagName = $('[data-pt-name]'), elTagNote = $('[data-pt-note]');
+  const elNecStat = $('[data-nec-stat]'), elNec = $('[data-nec]'), elBrood = $('[data-brood]'), elBroodCell = $('[data-brood-cell]'), elBroodFill = $('[data-brood-fill]'), elBroodN = $('[data-brood-n]');
+  // what the bees drink flies home as dots: amber nectar into the nectar count, yellow pollen into
+  // the brood cell. The counts only go up as the dots land, so you can see what each flower is worth
+  type Dot = { el: HTMLElement; k: 'n' | 'p'; amt: number; sx: number; sy: number; cx: number; cy: number; t: number; dur: number };
+  const dots: Dot[] = [];
+  let flyN = 0, flyP = 0, broodWas = 0, fedAt = { n: 0, p: 0 };
   const elHurt = $('[data-hurt]'), elWorld = $('.hg-world'), elHiveBar = $('[data-hivebar]'), elHiveNum = $('[data-hivebar-num]'), elBadge = $('[data-badge]');
   const elHiveFill = elHiveBar.querySelector<HTMLElement>('.hg-hivebar-fill')!, elHiveLag = elHiveBar.querySelector<HTMLElement>('.hg-hivebar-lag')!;
   // numbers that float up from where something happened: a hit on the hive,
@@ -1452,9 +1584,10 @@ export function createHiveGame(o: Opts) {
     return `${photo(g)}<div><p class="hg-card-kick">${kick || KIND[g.kind]}${pips(g)}</p><h3>${g.name}</h3>${facts.map((f) => `<p>${f}</p>`).join('')}<p class="hg-card-does">${g.does}${known}</p>${next}</div>`;
   };
   const where = (g: Entry) => {
-    const at = PLACES.filter((pl) => (g.kind === 'flower' ? pl.flowers.includes(g.key) : g.kind === 'foe' ? g.key in pl.foes : false)).map((pl) => pl.short);
-    return at.length ? `Found in: ${at.join(', ')}` : 'Keep playing';
+    const at = PLACES.filter((pl, i) => save.places.includes(i) && (g.kind === 'flower' ? pl.flowers.includes(g.key) : g.kind === 'foe' ? g.key in pl.foes : false)).map((pl) => pl.short);
+    return at.length ? `Found in: ${at.join(', ')}` : g.kind === 'bee' ? 'Keep playing' : "Somewhere you haven't been";
   };
+
   const cardQ: string[] = [];
   let cardT = 0, cardGap = 0;
   // a small note that something's gone in the guide; the fact is there if you
@@ -1598,9 +1731,9 @@ export function createHiveGame(o: Opts) {
         const near = NEAR[place];
         moveTo = near[0];
         const pickHome = () => {
-          elRollText.innerHTML = `${v}. Swarm. The old queen leaves with half the bees and you go with her. A daughter queen keeps the old hive going. Pick a new home: <b>${PLACES[moveTo].short}</b>.`;
+          elRollText.innerHTML = `${v}. Swarm. The old queen leaves with half the bees and you go with her. A daughter queen keeps the old hive going. Pick a new home: <b>${save.places.includes(moveTo) ? PLACES[moveTo].short : `to the ${dirTo(place, moveTo)}`}</b>.`;
           elRollMap.innerHTML = mapSVG({ choose: near, sel: moveTo });
-          elRollMap.querySelectorAll<SVGGElement>('[data-place]').forEach((g) => g.addEventListener('click', (e) => { e.stopPropagation(); moveTo = Number(g.dataset.place); pickHome(); }));
+          elRollMap.querySelectorAll<SVGElement>('[data-place], [data-cell-of]').forEach((g) => g.addEventListener('click', (e) => { e.stopPropagation(); moveTo = Number(g.dataset.place ?? g.dataset.cellOf); pickHome(); }));
         };
         pickHome();
         elRollMap.hidden = false;
@@ -1608,11 +1741,11 @@ export function createHiveGame(o: Opts) {
         // high winds: no choosing, and it's a long way
         moveNext = true;
         moveTo = FAR[place];
-        elRollText.innerHTML = `6. Swarm, in high winds. The swarm is blown a long way off course and comes down in <b>${PLACES[moveTo].name}</b>. A daughter queen keeps the old hive going.`;
-        elRollMap.innerHTML = mapSVG({ sel: moveTo, wind: true });
+        elRollText.innerHTML = '6. Swarm, in high winds. The swarm is blown a long way off course. A daughter queen keeps the old hive going, and you find out where the rest come down.';
+        elRollMap.innerHTML = mapSVG({ wind: true });
         elRollMap.hidden = false;
       }
-      elMorningBtn.disabled = false;
+      drawDots();
     };
     if (o.reduceMotion) return land();
     elDie.classList.add('is-rolling');
@@ -1682,7 +1815,7 @@ export function createHiveGame(o: Opts) {
       const w = loadWorld();
       // you can only change colonies between days, not in the middle of one
       const canPlay = phase === 'menu' || phase === 'over';
-      body.innerHTML = `<p class="hg-small">Every swarm leaves a colony behind with a daughter queen. ${save.places.length} of ${PLACES.length} places reached: a swarm takes you next door, high winds take you further.</p>${mapSVG()}
+      body.innerHTML = `<p class="hg-small">Every swarm leaves a colony behind with a daughter queen. ${plural(save.places.length, 'place')} reached so far. A swarm takes you next door; high winds take you further, into the fog.</p>${mapSVG()}
         <ul class="hg-cols">${w.cols.length
           ? w.cols.map((c) => `<li${c.id === w.active ? ' class="is-active"' : ''}><div><b>Queen ${c.queen?.n ?? 'unknown'}</b><span>${PLACES[c.place ?? 0].short} · day ${c.day} · ${plural((c.bees?.length ?? c.base) + 1, 'bee')}${c.towers.length ? ` · ${plural(c.towers.length, 'defence')}` : ''}</span></div>${canPlay ? `<button type="button" data-play="${c.id}">${c.id === w.active ? 'Carry on' : 'Play'}</button>` : c.id === w.active ? '<em>Playing</em>' : ''}</li>`).join('')
           : '<li><div><span>No colonies yet. Start day 1.</span></div></li>'}</ul>
@@ -2360,7 +2493,7 @@ export function createHiveGame(o: Opts) {
     swarm = [];
     stings = 80 + save.up.stings * 25;
     base = 4 + save.up.bees * 2;
-    honey = 0; heat = 0; time = 0; volleyT = 0; fireEvery = 0.4; dmg = 1; wave = 0; peak = 1; hiveHp = HIVE_HP;
+    honey = 0; today.honey0 = 0; heat = 0; time = 0; volleyT = 0; fireEvery = 0.4; dmg = 1; wave = 0; peak = 1; hiveHp = HIVE_HP;
     day = 1; nectar = 0; reducer = false;
     queens = 0; moves = 0; pollen = 0; moveNext = false; rolled = true; mites = 4; flown = 0;
     if (place !== 0) { place = 0; dressPlace(); }
@@ -2428,6 +2561,7 @@ export function createHiveGame(o: Opts) {
     }
     pollen = 0;
     flown = 0;
+    tagPatch = null; tagT = 0;
     treated = false;
     todayNew.length = 0;
     reducerMesh.visible = reducer;
@@ -2520,6 +2654,7 @@ export function createHiveGame(o: Opts) {
     if (mites >= 15) found('varroa');
     if (old.length) { swarm = swarm.filter((b) => !old.includes(b)); reslot(); }
     Object.entries({ honey: honey - today.honey0, down: today.down, lost: today.lost, raised: 1 + born, days: 1 }).forEach(([k, v]) => { save.stats[k as keyof Stats] += v; });
+    today.honey0 = honey; // it's in the bank now
     store(save);
     $('[data-night-title]').innerHTML = `Day ${day} held<span class="dot">.</span>`;
     $('[data-night-tally]').innerHTML = [[today.down, 'hornets down'], [today.lost, today.lost === 1 ? 'bee lost' : 'bees lost'], [Math.round(today.gathered), 'nectar home'], [1 + born, 'bees born']].map(([n, l]) => `<div><b data-to="${n}">0</b><span>${l}</span></div>`).join('');
@@ -2548,7 +2683,7 @@ export function createHiveGame(o: Opts) {
   // the night, one thing at a time: the tally, the dice if there's a new
   // queen, what went in the guide today, then what to spend honey on
   let step = 'tally';
-  const nightSteps = () => ['tally', ...(elRoll.hidden ? [] : ['roll']), ...(todayNew.length ? ['finds'] : []), 'spend'];
+  const nightSteps = () => ['tally', ...(elRoll.hidden ? [] : ['roll']), ...(todayNew.length ? ['finds'] : []), 'spend', ...(moveNext ? ['flight'] : [])];
   const drawDots = () => {
     const st = nightSteps(), i = st.indexOf(step);
     $('[data-night-dots]').innerHTML = st.map((_, n) => `<li${n === i ? ' class="is-on"' : n < i ? ' class="is-done"' : ''}></li>`).join('');
@@ -2559,10 +2694,33 @@ export function createHiveGame(o: Opts) {
     step = name;
     // the roll keeps its hidden flag (it says whether there's a queen to roll for), so it's shown by display
     elNight.querySelectorAll<HTMLElement>('[data-step]').forEach((s) => { if (s === elRoll) s.style.display = name === 'roll' ? '' : 'none'; else s.hidden = s.dataset.step !== name; });
-    const title: Record<string, string> = { tally: `Day ${day - 1} held`, roll: 'A new queen', finds: 'Found today', spend: 'Spend honey' };
+    const title: Record<string, string> = { tally: `Day ${day - 1} held`, roll: 'A new queen', finds: 'Found today', spend: 'Spend honey', flight: save.places.includes(moveTo) ? 'Off they go' : 'Somewhere new' };
     $('[data-night-title]').innerHTML = `${title[name]}<span class="dot">.</span>`;
     if (name === 'finds') renderNew();
     if (name === 'spend') { drawUps($('[data-night-ups]')); drawTreat(); }
+    if (name === 'flight') {
+      // the swarm flies to its new home, and the fog lifts off it if it's new
+      const fresh = !save.places.includes(moveTo), wind = moveTo === FAR[place] && !NEAR[place].includes(moveTo);
+      const fm = $('[data-flightmap]');
+      fm.innerHTML = mapSVG({ fly: [place, moveTo], wind });
+      const msvg = fm.querySelector<SVGSVGElement>('svg');
+      msvg?.setCurrentTime?.(0);
+      if (msvg && !o.reduceMotion) {
+        const end = msvg.dataset.frame!.split(' ').map(Number), start = mapFrame([place]);
+        // start close on the old hive (same shape as the end frame), then pull back as the swarm goes
+        const sw = Math.min(end[2], start[2] * 1.1), sh = sw * (end[3] / end[2]);
+        const from = [MAP_AT[place][0] - sw / 2, MAP_AT[place][1] - sh / 2 + 6, sw, sh];
+        const t0 = performance.now();
+        const step = (now: number) => {
+          const k = Math.min(1, Math.max(0, (now - t0 - 250) / 1700)), e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+          msvg.setAttribute('viewBox', from.map((v, i) => v + (end[i] - v) * e).join(' '));
+          if (k < 1 && msvg.isConnected) requestAnimationFrame(step);
+        };
+        msvg.setAttribute('viewBox', from.join(' '));
+        requestAnimationFrame(step);
+      }
+      $('[data-flight-text]').innerHTML = `The swarm ${wind ? 'comes down, a long way from home,' : 'settles'} in <b>${PLACES[moveTo].name}</b>.${fresh ? ' Nobody from the colony has been here before.' : ''} A daughter queen keeps the old hive in ${PLACES[place].name}.`;
+    }
     if (name === 'tally') {
       // count up, so the day's work lands
       const els = [...elNight.querySelectorAll<HTMLElement>('[data-to]')];
@@ -2603,6 +2761,7 @@ export function createHiveGame(o: Opts) {
     const wasBest = mode === 'endless' ? honey > save.best : false;
     save.best = Math.max(save.best, honey);
     save.bank += mode === 'days' ? honey - today.honey0 : honey;
+    today.honey0 = honey;
     if (mode === 'days') {
       save.stats.down += today.down; save.stats.lost += today.lost;
       endReign('The hornets took the hive');
@@ -3131,7 +3290,8 @@ export function createHiveGame(o: Opts) {
           workedIn[f.m] += take;
           f.n -= take;
           sipped += take * (1 - spc.pollen);
-          pollenIn += take * spc.pollen;
+          // pollen-only flowers trade nectar for it; the rest give a little pollen on top
+          pollenIn += take * (spc.pollen + (spc.pb ?? 0));
           if (Math.random() < dt * 0.8) burst(tx, f.hy + 0.08, tz, 1, '#ffd27a', 0.5);
         } else {
           b.landed = false;
@@ -3174,7 +3334,12 @@ export function createHiveGame(o: Opts) {
       nectar += sipped;
       if (Math.floor(nectar) > before) today.gathered += Math.floor(nectar) - before;
     }
+    // pollen is the young's food: every 3 is another bee tonight
     pollen += pollenIn;
+    if (drinking) {
+      tagPatch = drinking; tagT = 1.4;
+      dotN += sipped; dotP += pollenIn;
+    } else tagT = Math.max(0, tagT - dt);
     workedIn.forEach((w, i) => {
       if (!w) return;
       const key = SPECIES[i].key, before = tierOf(key);
@@ -3608,7 +3773,8 @@ export function createHiveGame(o: Opts) {
     for (const s of skies) s.position.x = camOff.x;
 
     // HUD
-    elHoney.textContent = String(honey);
+    // one honey: what's banked plus what's been made today, so the number you see is the number you spend
+    elHoney.textContent = String(save.bank + honey - today.honey0);
     elHive.textContent = String(Math.ceil(hiveHp));
     elHive.parentElement!.classList.toggle('is-out', hiveHp <= 5);
     elBees.textContent = String(swarm.length + 1);
@@ -3620,6 +3786,63 @@ export function createHiveGame(o: Opts) {
     const rr = o.root.getBoundingClientRect();
     const at = (x: number, y: number, z: number) => { const p = project(x, y, z); return { x: ((p.x + 1) / 2) * rr.width, y: ((1 - p.y) / 2) * rr.height, on: p.z < 1 }; };
     const bees = swarm.length + 1;
+    // the label over the patch you're on: what it is, what's left, what you've had, and how close the next bee is
+    const showTag = onStage && phase === 'forage' && tagPatch && tagT > 0;
+    elTag.classList.toggle('is-on', !!showTag);
+    if (showTag && tagPatch) {
+      const pt = tagPatch, spc = SPECIES[pt.sp], g = GUIDE.find((x) => x.key === spc.key);
+      const q = at(pt.x, 2.2, pt.z);
+      elTag.style.transform = `translate(${q.x}px, ${q.y}px) translate(-50%, -100%)`;
+      const dry = pt.at.every((f) => f.n <= 0.01);
+      elTagName.textContent = g?.name ?? spc.name;
+      elTagNote.textContent = dry ? 'Drunk dry' : g?.does ?? '';
+      elTag.classList.toggle('is-dry', dry);
+    }
+    // the haul, flying home
+    const gathering = onStage && (phase === 'forage' || phase === 'home');
+    elNecStat.hidden = !(gathering || (onStage && phase === 'build'));
+    elBrood.hidden = !gathering;
+    elStings.parentElement!.hidden = gathering; // stings are for the afternoon
+    if (!gathering || o.reduceMotion) { dotN = 0; dotP = 0; }
+    const nr = elNecStat.getBoundingClientRect(), cr = elBroodCell.getBoundingClientRect();
+    const goal = { n: { x: nr.left - rr.left + 16, y: nr.top - rr.top + nr.height / 2 }, p: { x: cr.left - rr.left + cr.width / 2, y: cr.top - rr.top + cr.height / 2 } };
+    const flyHome = (k: 'n' | 'p', amt: number) => {
+      if (!tagPatch || dots.length >= 80) return false;
+      const a = Math.random() * Math.PI * 2, r = Math.random() * 0.9;
+      const q = at(tagPatch.x + Math.cos(a) * r, 0.6, tagPatch.z + Math.sin(a) * r), g = goal[k];
+      const el = document.createElement('i');
+      el.className = `hg-dot is-${k}`;
+      elWorld.appendChild(el);
+      dots.push({ el, k, amt, sx: q.x, sy: q.y, cx: q.x + (g.x - q.x) * 0.3 + (Math.random() - 0.5) * 140, cy: Math.min(q.y, g.y) - 40 - Math.random() * 90, t: -Math.random() * 0.3, dur: 0.8 + Math.random() * 0.35 });
+      return true;
+    };
+    while (dotN >= 0.5 && flyHome('n', 0.5)) { dotN -= 0.5; flyN += 0.5; }
+    while (dotP >= 0.1 && flyHome('p', 0.1)) { dotP -= 0.1; flyP += 0.1; }
+    const now = performance.now();
+    for (let i = dots.length - 1; i >= 0; i--) {
+      const d = dots[i];
+      d.t += dtRaw;
+      const k = Math.max(0, d.t / d.dur);
+      if (k >= 1 || !gathering) {
+        d.el.remove(); dots.splice(i, 1);
+        if (d.k === 'n') flyN -= d.amt; else flyP -= d.amt;
+        // a little pulse where it lands, not one per dot
+        const el = d.k === 'n' ? elNecStat : elBroodCell;
+        if (gathering && now - fedAt[d.k] > 140) { fedAt[d.k] = now; el.classList.remove('is-fed'); void el.offsetWidth; el.classList.add('is-fed'); }
+        continue;
+      }
+      const g = goal[d.k], e = k * k * 0.65 + k * 0.35, u = 1 - e;
+      const x = u * u * d.sx + 2 * u * e * d.cx + e * e * g.x, y = u * u * d.sy + 2 * u * e * d.cy + e * e * g.y;
+      d.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${(1.2 - e * 0.6).toFixed(2)})`;
+      d.el.style.opacity = d.t < 0 ? '0' : String(Math.min(1, k * 6));
+    }
+    if (!dots.length) { flyN = 0; flyP = 0; }
+    const shownP = Math.max(0, pollen - flyP - dotP), brood = Math.floor(shownP / 3 + 1e-6);
+    elNec.textContent = String(Math.floor(Math.max(0, nectar - flyN - dotN) + 1e-6));
+    elBroodN.textContent = String(brood);
+    elBroodFill.style.height = `${(((shownP / 3) % 1) * 100).toFixed(0)}%`;
+    if (brood > broodWas && gathering) { bump(elBrood, true); elBroodCell.classList.remove('is-full'); void elBroodCell.offsetWidth; elBroodCell.classList.add('is-full'); }
+    broodWas = brood;
     if (onStage && phase !== 'forage' && Math.abs(hiveHp - lastHp) > 0.01) {
       const d = hiveHp - lastHp;
       // beside the hive's bar, where the eye already is
@@ -3668,16 +3891,15 @@ export function createHiveGame(o: Opts) {
     elHeat.classList.toggle('is-full', heat >= 1);
     elHeat.style.visibility = phase === 'build' ? 'hidden' : '';
     if (elHeat instanceof HTMLButtonElement) elHeat.disabled = heat < 1 || !fighting;
-    const nec = `${Math.floor(nectar)} nectar${pollen >= 1 ? ` · ${Math.floor(pollen)} pollen` : ''}`;
     elQueens.hidden = queens === 0;
     elQueens.querySelector('b')!.textContent = String(queens);
     if (cardT > 0 && (cardT -= dtRaw) <= 0) { elCard.classList.remove('is-on'); cardGap = 2.5; }
     if (cardT <= 0 && (cardGap -= dtRaw) <= 0 && cardQ.length && hud.classList.contains('is-playing')) showCard(cardQ.shift()!);
     elClock.textContent = mode === 'endless'
       ? (phase === 'defend' ? `Wave ${wave}` : '')
-      : phase === 'forage' ? (stageT > 0 ? `${clock(`Day ${day}, morning`, stageT)} · ${nec}` : `Day ${day}, midday · last scouts · ${nec}`)
-        : phase === 'home' ? `Day ${day}, midday · ${nec}`
-          : phase === 'build' ? `${clock(`Day ${day}, midday`, stageT)} · ${nec}`
+      : phase === 'forage' ? (stageT > 0 ? clock(`Day ${day}, morning`, stageT) : `Day ${day}, midday · last scouts`)
+        : phase === 'home' ? `Day ${day}, midday`
+          : phase === 'build' ? clock(`Day ${day}, midday`, stageT)
             : phase === 'defend' ? `Day ${day}, afternoon · ${waves - wavesDone ? `${waves - wavesDone} ${waves - wavesDone === 1 ? 'wave' : 'waves'} to sundown` : 'last of them'}`
               : '';
     // the time left, as a bar that drains: red for the last 10 seconds, and

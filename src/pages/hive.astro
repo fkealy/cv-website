@@ -153,6 +153,26 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-float.is-big { font-size: 2rem; }
   .hg-float.is-good { color: #8fe07a; }
   .hg-float.is-bad { color: #ff5a48; }
+  /* the label over the patch the swarm's drinking from */
+  .hg-patchtag { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 0.1rem; padding: 0.4rem 0.7rem 0.45rem; border-radius: 10px; background: rgba(10, 10, 14, 0.8); border: 1px solid rgba(245, 185, 66, 0.28); backdrop-filter: blur(4px); opacity: 0; transition: opacity 0.25s; pointer-events: none; will-change: transform; white-space: nowrap; }
+  .hg-patchtag.is-on { opacity: 1; }
+  .hg-patchtag::after { content: ''; position: absolute; left: 50%; bottom: -5px; width: 8px; height: 8px; margin-left: -4px; transform: rotate(45deg); background: rgba(10, 10, 14, 0.8); border-right: 1px solid rgba(245, 185, 66, 0.28); border-bottom: 1px solid rgba(245, 185, 66, 0.28); }
+  .hg-patchtag b { font-size: 0.88rem; font-weight: 600; color: #f2efe8; }
+  .hg-patchtag span { font-size: 0.72rem; color: rgba(242, 239, 232, 0.7); }
+  .hg-patchtag.is-dry span { color: #f5b942; }
+  /* the haul flying home */
+  .hg-dot { position: absolute; left: 0; top: 0; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50% 50% 50% 0; transform-origin: center; pointer-events: none; will-change: transform; opacity: 0; }
+  .hg-dot.is-n { background: radial-gradient(circle at 35% 35%, #ffe08a, #f0a92a 60%, #b8670e); box-shadow: 0 0 8px rgba(245, 185, 66, 0.75); border-radius: 50%; }
+  .hg-dot.is-p { width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #fff07a; box-shadow: 0 0 6px rgba(255, 240, 122, 0.8); }
+  .hg-drop { width: 0.6rem; height: 0.6rem; border-radius: 50% 0 50% 50%; transform: rotate(-45deg); background: radial-gradient(circle at 40% 60%, #ffe08a, #f0a92a 65%, #b8670e); flex: none; }
+  .hg-broodcell { position: relative; width: 1.05rem; height: 0.92rem; flex: none; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); background: rgba(242, 239, 232, 0.16); }
+  .hg-broodcell s { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: linear-gradient(#fff07a, #e8c21d); text-decoration: none; transition: height 0.15s; }
+  .hg-nec.is-fed b, .hg-broodcell.is-fed { animation: hg-fed 0.22s ease; }
+  .hg-broodcell.is-full { animation: hg-cellpop 0.5s ease; }
+  .hg-brood b { color: #fff07a; }
+  @keyframes hg-fed { 50% { transform: scale(1.18); } }
+  @keyframes hg-cellpop { 0% { transform: scale(1); } 40% { transform: scale(1.5); filter: brightness(1.6); } 100% { transform: scale(1); } }
+  @media (prefers-reduced-motion: reduce) { .hg-nec.is-fed b, .hg-broodcell.is-fed, .hg-broodcell.is-full { animation: none; } }
   .hg-stat.is-up, .hg-stat.is-down { animation: hg-bump 0.45s ease; }
   .hg-stat.is-up b { color: #8fe07a; }
   .hg-stat.is-down b { color: #ff5a48; }
@@ -332,18 +352,40 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-who details { margin-top: 0.6rem; font-size: 0.78rem; }
   .hg-who summary { cursor: pointer; font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.12em; color: #a9a5b0; margin-bottom: 0.35rem; }
   /* the map */
-  .hg-world-map { display: block; width: 100%; max-width: 34rem; height: auto; margin: 0.4rem auto 0; overflow: visible; }
-  .hg-route { stroke: rgba(242, 239, 232, 0.28); stroke-width: 1.6; stroke-dasharray: 2 5; fill: none; stroke-linecap: round; }
-  .hg-land polygon { stroke: rgba(7, 7, 11, 0.6); stroke-width: 2; }
-  .hg-land.is-fog polygon { stroke: rgba(242, 239, 232, 0.12); stroke-dasharray: 3 4; }
-  .hg-land-name { fill: #f2efe8; font-size: 12px; font-weight: 600; text-anchor: middle; paint-order: stroke; stroke: rgba(7, 7, 11, 0.75); stroke-width: 3px; }
-  .hg-land.is-fog .hg-land-name { fill: #8a8690; font-weight: 400; font-size: 10px; }
-  .hg-land-sub { fill: #f5b942; font-size: 9px; text-anchor: middle; paint-order: stroke; stroke: rgba(7, 7, 11, 0.75); stroke-width: 3px; }
-  .hg-q { fill: #8a8690; font-size: 18px; font-weight: 700; text-anchor: middle; }
-  .hg-land.is-choice { cursor: pointer; }
-  .hg-land.is-choice polygon { stroke: #f5b942; stroke-width: 2.5; stroke-dasharray: 5 4; }
-  .hg-land.is-sel polygon { stroke: #f5b942; stroke-width: 3.5; stroke-dasharray: none; }
-  .hg-land.is-choice:hover polygon, .hg-land.is-choice:focus-visible polygon { stroke-width: 4; }
+  .hg-world-map { display: block; width: 100%; max-width: 36rem; height: auto; margin: 0.4rem auto 0; overflow: hidden; border-radius: 14px; background: #100f14; box-shadow: 0 0 0 1px rgba(245, 185, 66, 0.14); }
+  .hg-hx-fog { fill: none; stroke: #f5b942; stroke-width: 0.6; pointer-events: none; }
+  .hg-hx-choice { fill: rgba(245, 185, 66, 0.05); stroke: rgba(245, 185, 66, 0.5); stroke-width: 0.7; cursor: pointer; transition: fill 0.2s; }
+  .hg-hx-choice.is-sel { fill: rgba(245, 185, 66, 0.2); stroke: #f5b942; }
+  .hg-route { fill: none; stroke: rgba(245, 185, 66, 0.6); stroke-width: 1.5; stroke-dasharray: 0.1 6; stroke-linecap: round; }
+  .hg-trail { fill: #f5b942; }
+  .hg-pin rect { fill: rgba(10, 10, 14, 0.82); stroke: rgba(245, 185, 66, 0.3); stroke-width: 0.8; }
+  .hg-pin-name { font-family: var(--font-display); font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; text-anchor: middle; fill: #f2efe8; }
+  .hg-pin-sub { font-size: 8.5px; font-weight: 600; text-anchor: middle; fill: #f5b942; paint-order: stroke; stroke: rgba(10, 10, 14, 0.9); stroke-width: 3px; }
+  .hg-pin-q { font-family: var(--font-display); font-size: 40px; font-weight: 800; text-anchor: middle; fill: rgba(245, 185, 66, 0.4); pointer-events: none; }
+  .hg-pin.is-choice { cursor: pointer; }
+  .hg-pin.is-choice .hg-pin-name { fill: #f5b942; }
+  .hg-pin.is-sel rect { fill: #f5b942; stroke: #f5b942; }
+  .hg-pin.is-sel .hg-pin-name { fill: #0a0a0e; }
+  .hg-pin.is-sel .hg-pin-q { fill: #f5b942; }
+  .hg-pin:focus-visible { outline: none; }
+  .hg-pin:focus-visible rect { stroke: #f2efe8; stroke-width: 1.5; }
+  .hg-skep-ring { fill: none; stroke: #f5b942; stroke-width: 1.2; transform-box: fill-box; transform-origin: center; animation: hg-ring 2.2s ease-out infinite; }
+  @keyframes hg-ring { from { transform: scale(0.7); opacity: 0.9; } to { transform: scale(1.7); opacity: 0; } }
+  .hg-compass path { fill: #f5b942; }
+  .hg-compass text { font-size: 7px; font-weight: 700; text-anchor: middle; fill: #8a8690; }
+  .hg-vig { pointer-events: none; }
+  .hg-hx-in { transform-box: fill-box; transform-origin: center; animation: hg-hx-in 0.45s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+  @keyframes hg-hx-in { from { opacity: 0; transform: scale(0.15); } }
+  .hg-hx-out { animation: hg-hx-out 0.4s ease both; }
+  @keyframes hg-hx-out { to { opacity: 0; } }
+  .hg-flightpath { fill: none; stroke: rgba(245, 185, 66, 0.45); stroke-width: 1.2; stroke-dasharray: 0.01 0.018; stroke-linecap: round; }
+  .hg-flightpath.is-drawing { animation: hg-hx-in-fade 0.6s 0.2s ease both; }
+  @keyframes hg-hx-in-fade { from { opacity: 0; } }
+  .hg-flyswarm { filter: drop-shadow(0 0 2px rgba(245, 185, 66, 0.9)); }
+  .hg-flyswarm circle { fill: #ffd27a; }
+  @media (prefers-reduced-motion: reduce) { .hg-skep-ring, .hg-hx-in, .hg-hx-out, .hg-flightpath.is-drawing { animation: none; } }
+  .hg-flightmap { margin: 0.2rem auto 0.6rem; max-width: 26rem; }
+  .hg-flightmap + p { font-size: 0.92rem; }
   .hg-wind { fill: none; stroke: #cfe6ff; stroke-width: 2; stroke-dasharray: 6 6; animation: hg-blow 1.2s linear infinite; }
   .hg-gust { fill: none; stroke: #cfe6ff; stroke-width: 1.6; opacity: 0.7; stroke-linecap: round; }
   @keyframes hg-blow { to { stroke-dashoffset: -24; } }
@@ -528,6 +570,7 @@ import V2Layout from '../layouts/V2Layout.astro';
     .hg-bar { gap: 0.3rem; font-size: 0.6rem; letter-spacing: 0.06em; padding-left: 0.75rem; padding-right: 0.75rem; }
     .hg-stat { padding: 0.42rem 0.55rem; gap: 0.3rem; }
     .hg-stat b { font-size: 0.82rem; }
+    .hg-lbl { display: none; }
     .hg .hg-x { font-size: 0; padding: 0.45rem 0.7rem; }
     .hg .hg-x::after { content: '✕'; font-size: 0.8rem; }
     .hg-heat { width: 4.4rem; height: 5rem; }
