@@ -5,7 +5,7 @@
 import V2Layout from '../layouts/V2Layout.astro';
 ---
 
-<V2Layout title="Hold the hive — fkealy" description="Hornets are coming for the honey. Steer the swarm and it stings for you. A game, from fkealy in Bristol.">
+<V2Layout title="Hold the hive — fkealy" description="Hornets are coming for the honey. Steer the swarm and it stings for you. A game, from fkealy in Bristol." ogImage="/og-hive.png?v=1" ogImageAlt="Hold the hive: a swarm of honeybees over a honeycomb, and a hornet coming in">
   <section class="hv" aria-label="Hold the hive, a game">
     <canvas class="hv-gl" aria-hidden="true"></canvas>
     <p class="hv-nogl" hidden>This game needs WebGL, and this browser hasn't got it switched on. <a href="/">Back to fkealy</a>.</p>
@@ -15,8 +15,43 @@ import V2Layout from '../layouts/V2Layout.astro';
   <style is:global>
   /* Hold the hive: the game's HUD (built by src/scripts/hive-game.ts) */
   .hg-panel h1 { font-family: var(--font-display); font-weight: 800; font-size: clamp(2.6rem, 7vw, 4.2rem); line-height: 0.9; text-transform: uppercase; margin-bottom: 1rem; }
-  .hg-beat { margin-bottom: 0.8rem; color: #f2efe8 !important; }
-  .hg-beat b { font-family: var(--font-mono); font-weight: 500; color: #f5b942; }
+  /* a score someone sent */
+  .hg-challenge { margin: 0.2rem 0 1rem; padding: 0.9rem 1rem 0.95rem; border-radius: 12px; background: rgba(245, 185, 66, 0.08); border: 1px solid rgba(245, 185, 66, 0.3); }
+  .hg-challenge p { margin: 0; }
+  .hg-challenge-from { font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.18em; color: #f5b942 !important; }
+  .hg-challenge-n { display: flex; align-items: baseline; justify-content: center; gap: 0.6rem; margin: 0.15rem 0 0.1rem !important; }
+  .hg-challenge-n b { font-family: var(--font-display); font-weight: 800; font-size: clamp(3rem, 9vw, 4.2rem); line-height: 1; color: #f5b942; }
+  .hg-challenge-n span { font-size: 0.95rem; color: #f2efe8; text-align: left; max-width: 12.5rem; line-height: 1.25; }
+  .hg-challenge-sub { font-size: 0.85rem; color: #c9c5cf !important; }
+  /* the share sheet */
+  .hg-sheet { position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; padding: 1rem; background: rgba(4, 4, 7, 0.72); backdrop-filter: blur(4px); pointer-events: auto; animation: hg-sheet-in 0.25s ease; }
+  .hg-sheet[hidden] { display: none; }
+  .hg-sheet-box { position: relative; display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 17rem); align-items: center; gap: 1.8rem; padding: 1.8rem; border-radius: 16px; background: #0d0d12; border: 1px solid rgba(242, 239, 232, 0.1); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); text-align: left; }
+  .hg-sheet-x { position: absolute; top: 0.8rem; right: 0.8rem; }
+  .hg-sheet-pic { aspect-ratio: 1080 / 1350; border-radius: 10px; overflow: hidden; background: #0a0a0e; border: 1px solid rgba(245, 185, 66, 0.25); }
+  .hg-sheet-pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .hg-sheet-pic img:not([src]) { visibility: hidden; }
+  .hg-sheet h2 { margin: 0 0 0.6rem; font-family: var(--font-display); font-weight: 800; font-size: 2.2rem; line-height: 0.95; text-transform: uppercase; color: #f2efe8; }
+  .hg-sheet h2 .dot { color: #f5b942; }
+  .hg-sheet-msg { margin: 0; font-size: 1rem; color: #f2efe8; }
+  .hg-sheet-url { margin: 0.3rem 0 1.2rem; font-family: var(--font-mono); font-size: 0.72rem; color: #f5b942; word-break: break-all; }
+  .hg-sheet-btns { display: flex; flex-direction: column; gap: 0.5rem; }
+  .hg-sheet-btns > * { display: block; padding: 0.8rem 1.1rem; border-radius: 999px; border: 1px solid rgba(242, 239, 232, 0.25); background: transparent; color: #f2efe8; text-align: center; text-decoration: none; text-transform: uppercase; letter-spacing: 0.14em; font-size: 0.72rem; cursor: pointer; }
+  .hg-sheet-btns > :first-child:not([hidden]), .hg-sheet-btns .hg-primary { background: #f5b942; border-color: #f5b942; color: #0a0a0e; }
+  .hg-sheet-btns [hidden] { display: none; }
+  .hg-sheet-btns [hidden] + * { background: #f5b942; border-color: #f5b942; color: #0a0a0e; }
+  .hg-sheet-btns a:not([href]) { opacity: 0.35; pointer-events: none; }
+  .hg-sheet .hg-small { margin: 1rem 0 0; font-size: 0.75rem; color: #8d8a94; }
+  @keyframes hg-sheet-in { from { opacity: 0; } }
+  @media (max-width: 640px) {
+    .hg-sheet { align-items: end; padding: 0; }
+    .hg-sheet-box { grid-template-columns: 1fr; gap: 1rem; width: 100%; padding: 1.2rem 1.2rem max(1.2rem, env(safe-area-inset-bottom)); border-radius: 18px 18px 0 0; max-height: 92%; overflow: auto; }
+    .hg-sheet-pic { width: min(11rem, 50%); margin: 0 auto; }
+    .hg-sheet h2 { font-size: 1.7rem; text-align: center; }
+    .hg-sheet-msg, .hg-sheet-url, .hg-sheet .hg-small { text-align: center; }
+    .hg-sheet-url { margin-bottom: 0.9rem; }
+  }
+  @media (prefers-reduced-motion: reduce) { .hg-sheet { animation: none; } }
   .hg { position: absolute; inset: 0; z-index: 5; pointer-events: none; color: #f2efe8; font-family: var(--font-body); display: none; }
   .hg.is-on { display: block; }
   .hg button { font: inherit; color: inherit; cursor: pointer; }
@@ -615,6 +650,9 @@ import V2Layout from '../layouts/V2Layout.astro';
     const fromJourney = params.get('from') === 'journey';
     const beat = Math.min(99999, Math.max(0, parseInt(params.get('beat') || '', 10) || 0)) || undefined;
     const beatDays = Math.min(999, Math.max(0, parseInt(params.get('days') || '', 10) || 0)) || undefined;
+    // who sent it; the game checks the queen's name against its own list
+    const int = (k: string, max: number) => { const n = parseInt(params.get(k) || '', 10); return n >= 0 && n <= max ? n : undefined; };
+    const from = { q: (params.get('q') || '').slice(0, 20), p: int('p', 9), b: int('b', 9999) || undefined, w: int('w', 999) || undefined };
     const glOK = (() => {
       try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; }
     })();
@@ -637,7 +675,7 @@ import V2Layout from '../layouts/V2Layout.astro';
         section.classList.add('is-out');
         setTimeout(() => { location.href = fromJourney ? '/lab/journey/?from=hive' : '/'; }, 380);
       };
-      const game = createHiveGame({ bee, env, texLoader, root: section, reduceMotion, exitLabel: fromJourney ? 'Back to the hive' : 'fkealy.com', onExit: leave, beat, beatDays });
+      const game = createHiveGame({ bee, env, texLoader, root: section, reduceMotion, exitLabel: fromJourney ? 'Back to the hive' : 'fkealy.com', onExit: leave, beat, beatDays, from });
 
       const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
       const renderPass = new RenderPass(game.scene, game.camera);

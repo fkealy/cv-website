@@ -35,6 +35,8 @@ type Opts = {
   /** someone else's score, from a shared link */
   beat?: number;
   beatDays?: number;
+  /** who sent it: their queen, the place they ended in, bees at the biggest, the wave they reached */
+  from?: { q?: string; p?: number; b?: number; w?: number };
 };
 
 // ---------------- saved between visits ----------------
@@ -1389,6 +1391,20 @@ export function createHiveGame(o: Opts) {
   const run0 = loadRun();
   const hud = document.createElement('div');
   hud.className = 'hg';
+  // a score someone sent: the menu leads with it
+  const fromQ = o.from?.q && QUEEN_NAMES.includes(o.from.q) ? o.from.q : '';
+  const fromP = o.from?.p != null && PLACES[o.from.p] ? o.from.p : -1;
+  function challengeHTML() {
+    const n = o.beatDays ?? o.beat;
+    if (!n) return '';
+    const at = fromP >= 0 ? `${['In', 'On', 'In', 'At'][fromP]} ${PLACES[fromP].name}` : '';
+    const sub = [at, o.from?.b ? `${o.from.b} bees at the biggest` : '', o.beat && o.from?.w ? `wave ${o.from.w}` : ''].filter(Boolean).join(', ');
+    return `<div class="hg-challenge">
+      <p class="hg-challenge-from">${fromQ ? `From Queen ${fromQ}'s colony` : 'Someone sent you this'}</p>
+      <p class="hg-challenge-n"><b>${n.toLocaleString('en-GB')}</b><span>${o.beatDays ? (n === 1 ? 'day with the hive held' : 'days with the hive held') : 'honey before the hornets got in'}</span></p>
+      <p class="hg-challenge-sub">${sub ? `${sub}. ` : ''}Beat it.</p>
+    </div>`;
+  }
   hud.innerHTML = `
     <div class="hg-hurt" data-hurt aria-hidden="true"></div>
     <div class="hg-world" aria-hidden="true">
@@ -1424,7 +1440,7 @@ export function createHiveGame(o: Opts) {
     <div class="hg-pop" data-pop hidden></div>
     <div class="hg-panel" data-menu>
       <h1>Hold the hive<span class="dot">.</span></h1>
-      ${o.beatDays ? `<p class="hg-beat">Someone held the hive for <b>${o.beatDays}</b> ${o.beatDays === 1 ? 'day' : 'days'}. Beat it.</p>` : o.beat ? `<p class="hg-beat">Someone held out for <b>${o.beat}</b> honey. Beat it.</p>` : ''}
+      ${challengeHTML()}
       <div class="hg-colcard" data-col-card hidden></div>
       <ol class="hg-steps">
         <li>
@@ -1515,6 +1531,23 @@ export function createHiveGame(o: Opts) {
       <p class="hg-score" data-over-score></p>
       <div class="hg-ups" data-ups></div>
       <div class="hg-actions"><button type="button" data-again>Again</button><button type="button" data-fresh2 hidden>Start over</button><button type="button" data-world-over hidden>Another colony</button><button type="button" data-share>Share</button><button type="button" data-leave>${o.exitLabel}</button></div>
+    </div>
+    <div class="hg-sheet" data-sheet hidden role="dialog" aria-modal="true" aria-labelledby="hg-sheet-h">
+      <div class="hg-sheet-box">
+        <button type="button" class="hg-card-close hg-sheet-x" data-sheet-close aria-label="Close">✕</button>
+        <div class="hg-sheet-pic"><img data-sheet-img alt="" width="1080" height="1350"></div>
+        <div class="hg-sheet-side">
+          <h2 id="hg-sheet-h">Pass it on<span class="dot">.</span></h2>
+          <p class="hg-sheet-msg" data-sheet-msg></p>
+          <p class="hg-sheet-url" data-sheet-url></p>
+          <div class="hg-sheet-btns">
+            <button type="button" class="hg-primary" data-sheet-share hidden>Share</button>
+            <button type="button" data-sheet-copy>Copy link</button>
+            <a data-sheet-save download>Save picture</a>
+          </div>
+          <p class="hg-small">The link opens the game with your score to beat.</p>
+        </div>
+      </div>
     </div>`;
   o.root.appendChild(hud);
   const $ = <T extends HTMLElement>(s: string) => hud.querySelector<T>(s)!;
@@ -2101,30 +2134,80 @@ export function createHiveGame(o: Opts) {
     g.font = '500 40px Archivo, system-ui, sans-serif';
     g.fillText(s.sub, 92, 1110);
     g.fillStyle = '#f5b942';
+    g.font = '600 34px Archivo, system-ui, sans-serif';
+    g.fillText(s.who.toUpperCase(), 92, 600);
+    g.fillStyle = '#f5b942';
     g.font = '500 40px "JetBrains Mono", ui-monospace, monospace';
     g.fillText('fkealy.com/hive', 92, 1250);
     return new Promise<Blob | null>((res) => c.toBlob(res, 'image/png'));
   };
   const daysHeld = () => (phase === 'night' ? day : day - 1);
   const shareScore = () => mode === 'days'
-    ? { n: daysHeld(), line: `${daysHeld() === 1 ? 'day' : 'days'} with the hive held`, sub: `${honey} honey. ${peak} bees at the biggest.`, q: `days=${daysHeld()}`, text: `I held the hive for ${daysHeld()} ${daysHeld() === 1 ? 'day' : 'days'}. Beat it.` }
-    : { n: honey, line: 'honey before the hornets got in', sub: `Wave ${wave}. ${peak} bees at the biggest.`, q: `beat=${honey}`, text: `${honey} honey before the hornets got in. Beat it.` };
+    ? { n: daysHeld(), line: `${daysHeld() === 1 ? 'day' : 'days'} with the hive held`, who: `Queen ${queen.n} · ${PLACES[place].short}`, sub: `${peak} bees at the biggest. ${honey.toLocaleString('en-GB')} honey made.`, q: `days=${daysHeld()}&q=${encodeURIComponent(queen.n)}&p=${place}&b=${peak}`, text: `I held the hive for ${daysHeld()} ${daysHeld() === 1 ? 'day' : 'days'}. Beat it.` }
+    : { n: honey, line: 'honey before the hornets got in', who: 'Endless', sub: `Wave ${wave}. ${peak} bees at the biggest.`, q: `beat=${honey}&w=${wave}&b=${peak}`, text: `${honey} honey before the hornets got in. Beat it.` };
+  // the share sheet: the picture, the message, and the ways to send it
+  const elSheet = $('[data-sheet]'), elSheetImg = $<HTMLImageElement>('[data-sheet-img]'), elSheetSave = $<HTMLAnchorElement>('[data-sheet-save]');
+  const elSheetShare = $<HTMLButtonElement>('[data-sheet-share]'), elSheetCopy = $<HTMLButtonElement>('[data-sheet-copy]');
+  let sheetFile: File | null = null, sheetText = '', sheetUrl = '', sheetFrom: HTMLElement | null = null;
+  const closeSheet = () => {
+    if (elSheet.hidden) return;
+    elSheet.hidden = true;
+    if (elSheetImg.src) URL.revokeObjectURL(elSheetImg.src);
+    elSheetImg.removeAttribute('src');
+    sheetFrom?.focus();
+  };
   const share = async () => {
     const s = shareScore();
-    const url = `${location.origin}/hive/?${s.q}`;
-    try {
-      const blob = await card();
-      const file = blob ? new File([blob], `hold-the-hive-${s.n}.png`, { type: 'image/png' }) : null;
-      if (file && navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], text: `${s.text} ${url}` });
-        return;
-      }
-      if (navigator.share) { await navigator.share({ text: s.text, url }); return; }
-    } catch (err) {
-      if ((err as Error).name === 'AbortError') return; // they changed their mind
+    sheetFrom = document.activeElement as HTMLElement | null;
+    sheetText = s.text;
+    sheetUrl = `${location.origin}/hive/?${s.q}`;
+    $('[data-sheet-msg]').textContent = s.text;
+    $('[data-sheet-url]').textContent = sheetUrl.replace(/^https?:\/\//, '');
+    elSheetCopy.textContent = 'Copy link';
+    elSheetShare.hidden = !navigator.share;
+    elSheet.hidden = false;
+    $('[data-sheet-close]').focus();
+    const blob = await card().catch(() => null);
+    sheetFile = blob ? new File([blob], `hold-the-hive-${s.n}.png`, { type: 'image/png' }) : null;
+    if (blob && !elSheet.hidden) {
+      const url = URL.createObjectURL(blob);
+      elSheetImg.src = url;
+      elSheetImg.alt = `Hold the hive: ${s.n} ${s.line}. ${s.who}.`;
+      elSheetSave.href = url;
+      elSheetSave.download = sheetFile!.name;
     }
-    try { await navigator.clipboard.writeText(`${s.text} ${url}`); toast('Link copied'); } catch { toast(url); }
   };
+  elSheetShare.addEventListener('click', async () => {
+    try {
+      if (sheetFile && navigator.canShare?.({ files: [sheetFile] })) await navigator.share({ files: [sheetFile], text: `${sheetText} ${sheetUrl}` });
+      else await navigator.share({ text: sheetText, url: sheetUrl });
+      closeSheet();
+    } catch { /* they changed their mind */ }
+  });
+  elSheetCopy.addEventListener('click', async () => {
+    const all = `${sheetText} ${sheetUrl}`;
+    try { await navigator.clipboard.writeText(all); elSheetCopy.textContent = 'Copied'; return; } catch { /* older browsers, or no focus */ }
+    const ta = Object.assign(document.createElement('textarea'), { value: all });
+    ta.style.cssText = 'position:fixed;opacity:0';
+    elSheet.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    if (ok) { elSheetCopy.textContent = 'Copied'; return; }
+    // last resort: select the link so it can be copied by hand
+    getSelection()?.selectAllChildren($('[data-sheet-url]'));
+    elSheetCopy.textContent = 'Link selected';
+  });
+  $('[data-sheet-close]').addEventListener('click', closeSheet);
+  elSheet.addEventListener('click', (e) => { if (e.target === elSheet) closeSheet(); });
+  elSheet.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.stopPropagation(); closeSheet(); return; }
+    if (e.key !== 'Tab') return;
+    // keep focus inside the sheet
+    const f = [...elSheet.querySelectorAll<HTMLElement>('button:not([hidden]), a[href]')];
+    const i = f.indexOf(document.activeElement as HTMLElement);
+    if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+  });
 
   // ---------------- prizes: what a glowing hornet carries ----------------
   const prizes = (): Prize[] => [
@@ -2657,6 +2740,7 @@ export function createHiveGame(o: Opts) {
     today.honey0 = honey; // it's in the bank now
     store(save);
     $('[data-night-title]').innerHTML = `Day ${day} held<span class="dot">.</span>`;
+    if (o.beatDays && day === o.beatDays + 1) toast(`Beaten: they held it for ${plural(o.beatDays, 'day')}`, true);
     $('[data-night-tally]').innerHTML = [[today.down, 'hornets down'], [today.lost, today.lost === 1 ? 'bee lost' : 'bees lost'], [Math.round(today.gathered), 'nectar home'], [1 + born, 'bees born']].map(([n, l]) => `<div><b data-to="${n}">0</b><span>${l}</span></div>`).join('');
     $('[data-night-mites]').innerHTML = miteBar(mites0);
     $('[data-night-more]').textContent = `${wear >= 1.4 ? 'A long morning\'s flying: it wore their wings. ' : wear < 0.6 ? 'Not much flying today, so their wings are holding up. ' : ''}${nectar >= 1 ? `${Math.floor(nectar)} nectar left over, fanned into ${fanned} honey overnight. ` : ''}${born ? `The pollen fed the young: ${1 + born} more bees in the morning.` : `Queen ${queen.n} has been laying: one more bee in the morning.`}${old.length ? ` ${old.length === 1 ? `${old[0].w.n} died, ${day - old[0].w.born} days old.` : `${old.length} bees died.`}` : ''}`;
@@ -2773,7 +2857,7 @@ export function createHiveGame(o: Opts) {
       $('[data-over-title]').innerHTML = `${wasBest ? 'Best run yet' : 'The hornets got in'}<span class="dot">.</span>`;
       $('[data-over-score]').innerHTML = mode === 'days'
         ? `<span>Day <b>${day}</b></span><span><b>${honey}</b> honey</span><span>Most days held <b>${save.bestDay}</b></span>`
-        : `<span><b>${honey}</b> honey</span><span>Best <b>${save.best}</b></span>`;
+        : `<span><b>${honey}</b> honey</span><span>Best <b>${save.best}</b></span>${o.beat ? `<span>${honey > o.beat ? 'Beat' : 'To beat'} <b>${o.beat}</b></span>` : ''}`;
       $('[data-again]').textContent = mode === 'days' ? `Try day ${day} again` : 'Again';
       $('[data-fresh2]').hidden = mode !== 'days';
       $('[data-world-over]').hidden = mode !== 'days' || loadWorld().cols.length < 2;
