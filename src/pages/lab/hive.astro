@@ -1,0 +1,1175 @@
+---
+// Prototype, stage 1 of "built cell by cell". Full screen, 3D, scrubbed by
+// scroll. The page opens inside a simulation: a wireframe hex lattice and a
+// wireframe bee. Scrolling breaks the bee out into the real world, and it
+// builds the comb behind it, one cell at a time: each cell renders out of the
+// lattice into wax, fills with honey and is capped. Nothing is built until
+// the bee gets there. Each project is a flower of 7 cells whose caps carry its
+// screenshot, so the work is part of the structure. Hover lifts a flower out
+// of the comb; click opens it. Not linked from anywhere yet.
+import V2Layout from '../../layouts/V2Layout.astro';
+import { featuredProjects as projects } from '../../data/projects';
+
+const data = projects.map((p) => ({
+  title: p.title,
+  kind: p.kind ?? '',
+  role: p.role ?? '',
+  slug: p.slug,
+  href: p.caseStudy ?? p.link ?? '#',
+  external: !p.caseStudy,
+}));
+---
+
+<V2Layout title="Built cell by cell (prototype) — fkealy" description="Prototype of the work section as a comb.">
+  <div class="loader" aria-hidden="true">
+    <svg class="loader-field" viewBox="0 0 320 130" width="320" height="130">
+
+        <g class="lf" transform="translate(30 84)">
+          <path class="lf-stem" d="M0 6 Q 4 22 0 40" />
+          <circle class="lf-petal" cx="-0.0" cy="-7.0" r="5" /><circle class="lf-petal" cx="6.66" cy="-2.16" r="5" /><circle class="lf-petal" cx="4.11" cy="5.66" r="5" /><circle class="lf-petal" cx="-4.11" cy="5.66" r="5" /><circle class="lf-petal" cx="-6.66" cy="-2.16" r="5" />
+          <circle class="lf-pollen" r="4.2" />
+        </g>
+        <g class="lf" transform="translate(95 84)">
+          <path class="lf-stem" d="M0 6 Q -4 22 0 40" />
+          <circle class="lf-petal" cx="-0.0" cy="-7.0" r="5" /><circle class="lf-petal" cx="6.66" cy="-2.16" r="5" /><circle class="lf-petal" cx="4.11" cy="5.66" r="5" /><circle class="lf-petal" cx="-4.11" cy="5.66" r="5" /><circle class="lf-petal" cx="-6.66" cy="-2.16" r="5" />
+          <circle class="lf-pollen" r="4.2" />
+        </g>
+        <g class="lf" transform="translate(160 84)">
+          <path class="lf-stem" d="M0 6 Q 4 22 0 40" />
+          <circle class="lf-petal" cx="-0.0" cy="-7.0" r="5" /><circle class="lf-petal" cx="6.66" cy="-2.16" r="5" /><circle class="lf-petal" cx="4.11" cy="5.66" r="5" /><circle class="lf-petal" cx="-4.11" cy="5.66" r="5" /><circle class="lf-petal" cx="-6.66" cy="-2.16" r="5" />
+          <circle class="lf-pollen" r="4.2" />
+        </g>
+        <g class="lf" transform="translate(225 84)">
+          <path class="lf-stem" d="M0 6 Q -4 22 0 40" />
+          <circle class="lf-petal" cx="-0.0" cy="-7.0" r="5" /><circle class="lf-petal" cx="6.66" cy="-2.16" r="5" /><circle class="lf-petal" cx="4.11" cy="5.66" r="5" /><circle class="lf-petal" cx="-4.11" cy="5.66" r="5" /><circle class="lf-petal" cx="-6.66" cy="-2.16" r="5" />
+          <circle class="lf-pollen" r="4.2" />
+        </g>
+        <g class="lf" transform="translate(290 84)">
+          <path class="lf-stem" d="M0 6 Q 4 22 0 40" />
+          <circle class="lf-petal" cx="-0.0" cy="-7.0" r="5" /><circle class="lf-petal" cx="6.66" cy="-2.16" r="5" /><circle class="lf-petal" cx="4.11" cy="5.66" r="5" /><circle class="lf-petal" cx="-4.11" cy="5.66" r="5" /><circle class="lf-petal" cx="-6.66" cy="-2.16" r="5" />
+          <circle class="lf-pollen" r="4.2" />
+        </g>
+      <g class="lbee">
+        <g class="lbee-inner">
+          <ellipse class="lbee-wing lbee-wing-a" cx="-2" cy="-10" rx="8" ry="4.2" />
+          <ellipse class="lbee-wing lbee-wing-b" cx="4" cy="-9.5" rx="6" ry="3.4" />
+          <ellipse class="lw" cx="-3" cy="0" rx="10" ry="7" />
+          <path class="lw" d="M-7 -6 Q-9 0 -7 6 M-2.5 -6.9 Q-4.5 0 -2.5 6.9 M2 -6.6 Q0 0 2 6.6" />
+          <ellipse class="lw" cx="0" cy="0" rx="10" ry="2.2" />
+          <circle class="lw" cx="9.5" cy="-1" r="4.4" />
+          <path class="lw" d="M11 -5 Q13 -11 17 -11 M9.5 -5 Q10 -11 13 -12.5" />
+          <path class="lw" d="M-4 6 L-6 11 M1 6.5 L0 11.5 M5 5.5 L6 10" />
+          <circle class="lbee-pollen" cx="-6" cy="11" r="1" />
+          <circle class="lbee-pollen" cx="0" cy="11.5" r="1" />
+        </g>
+      </g>
+    </svg>
+    <p class="loader-count">Collecting pollen <span>000</span> / 100</p>
+  </div>
+
+  <section class="hive" aria-label="Selected work">
+    <canvas class="hive-gl" aria-hidden="true"></canvas>
+
+    <div class="hive-intro">
+      <p class="hive-eyebrow"><span class="eyebrow-line"></span>Selected work</p>
+      <h1 class="hive-title">Built cell<br />by cell<span class="dot">.</span></h1>
+      <p class="hive-hint">Scroll to build</p>
+    </div>
+
+    <p class="hive-play" aria-hidden="true">Click a cell. The bee is peckish.</p>
+    <p class="hive-hud" aria-hidden="true">Cell <span class="hud-n">000</span> / <span class="hud-total">000</span></p>
+
+    <!-- names pinned to their flowers, positioned every frame -->
+    <div class="hive-labels" aria-hidden="true">
+      {data.map((p, i) => (
+        <div class="hive-label" data-i={i}>
+          <span class="hive-label-index">0{i + 1}</span>
+          <span class="hive-label-title">{p.title}</span>
+          <span class="hive-label-kind">{p.kind}</span>
+        </div>
+      ))}
+    </div>
+
+    <aside class="peek" aria-live="polite">
+      {data.map((p, i) => (
+        <figure class="peek-item" data-i={i}>
+          <img src={`/assets/work/${p.slug}-desktop.jpeg`} alt={`${p.title} on desktop`} width="1440" height="900" loading="lazy" />
+          <figcaption>
+            <span class="peek-title">{p.title}</span>
+            <span class="peek-role">{p.role}</span>
+            <span class="peek-go">{p.external ? 'See it live ↗' : 'Read the case study →'}</span>
+          </figcaption>
+        </figure>
+      ))}
+    </aside>
+
+    <!-- fallback and screen readers: the plain list -->
+    <ol class="hive-list">
+      {data.map((p, i) => (
+        <li><a href={p.href} {...(p.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>0{i + 1} {p.title} · {p.kind}</a></li>
+      ))}
+    </ol>
+  </section>
+
+  <section class="hive-after">
+    <p>The rest of the page carries on from here.</p>
+  </section>
+
+  <script type="application/json" id="hive-data" set:html={JSON.stringify(data)} />
+
+  <style is:global>
+    #gl { display: none; }
+
+    /* ---------- loader ----------
+       Drawn over the live sim, in its language: blue wireframe, amber only
+       where something real is happening. The loader bee hands over to the
+       3D bee at the end, so there is no cut. */
+    .loader {
+      position: fixed; inset: 0; z-index: 2147483000;
+      display: none; flex-direction: column; align-items: center; justify-content: center; gap: 1.4rem;
+      background: radial-gradient(ellipse at 50% 50%, rgba(7, 7, 11, 0.35), rgba(7, 7, 11, 0.8) 70%);
+      pointer-events: none;
+    }
+    .has-hive-gl .loader { display: flex; }
+    .loader-field { overflow: visible; width: min(520px, 88vw); height: auto; filter: drop-shadow(0 0 3px rgba(124, 200, 255, 0.55)); }
+    .loader-field * { vector-effect: non-scaling-stroke; }
+    .lw, .lf-stem, .lf-petal { fill: none; stroke: #7cc8ff; stroke-width: 1; }
+    .lf-stem { opacity: 0.45; }
+    .lf-petal { opacity: 0.8; }
+    .lf-pollen { fill: var(--accent); stroke: none; transition: fill 0.4s ease, transform 0.4s ease; }
+    .lf.is-taken .lf-pollen { fill: none; stroke: #7cc8ff; stroke-width: 1; transform: scale(0.6); }
+    .lbee-wing { fill: rgba(124, 200, 255, 0.08); stroke: #7cc8ff; stroke-width: 1; transform-box: fill-box; transform-origin: 50% 100%; animation: lbee-flap 0.08s linear infinite alternate; }
+    .lbee-wing-b { animation-delay: 0.04s; }
+    .lbee-pollen { fill: var(--accent); }
+    @keyframes lbee-flap { to { transform: scaleY(0.35); } }
+    .loader-count { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-dim); }
+    .loader-count span { color: var(--accent-text); }
+
+    /* ---------- stage ---------- */
+    .hive { position: relative; height: 100svh; max-width: none; padding: 0; overflow: hidden; }
+    .hive-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+    .hive-intro {
+      position: absolute;
+      left: calc(max(0px, (100% - 1500px) / 2) + clamp(1.25rem, 4vw, 3rem));
+      bottom: clamp(2rem, 6vh, 4rem);
+      pointer-events: none;
+    }
+    .hive-eyebrow { display: flex; align-items: center; gap: 0.9rem; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.18em; color: var(--accent-text); }
+    .eyebrow-line { display: inline-block; width: 2.5rem; height: 1px; background: var(--accent-text); }
+    .hive-title { margin-top: 1rem; font-family: var(--font-display); font-weight: 800; font-size: clamp(3.4rem, 8vw, 8rem); line-height: 0.9; text-transform: uppercase; }
+    .hive-title .dot { color: var(--accent); }
+    .hive-hint { margin-top: 1.2rem; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.2em; color: var(--ink-dim); }
+
+    .hive-hud {
+      position: absolute;
+      right: calc(max(0px, (100% - 1500px) / 2) + clamp(1.25rem, 4vw, 3rem));
+      top: 6rem;
+      font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase;
+      color: var(--ink-dim);
+      pointer-events: none;
+    }
+    .hud-n { color: var(--accent-text); }
+    .hive-play {
+      position: absolute;
+      left: calc(max(0px, (100% - 1500px) / 2) + clamp(1.25rem, 4vw, 3rem));
+      bottom: clamp(2rem, 6vh, 4rem);
+      font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.2em; color: var(--ink-dim);
+      opacity: 0; pointer-events: none;
+    }
+
+    .hive-labels { position: absolute; inset: 0; pointer-events: none; }
+    .hive-label {
+      position: absolute; left: 0; top: 0;
+      display: flex; flex-direction: column; align-items: center; gap: 0.15rem;
+      opacity: 0; text-align: center; white-space: nowrap;
+      will-change: transform, opacity;
+    }
+    .hive-label-index { font-family: var(--font-mono); font-size: 0.72rem; color: var(--accent-text); }
+    .hive-label-title { font-family: var(--font-display); font-weight: 800; font-size: clamp(1.4rem, 2.4vw, 2.4rem); line-height: 1; text-transform: uppercase; color: var(--ink); text-shadow: 0 2px 18px rgba(10, 10, 14, 0.95); }
+    .hive-label-kind { font-size: 0.78rem; color: var(--ink-dim); text-shadow: 0 1px 10px rgba(10, 10, 14, 0.95); }
+
+    .peek {
+      position: absolute;
+      right: calc(max(0px, (100% - 1500px) / 2) + clamp(1.25rem, 4vw, 3rem));
+      bottom: clamp(2rem, 6vh, 4rem);
+      width: min(380px, 34vw);
+      pointer-events: none;
+    }
+    .peek-item {
+      position: absolute; right: 0; bottom: 0; width: 100%; margin: 0;
+      padding: 0.75rem;
+      background: rgba(16, 16, 24, 0.72);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--line);
+      opacity: 0; transform: translateY(12px);
+      transition: opacity 0.3s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .peek-item.is-shown { opacity: 1; transform: none; }
+    .peek-item img { display: block; width: 100%; height: auto; }
+    .peek-item figcaption { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.9rem; margin-top: 0.7rem; }
+    .peek-title { font-family: var(--font-display); font-weight: 800; font-size: 1.4rem; text-transform: uppercase; }
+    .peek-role { font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--ink-dim); }
+    .peek-go { width: 100%; font-size: 0.85rem; color: var(--accent-text); }
+
+    .hive-list { position: absolute; left: 3rem; top: 8rem; list-style: none; display: grid; gap: 0.6rem; }
+    .hive-list a { color: var(--ink); }
+    .has-hive-gl .hive-list { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    .has-hive-gl .hive.is-pointing { cursor: pointer; }
+
+    .hive-after { min-height: 60svh; display: flex; align-items: center; color: var(--ink-dim); }
+
+    @media (max-width: 760px) {
+      .peek { width: calc(100% - 2.5rem); }
+      .hive-label-kind { display: none; }
+      .hive-hud { top: 5rem; }
+    }
+  </style>
+
+  <script>
+    import * as THREE from 'three';
+    import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+    import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+    import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+    import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+    import gsap from 'gsap';
+    import { ScrollTrigger } from 'gsap/ScrollTrigger';
+    import { reduceMotion } from '../../scripts/v2';
+    gsap.registerPlugin(ScrollTrigger);
+
+    type P = { title: string; kind: string; role: string; slug: string; href: string; external: boolean };
+    const projects: P[] = JSON.parse(document.getElementById('hive-data')!.textContent || '[]');
+
+    const section = document.querySelector<HTMLElement>('.hive')!;
+    const canvas = document.querySelector<HTMLCanvasElement>('.hive-gl')!;
+    const labels = Array.from(document.querySelectorAll<HTMLElement>('.hive-label'));
+    const peeks = Array.from(document.querySelectorAll<HTMLElement>('.peek-item'));
+    const intro = document.querySelector<HTMLElement>('.hive-intro');
+    const hudN = document.querySelector<HTMLElement>('.hud-n')!;
+    const loader = document.querySelector<HTMLElement>('.loader')!;
+    const playHint = document.querySelector<HTMLElement>('.hive-play')!;
+    const hud = document.querySelector<HTMLElement>('.hive-hud')!;
+    document.body.appendChild(loader); // above the top bar's stacking context
+
+    const glOK = (() => {
+      try { const c = document.createElement('canvas'); return !!c.getContext('webgl2'); } catch { return false; }
+    })();
+
+    if (glOK) {
+      document.documentElement.classList.add('has-hive-gl');
+      const narrow = window.innerWidth < 760;
+
+      // ================= renderer, scene, light =================
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, narrow ? 1.5 : 1.75));
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.1;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      const BG = new THREE.Color('#07070b');
+      renderer.setClearColor(BG);
+      const scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(BG, 0.012);
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      scene.environmentIntensity = 0.45;
+
+      const key = new THREE.DirectionalLight('#ffd49a', 3.2);
+      key.position.set(-7, 9, 12);
+      key.castShadow = true;
+      key.shadow.mapSize.set(2048, 2048);
+      key.shadow.camera.left = -14; key.shadow.camera.right = 14;
+      key.shadow.camera.top = 14; key.shadow.camera.bottom = -14;
+      key.shadow.camera.near = 1; key.shadow.camera.far = 40;
+      key.shadow.bias = -0.0004;
+      key.shadow.normalBias = 0.02;
+      scene.add(key);
+      const rim = new THREE.DirectionalLight('#6f86ff', 1.4);
+      rim.position.set(10, -6, -4);
+      scene.add(rim);
+      // the bee carries a little warm light, so the cells it is building glow
+      const beeLight = new THREE.PointLight('#ffb547', 0, 4.5, 2);
+      scene.add(beeLight);
+      scene.add(new THREE.AmbientLight('#2a2230', 0.5));
+
+      const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 140);
+
+      // ================= hex helpers =================
+      // Pointy-top hexagons on axial coordinates. The comb face is the XY
+      // plane at z = 0, and the cells run back into the screen.
+      const R = 1;
+      const H = 1.25;
+      const SQ3 = Math.sqrt(3);
+      const ax = (q: number, r: number) => new THREE.Vector3(SQ3 * R * (q + r / 2), 1.5 * R * r, 0);
+      const hexDist = (q: number, r: number) => (Math.abs(q) + Math.abs(r) + Math.abs(-q - r)) / 2;
+      const ring = (rad: number) => Array.from({ length: 6 }, (_, i) => {
+        const a = (Math.PI / 180) * (60 * i + 30);
+        return new THREE.Vector2(rad * Math.cos(a), rad * Math.sin(a));
+      });
+
+      // ================= layout =================
+      // A radius-5 comb. Projects are flowers of 7 cells; their centres sit on
+      // the 7-cell tiling so flowers never overlap.
+      const RADIUS = 5;
+      const flowerCentres = ([[0, 0], [2, 1], [-1, 3], [-3, 2], [-2, -1], [1, -3], [3, -2]] as [number, number][]).slice(0, projects.length);
+
+      type Cell = { q: number; r: number; pos: THREE.Vector3; d: number; ang: number; flower: number; idx: number; at: number; level: number; capped: boolean };
+      const cells: Cell[] = [];
+      const seed = (n: number) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+      for (let q = -RADIUS; q <= RADIUS; q++) {
+        for (let r = -RADIUS; r <= RADIUS; r++) {
+          const d = hexDist(q, r);
+          if (d > RADIUS) continue;
+          const pos = ax(q, r);
+          let flower = -1;
+          flowerCentres.forEach(([fq, fr], f) => { if (hexDist(q - fq, r - fr) <= 1) flower = f; });
+          const ang = ((Math.atan2(pos.y, pos.x) + Math.PI * 2.5) % (Math.PI * 2)) / (Math.PI * 2);
+          const k = cells.length;
+          cells.push({ q, r, pos, d, ang, flower, idx: 0, at: 0, level: flower >= 0 ? 1 : 0.55 + seed(k) * 0.4, capped: flower >= 0 || seed(k + 99) < 0.5 });
+        }
+      }
+      // Build order. The bee builds one project at a time: a flower's centre,
+      // then its 6 petals, round. Flowers are spaced 10 apart on the build
+      // clock (B) so one is finished before the next starts. The ordinary
+      // cells come last, on their own clock (F), filling in the gaps between
+      // the projects from the middle out until the comb is whole.
+      cells.forEach((c, i) => (c.idx = i));
+      const N = cells.length;
+      document.querySelector('.hud-total')!.textContent = String(N).padStart(3, '0');
+      const STRIDE = 10;
+      const flowerCells = flowerCentres.map(([fq, fr], f) =>
+        cells
+          .filter((c) => c.flower === f)
+          .sort((a, b) => hexDist(a.q - fq, a.r - fr) - hexDist(b.q - fq, b.r - fr) || Math.atan2(a.pos.y - ax(fq, fr).y, a.pos.x - ax(fq, fr).x) - Math.atan2(b.pos.y - ax(fq, fr).y, b.pos.x - ax(fq, fr).x)),
+      );
+      flowerCells.forEach((list, f) => list.forEach((c, k) => (c.at = f * STRIDE + k)));
+      cells.filter((c) => c.flower < 0).forEach((c) => (c.at = 1000 + (c.d - 1) * 2.6 + seed(c.idx + 41) * 1.2));
+      const flowerDone = flowerCentres.map((_, f) => f * STRIDE + 6);
+      const projectOfFlower = new Map(flowerCentres.map((_, f) => [f, f]));
+      const flowerCentrePos = (f: number) => ax(...flowerCentres[f]);
+      const FLOWERS_END = (flowerCentres.length - 1) * STRIDE + 9.4;
+      // how far along a cell is, in cells: < 0 not started, > 3.2 finished
+      const localOf = (c: Cell) => (c.flower >= 0 ? S.B - c.at : S.F * 20 - (c.at - 1000));
+
+      // the bee's path runs through the project cells in build order
+      const beeCells = flowerCells.flat();
+      const path = new THREE.CatmullRomCurve3(beeCells.map((c) => new THREE.Vector3(c.pos.x, c.pos.y, 1.5)), false, 'centripetal', 0.4);
+      const beeAt = (b: number, out: THREE.Vector3) => {
+        const f = THREE.MathUtils.clamp(Math.floor(b / STRIDE), 0, flowerCentres.length - 1);
+        const k = THREE.MathUtils.clamp(b - f * STRIDE, 0, STRIDE);
+        // across the 7 cells while building, then a slow drift to the next flower
+        const i = f * 7 + (k <= 6 ? k : 6 + (k - 6) / (STRIDE - 6));
+        return path.getPoint(THREE.MathUtils.clamp(i / (beeCells.length - 1), 0, 1), out);
+      };
+
+      // ================= materials =================
+      // Wax renders out of the simulation: per cell, a blocky dissolve with a
+      // hot edge that runs from cyan (sim) to amber (real) as it completes.
+      const dissolve = (mat: THREE.MeshPhysicalMaterial) => {
+        mat.onBeforeCompile = (sh) => {
+          sh.vertexShader = sh.vertexShader
+            .replace('#include <common>', '#include <common>\nattribute float aBuild;\nvarying float vBuild;\nvarying vec3 vWP;')
+            .replace('#include <fog_vertex>', '#include <fog_vertex>\nvBuild = aBuild;\nvWP = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;');
+          sh.fragmentShader = sh.fragmentShader
+            .replace('#include <common>', '#include <common>\nvarying float vBuild;\nvarying vec3 vWP;\nfloat hh(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }')
+            .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+              float n = hh(floor(vWP * 7.0));
+              float e = vBuild * 1.2 - n;
+              if (e < 0.0) discard;
+              float glow = 1.0 - smoothstep(0.0, 0.14, e);
+              totalEmissiveRadiance += mix(vec3(0.2, 0.7, 1.0), vec3(1.0, 0.55, 0.08), smoothstep(0.3, 0.9, vBuild)) * glow * 3.0;`);
+        };
+        return mat;
+      };
+
+      const waxMat = dissolve(new THREE.MeshPhysicalMaterial({
+        color: '#3a2a16', roughness: 0.38, metalness: 0, clearcoat: 0.5, clearcoatRoughness: 0.35,
+        sheen: 0.7, sheenRoughness: 0.5, sheenColor: new THREE.Color('#8a5a1c'),
+      }));
+      const honeyMat = new THREE.MeshPhysicalMaterial({
+        color: '#f2a01c', roughness: 0.06, metalness: 0, transmission: 0.6, thickness: 1.1, ior: 1.49,
+        attenuationColor: new THREE.Color('#b85f00'), attenuationDistance: 0.7, clearcoat: 0.3, clearcoatRoughness: 0.2,
+        emissive: new THREE.Color('#a14d00'), emissiveIntensity: 0.45, envMapIntensity: 0.3,
+      });
+      const capMat = new THREE.MeshPhysicalMaterial({
+        color: '#d9b878', roughness: 0.66, sheen: 0.35, sheenColor: new THREE.Color('#c9a46a'), sheenRoughness: 0.7,
+      });
+
+      // ================= the comb =================
+      const wallShape = new THREE.Shape(ring(0.985));
+      wallShape.holes.push(new THREE.Path(ring(0.87).reverse()));
+      const wallGeo = new THREE.ExtrudeGeometry(wallShape, { depth: H, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.02, bevelSegments: 2, curveSegments: 1 });
+      const aBuild = new THREE.InstancedBufferAttribute(new Float32Array(N), 1);
+      wallGeo.setAttribute('aBuild', aBuild);
+      const walls = new THREE.InstancedMesh(wallGeo, waxMat, N);
+      walls.castShadow = true;
+      walls.receiveShadow = true;
+      scene.add(walls);
+
+      // honey: a hex prism from the back of the cell, axis along z
+      const honeyGeo = new THREE.CylinderGeometry(0.87, 0.87, 1, 6, 1);
+      honeyGeo.rotateX(Math.PI / 2);
+      honeyGeo.translate(0, 0, 0.5);
+      const honey = new THREE.InstancedMesh(honeyGeo, honeyMat, N);
+      honey.receiveShadow = true;
+      scene.add(honey);
+
+      // caps: a domed wax lid on ordinary cells
+      const capGeo = new THREE.SphereGeometry(0.9, 6, 4, 0, Math.PI * 2, 0, Math.PI / 2);
+      capGeo.rotateX(Math.PI / 2);
+      capGeo.rotateZ(Math.PI / 6);
+      capGeo.scale(1, 1, 0.12);
+      const caps = new THREE.InstancedMesh(capGeo, capMat, N);
+      caps.castShadow = true;
+      caps.receiveShadow = true;
+      scene.add(caps);
+      // no two lids quite the same shade, as in a real frame
+      const capCol = new THREE.Color();
+      for (let i = 0; i < N; i++) caps.setColorAt(i, capCol.set('#e2c486').offsetHSL((seed(i + 3) - 0.5) * 0.03, (seed(i + 5) - 0.5) * 0.2, (seed(i + 9) - 0.6) * 0.18));
+
+      // the midrib: the sheet at the back the cells are built on
+      const back = new THREE.Mesh(
+        new THREE.CircleGeometry(RADIUS * 1.85, 6),
+        new THREE.MeshStandardMaterial({ color: '#120d08', roughness: 0.9 }),
+      );
+      back.rotation.z = Math.PI / 6;
+      back.position.z = -H - 0.02;
+      back.receiveShadow = true;
+      back.scale.setScalar(0.0001);
+      scene.add(back);
+
+      // ================= project flowers =================
+      // 7 hexagonal tiles per project, each carrying its slice of the
+      // screenshot, so the image reads across the whole flower.
+      const loadMgr = new THREE.LoadingManager();
+      const texLoader = new THREE.TextureLoader(loadMgr);
+      const tileShape = new THREE.Shape(ring(0.9));
+      const flowerMats = flowerCentres.map((_, f) => {
+        const p = projects[projectOfFlower.get(f)!];
+        const tex = texLoader.load(`/assets/work/${p.slug}-desktop.jpeg`);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = 8;
+        return new THREE.MeshPhysicalMaterial({
+          map: tex, emissiveMap: tex, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.06,
+          color: new THREE.Color('#b8b2a8'), roughness: 0.6, clearcoat: 0.25, clearcoatRoughness: 0.45,
+        });
+      });
+      type Tile = { mesh: THREE.Mesh; cell: Cell; flower: number; ring: number };
+      const tiles: Tile[] = [];
+      const FW = 5.4; // the flower's height in world units, mapped to the image's height
+      cells.filter((c) => c.flower >= 0).forEach((c) => {
+        const centre = flowerCentrePos(c.flower);
+        const off = c.pos.clone().sub(centre);
+        const g = new THREE.ShapeGeometry(tileShape);
+        const pos = g.attributes.position as THREE.BufferAttribute;
+        const uv = g.attributes.uv as THREE.BufferAttribute;
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i) + off.x;
+          const y = pos.getY(i) + off.y;
+          uv.setXY(i, 0.5 + x / (FW * 1.6), 0.5 + y / FW); // centre crop of a 16:10 shot
+        }
+        const mesh = new THREE.Mesh(g, flowerMats[c.flower]);
+        mesh.position.set(c.pos.x, c.pos.y, 0.01);
+        mesh.castShadow = true;
+        mesh.userData.flower = c.flower;
+        mesh.scale.setScalar(0.0001);
+        scene.add(mesh);
+        tiles.push({ mesh, cell: c, flower: c.flower, ring: hexDist(c.q - flowerCentres[c.flower][0], c.r - flowerCentres[c.flower][1]) });
+      });
+
+      // ================= the simulation =================
+      // A hex lattice drawn in thin light. Near layer: the blueprint at the
+      // back of the comb, which goes dark where cells get built. Far layers:
+      // a bigger lattice deep behind and a floor, for depth.
+      const latticeGeo = (rad: number, scale: number, z: number, idxFor: (x: number, y: number) => number) => {
+        const pts: number[] = [];
+        const idx: number[] = [];
+        for (let q = -rad; q <= rad; q++) {
+          for (let r = -rad; r <= rad; r++) {
+            if (hexDist(q, r) > rad) continue;
+            const c = ax(q, r).multiplyScalar(scale);
+            const v = ring(scale);
+            const id = idxFor(c.x, c.y);
+            for (let i = 0; i < 6; i++) {
+              const a = v[i], b = v[(i + 1) % 6];
+              pts.push(c.x + a.x, c.y + a.y, z, c.x + b.x, c.y + b.y, z);
+              idx.push(id, id);
+            }
+          }
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+        g.setAttribute('aIdx', new THREE.Float32BufferAttribute(idx, 1));
+        return g;
+      };
+      const nearestIdx = (x: number, y: number) => {
+        let best = 1e9, id = 9999;
+        for (const c of cells) {
+          const dd = (c.pos.x - x) ** 2 + (c.pos.y - y) ** 2;
+          if (dd < best) { best = dd; id = c.idx; }
+        }
+        if (best >= 0.5) return 9999;
+        const c = cells[id];
+        return c.flower >= 0 ? c.at : 5000 + (c.at - 1000);
+      };
+      const latticeMat = (color: string, alpha: number, reach: number) => new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+        uniforms: { uB: { value: 0 }, uF: { value: 0 }, uTime: { value: 0 }, uColor: { value: new THREE.Color(color) }, uAlpha: { value: alpha }, uReach: { value: reach }, uReal: { value: 0 } },
+        vertexShader: `
+          attribute float aIdx; varying float vIdx; varying vec3 vP;
+          void main(){ vIdx = aIdx; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: `
+          uniform float uB, uF, uTime, uAlpha, uReach, uReal; uniform vec3 uColor;
+          varying float vIdx; varying vec3 vP;
+          void main(){
+            float r = length(vP.xy);
+            float edge = 1.0 - smoothstep(uReach * 0.55, uReach, r);
+            float isF = step(4999.0, vIdx) * step(vIdx, 8999.0);
+            float v = mix(vIdx, vIdx - 5000.0, isF);
+            float b = mix(uB, uF * 20.0, isF);
+            float built = smoothstep(b - 0.5, b - 3.0, v);
+            float front = exp(-abs(v - b) * 0.9) * step(vIdx, 9000.0) * step(0.01, b) * 0.6;
+            float scan = smoothstep(0.0, 0.9, 1.0 - abs(fract(vP.y * 0.04 - uTime * 0.12) - 0.5) * 6.0);
+            float flick = 1.0;
+            vec3 col = mix(uColor, vec3(1.0, 0.62, 0.15), front);
+            float a = (uAlpha * (0.55 + scan * 0.9) * flick * (1.0 - built) + front * 0.9) * edge;
+            a *= mix(1.0, 0.35, uReal);
+            gl_FragColor = vec4(col * a, a);
+          }`,
+      });
+      const nearLattice = new THREE.LineSegments(latticeGeo(11, 1, -H - 0.01, nearestIdx), latticeMat('#4fb4ff', 0.5, 19));
+      const farLattice = new THREE.LineSegments(latticeGeo(9, 2.6, -18, () => 9999), latticeMat('#5a5cff', 0.22, 44));
+      const floorLattice = new THREE.LineSegments(latticeGeo(10, 1.8, 0, () => 9999), latticeMat('#4fb4ff', 0.16, 30));
+      floorLattice.rotation.x = -Math.PI / 2;
+      floorLattice.position.y = -11;
+      scene.add(nearLattice, farLattice, floorLattice);
+      const lattices = [nearLattice, farLattice, floorLattice].map((l) => l.material as THREE.ShaderMaterial);
+
+      // ================= foreground: loose cells drifting past =================
+      const loose = new THREE.Group();
+      const looseWax = new THREE.MeshPhysicalMaterial({ color: '#3a2a16', roughness: 0.4, clearcoat: 0.5, sheen: 0.7, sheenColor: new THREE.Color('#8a5a1c') });
+      const looseGeo = new THREE.ExtrudeGeometry(wallShape, { depth: H * 0.8, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.02, bevelSegments: 2, curveSegments: 1 });
+      const looseBits = Array.from({ length: narrow ? 8 : 16 }, (_, i) => {
+        const g = new THREE.Group();
+        g.add(new THREE.Mesh(looseGeo, looseWax));
+        if (i % 2 === 0) {
+          const h = new THREE.Mesh(honeyGeo, honeyMat);
+          h.scale.set(1, 1, H * 0.6);
+          g.add(h);
+        }
+        const a = seed(i) * Math.PI * 2;
+        const rr = 9 + seed(i + 7) * 9;
+        g.position.set(Math.cos(a) * rr, Math.sin(a) * rr * 0.7, 2 + seed(i + 3) * 9);
+        g.rotation.set(seed(i + 1) * 3, seed(i + 2) * 3, seed(i + 4) * 3);
+        g.scale.setScalar(0.5 + seed(i + 5) * 0.7);
+        g.userData = { spin: (seed(i + 6) - 0.5) * 0.4, bob: seed(i + 8) * 6, home: g.position.clone() };
+        loose.add(g);
+        return g;
+      });
+      scene.add(loose);
+
+      // ================= dust and data =================
+      // amber pollen and cyan sim specks
+      const DUST = narrow ? 260 : 520;
+      const dPos = new Float32Array(DUST * 3);
+      const dCol = new Float32Array(DUST * 3);
+      const cA = new THREE.Color('#ffbf55'), cB = new THREE.Color('#58b8ff');
+      for (let i = 0; i < DUST; i++) {
+        dPos[i * 3] = (seed(i * 3) - 0.5) * 44;
+        dPos[i * 3 + 1] = (seed(i * 3 + 1) - 0.5) * 30;
+        dPos[i * 3 + 2] = (seed(i * 3 + 2) - 0.5) * 30 - 2;
+        const c = seed(i * 5) < 0.55 ? cA : cB;
+        dCol.set([c.r, c.g, c.b], i * 3);
+      }
+      const dustGeo = new THREE.BufferGeometry();
+      dustGeo.setAttribute('position', new THREE.BufferAttribute(dPos, 3));
+      dustGeo.setAttribute('color', new THREE.BufferAttribute(dCol, 3));
+      const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ size: 0.06, vertexColors: true, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }));
+      scene.add(dust);
+
+      // ================= the bee =================
+      // Modelled facing +z. Every part has a wireframe twin: the sim version.
+      const bee = new THREE.Group();
+      const beeBody = new THREE.Group();
+      bee.add(beeBody);
+      const solids: THREE.Material[] = [];
+      const wires: THREE.MeshBasicMaterial[] = [];
+      const part = (geo: THREE.BufferGeometry, mat: THREE.Material, parent: THREE.Object3D = beeBody) => {
+        const m = new THREE.Mesh(geo, mat);
+        m.castShadow = true;
+        const w = new THREE.MeshBasicMaterial({ color: '#7cc8ff', wireframe: true, transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending });
+        wires.push(w);
+        m.add(new THREE.Mesh(geo, w));
+        if (!solids.includes(mat)) solids.push(mat);
+        parent.add(m);
+        return m;
+      };
+      const stripes = (() => {
+        const c = document.createElement('canvas');
+        c.width = 32; c.height = 256;
+        const x = c.getContext('2d')!;
+        const bands = ['#1a1208', '#e9a21a', '#1a1208', '#f0b02a', '#1a1208', '#e09a18', '#1a1208', '#1a1208'];
+        bands.forEach((b, i) => { x.fillStyle = b; x.fillRect(0, (i * 256) / bands.length, 32, 256 / bands.length + 1); });
+        const t = new THREE.CanvasTexture(c);
+        t.colorSpace = THREE.SRGBColorSpace;
+        return t;
+      })();
+      const fuzz = new THREE.MeshPhysicalMaterial({ color: '#3b2812', roughness: 0.85, sheen: 1, sheenRoughness: 0.35, sheenColor: new THREE.Color('#e0a64a') });
+      const abdoMat = new THREE.MeshPhysicalMaterial({ map: stripes, roughness: 0.55, sheen: 0.8, sheenRoughness: 0.4, sheenColor: new THREE.Color('#ffd27a'), clearcoat: 0.3 });
+      const eyeMat = new THREE.MeshPhysicalMaterial({ color: '#0c0b10', roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.05 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: '#16110b', roughness: 0.6 });
+
+      part(new THREE.SphereGeometry(0.3, 24, 18), fuzz); // thorax
+      const abdoGeo = new THREE.SphereGeometry(0.36, 28, 20);
+      abdoGeo.rotateX(Math.PI / 2);
+      abdoGeo.scale(0.9, 0.85, 1.45);
+      const abdo = part(abdoGeo, abdoMat);
+      abdo.position.set(0, -0.04, -0.62);
+      abdo.rotation.x = 0.18;
+      const head = part(new THREE.SphereGeometry(0.22, 20, 16), darkMat);
+      head.position.set(0, 0.02, 0.42);
+      [-1, 1].forEach((s) => {
+        const eye = part(new THREE.SphereGeometry(0.11, 16, 12), eyeMat, head);
+        eye.position.set(0.13 * s, 0.05, 0.08);
+        eye.scale.set(0.7, 1, 0.8);
+        const ant = new THREE.QuadraticBezierCurve3(new THREE.Vector3(0.06 * s, 0.14, 0.12), new THREE.Vector3(0.18 * s, 0.42, 0.24), new THREE.Vector3(0.24 * s, 0.38, 0.46));
+        part(new THREE.TubeGeometry(ant, 10, 0.012, 5), darkMat, head);
+        for (let l = 0; l < 3; l++) {
+          const leg = new THREE.QuadraticBezierCurve3(new THREE.Vector3(0.1 * s, -0.18, 0.12 - l * 0.14), new THREE.Vector3(0.38 * s, -0.22, 0.1 - l * 0.2), new THREE.Vector3(0.34 * s, -0.55, 0.02 - l * 0.26));
+          part(new THREE.TubeGeometry(leg, 10, 0.018, 5), darkMat);
+        }
+      });
+      const wingMat = new THREE.MeshPhysicalMaterial({
+        color: '#ffffff', roughness: 0.08, transparent: true, opacity: 0.28, side: THREE.DoubleSide,
+        iridescence: 1, iridescenceIOR: 1.6, iridescenceThicknessRange: [200, 600], depthWrite: false,
+      });
+      const wingGeo = (len: number, wid: number) => {
+        const s = new THREE.Shape();
+        s.absellipse(len / 2, 0, len / 2, wid / 2, 0, Math.PI * 2, false, 0);
+        const g = new THREE.ShapeGeometry(s, 24);
+        g.rotateX(-Math.PI / 2); // lie flat in XZ, extending along +x
+        g.rotateY(0.35);          // swept back
+        return g;
+      };
+      const wings: { pivot: THREE.Object3D; side: number; phase: number }[] = [];
+      [-1, 1].forEach((s) => {
+        [[0.95, 0.36, 0], [0.62, 0.24, 0.25]].forEach(([len, wid, ph], k) => {
+          const pivot = new THREE.Object3D();
+          pivot.position.set(0.1 * s, 0.24, 0.04 - k * 0.14);
+          pivot.scale.x = s;
+          const w = part(wingGeo(len, wid), wingMat, pivot);
+          w.castShadow = false;
+          beeBody.add(pivot);
+          wings.push({ pivot, side: s, phase: ph });
+        });
+      });
+      bee.scale.setScalar(narrow ? 0.85 : 1);
+      scene.add(bee);
+
+      // ================= post: bloom, then the glitch =================
+      const composer = new EffectComposer(renderer);
+      composer.addPass(new RenderPass(scene, camera));
+      const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.28, 0.35, 0.96);
+      composer.addPass(bloom);
+      composer.addPass(new OutputPass());
+      const glitch = new ShaderPass({
+        uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uAmt: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) } },
+        vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: `
+          uniform sampler2D tDiffuse; uniform float uTime, uAmt; uniform vec2 uRes; varying vec2 vUv;
+          float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
+          void main(){
+            vec2 uv = vUv;
+            float tick = floor(uTime * 18.0);
+            // tears: bands of the frame slide sideways
+            float band = floor(uv.y * mix(14.0, 46.0, h(vec2(tick, 3.0))));
+            float r = h(vec2(band, tick));
+            if (r < uAmt * 0.5) uv.x += (h(vec2(band, tick + 1.0)) - 0.5) * 0.14 * uAmt;
+            // blocks that snap to a coarse grid, like a frame that did not finish
+            vec2 blk = floor(uv * vec2(24.0, 14.0));
+            if (h(blk + tick) < max(0.0, uAmt - 0.15) * 0.15) uv = (blk + 0.5) / vec2(24.0, 14.0);
+            // colour channels pull apart, more at the edges
+            vec2 dir = (uv - 0.5) * (0.004 + uAmt * 0.03);
+            vec3 col;
+            col.r = texture2D(tDiffuse, uv + dir).r;
+            col.g = texture2D(tDiffuse, uv).g;
+            col.b = texture2D(tDiffuse, uv - dir).b;
+            // scanlines and grain, faint at rest
+            col *= 1.0 - (0.012 + uAmt * 0.12) * (0.5 + 0.5 * sin(vUv.y * uRes.y * 1.6));
+            col += (h(vUv * uRes + uTime) - 0.5) * (0.012 + uAmt * 0.08);
+            // a cyan wash while the sim has hold
+            col = mix(col, col * vec3(0.7, 1.0, 1.25), uAmt * 0.35);
+            gl_FragColor = vec4(col, 1.0);
+          }`,
+      });
+      composer.addPass(glitch);
+
+      // ================= state the scroll drives =================
+      const S = {
+        intro: 1,
+        real: 0,       // 0 = the bee is a wireframe in the sim, 1 = it has broken out
+        glitch: 0.35,  // base glitch; spikes are added on top
+        B: -1.5,       // build progress, in cells
+        F: 0,          // the ordinary cells filling in, 0 to 1
+        free: 0,       // 1 = build finished, the bee follows the pointer
+        back: 0,
+        cam: { x: 1.6, y: -1.3, z: 7.5, tx: 0, ty: 0, tz: 1.3 },
+      };
+      const spikes = { v: 0 };
+      const spike = (v = 1) => { if (!reduceMotion) gsap.fromTo(spikes, { v }, { v: 0, duration: 0.7, ease: 'expo.out', overwrite: true }); };
+
+      const flowerView = (f: number) => {
+        const c = flowerCentrePos(f);
+        const side = c.x >= 0 ? 1 : -1;
+        return { x: c.x + 3 * side, y: c.y - 3, z: narrow ? 16 : 12.5, tx: c.x, ty: c.y + 0.3, tz: -0.2 };
+      };
+      const overview = narrow
+        ? { x: 4, y: -7, z: 36, tx: 0, ty: 0, tz: -1 }
+        : { x: 6, y: -5, z: 25, tx: -0.4, ty: 0.6, tz: -1 };
+
+      // Scroll timeline, scrubbed. Units are arbitrary; the trigger maps them
+      // to the pinned distance. The story: the bee breaks out of the sim,
+      // builds each project in turn, then the comb fills in around them.
+      const tl = gsap.timeline({ defaults: { ease: 'power2.inOut' } });
+      tl.to(S, { intro: 0, duration: 0.5, ease: 'none' }, 0)
+        .to(S, { real: 1, duration: 0.6, ease: 'steps(6)' }, 0.15)
+        .to(S, { glitch: 0, duration: 0.6, ease: 'power2.in' }, 0.2)
+        .to(S, { B: 0, duration: 0.5, ease: 'none' }, 0.3)
+        .to(S, { back: 1, duration: 0.8 }, 0.4)
+        .call(() => spike(1), [], 0.2);
+      let at = 0.6;
+      flowerCentres.forEach((_, f) => {
+        tl.to(S.cam, { ...flowerView(f), duration: 0.8 }, at)
+          .to(S, { B: f * STRIDE + 9.4, duration: 1.8, ease: 'none' }, at + 0.35);
+        at += 0.35 + 1.8 + 0.6; // build, then hold on the finished project
+      });
+      tl.to(S.cam, { ...overview, duration: 1.8 }, at)
+        .to(S, { F: 1, duration: 2.2, ease: 'power1.inOut' }, at + 0.2)
+        .to(S, { free: 1, duration: 0.8 }, at + 1.6);
+
+      // ================= play: what the bee does when you click =================
+      // T steers the bee while it is busy. on: how much T has the bee, x/y/z:
+      // where it is headed, face: 1 = nose into the cell at fx/fy/fz, pump:
+      // abdomen pumping while it drinks, wag: the waggle dance, slow: wings
+      // slowed after landing.
+      const T = { on: 0, x: 0, y: 0, z: 2, face: 0, fx: 0, fy: 0, fz: -2, pump: 0, wag: 0, wx: 0, wy: 0, slow: 0 };
+      const drunk = new Float32Array(cells.length);   // honey drunk from a cell, 0..1
+      const uncapped = new Float32Array(cells.length); // lid taken off, 0..1
+      let busy: gsap.core.Timeline | null = null;
+
+      // wax crumbs when a lid comes off
+      const CRUMBS = 26;
+      const crumbGeo = new THREE.BoxGeometry(0.07, 0.07, 0.04);
+      const crumbs = new THREE.InstancedMesh(crumbGeo, capMat, CRUMBS);
+      crumbs.castShadow = true;
+      const crumbState = Array.from({ length: CRUMBS }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), r: new THREE.Euler(), life: 0 }));
+      scene.add(crumbs);
+      const burst = (at: THREE.Vector3) => crumbState.forEach((c, i) => {
+        c.p.copy(at).add(new THREE.Vector3((seed(i) - 0.5) * 1.2, (seed(i + 1) - 0.5) * 1.2, 0.05));
+        c.v.set((seed(i + 2) - 0.5) * 0.08, (seed(i + 3) - 0.2) * 0.06, 0.04 + seed(i + 4) * 0.06);
+        c.r.set(seed(i + 5) * 3, seed(i + 6) * 3, 0);
+        c.life = 1;
+      });
+
+      const flyTo = (x: number, y: number, z: number, d = 0.9) => ({ x, y, z, duration: d, ease: 'power2.inOut' });
+
+      // drink: fly over, land on the rim, take the lid off if there is one,
+      // drink, then leave. The cell refills and recaps itself a few seconds
+      // later, because the hive keeps working.
+      const drink = (c: Cell) => {
+        busy?.kill();
+        Object.assign(T, { x: beePos.x, y: beePos.y, z: beePos.z, fx: c.pos.x, fy: c.pos.y - 0.6, fz: -2.5 });
+        const capped = c.capped && uncapped[c.idx] < 0.5;
+        const tl2 = gsap.timeline({ onComplete: () => (busy = null) });
+        tl2.to(T, { on: 1, duration: 0.3 }, 0)
+          .to(T, flyTo(c.pos.x, c.pos.y + 0.6, 1.8, 0.8), 0)
+          .to(T, { ...flyTo(c.pos.x, c.pos.y + 0.4, 0.75, 0.45), face: 1, slow: 1 }, 0.8);
+        if (capped) {
+          tl2.to(T, { z: 0.85, duration: 0.12, ease: 'power2.out' }, 1.35)
+            .to(T, { z: 0.5, duration: 0.1, ease: 'power2.in' }, 1.47)
+            .call(() => { burst(new THREE.Vector3(c.pos.x, c.pos.y, 0)); spike(0.12); }, [], 1.55)
+            .to(uncapped, { [c.idx]: 1, duration: 0.15 }, 1.55);
+        }
+        const d0 = capped ? 1.8 : 1.4;
+        tl2.to(T, { pump: 1, duration: 0.2 }, d0)
+          .to(drunk, { [c.idx]: Math.min(0.75, drunk[c.idx] + 0.6), duration: 1.6, ease: 'none' }, d0)
+          .to(T, { pump: 0, duration: 0.2 }, d0 + 1.5)
+          .to(T, { ...flyTo(c.pos.x + 0.8, c.pos.y + 1.4, 2.4, 0.7), face: 0, slow: 0 }, d0 + 1.6)
+          .to(T, { on: 0, duration: 0.6 }, d0 + 2.1);
+        busy = tl2;
+        gsap.to(drunk, { [c.idx]: 0, duration: 3, delay: d0 + 4, ease: 'power1.inOut', overwrite: false });
+        if (c.capped) gsap.to(uncapped, { [c.idx]: 0, duration: 0.8, delay: d0 + 7, ease: 'back.out(2)', overwrite: false });
+      };
+
+      // the waggle dance: how bees tell the others where the food is. A
+      // straight run with the body shaking, a loop back round one side, a run,
+      // a loop round the other.
+      const waggle = (pt: THREE.Vector3) => {
+        busy?.kill();
+        Object.assign(T, { x: beePos.x, y: beePos.y, z: beePos.z, wx: pt.x, wy: pt.y, wag: 0 });
+        const tl2 = gsap.timeline({ onComplete: () => (busy = null) });
+        tl2.to(T, { on: 1, duration: 0.3 }, 0)
+          .to(T, flyTo(pt.x, pt.y - 0.7, 1.3, 0.7), 0)
+          .to(T, { wag: 3, duration: 3.6, ease: 'none' }, 0.7)
+          .set(T, { wag: 0 }, 4.3)
+          .to(T, { on: 0, duration: 0.8 }, 4.3);
+        busy = tl2;
+      };
+
+      // a project: the bee dives in, then the page goes
+      const dive = (f: number) => {
+        busy?.kill();
+        const c = flowerCentrePos(f);
+        Object.assign(T, { x: beePos.x, y: beePos.y, z: beePos.z, fx: c.x, fy: c.y, fz: -3 });
+        const p = projects[projectOfFlower.get(f)!];
+        busy = gsap.timeline()
+          .to(T, { on: 1, duration: 0.2 }, 0)
+          .to(T, { ...flyTo(c.x, c.y, 0.4, 0.55), face: 1 }, 0)
+          .call(() => spike(0.7), [], 0.45)
+          .call(() => {
+            busy = null;
+            if (p.external) { window.open(p.href, '_blank', 'noopener'); gsap.to(T, { on: 0, face: 0, duration: 0.8 }); }
+            else window.location.href = p.href;
+          }, [], 0.65);
+      };
+
+      // ================= hover and click =================
+      const ray = new THREE.Raycaster();
+      const ndc = new THREE.Vector2(9, 9);
+      const mouse = { x: 0, y: 0 };
+      let hovered = -1;
+      let hoverCell = -1;
+      section.addEventListener('pointermove', (e) => {
+        const r = canvas.getBoundingClientRect();
+        ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+        mouse.x = ndc.x;
+        mouse.y = ndc.y;
+      });
+      section.addEventListener('pointerleave', () => ndc.set(9, 9));
+      section.addEventListener('click', () => {
+        if (hovered >= 0) return dive(hovered);
+        if (S.free < 0.9 || reduceMotion) return;
+        if (hoverCell >= 0) return drink(cells[hoverCell]);
+        if (ray.ray.intersectPlane(plane, hitPt)) waggle(hitPt.clone());
+      });
+      const showPeek = (p: number) => peeks.forEach((el) => el.classList.toggle('is-shown', Number(el.dataset.i) === p));
+
+      // ================= size =================
+      const resize = () => {
+        const w = section.clientWidth;
+        const h = section.clientHeight;
+        renderer.setSize(w, h, false);
+        composer.setPixelRatio(renderer.getPixelRatio());
+        composer.setSize(w, h);
+        bloom.resolution.set(w / 2, h / 2);
+        glitch.uniforms.uRes.value.set(w, h);
+        camera.aspect = w / h;
+        camera.fov = w < 760 ? 50 : 35;
+        camera.updateProjectionMatrix();
+      };
+      new ResizeObserver(resize).observe(section);
+      resize();
+
+      // ================= frame =================
+      const m4 = new THREE.Matrix4();
+      const q4 = new THREE.Quaternion();
+      const sc = new THREE.Vector3();
+      const p3 = new THREE.Vector3();
+      const tmp = new THREE.Vector3();
+      const hitPt = new THREE.Vector3();
+      const beePos = new THREE.Vector3(0, 0, 1.5);
+      const beeGoal = new THREE.Vector3();
+      const beePrev = new THREE.Vector3();
+      const look = new THREE.Vector3(2, 0.1, 2); // starts side on, matching the loader's bee
+      const camNow = { ...S.cam };
+      const camGoal = { ...S.cam };
+      const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -1.6);
+      const flowerLift = flowerCentres.map(() => 0);
+      const clock = new THREE.Clock();
+      let onScreen = true;
+      new IntersectionObserver(([en]) => { onScreen = en.isIntersecting; }).observe(section);
+      const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+      const ease = (v: number) => v * v * (3 - 2 * v);
+
+      const frame = () => {
+        requestAnimationFrame(frame);
+        if (!onScreen) return;
+        const t = reduceMotion ? 0 : clock.getElapsedTime();
+
+        // ----- cells -----
+        let built = 0;
+        for (const c of cells) {
+          const local = localOf(c);
+          const kWall = clamp01(local / 1.6);          // renders out of the sim and rises
+          const kFill = clamp01((local - 0.8) / 1.8);  // honey
+          const kCap = clamp01((local - 2.0) / 1.2);   // lid
+          if (kCap >= 1) built++;
+          aBuild.setX(c.idx, kWall);
+          if (kWall <= 0) sc.setScalar(0.0001); else sc.set(1, 1, 0.15 + 0.85 * ease(kWall));
+          m4.compose(p3.set(c.pos.x, c.pos.y, -H), q4, sc);
+          walls.setMatrixAt(c.idx, m4);
+
+          const swell = kFill > 0 && kFill < 1 ? Math.sin(t * 3 + c.idx) * 0.015 : 0;
+          const lvl = Math.max(0.0001, ease(kFill) * c.level * (1 - drunk[c.idx]) * (H - 0.06) + swell);
+          const on = kFill > 0 ? 1 : 0.0001;
+          sc.set(on, on, lvl);
+          m4.compose(p3.set(c.pos.x, c.pos.y, -H), q4, sc);
+          honey.setMatrixAt(c.idx, m4);
+
+          const kc = c.capped && c.flower < 0 ? ease(kCap) * (1 - uncapped[c.idx]) : 0;
+          sc.setScalar(Math.max(0.0001, kc));
+          m4.compose(p3.set(c.pos.x, c.pos.y, -0.04 + (1 - kc) * 0.6), q4, sc);
+          caps.setMatrixAt(c.idx, m4);
+        }
+        aBuild.needsUpdate = true;
+        walls.instanceMatrix.needsUpdate = true;
+        honey.instanceMatrix.needsUpdate = true;
+        caps.instanceMatrix.needsUpdate = true;
+        back.scale.setScalar(Math.max(0.0001, ease(clamp01(S.back))));
+        hudN.textContent = String(built).padStart(3, '0');
+        hud.style.opacity = String(introIn.v);
+
+        // ----- hover, once a flower is finished -----
+        ray.setFromCamera(ndc, camera);
+        const hit = S.B > 0 ? ray.intersectObjects(tiles.map((x) => x.mesh))[0] : undefined;
+        const hf = hit ? (hit.object.userData.flower as number) : -1;
+        const next = hf >= 0 && S.B > flowerDone[hf] + 3.2 ? hf : -1;
+        hoverCell = -1;
+        if (next < 0 && S.free > 0.9) {
+          const ch = ray.intersectObjects([walls, honey, caps])[0];
+          if (ch && ch.instanceId !== undefined && cells[ch.instanceId].flower < 0) hoverCell = ch.instanceId;
+        }
+        section.classList.toggle('is-pointing', next >= 0 || hoverCell >= 0);
+        if (next !== hovered) {
+          hovered = next;
+          showPeek(hovered >= 0 ? projectOfFlower.get(hovered)! : -1);
+        }
+        flowerLift.forEach((_, f) => (flowerLift[f] += ((hovered === f ? 1 : 0) - flowerLift[f]) * 0.1));
+
+        // ----- screenshot tiles: each flips in as its cell is capped, and the
+        // flower pulls out of the comb in layers when hovered -----
+        for (const tile of tiles) {
+          const k = ease(clamp01((localOf(tile.cell) - 2.0) / 1.2));
+          const lift = flowerLift[tile.flower];
+          tile.mesh.scale.setScalar(Math.max(0.0001, k));
+          tile.mesh.rotation.y = (1 - k) * Math.PI * 0.5;
+          tile.mesh.position.z = 0.03 + (1 - k) * 0.8 + lift * (0.5 + (1 - tile.ring) * 0.35);
+          (tile.mesh.material as THREE.MeshPhysicalMaterial).emissiveIntensity = 0.06 + lift * 0.12;
+        }
+
+        // ----- bee -----
+        beePrev.copy(beePos);
+        beeAt(Math.max(0, S.B), beeGoal);
+        if (S.free > 0) {
+          // after the build, the bee keeps to the hovered flower, or the pointer
+          const target = hovered >= 0
+            ? flowerCentrePos(hovered).setZ(2.6)
+            : (ndc.x <= 1 && ray.ray.intersectPlane(plane, hitPt) ? hitPt : p3.set(-0.5, 1, 2.4));
+          target.x = THREE.MathUtils.clamp(target.x, -9, 9);
+          target.y = THREE.MathUtils.clamp(target.y, -7, 7);
+          beeGoal.lerp(target, S.free);
+        }
+        if (T.on > 0) {
+          p3.set(T.x, T.y, T.z);
+          if (T.wag > 0) {
+            // run up the middle, loop back round alternate sides
+            const c = Math.floor(T.wag);
+            const f = T.wag - c;
+            const s = c % 2 ? -1 : 1;
+            if (f < 0.45) p3.set(T.wx, T.wy - 0.7 + (f / 0.45) * 1.4, 1.3);
+            else { const a = ((f - 0.45) / 0.55) * Math.PI; p3.set(T.wx + s * Math.sin(a) * 0.75, T.wy + Math.cos(a) * 0.7, 1.3); }
+          }
+          beeGoal.lerp(p3, T.on);
+        }
+        const settled = T.on * T.slow;
+        beeGoal.z += Math.sin(t * 1.6) * 0.06 * (1 - settled);
+        beeGoal.y += Math.sin(t * 1.1) * 0.04;
+        beePos.lerp(beeGoal, reduceMotion ? 1 : 0.06 + T.on * 0.12);
+        bee.position.copy(beePos);
+        // face the way it is going, banking into turns
+        const vel = tmp.copy(beePos).sub(beePrev);
+        const moving = vel.lengthSq() > 1e-5;
+        beeBody.rotation.z += (THREE.MathUtils.clamp(-vel.x * 2, -0.4, 0.4) - beeBody.rotation.z) * 0.08;
+        // turn smoothly rather than snapping to every small move
+        p3.copy(beePos).add(moving ? vel.normalize().multiplyScalar(2) : tmp.set(2, 0.1, 0.5)); // idle: side on, like the loader's bee
+        if (T.face > 0) p3.lerp(tmp.set(T.fx, T.fy, T.fz), T.face); // nose into the cell
+        look.lerp(p3, 0.06 + T.on * 0.1);
+        bee.lookAt(look);
+        // waggle: the body shakes side to side on the straight runs
+        const onRun = T.wag > 0 && T.wag - Math.floor(T.wag) < 0.45 ? 1 : 0;
+        beeBody.rotation.y = onRun * Math.sin(t * 38) * 0.35;
+        abdo.scale.setScalar(1 + T.pump * Math.sin(t * 14) * 0.05);
+        // landed: wings fold back and only flick now and then
+        wings.forEach((w) => { w.pivot.rotation.z = (Math.sin(t * 58 + w.phase) * 0.55 * (1 - settled * 0.85) + 0.25 - settled * 0.4) * w.side * (reduceMotion ? 0 : 1); });
+        // the sim version: wireframe and jittering; then solid
+        const real = clamp01(S.real);
+        const jitter = (1 - real) * (seed(Math.floor(t * 4)) < 0.2 ? 0.06 : 0);
+        beeBody.position.x = jitter * (seed(Math.floor(t * 30)) - 0.5) * 2;
+        solids.forEach((m) => {
+          const isWing = m === wingMat;
+          m.transparent = real < 1 || isWing;
+          m.opacity = isWing ? 0.28 * real : real;
+          m.depthWrite = real >= 1 && !isWing;
+        });
+        wires.forEach((w) => (w.opacity = (1 - real) * 0.28));
+        beeLight.position.copy(beePos);
+        beeLight.intensity = real * 0.25;
+
+        // ----- wax crumbs falling -----
+        crumbState.forEach((c, i) => {
+          if (c.life > 0) {
+            c.life -= 0.012;
+            c.v.y -= 0.004;
+            c.p.add(c.v);
+            c.r.x += 0.2; c.r.y += 0.15;
+          }
+          q4.setFromEuler(c.r);
+          sc.setScalar(c.life > 0 ? Math.min(1, c.life * 3) : 0.0001);
+          m4.compose(c.p, q4, sc);
+          crumbs.setMatrixAt(i, m4);
+        });
+        crumbs.instanceMatrix.needsUpdate = true;
+        q4.identity();
+
+        // ----- the sim -----
+        lattices.forEach((m) => { m.uniforms.uB.value = S.B; m.uniforms.uF.value = S.F; m.uniforms.uTime.value = t; m.uniforms.uReal.value = real; });
+
+        // ----- loose cells and dust drift -----
+        looseBits.forEach((g, i) => {
+          g.rotation.x += g.userData.spin * 0.004;
+          g.rotation.y += g.userData.spin * 0.005;
+          g.position.y = g.userData.home.y + Math.sin(t * 0.4 + g.userData.bob) * 0.5;
+          g.visible = real > 0.3 || i % 3 === 0;
+        });
+        dust.rotation.z = t * 0.01;
+        dust.position.y = Math.sin(t * 0.2) * 0.4;
+
+        // ----- camera: eases to the scroll's shot, with a little lean to the pointer -----
+        Object.assign(camGoal, S.cam);
+        const k = reduceMotion ? 1 : 0.045;
+        for (const key of ['x', 'y', 'z', 'tx', 'ty', 'tz'] as const) camNow[key] += (camGoal[key] - camNow[key]) * k;
+        camera.position.set(camNow.x + mouse.x * 0.35, camNow.y + mouse.y * 0.25, camNow.z);
+        camera.lookAt(camNow.tx, camNow.ty, camNow.tz);
+
+        // ----- labels: over each flower once it is finished -----
+        flowerCentres.forEach((_, fl) => {
+          const p = projectOfFlower.get(fl)!;
+          const c = flowerCentrePos(fl);
+          tmp.set(c.x, c.y + 2.9, 0.4 + flowerLift[fl] * 0.8).project(camera);
+          const x = (tmp.x * 0.5 + 0.5) * section.clientWidth;
+          const y = (-tmp.y * 0.5 + 0.5) * section.clientHeight;
+          labels[p].style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
+          // shown while the camera holds on it, then again on hover
+          const since = S.B - flowerDone[fl] - 3.2;
+          const held = clamp01(since * 1.2) * clamp01(1 - (since - 4) / 3) * (1 - S.free);
+          labels[p].style.opacity = String(Math.max(held, flowerLift[fl]));
+        });
+
+        if (intro) intro.style.opacity = String(S.intro * introIn.v);
+        playHint.style.opacity = String(clamp01((S.free - 0.6) * 2.5));
+        glitch.uniforms.uTime.value = t;
+        glitch.uniforms.uAmt.value = reduceMotion ? 0 : Math.min(1, S.glitch + spikes.v + (1 - real) * (seed(Math.floor(t * 2)) < 0.15 ? 0.3 : 0));
+        composer.render();
+      };
+
+      // ================= loading =================
+      // A bee works along a row of flowers as the screenshots arrive, filling
+      // the pollen baskets on its back legs. When it is done it flies to where
+      // the 3D bee is waiting and becomes it.
+      const count = loader.querySelector<HTMLElement>('.loader-count span')!;
+      const lbee = loader.querySelector<SVGGElement>('.lbee')!;
+      const lbeeInner = loader.querySelector<SVGGElement>('.lbee-inner')!;
+      const baskets = Array.from(loader.querySelectorAll<SVGCircleElement>('.lbee-pollen'));
+      const lflowers = Array.from(loader.querySelectorAll<SVGGElement>('.lf'));
+      const FX = [30, 95, 160, 225, 290];
+      const shown = { p: 0 };
+      const hand = { k: 0 }; // 0 = on the flowers, 1 = where the 3D bee is
+      const field = loader.querySelector<SVGSVGElement>('.loader-field')!;
+      const beeScreen = new THREE.Vector3();
+      const beeEdge = new THREE.Vector3();
+      let target = 0;
+      const tick = () => {
+        shown.p += (target - shown.p) * 0.06;
+        const s5 = Math.min(shown.p * 5, 4.999);
+        const i = Math.floor(s5);
+        const f = s5 - i;
+        // hover over a flower for the first half, then hop to the next
+        const tt = reduceMotion ? 0 : performance.now() / 1000;
+        let x = FX[i] + Math.sin(tt * 5) * 2;
+        let y = 70 + Math.sin(tt * 7) * 2;
+        if (f > 0.55 && i < 4) {
+          const h = (f - 0.55) / 0.45;
+          const e = h * h * (3 - 2 * h);
+          x = FX[i] + (FX[i + 1] - FX[i]) * e;
+          y = 70 - Math.sin(e * Math.PI) * 26;
+        }
+        let s = 1;
+        if (hand.k > 0) {
+          // fly to the 3D bee's spot on screen and grow to its size
+          const r = field.getBoundingClientRect();
+          const u = r.width / 320;
+          beeScreen.copy(bee.position).project(camera);
+          beeEdge.copy(bee.position).add(p3.set(0.75, 0, 0)).project(camera);
+          const sx = (beeScreen.x * 0.5 + 0.5) * window.innerWidth;
+          const sy = (-beeScreen.y * 0.5 + 0.5) * window.innerHeight;
+          const half = Math.abs(beeEdge.x - beeScreen.x) * 0.5 * window.innerWidth;
+          const e = hand.k * hand.k * (3 - 2 * hand.k);
+          x += ((sx - r.left) / u - x) * e;
+          y += ((sy - r.top) / u - y) * e;
+          s = 1 + (half / (12 * u) - 1) * e;
+        }
+        lbee.setAttribute('transform', `translate(${x} ${y}) scale(${s})`);
+        lbeeInner.setAttribute('transform', `rotate(${f > 0.55 && i < 4 ? -8 : 6 + Math.sin(tt * 3) * 4})`);
+        lflowers.forEach((el, k) => el.classList.toggle('is-taken', s5 > k + 0.45 || shown.p > 0.985));
+        baskets.forEach((c) => c.setAttribute('r', String(1 + shown.p * 3.4)));
+        count.textContent = String(Math.round(shown.p * 100)).padStart(3, '0');
+      };
+      gsap.ticker.add(tick);
+      loadMgr.onProgress = (_u, loaded, total) => { target = (loaded / total) * 0.9; };
+
+      let started = false;
+      const start = () => {
+        if (started) return;
+        started = true;
+        target = 1;
+        if (reduceMotion) {
+          bee.visible = true;
+          introIn.v = 1;
+          gsap.ticker.remove(tick);
+          loader.remove();
+          tl.progress(1);
+          return;
+        }
+        ScrollTrigger.create({
+          trigger: section,
+          start: 'top top',
+          end: () => `+=${window.innerHeight * 10}`,
+          pin: true,
+          scrub: 1.2,
+          animation: tl,
+        });
+        gsap.timeline({ delay: 0.6, onComplete: () => { gsap.ticker.remove(tick); loader.remove(); } })
+          .to(loader.querySelectorAll('.lf, .loader-count'), { opacity: 0, duration: 0.5, stagger: 0.05 }, 0)
+          .to(loader, { background: 'rgba(7, 7, 11, 0)', duration: 0.9 }, 0)
+          .to(hand, { k: 1, duration: 1, ease: 'none' }, 0.1)
+          // the drawing becomes the model: swap, with a flicker
+          .call(() => { bee.visible = true; spike(0.55); }, [], 1.1)
+          .to(loader, { opacity: 0, duration: 0.25, ease: 'steps(3)' }, 1.1)
+          .to(introIn, { v: 1, duration: 0.8, ease: 'power2.out' }, 1.2);
+      };
+      // the sim runs under the loader from the start; the 3D bee and the
+      // title wait for the handover
+      const introIn = { v: 0 };
+      bee.visible = false;
+      frame();
+      // wait for the screenshots and the shaders, but never more than 6s
+      const compiled = (renderer as any).compileAsync ? (renderer as any).compileAsync(scene, camera) : Promise.resolve();
+      const texturesIn = new Promise<void>((res) => { loadMgr.onLoad = () => res(); });
+      const minTime = new Promise((res) => setTimeout(res, reduceMotion ? 0 : 1100));
+      Promise.all([compiled, texturesIn, minTime]).then(start, start);
+      setTimeout(start, 6000);
+    }
+  </script>
+</V2Layout>

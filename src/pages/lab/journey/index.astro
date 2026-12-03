@@ -1,0 +1,1667 @@
+---
+// Lab: the bee's way in. One canvas from the first frame to the last, so
+// there is no loader to swap out: the page opens on Freddie's photo in the
+// dusk sky with the bee circling it while a ring fills as the rest loads.
+// Scrolling comes down into a real meadow (photographic layers at real
+// depths, so the parallax is true perspective), pans across it to a straw
+// hive, and follows the bee in through the entrance. In the dark inside, the
+// digital hive switches on, where each project is built as a flower of 7
+// cells. Clicking a project joins its cells up into the whole screenshot and
+// hands over to /lab/journey/{slug} with the shot at exactly the same size
+// and place; coming back runs the same move in reverse. The bee faces the way it is flying, so scrolling
+// back turns it round instead of playing it backwards.
+import V2Layout from '../../../layouts/V2Layout.astro';
+import JourneyShot from '../../../components/JourneyShot.astro';
+import { featuredProjects } from '../../../data/projects';
+
+const data = featuredProjects
+  .filter((p) => p.slug)
+  .map((p) => ({ title: p.title, kind: p.kind ?? '', role: p.role ?? '', slug: p.slug! }));
+---
+
+<V2Layout title="The bee's way in (lab) — fkealy" description="Lab: from a meadow into the hive, where the work gets built.">
+  <section class="jr" aria-label="Freddie Kealy, and selected work">
+    <canvas class="jr-gl" aria-hidden="true"></canvas>
+
+    <div class="jr-name">
+      <!-- the card itself is drawn in the scene; these are its words for everyone else -->
+      <h1 class="jr-sr">Freddie Kealy</h1>
+      <p class="jr-sr">Brands, websites and apps. Designed and built in Bristol.</p>
+      <p class="jr-hint"><span class="jr-load">Loading</span><span class="jr-scroll">Scroll</span></p>
+    </div>
+
+
+    <div class="jr-title" aria-hidden="true">
+      <h2>Selected work<span class="dot">.</span></h2>
+    </div>
+
+    <div class="jr-labels" aria-hidden="true">
+      {data.map((p, i) => (
+        <div class="jr-label" data-i={i}>
+          <span class="jr-label-index">0{i + 1}</span>
+          <span class="jr-label-title">{p.title}</span>
+          <span class="jr-label-kind">{p.kind}</span>
+        </div>
+      ))}
+    </div>
+
+    <div class="jr-label jr-label-exit" aria-hidden="true">
+      <span class="jr-label-index">→</span>
+      <span class="jr-label-title">Hold the hive</span>
+      <span class="jr-label-kind">A game. Hornets, honey and a swarm</span>
+    </div>
+
+    <p class="jr-play" aria-hidden="true">Pick one. The bee knows the way.</p>
+
+    <ol class="jr-list">
+      {data.map((p, i) => (
+        <li><a href={`/lab/journey/${p.slug}/`}>0{i + 1} {p.title} · {p.kind}</a></li>
+      ))}
+    </ol>
+  </section>
+
+  <!-- The hand-over: the backdrop and screenshot the project page opens on. Shown
+       at the end of a dive, and on the way back until the hive is drawn. -->
+  <div class="jr-cover jbg" aria-hidden="true">
+    {data.map((p) => <JourneyShot slug={p.slug} title={p.title} class="jr-cover-shot" data-slug={p.slug} />)}
+  </div>
+
+<script is:inline>
+    (function () {
+      var c = document.querySelector('.jr-cover');
+      document.body.appendChild(c);
+      var s = new URLSearchParams(location.search).get('from');
+      if (!s) return;
+      var f = c.querySelector('[data-slug="' + s + '"]');
+      if (!f) return;
+      var u = Math.min((0.92 * innerWidth) / 8.64, (0.8 * innerHeight) / 5.4);
+      f.style.setProperty('--u', u + 'px');
+      f.classList.add('is-shown');
+      c.classList.add('is-on');
+    })();
+  </script>
+
+  <script type="application/json" id="jr-data" set:html={JSON.stringify(data)} />
+
+  <style is:global>
+    #gl { display: none; }
+
+    .jr { position: relative; height: 100svh; max-width: none; padding: 0; overflow: hidden; background: #07070b; }
+    .jr-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; }
+    .has-jr-gl .jr.is-pointing { cursor: pointer; }
+
+    .jr-name {
+      position: absolute; left: 50%; top: 0;
+      width: min(34rem, 88vw);
+      text-align: center;
+      transform: translate(-50%, 70vh);
+      pointer-events: none;
+      color: #f2efe8;
+      isolation: isolate;
+    }
+    .jr-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .jr-name .jr-hint { position: relative; height: 1em; margin-top: 1.2rem; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.22em; color: #8d8a94; }
+    .jr-hint span { position: absolute; left: 0; right: 0; transition: opacity 0.6s ease; }
+    .jr-scroll { opacity: 0; }
+    .is-ready .jr-load { opacity: 0; }
+    .is-ready .jr-scroll { opacity: 1; }
+
+    .jr-title {
+      position: absolute;
+      left: calc(max(0px, (100% - 1500px) / 2) + clamp(1.25rem, 4vw, 3rem));
+      bottom: clamp(2rem, 6vh, 4rem);
+      opacity: 0; pointer-events: none; color: #f2efe8;
+    }
+    .jr-title h2 { margin-top: 1rem; font-family: var(--font-display); font-weight: 800; font-size: clamp(3.4rem, 8vw, 8rem); line-height: 0.9; text-transform: uppercase; }
+    .jr-title .dot { color: #f5b942; }
+
+    .jr-play {
+      position: absolute;
+      left: calc(max(0px, (100% - 1500px) / 2) + clamp(1.25rem, 4vw, 3rem));
+      bottom: clamp(2rem, 6vh, 4rem);
+      padding: 0.7rem 1rem; border-radius: 999px; background: rgba(7, 7, 11, 0.82);
+      font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.16em; color: #f2efe8;
+      opacity: 0; pointer-events: none;
+    }
+
+    .jr-labels { position: absolute; inset: 0; pointer-events: none; }
+    .jr-label {
+      position: absolute; left: 0; top: 0;
+      display: flex; flex-direction: column; align-items: center; gap: 0.2rem;
+      padding: 0.7rem 1.1rem 0.8rem; border-radius: 10px; background: rgba(7, 7, 11, 0.88);
+      opacity: 0; text-align: center; white-space: nowrap;
+      will-change: transform, opacity;
+    }
+    .jr-label-index { font-family: var(--font-mono); font-size: 0.72rem; color: #f5b942; }
+    .jr-label-title { font-family: var(--font-display); font-weight: 800; font-size: clamp(1.4rem, 2.4vw, 2.4rem); line-height: 1; text-transform: uppercase; color: #f2efe8; }
+    .jr-label-kind { font-size: 0.82rem; color: #c9c5cc; }
+
+    .jr-list { position: absolute; left: 1.5rem; bottom: 2rem; list-style: none; display: grid; gap: 0.6rem; }
+    .jr-list a { color: #f2efe8; }
+    .has-jr-gl .jr-list { width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    .no-jr-gl .jr-name { transform: translate(-50%, 30vh); text-align: center; }
+    .no-jr-gl .jr-sr { position: static; width: auto; height: auto; clip-path: none; white-space: normal; }
+
+    .jr-label-exit .jr-label-index { font-family: var(--font-body); }
+
+    .jr-cover { position: fixed; inset: 0; z-index: 2147483000; display: none; pointer-events: none; }
+    .jr-cover.is-on { display: block; }
+    .jr-cover-shot { position: absolute; left: 50%; top: 50%; margin: calc(var(--u) * -2.7) 0 0 calc(var(--u) * -4.32); display: none; }
+    .jr-cover-shot.is-shown { display: block; }
+
+    @media (max-width: 760px) {
+      .jr-label-kind { display: none; }
+    }
+  </style>
+
+  <script>
+    import * as THREE from 'three';
+    import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+    import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+    import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+    import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+    import gsap from 'gsap';
+    import { ScrollTrigger } from 'gsap/ScrollTrigger';
+    import { reduceMotion } from '../../../scripts/v2';
+    import { createBee } from '../../../scripts/bee';
+    gsap.registerPlugin(ScrollTrigger);
+
+    type P = { title: string; kind: string; role: string; slug: string };
+    const projects: P[] = JSON.parse(document.getElementById('jr-data')!.textContent || '[]');
+
+    const section = document.querySelector<HTMLElement>('.jr')!;
+    const canvas = document.querySelector<HTMLCanvasElement>('.jr-gl')!;
+    const labels = Array.from(document.querySelectorAll<HTMLElement>('.jr-label[data-i]'));
+    const exitLabel = document.querySelector<HTMLElement>('.jr-label-exit')!;
+    const nameEl = document.querySelector<HTMLElement>('.jr-name')!;
+    const titleEl = document.querySelector<HTMLElement>('.jr-title')!;
+    const playHint = document.querySelector<HTMLElement>('.jr-play')!;
+    const cover = document.querySelector<HTMLElement>('.jr-cover')!;
+    const fromSlug = new URLSearchParams(location.search).get('from');
+    const fromIdx = projects.findIndex((p) => p.slug === fromSlug);
+    const fromHive = fromSlug === 'hive';
+    const projectUrl = (p: P) => `/lab/journey/${p.slug}/`;
+    // one cell's size on screen when the shot hands over: shared with the project page
+    const handU = () => Math.min((0.92 * window.innerWidth) / 8.64, (0.8 * window.innerHeight) / 5.4);
+
+    const glOK = (() => {
+      try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; }
+    })();
+
+    if (!glOK) {
+      document.documentElement.classList.add('no-jr-gl');
+      cover.classList.remove('is-on');
+    } else {
+      document.documentElement.classList.add('has-jr-gl');
+      const narrow = window.innerWidth < 760;
+
+      // ================= renderer =================
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      // Neutral, not ACES: ACES greys out whites, and the screenshots and the
+      // card are mostly white
+      renderer.toneMapping = THREE.NeutralToneMapping;
+      renderer.toneMappingExposure = 1;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      const BG = new THREE.Color('#07070b');
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      renderer.setClearColor(BG, 1); // after the PMREM bake, which leaves its own clear colour behind
+      const loadMgr = new THREE.LoadingManager();
+      const texLoader = new THREE.TextureLoader(loadMgr);
+      const seed = (n: number) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+      const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+      const ease = (v: number) => v * v * (3 - 2 * v);
+
+      // ================================================================
+      // THE HIVE: the digital world. Same build as /lab/hive.
+      // ================================================================
+      const hive = new THREE.Scene();
+      hive.fog = new THREE.FogExp2(BG, 0.012);
+      hive.environment = env;
+      hive.environmentIntensity = 0.45;
+      const key = new THREE.DirectionalLight('#ffd49a', 3.2);
+      key.position.set(-7, 9, 12);
+      key.castShadow = true;
+      key.shadow.mapSize.set(2048, 2048);
+      Object.assign(key.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 40 });
+      key.shadow.bias = -0.0004;
+      key.shadow.normalBias = 0.02;
+      hive.add(key);
+      const rim = new THREE.DirectionalLight('#6f86ff', 1.4);
+      rim.position.set(10, -6, -4);
+      hive.add(rim);
+      const beeLight = new THREE.PointLight('#ffb547', 0, 4.5, 2);
+      hive.add(beeLight);
+      hive.add(new THREE.AmbientLight('#2a2230', 0.5));
+      const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 140);
+
+      const R = 1;
+      const H = 1.25;
+      const SQ3 = Math.sqrt(3);
+      const ax = (q: number, r: number) => new THREE.Vector3(SQ3 * R * (q + r / 2), 1.5 * R * r, 0);
+      const hexDist = (q: number, r: number) => (Math.abs(q) + Math.abs(r) + Math.abs(-q - r)) / 2;
+      const ring = (rad: number) => Array.from({ length: 6 }, (_, i) => {
+        const a = (Math.PI / 180) * (60 * i + 30);
+        return new THREE.Vector2(rad * Math.cos(a), rad * Math.sin(a));
+      });
+
+      // No edge to the comb: it carries on past the screen in every direction,
+      // and the projects sit along a path through it, left to right on a wide
+      // screen and top to bottom on a tall one. The bee comes in at the first.
+      // Each step is 4 cells, so there is always comb between two projects.
+      const aspect0 = window.innerWidth / window.innerHeight;
+      const PATH: [number, number][] = aspect0 < 0.75
+        ? [[0, 0], [2, -4], [4, -8], [6, -12], [8, -16], [10, -20], [12, -24]] // a phone: straight down
+        : aspect0 < 1.2
+          ? [[0, 0], [4, -2], [2, -4], [6, -6], [4, -8], [8, -10], [6, -12]] // squarish: snaking down
+          : [[0, 0], [4, -2], [6, 0], [10, -2], [12, 0], [16, -2], [18, 0]]; // wide: snaking across
+      const flowerCentres = PATH.slice(0, projects.length);
+      const pathBox = new THREE.Box2();
+      // the way out: the next step along the path after the last project,
+      // a cell that opens on the game
+      const EXIT: [number, number] | null = PATH[projects.length] ?? null;
+      [...flowerCentres, ...(EXIT ? [EXIT] : [])].forEach(([q, r]) => { const v = ax(q, r); pathBox.expandByPoint(new THREE.Vector2(v.x, v.y)); });
+      pathBox.expandByScalar(4.6); // a flower and a bit
+      const pathMid = pathBox.getCenter(new THREE.Vector2());
+      const pathSize = pathBox.getSize(new THREE.Vector2());
+      const TAN = Math.tan(THREE.MathUtils.degToRad(17.5));
+      // the last view: the whole path, as big as it fits
+      const overviewZ = Math.max(pathSize.x / (2 * TAN * (window.innerWidth / window.innerHeight)), pathSize.y / (2 * TAN));
+      // the comb reaches well past that view, with room for the camera's tilt
+      const halfW = overviewZ * TAN * (window.innerWidth / window.innerHeight) * 1.35 + 3;
+      const halfH = overviewZ * TAN * 1.45 + 3;
+      // A project with a logo gets one more cell, tucked into the top left
+      // corner of its flower, against the left and top left tiles.
+      const LOGOS: Record<string, { src: string; size: number }> = {
+        agreed: { src: '/assets/journey/agreed-a.webp', size: 1.25 },
+        yotpoint: { src: '/assets/journey/yotpoint-y.webp', size: 0.74 },
+      };
+      const logoCells = flowerCentres.map(([fq, fr], f): [number, number] | null => (LOGOS[projects[f].slug] ? [fq - 2, fr + 1] : null));
+      type Cell = { q: number; r: number; pos: THREE.Vector3; d: number; flower: number; logoOf: number; exit: boolean; idx: number; at: number; level: number; capped: boolean };
+      const cells: Cell[] = [];
+      const rMax = Math.ceil((halfH + Math.abs(pathMid.y)) / 1.5) + 1;
+      const qMax = Math.ceil((halfW + Math.abs(pathMid.x)) / SQ3) + rMax;
+      for (let r = -rMax; r <= rMax; r++) {
+        for (let q = -qMax; q <= qMax; q++) {
+          const pp = ax(q, r);
+          if (Math.abs(pp.x - pathMid.x) > halfW || Math.abs(pp.y - pathMid.y) > halfH) continue;
+          const d = hexDist(q, r); // from the way in
+          let flower = -1;
+          flowerCentres.forEach(([fq, fr], f) => { if (hexDist(q - fq, r - fr) <= 1) flower = f; });
+          const logoOf = flower < 0 ? logoCells.findIndex((lc) => lc !== null && lc[0] === q && lc[1] === r) : -1;
+          const k = cells.length;
+          const exit = !!EXIT && flower < 0 && EXIT[0] === q && EXIT[1] === r;
+          cells.push({ q, r, pos: ax(q, r), d, flower, logoOf, exit, idx: k, at: 0, level: flower >= 0 || logoOf >= 0 || exit ? 1 : 0.55 + seed(k) * 0.4, capped: flower >= 0 || (logoOf < 0 && !exit && seed(k + 99) < 0.5) });
+        }
+      }
+      const N = cells.length;
+      const STRIDE = 10;
+      const flowerCells = flowerCentres.map(([fq, fr], f) => {
+        const o = ax(fq, fr);
+        return cells
+          .filter((c) => c.flower === f)
+          .sort((a, b) => hexDist(a.q - fq, a.r - fr) - hexDist(b.q - fq, b.r - fr) || Math.atan2(a.pos.y - o.y, a.pos.x - o.x) - Math.atan2(b.pos.y - o.y, b.pos.x - o.x));
+      });
+      flowerCells.forEach((list, f) => list.forEach((c, k) => (c.at = f * STRIDE + k)));
+      cells.filter((c) => c.flower < 0).forEach((c) => (c.at = c.logoOf >= 0 ? c.logoOf * STRIDE + 7 : 1000 + c.d + seed(c.idx + 41) * 1.2));
+      const flowerDone = flowerCentres.map((_, f) => f * STRIDE + 6);
+      const flowerCentrePos = (f: number) => ax(...flowerCentres[f]);
+      const FLOWERS_END = (flowerCentres.length - 1) * STRIDE + 9.4;
+      const REACH_CELLS = Math.max(...cells.map((c) => c.d)) + 6;
+      const localOf = (c: Cell) => (c.exit ? S.free * 4 : c.flower >= 0 || c.logoOf >= 0 ? S.B - c.at : S.reach * REACH_CELLS - (c.at - 1000));
+
+      const beeCells = flowerCells.flat();
+      const path = new THREE.CatmullRomCurve3(beeCells.map((c) => new THREE.Vector3(c.pos.x, c.pos.y, 1.5)), false, 'centripetal', 0.4);
+      const beeAt = (b: number, out: THREE.Vector3) => {
+        const f = THREE.MathUtils.clamp(Math.floor(b / STRIDE), 0, flowerCentres.length - 1);
+        const k = THREE.MathUtils.clamp(b - f * STRIDE, 0, STRIDE);
+        const i = f * 7 + (k <= 6 ? k : 6 + (k - 6) / (STRIDE - 6));
+        return path.getPoint(THREE.MathUtils.clamp(i / (beeCells.length - 1), 0, 1), out);
+      };
+
+      const dissolve = (mat: THREE.MeshPhysicalMaterial) => {
+        mat.onBeforeCompile = (sh) => {
+          sh.vertexShader = sh.vertexShader
+            .replace('#include <common>', '#include <common>\nattribute float aBuild;\nvarying float vBuild;\nvarying vec3 vWP;')
+            .replace('#include <fog_vertex>', '#include <fog_vertex>\nvBuild = aBuild;\nvWP = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;');
+          sh.fragmentShader = sh.fragmentShader
+            .replace('#include <common>', '#include <common>\nvarying float vBuild;\nvarying vec3 vWP;\nfloat hh(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }')
+            .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+              float n = hh(floor(vWP * 7.0));
+              float e = vBuild * 1.2 - n;
+              if (e < 0.0) discard;
+              float glow = 1.0 - smoothstep(0.0, 0.14, e);
+              totalEmissiveRadiance += mix(vec3(0.2, 0.7, 1.0), vec3(1.0, 0.55, 0.08), smoothstep(0.3, 0.9, vBuild)) * glow * 3.0;`);
+        };
+        return mat;
+      };
+      const waxMat = dissolve(new THREE.MeshPhysicalMaterial({
+        color: '#3a2a16', roughness: 0.38, metalness: 0, clearcoat: 0.5, clearcoatRoughness: 0.35,
+        sheen: 0.7, sheenRoughness: 0.5, sheenColor: new THREE.Color('#8a5a1c'),
+      }));
+      const honeyMat = new THREE.MeshPhysicalMaterial({
+        color: '#f2a01c', roughness: 0.06, metalness: 0, transmission: 0.6, thickness: 1.1, ior: 1.49,
+        attenuationColor: new THREE.Color('#b85f00'), attenuationDistance: 0.7, clearcoat: 0.3, clearcoatRoughness: 0.2,
+        emissive: new THREE.Color('#a14d00'), emissiveIntensity: 0.45, envMapIntensity: 0.3,
+      });
+      const capMat = new THREE.MeshPhysicalMaterial({
+        color: '#d9b878', roughness: 0.66, sheen: 0.35, sheenColor: new THREE.Color('#c9a46a'), sheenRoughness: 0.7,
+      });
+
+      // the further back a cell sinks, the darker it gets: the comb behind a
+      // project in focus goes into shade
+      const shadeBySink = (mat: THREE.Material) => {
+        const prev = mat.onBeforeCompile;
+        mat.onBeforeCompile = (sh, r) => {
+          prev?.call(mat, sh, r);
+          sh.vertexShader = sh.vertexShader
+            .replace('#include <common>', '#include <common>\nvarying float vSinkZ;')
+            .replace('#include <project_vertex>', `#include <project_vertex>
+              vec4 sinkP = vec4(transformed, 1.0);
+              #ifdef USE_INSTANCING
+                sinkP = instanceMatrix * sinkP;
+              #endif
+              vSinkZ = (modelMatrix * sinkP).z;`);
+          sh.fragmentShader = sh.fragmentShader
+            .replace('#include <common>', '#include <common>\nvarying float vSinkZ;')
+            .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.rgb *= mix(1.0, 0.18, smoothstep(-1.3, -2.5, vSinkZ));');
+        };
+      };
+      [waxMat, honeyMat, capMat].forEach(shadeBySink);
+      const wallShape = new THREE.Shape(ring(0.985));
+      wallShape.holes.push(new THREE.Path(ring(0.87).reverse()));
+      const wallGeo = new THREE.ExtrudeGeometry(wallShape, { depth: H, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.02, bevelSegments: 2, curveSegments: 1 });
+      const aBuild = new THREE.InstancedBufferAttribute(new Float32Array(N), 1);
+      wallGeo.setAttribute('aBuild', aBuild);
+      const walls = new THREE.InstancedMesh(wallGeo, waxMat, N);
+      walls.castShadow = true;
+      walls.receiveShadow = true;
+      hive.add(walls);
+      const honeyGeo = new THREE.CylinderGeometry(0.87, 0.87, 1, 6, 1);
+      honeyGeo.rotateX(Math.PI / 2);
+      honeyGeo.translate(0, 0, 0.5);
+      const honey = new THREE.InstancedMesh(honeyGeo, honeyMat, N);
+      honey.receiveShadow = true;
+      hive.add(honey);
+      const capGeo = new THREE.SphereGeometry(0.9, 6, 4, 0, Math.PI * 2, 0, Math.PI / 2);
+      capGeo.rotateX(Math.PI / 2);
+      capGeo.rotateZ(Math.PI / 6);
+      capGeo.scale(1, 1, 0.12);
+      const caps = new THREE.InstancedMesh(capGeo, capMat, N);
+      caps.castShadow = true;
+      caps.receiveShadow = true;
+      hive.add(caps);
+      const capCol = new THREE.Color();
+      for (let i = 0; i < N; i++) caps.setColorAt(i, capCol.set('#d6a24e').offsetHSL((seed(i + 3) - 0.5) * 0.03, (seed(i + 5) - 0.5) * 0.2, (seed(i + 9) - 0.6) * 0.18));
+      const back = new THREE.Mesh(new THREE.PlaneGeometry(halfW * 2.4, halfH * 2.4), new THREE.MeshStandardMaterial({ color: '#120d08', roughness: 0.9 }));
+      back.position.x = pathMid.x;
+      back.position.y = pathMid.y;
+      back.position.z = -H - 2.6; // behind the comb even when it sinks back
+      back.receiveShadow = true;
+      back.scale.setScalar(0.0001);
+      hive.add(back);
+
+      // project flowers: 7 tiles per project, each a slice of the screenshot.
+      // Full size, so they meet edge to edge and read as one picture; the
+      // walls inside a finished project go once its tiles are down.
+      const tileShape = new THREE.Shape(ring(1.004));
+      // How each screenshot sits in its flower. The flower only covers the
+      // middle of a screenshot, so each gets a focus point (0..1 from the top
+      // left) and a zoom (over 1 shows more of it), with the gaps filled in
+      // the page's own background colour. Joining up crossfades to the whole
+      // screenshot.
+      const FRAMING: Record<string, { fx: number; fy: number; z: number }> = {
+        agreed: { fx: 0.5, fy: 0.46, z: 1.08 },
+        yotpoint: { fx: 0.5, fy: 0.36, z: 1.12 },
+        'studio-rowan': { fx: 0.27, fy: 0.4, z: 1.05 },
+        'villa-la-mole': { fx: 0.5, fy: 0.48, z: 1.55 },
+      };
+      const fullTex: THREE.Texture[] = [];
+      const flowerMats = flowerCentres.map((_, f) => {
+        const slug = projects[f].slug;
+        const fr = FRAMING[slug] ?? { fx: 0.5, fy: 0.5, z: 1 };
+        const cv = document.createElement('canvas');
+        cv.width = 1728;
+        cv.height = 1080;
+        const tex = new THREE.CanvasTexture(cv);
+        const full = texLoader.load(`/assets/work/${slug}-desktop.jpeg`, (t) => {
+          const img = t.image as HTMLImageElement;
+          const g = cv.getContext('2d')!;
+          g.drawImage(img, 0, 0, 1, 1, 0, 0, cv.width, cv.height); // the page's corner colour, as the fill
+          const dw = cv.width / fr.z, dh = cv.height / fr.z;
+          g.imageSmoothingQuality = 'high';
+          g.drawImage(img, cv.width / 2 - fr.fx * dw, cv.height / 2 - fr.fy * dh, dw, dh);
+          tex.needsUpdate = true;
+        });
+        full.colorSpace = THREE.SRGBColorSpace;
+        full.anisotropy = 8;
+        fullTex.push(full);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = 8;
+        // unlit: the work shows as it is, not lit like wax
+        return new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(0.9, 0.9, 0.9) });
+      });
+      type Tile = { mesh: THREE.Mesh; cell: Cell; flower: number; ring: number };
+      const tiles: Tile[] = [];
+      const FW = 5.4;
+      cells.filter((c) => c.flower >= 0).forEach((c) => {
+        const off = c.pos.clone().sub(flowerCentrePos(c.flower));
+        const g = new THREE.ShapeGeometry(tileShape);
+        const pos = g.attributes.position as THREE.BufferAttribute;
+        const uv = g.attributes.uv as THREE.BufferAttribute;
+        for (let i = 0; i < pos.count; i++) uv.setXY(i, 0.5 + (pos.getX(i) + off.x) / (FW * 1.6), 0.5 + (pos.getY(i) + off.y) / FW);
+        const mesh = new THREE.Mesh(g, flowerMats[c.flower]);
+        mesh.position.set(c.pos.x, c.pos.y, 0.03);
+        mesh.castShadow = true;
+        mesh.userData.flower = c.flower;
+        mesh.scale.setScalar(0.0001);
+        hive.add(mesh);
+        tiles.push({ mesh, cell: c, flower: c.flower, ring: hexDist(c.q - flowerCentres[c.flower][0], c.r - flowerCentres[c.flower][1]) });
+      });
+
+      // the logo cells: the logo on a white plate, a size smaller than the
+      // cell so its wall still shows round it
+      cells.filter((c) => c.logoOf >= 0).forEach((c) => {
+        const f = c.logoOf;
+        const cv = document.createElement('canvas');
+        cv.width = cv.height = 512;
+        const g = cv.getContext('2d')!;
+        g.fillStyle = '#f7f6f2';
+        g.fillRect(0, 0, 512, 512);
+        const tex = new THREE.CanvasTexture(cv);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = 8;
+        const img = new Image();
+        img.src = LOGOS[projects[f].slug].src;
+        img.decode().then(() => {
+          const d = 512 * 0.5 * LOGOS[projects[f].slug].size; // size 1 = 0.9 units, about the inside of the cell
+          g.drawImage(img, 256 - d / 2, 256 - d / 2, d, d);
+          tex.needsUpdate = true;
+        }).catch(() => {});
+        const geo = new THREE.ShapeGeometry(new THREE.Shape(ring(0.9)));
+        const pos = geo.attributes.position as THREE.BufferAttribute;
+        const uv = geo.attributes.uv as THREE.BufferAttribute;
+        for (let i = 0; i < pos.count; i++) uv.setXY(i, 0.5 + pos.getX(i) / 1.8, 0.5 + pos.getY(i) / 1.8);
+        const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(0.9, 0.9, 0.9) }));
+        mesh.position.set(c.pos.x, c.pos.y, 0.03);
+        mesh.castShadow = true;
+        mesh.userData.flower = f;
+        mesh.scale.setScalar(0.0001);
+        hive.add(mesh);
+        tiles.push({ mesh, cell: c, flower: f, ring: 2 });
+      });
+
+      // the way out: an amber cell that says play
+      const exitCell = cells.find((c) => c.exit) ?? null;
+      const exitMesh = (() => {
+        const cv = document.createElement('canvas');
+        cv.width = cv.height = 512;
+        const g = cv.getContext('2d')!;
+        g.fillStyle = '#f0b02a';
+        g.fillRect(0, 0, 512, 512);
+        const tex = new THREE.CanvasTexture(cv);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = 8;
+        const draw = () => {
+          g.fillStyle = '#f0b02a';
+          g.fillRect(0, 0, 512, 512);
+          g.fillStyle = '#0a0a0e';
+          g.textAlign = 'center';
+          g.textBaseline = 'middle';
+          g.font = '800 150px "Big Shoulders Display", sans-serif';
+          g.fillText('PLAY', 256, 236);
+          g.beginPath(); // a little arrow under it, the way out
+          g.moveTo(206, 330); g.lineTo(296, 330); g.lineTo(296, 312); g.lineTo(326, 340); g.lineTo(296, 368); g.lineTo(296, 350); g.lineTo(206, 350);
+          g.closePath();
+          g.fill();
+          tex.needsUpdate = true;
+        };
+        document.fonts.load('800 150px "Big Shoulders Display"').then(draw, draw);
+        const geo = new THREE.ShapeGeometry(new THREE.Shape(ring(0.9)));
+        const pos = geo.attributes.position as THREE.BufferAttribute;
+        const uv = geo.attributes.uv as THREE.BufferAttribute;
+        for (let i = 0; i < pos.count; i++) uv.setXY(i, 0.5 + pos.getX(i) / 1.8, 0.5 + pos.getY(i) / 1.8);
+        const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(0.95, 0.95, 0.95) }));
+        m.castShadow = true;
+        m.scale.setScalar(0.0001);
+        if (exitCell) { m.position.set(exitCell.pos.x, exitCell.pos.y, 0.03); hive.add(m); }
+        return m;
+      })();
+      let exitLift = 0;
+
+      // each flower's whole screenshot, cut into the same hex grid. Clicking a
+      // project joins it up: the cells grow out ring by ring, then the gaps
+      // between them close and it is one picture, the size the page opens at
+      const joins = flowerMats.map((fm, f) => {
+        const mat = new THREE.ShaderMaterial({
+          uniforms: { map: { value: fm.map }, mapFull: { value: fullTex[f] }, uJoin: { value: 0 } },
+          vertexShader: `varying vec2 vUv; varying vec2 vP;
+            void main() { vUv = uv; vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+          fragmentShader: `uniform sampler2D map, mapFull; uniform float uJoin; varying vec2 vUv; varying vec2 vP;
+            float hexR(vec2 o) { // distance to a pointy-top hex edge, in inradii
+              o = abs(o);
+              return max(o.x, dot(o, vec2(0.5, 0.8660254)));
+            }
+            void main() {
+              // which cell of the R=1 grid, centred on the flower
+              float r = vP.y / 1.5;
+              float q = vP.x / 1.7320508 - r * 0.5;
+              vec3 c = vec3(q, r, -q - r);
+              vec3 rc = floor(c + 0.5);
+              vec3 dd = abs(rc - c);
+              if (dd.x > dd.y && dd.x > dd.z) rc.x = -rc.y - rc.z;
+              else if (dd.y > dd.z) rc.y = -rc.x - rc.z;
+              float ringD = (abs(rc.x) + abs(rc.y) + abs(rc.z)) * 0.5;
+              vec2 centre = vec2(1.7320508 * (rc.x + rc.y * 0.5), 1.5 * rc.y);
+              float grow = ringD <= 1.0 ? 1.0 : clamp(uJoin * 5.0 - (ringD - 1.0), 0.0, 1.0);
+              float seal = smoothstep(0.82, 1.0, uJoin);
+              float size = grow * mix(1.004, 1.03, seal) * 0.8660254;
+              if (hexR(vP - centre) > size) discard;
+              vec3 framed = texture2D(map, vUv).rgb, whole = texture2D(mapFull, vUv).rgb;
+              gl_FragColor = vec4(mix(framed, whole, smoothstep(0.5, 0.95, uJoin)) * mix(0.9, 1.0, uJoin), 1.0);
+            }`,
+        });
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(FW * 1.6, FW), mat);
+        m.position.copy(flowerCentrePos(f)).setZ(0.05);
+        m.visible = false;
+        hive.add(m);
+        return m;
+      });
+
+      // the sim's lattice
+      const latticeGeo = (rad: number, scale: number, z: number, idxFor: (x: number, y: number) => number) => {
+        const pts: number[] = [];
+        const idx: number[] = [];
+        for (let q = -rad; q <= rad; q++) {
+          for (let r = -rad; r <= rad; r++) {
+            if (hexDist(q, r) > rad) continue;
+            const c = ax(q, r).multiplyScalar(scale);
+            const v = ring(scale);
+            const id = idxFor(c.x, c.y);
+            for (let i = 0; i < 6; i++) {
+              const a = v[i], b = v[(i + 1) % 6];
+              pts.push(c.x + a.x, c.y + a.y, z, c.x + b.x, c.y + b.y, z);
+              idx.push(id, id);
+            }
+          }
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+        g.setAttribute('aIdx', new THREE.Float32BufferAttribute(idx, 1));
+        return g;
+      };
+      const nearestIdx = (x: number, y: number) => {
+        let best = 1e9, id = 9999;
+        for (const c of cells) {
+          const dd = (c.pos.x - x) ** 2 + (c.pos.y - y) ** 2;
+          if (dd < best) { best = dd; id = c.idx; }
+        }
+        if (best >= 0.5) return 9999;
+        const c = cells[id];
+        return c.flower >= 0 ? c.at : 5000 + (c.at - 1000);
+      };
+      const latticeMat = (color: string, alpha: number, reach: number) => new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+        uniforms: { uB: { value: 0 }, uF: { value: 0 }, uTime: { value: 0 }, uColor: { value: new THREE.Color(color) }, uAlpha: { value: alpha }, uReach: { value: reach }, uReal: { value: 0 } },
+        vertexShader: `
+          attribute float aIdx; varying float vIdx; varying vec3 vP;
+          void main(){ vIdx = aIdx; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: `
+          uniform float uB, uF, uTime, uAlpha, uReach, uReal; uniform vec3 uColor;
+          varying float vIdx; varying vec3 vP;
+          void main(){
+            float r = length(vP.xy);
+            float edge = 1.0 - smoothstep(uReach * 0.55, uReach, r);
+            float isF = step(4999.0, vIdx) * step(vIdx, 8999.0);
+            float v = mix(vIdx, vIdx - 5000.0, isF);
+            float b = mix(uB, uF * 20.0, isF);
+            float built = smoothstep(b - 0.5, b - 3.0, v);
+            float front = exp(-abs(v - b) * 0.9) * step(vIdx, 9000.0) * step(0.01, b) * 0.6;
+            float scan = smoothstep(0.0, 0.9, 1.0 - abs(fract(vP.y * 0.04 - uTime * 0.12) - 0.5) * 6.0);
+            vec3 col = mix(uColor, vec3(1.0, 0.62, 0.15), front);
+            float a = (uAlpha * (0.55 + scan * 0.9) * (1.0 - built) + front * 0.9) * edge;
+            a *= mix(1.0, 0.35, uReal);
+            gl_FragColor = vec4(col * a, a);
+          }`,
+      });
+      const nearLattice = new THREE.LineSegments(latticeGeo(Math.ceil(REACH_CELLS * 1.1), 1, -H - 0.01, nearestIdx), latticeMat('#4fb4ff', 0.5, REACH_CELLS * 1.6));
+      const farLattice = new THREE.LineSegments(latticeGeo(Math.ceil(REACH_CELLS / 2.2) + 4, 2.6, -18, () => 9999), latticeMat('#5a5cff', 0.22, REACH_CELLS * 2.6));
+      const floorLattice = new THREE.LineSegments(latticeGeo(Math.ceil(REACH_CELLS / 1.6) + 4, 1.8, 0, () => 9999), latticeMat('#4fb4ff', 0.16, REACH_CELLS * 1.8));
+      floorLattice.rotation.x = -Math.PI / 2;
+      floorLattice.position.y = -11;
+      hive.add(nearLattice, farLattice, floorLattice);
+      const lattices = [nearLattice, farLattice, floorLattice].map((l) => l.material as THREE.ShaderMaterial);
+      const REACH = lattices.map((m) => m.uniforms.uReach.value as number); // the sim switches on from the middle out
+
+      // loose cells drifting past, and dust
+      const looseWax = new THREE.MeshPhysicalMaterial({ color: '#3a2a16', roughness: 0.4, clearcoat: 0.5, sheen: 0.7, sheenColor: new THREE.Color('#8a5a1c') });
+      const looseGeo = new THREE.ExtrudeGeometry(wallShape, { depth: H * 0.8, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.02, bevelSegments: 2, curveSegments: 1 });
+      const looseBits = Array.from({ length: 0 }, (_, i) => {
+        const g = new THREE.Group();
+        g.add(new THREE.Mesh(looseGeo, looseWax));
+        if (i % 2 === 0) {
+          const h = new THREE.Mesh(honeyGeo, honeyMat);
+          h.scale.set(1, 1, H * 0.6);
+          g.add(h);
+        }
+        const a = seed(i) * Math.PI * 2;
+        const rr = 9 + seed(i + 7) * 9;
+        g.position.set(Math.cos(a) * rr, Math.sin(a) * rr * 0.7, 2 + seed(i + 3) * 9);
+        g.rotation.set(seed(i + 1) * 3, seed(i + 2) * 3, seed(i + 4) * 3);
+        g.scale.setScalar(0.5 + seed(i + 5) * 0.7);
+        g.userData = { spin: (seed(i + 6) - 0.5) * 0.4, bob: seed(i + 8) * 6, home: g.position.clone() };
+        hive.add(g);
+        return g;
+      });
+      const DUST = narrow ? 260 : 520;
+      const dPos = new Float32Array(DUST * 3);
+      const dCol = new Float32Array(DUST * 3);
+      const cA = new THREE.Color('#ffbf55'), cB = new THREE.Color('#58b8ff');
+      for (let i = 0; i < DUST; i++) {
+        dPos.set([pathMid.x + (seed(i * 3) - 0.5) * halfW * 2, pathMid.y + (seed(i * 3 + 1) - 0.5) * halfH * 2, (seed(i * 3 + 2) - 0.5) * 30 - 2], i * 3);
+        const c = seed(i * 5) < 0.55 ? cA : cB;
+        dCol.set([c.r, c.g, c.b], i * 3);
+      }
+      const dustGeo = new THREE.BufferGeometry();
+      dustGeo.setAttribute('position', new THREE.BufferAttribute(dPos, 3));
+      dustGeo.setAttribute('color', new THREE.BufferAttribute(dCol, 3));
+      const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ size: 0.06, vertexColors: true, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }));
+      hive.add(dust);
+
+      // ================================================================
+      // THE REAL WORLD: photographic layers at real depths. The camera
+      // moves past them, so the parallax is true perspective.
+      // ================================================================
+      const real = new THREE.Scene();
+      real.environment = env;
+      real.environmentIntensity = 0.35;
+      const rcam = new THREE.PerspectiveCamera(35, 1, 0.1, 200);
+      const sun = new THREE.DirectionalLight('#ffb27a', 2.6); // low, behind and to the right
+      sun.position.set(6, 2, -10);
+      const front = new THREE.DirectionalLight('#ffe2c0', 1.3);
+      front.position.set(-3, 3, 8);
+      real.add(sun, front, new THREE.AmbientLight('#3a2c30', 0.9));
+      const realTargets = [sun, front];
+      realTargets.forEach((l) => real.add(l.target));
+
+      const PAN = narrow ? 2 : 3; // the meadow pan runs from -PAN to +PAN
+      const Y0 = narrow ? 5 : 4.2;  // how high up the page starts, before coming down into the meadow
+      const IMG = 16 / 9;
+      const loadLayer = (name: string, mirror: boolean) => {
+        const t = texLoader.load(`/assets/journey/${name}.webp`);
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+        if (mirror) t.wrapS = THREE.MirroredRepeatWrapping;
+        return t;
+      };
+      type Layer = { mesh: THREE.Mesh; D: number; kind: 'sky' | 'band' };
+      const layer = (name: string, D: number, kind: Layer['kind']): Layer => {
+        const tex = loadLayer(name, kind === 'band');
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0, fog: false }));
+        mesh.position.z = -D;
+        real.add(mesh);
+        return { mesh, D, kind };
+      };
+      const sky = layer('sky', 45, 'sky');
+      const meadow = layer('meadow', 16, 'band');
+      const fore = layer('fore', 5.5, 'band');
+      const layers = [sky, meadow, fore];
+
+      // the hive: a straw skep standing in the meadow past the end of the pan.
+      // The bee goes in at the entrance and the camera follows it into the dark.
+      const SK_D = 10;
+      const HOLE = { u: 0.4952, v: 0.2655, r: 0.083 }; // the entrance, measured off the image (r in image heights)
+      const skepMat = new THREE.MeshBasicMaterial({ map: loadLayer('hive', false), transparent: true, depthWrite: false, opacity: 0, fog: false, color: new THREE.Color('#c9b8a4') });
+      const skep = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), skepMat);
+      real.add(skep);
+      // the inside of the entrance: real geometry, so it stays crisp however close the camera gets
+      const holeMat = new THREE.ShaderMaterial({
+        transparent: true, depthWrite: true,
+        uniforms: { uOpacity: { value: 0 } },
+        vertexShader: `varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: `uniform float uOpacity; varying vec2 vP;
+          void main(){ float r = length(vP); float a = 1.0 - smoothstep(0.82, 1.0, r); gl_FragColor = vec4(0.0, 0.0, 0.0, a * uOpacity); }`,
+      });
+      const hole = new THREE.Mesh(new THREE.CircleGeometry(1, 64), holeMat);
+      real.add(hole);
+      const holeW = new THREE.Vector3(); // the entrance, in the world
+      let skepX = PAN + 3;
+
+      // Freddie's business card, on the dark to start with. Scrolling turns
+      // it over, and the bee was behind it. Landscape on a wide screen,
+      // portrait on a phone. Drawn to a canvas once the photo and fonts are in.
+      const AV = new THREE.Vector3(-PAN, Y0, -7);
+      const CARD = narrow ? { w: 1000, h: 1500 } : { w: 1600, h: 1000 };
+      const avatar = new THREE.Group();
+      avatar.position.copy(AV);
+      real.add(avatar);
+      const cardCanvas = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+      const frontC = cardCanvas(CARD.w, CARD.h);
+      const backC = cardCanvas(CARD.w, CARD.h);
+      const cardTex = (c: HTMLCanvasElement) => {
+        const t = new THREE.CanvasTexture(c);
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.anisotropy = 8;
+        return t;
+      };
+      const frontTex = cardTex(frontC);
+      const backTex = cardTex(backC);
+      const avMat = new THREE.MeshBasicMaterial({ map: frontTex, transparent: true, opacity: 0, fog: false });
+      const avBack = new THREE.MeshBasicMaterial({ map: backTex, transparent: true, opacity: 0, fog: false });
+      const avFront = new THREE.Mesh(new THREE.PlaneGeometry(1, CARD.h / CARD.w), avMat);
+      const avRear = new THREE.Mesh(new THREE.PlaneGeometry(1, CARD.h / CARD.w), avBack);
+      avRear.rotation.y = Math.PI;
+      avatar.add(avFront, avRear);
+      const avIn = { v: 0 };
+      // a flat bee in the corner of the card, seen from above. It peels off
+      // as the card turns (or when it's clicked) and becomes the real one
+      const silC = cardCanvas(256, 256);
+      {
+        const g = silC.getContext('2d')!;
+        g.translate(128, 136);
+        g.fillStyle = '#0b0b10';
+        g.strokeStyle = '#0b0b10';
+        g.lineWidth = 5;
+        // wings, outlined
+        [-1, 1].forEach((sd) => {
+          g.save(); g.scale(sd, 1);
+          g.beginPath(); g.ellipse(44, -26, 46, 22, -0.45, 0, Math.PI * 2); g.stroke();
+          g.beginPath(); g.ellipse(34, 6, 30, 15, 0.35, 0, Math.PI * 2); g.stroke();
+          g.restore();
+        });
+        // head, thorax, abdomen with its stripes cut out
+        g.beginPath(); g.arc(0, -62, 18, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.ellipse(0, -24, 26, 24, 0, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.ellipse(0, 40, 30, 50, 0, 0, Math.PI * 2); g.fill();
+        g.globalCompositeOperation = 'destination-out';
+        [24, 46, 68].forEach((yy) => g.fillRect(-40, yy, 80, 7));
+        g.globalCompositeOperation = 'source-over';
+        // antennae
+        [-1, 1].forEach((sd) => { g.beginPath(); g.moveTo(6 * sd, -76); g.quadraticCurveTo(14 * sd, -100, 30 * sd, -104); g.stroke(); });
+      }
+      const silTex = cardTex(silC);
+      const silMat = new THREE.MeshBasicMaterial({ map: silTex, transparent: true, opacity: 0, fog: false, depthWrite: false });
+      const SIL = narrow ? { x: 0.36, y: -0.62, s: 0.17 } : { x: 0.41, y: -0.26, s: 0.13 }; // in card widths, from the middle
+      const sil = new THREE.Mesh(new THREE.PlaneGeometry(SIL.s, SIL.s), silMat);
+      sil.position.set(SIL.x, SIL.y, 0.004);
+      sil.rotation.z = -0.5;
+      avatar.add(sil);
+      const drawCard = async () => {
+        const photo = new Image();
+        photo.src = '/assets/freddie-kealy.webp';
+        await Promise.all([
+          photo.decode(),
+          document.fonts.load('800 100px "Big Shoulders Display"'),
+          document.fonts.load('400 40px "Archivo"'),
+          document.fonts.load('400 30px "JetBrains Mono"'),
+        ]).catch(() => {});
+        const { w, h } = CARD;
+        const ink = '#0b0b10', paper = '#f2efe8', amber = '#f5b942', grey = '#6b6772';
+        // a honeycomb, pointy-top cells of radius r, fading out from (cx, cy)
+        const comb = (x: CanvasRenderingContext2D, cx: number, cy: number, r: number, reach: number, stroke: string, fill: string) => {
+          const dx = Math.sqrt(3) * r, dy = 1.5 * r;
+          for (let row = -12; row <= 12; row++) {
+            for (let col = -14; col <= 14; col++) {
+              const px = cx + (col + (row & 1 ? 0.5 : 0)) * dx;
+              const py = cy + row * dy;
+              const d = Math.hypot(px - cx, py - cy) / reach;
+              if (d > 1) continue;
+              x.beginPath();
+              for (let i = 0; i < 6; i++) {
+                const a = (Math.PI / 3) * i + Math.PI / 6;
+                const hx = px + r * 0.94 * Math.cos(a), hy = py + r * 0.94 * Math.sin(a);
+                i ? x.lineTo(hx, hy) : x.moveTo(hx, hy);
+              }
+              x.closePath();
+              x.globalAlpha = (1 - d) ** 1.4;
+              // a few cells capped with honey, the way the hive fills
+              if (Math.sin(col * 12.9898 + row * 78.233) * 43758.5453 % 1 > 0.62) { x.fillStyle = fill; x.fill(); }
+              x.strokeStyle = stroke;
+              x.lineWidth = 2;
+              x.stroke();
+            }
+          }
+          x.globalAlpha = 1;
+        };
+        const mark = (x: CanvasRenderingContext2D, px: number, py: number, size: number, col: string) => {
+          x.font = `800 ${size}px "Big Shoulders Display"`;
+          x.textAlign = 'left';
+          x.fillStyle = col;
+          x.fillText('FKEALY', px, py);
+          x.fillStyle = amber;
+          x.fillText('.', px + x.measureText('FKEALY').width + 2, py);
+        };
+
+        // front
+        const x = frontC.getContext('2d')!;
+        x.fillStyle = paper;
+        x.fillRect(0, 0, w, h);
+        if (narrow) comb(x, w * 0.85, h * 0.08, 70, w * 0.75, 'rgba(190, 125, 15, 0.6)', 'rgba(245, 185, 66, 0.45)');
+        else comb(x, w * 0.92, h * 0.1, 80, w * 0.55, 'rgba(190, 125, 15, 0.6)', 'rgba(245, 185, 66, 0.45)');
+        x.textBaseline = 'alphabetic';
+        const pad = narrow ? 80 : 100;
+        mark(x, pad, pad + 40, 56, ink);
+        // the photo is small, so it stays small: a circle, near its own size
+        const D = narrow ? 300 : 260;
+        const av = narrow ? { x: pad, y: h * 0.36 } : { x: pad, y: h - pad - D };
+        if (photo.naturalWidth) {
+          x.save();
+          x.beginPath(); x.arc(av.x + D / 2, av.y + D / 2, D / 2, 0, Math.PI * 2); x.clip();
+          x.imageSmoothingEnabled = true;
+          x.imageSmoothingQuality = 'high';
+          x.filter = 'grayscale(1) contrast(1.05)';
+          x.drawImage(photo, av.x, av.y, D, D);
+          x.restore();
+        }
+        x.beginPath(); x.arc(av.x + D / 2, av.y + D / 2, D / 2 + 6, 0, Math.PI * 2);
+        x.strokeStyle = amber; x.lineWidth = 4; x.stroke();
+        x.fillStyle = ink;
+        if (narrow) {
+          const ty = av.y + D + 160;
+          x.font = '800 150px "Big Shoulders Display"';
+          x.fillText('FREDDIE', pad - 6, ty);
+          x.fillText('KEALY', pad - 6, ty + 140);
+          x.font = '400 42px "Archivo"';
+          x.fillText('Brands, websites and apps.', pad, ty + 230);
+          x.fillStyle = grey;
+          x.fillText('Designed and built in Bristol.', pad, ty + 286);
+          x.font = '400 28px "JetBrains Mono"';
+          x.fillText('BRISTOL · UK-WIDE', pad, h - pad);
+        } else {
+          const tx = av.x + D + 70;
+          x.font = '800 140px "Big Shoulders Display"';
+          x.fillText('FREDDIE KEALY', tx - 6, av.y + 120);
+          x.font = '400 40px "Archivo"';
+          x.fillText('Brands, websites and apps.', tx, av.y + 190);
+          x.fillStyle = grey;
+          x.fillText('Designed and built in Bristol.', tx, av.y + 244);
+          x.font = '400 26px "JetBrains Mono"';
+          x.textAlign = 'right';
+          x.fillText('BRISTOL · UK-WIDE', w - pad, pad + 34);
+          x.textAlign = 'left';
+        }
+        frontTex.needsUpdate = true;
+
+        // back: the hive side. Dark, combed all over, the mark in the middle
+        const y = backC.getContext('2d')!;
+        y.fillStyle = '#14131a';
+        y.fillRect(0, 0, w, h);
+        comb(y, w / 2, h / 2, narrow ? 70 : 80, Math.hypot(w, h) * 0.62, 'rgba(245, 185, 66, 0.22)', 'rgba(245, 185, 66, 0.08)');
+        y.font = '800 96px "Big Shoulders Display"';
+        const mw = y.measureText('FKEALY.').width;
+        mark(y, w / 2 - mw / 2, h / 2 + 34, 96, paper);
+        backTex.needsUpdate = true;
+        gsap.to(avIn, { v: 1, duration: 0.8, ease: 'power2.out' });
+      };
+      drawCard();
+
+      // ================================================================
+      // THE BEE: the same bee everywhere
+      // ================================================================
+      const bz = createBee();
+      real.add(bz.bee);
+      let beeInHive = false;
+
+      // ================= post =================
+      // multisampled, so edges stay clean through the post passes
+      const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
+      const renderPass = new RenderPass(real, rcam);
+      composer.addPass(renderPass);
+      // The composer's buffer takes the clear colour as written, and the output
+      // pass then tone maps it: Neutral pulls near-blacks apart, which turned
+      // #07070b navy. Clear with the value that comes out the far end as #07070b.
+      {
+        const lo = Math.min(BG.r, BG.g, BG.b);
+        const x = Math.sqrt(lo / 6.25); // Neutral's dark offset is x - 6.25x²
+        renderPass.clearColor = new THREE.Color().setRGB(BG.r - lo + x, BG.g - lo + x, BG.b - lo + x, THREE.SRGBColorSpace);
+        renderPass.clearAlpha = 1;
+      }
+      const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.22, 0.35, 1.05); // only what is brighter than white: the build sparks, never the work
+      composer.addPass(bloom);
+      // through the entrance: the frame goes dark, the worlds swap, and the
+      // hive comes up out of the dark
+      const fade = new ShaderPass({
+        uniforms: { tDiffuse: { value: null }, uDark: { value: 0 } },
+        vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: `uniform sampler2D tDiffuse; uniform float uDark; varying vec2 vUv;
+          void main(){ vec4 c = texture2D(tDiffuse, vUv); gl_FragColor = vec4(c.rgb * (1.0 - uDark), 1.0); }`,
+      });
+      composer.addPass(fade);
+      composer.addPass(new OutputPass());
+      const glitch = new ShaderPass({
+        uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uAmt: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) } },
+        vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: `
+          uniform sampler2D tDiffuse; uniform float uTime, uAmt; uniform vec2 uRes; varying vec2 vUv;
+          float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
+          void main(){
+            vec2 uv = vUv;
+            float tick = floor(uTime * 18.0);
+            float band = floor(uv.y * mix(14.0, 46.0, h(vec2(tick, 3.0))));
+            if (h(vec2(band, tick)) < uAmt * 0.5) uv.x += (h(vec2(band, tick + 1.0)) - 0.5) * 0.14 * uAmt;
+            vec2 blk = floor(uv * vec2(24.0, 14.0));
+            if (h(blk + tick) < max(0.0, uAmt - 0.15) * 0.15) uv = (blk + 0.5) / vec2(24.0, 14.0);
+            vec2 dir = (uv - 0.5) * (uAmt * 0.03);
+            vec3 col = vec3(texture2D(tDiffuse, uv + dir).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - dir).b);
+            col *= 1.0 - (uAmt * 0.12) * (0.5 + 0.5 * sin(vUv.y * uRes.y * 1.6));
+            col += (h(vUv * uRes + uTime) - 0.5) * (uAmt * 0.08); // at rest: the picture untouched
+            col = mix(col, col * vec3(0.7, 1.0, 1.25), uAmt * 0.35);
+            gl_FragColor = vec4(col, 1.0);
+          }`,
+      });
+      composer.addPass(glitch);
+
+      // ================= what the scroll drives =================
+      const S = {
+        flip: 0,      // Freddie's photo turning over to show the bee
+        intro: 1,     // 1 = up in the dark, 0 = down in the meadow
+        world: 0, pan: 0, approach: 0, dolly: 0, dark: 0, mix: 0, reach: 0, wire: 0, glitch: 0,
+        title: 0, hiveIn: 0,
+        B: -1.5, F: 0, free: 0, back: 0,
+        cam: { x: 0, y: -0.6, z: 4.2, tx: 0, ty: 0, tz: 0 },
+      };
+      const flowerView = (f: number) => {
+        const c = flowerCentrePos(f);
+        return { x: c.x + 2, y: c.y - 3, z: narrow ? 17 : 14, tx: c.x, ty: c.y + 0.3, tz: -0.2 };
+      };
+      // the whole path at once, the comb still running off every edge
+      const overview = { x: pathMid.x + 1, y: pathMid.y - 3, z: overviewZ + 1.5, tx: pathMid.x, ty: pathMid.y, tz: -1 };
+      // the same, fitted to the screen as it is now (it may have been resized),
+      // never so far out that the work gets small; past that, it drags
+      const Z_MAX = 34;
+      const pan = { x: 0, y: 0 };
+      let fitsAll = true;
+      const liveOverview = () => {
+        const a = window.innerWidth / window.innerHeight;
+        const zFit = Math.max(pathSize.x / (2 * TAN * a), pathSize.y / (2 * TAN));
+        const z = Math.min(zFit, Z_MAX);
+        fitsAll = zFit <= Z_MAX;
+        // how far the middle can move and still keep the path on screen
+        const mx = Math.max(0, (pathSize.x - 2 * z * TAN * a) / 2), my = Math.max(0, (pathSize.y - 2 * z * TAN) / 2);
+        pan.x = THREE.MathUtils.clamp(pan.x, -mx, mx);
+        pan.y = THREE.MathUtils.clamp(pan.y, -my, my);
+        return { x: pathMid.x + pan.x + 1, y: pathMid.y + pan.y - 3, z: z + 1.5, tx: pathMid.x + pan.x, ty: pathMid.y + pan.y, tz: -1 };
+      };
+
+      // Scrubbed. The photo turns over, the bee comes down into the meadow,
+      // across it to the hive and in at the entrance; in the dark the hive
+      // switches on. Every value is keyed to scroll, so going back undoes it
+      // exactly; only the bee is free, so it turns round rather than reversing.
+      const tl = gsap.timeline({ defaults: { ease: 'power2.inOut' } });
+      tl.to(S, { flip: 1, duration: 0.7, ease: 'power2.inOut' }, 0)
+        .to(S, { intro: 0, duration: 1.3, ease: 'power2.inOut' }, 0.45)
+        .to(S, { world: 1, duration: 1.0, ease: 'power1.out' }, 0.5)
+        .to(S, { pan: 1, duration: 2.6, ease: 'none' }, 1.3)
+        .to(S, { approach: 1, duration: 1.0 }, 3.7)
+        .to(S, { dolly: 1, duration: 1.0, ease: 'power2.in' }, 4.6)
+        .to(S, { dark: 1, duration: 0.4, ease: 'power1.in' }, 5.2)
+        .to(S, { mix: 1, duration: 0.001, ease: 'none' }, 5.6)
+        .to(S, { dark: 0, duration: 0.7, ease: 'power1.out' }, 5.6)
+        .to(S, { reach: 1, duration: 1.6, ease: 'power1.out' }, 5.6)
+        .to(S, { glitch: 0.3, duration: 0.2, ease: 'power2.in' }, 5.55)
+        .to(S, { glitch: 0, duration: 0.5, ease: 'power2.out' }, 5.75)
+        .to(S, { wire: 1, duration: 0.2 }, 5.5)
+        .to(S, { wire: 0, duration: 0.6 }, 6.0)
+        .to(S.cam, { z: 9.5, y: -1.6, duration: 1.2, ease: 'power1.out' }, 5.6)
+        .to(S, { hiveIn: 1, duration: 0.8 }, 5.6)
+        .to(S, { back: 1, duration: 0.8 }, 5.9)
+        .to(S, { title: 1, duration: 0.4 }, 6.1)
+        .to(S, { title: 0, duration: 0.4 }, 7.2)
+        .to(S, { B: 0, duration: 0.5, ease: 'none' }, 6.4);
+      let at = 6.9;
+      flowerCentres.forEach((_, f) => {
+        tl.to(S.cam, { ...flowerView(f), duration: 0.8 }, at)
+          .to(S, { B: f * STRIDE + 9.4, duration: 1.8, ease: 'none' }, at + 0.35);
+        at += 0.35 + 1.8 + 0.6;
+      });
+      tl.to(S.cam, { ...overview, duration: 1.8 }, at)
+        .to(S, { free: 1, duration: 0.8 }, at + 1.2);
+
+      // which way the page is being scrolled; the bee leads in that direction
+      let dirTarget = 1;
+      let lead = 1;
+
+      // ================= play =================
+      const T = { on: 0, x: 0, y: 0, z: 2, face: 0, fx: 0, fy: 0, fz: -2, pump: 0, wag: 0, wx: 0, wy: 0, slow: 0 };
+      const drunk = new Float32Array(N);
+      const uncapped = new Float32Array(N);
+      let busy: gsap.core.Timeline | null = null;
+      const CRUMBS = 26;
+      const crumbs = new THREE.InstancedMesh(new THREE.BoxGeometry(0.07, 0.07, 0.04), capMat, CRUMBS);
+      crumbs.castShadow = true;
+      const crumbState = Array.from({ length: CRUMBS }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), r: new THREE.Euler(), life: 0 }));
+      hive.add(crumbs);
+      const burst = (at: THREE.Vector3) => crumbState.forEach((c, i) => {
+        c.p.copy(at).add(new THREE.Vector3((seed(i) - 0.5) * 1.2, (seed(i + 1) - 0.5) * 1.2, 0.05));
+        c.v.set((seed(i + 2) - 0.5) * 0.08, (seed(i + 3) - 0.2) * 0.06, 0.04 + seed(i + 4) * 0.06);
+        c.r.set(seed(i + 5) * 3, seed(i + 6) * 3, 0);
+        c.life = 1;
+      });
+      const flyTo = (x: number, y: number, z: number, d = 0.9) => ({ x, y, z, duration: d, ease: 'power2.inOut' });
+      const spikes = { v: 0 };
+      const spike = (v = 1) => { if (!reduceMotion) gsap.fromTo(spikes, { v }, { v: 0, duration: 0.7, ease: 'expo.out', overwrite: true }); };
+
+      const drink = (c: Cell) => {
+        busy?.kill();
+        Object.assign(T, { x: bz.pos.x, y: bz.pos.y, z: bz.pos.z, fx: c.pos.x, fy: c.pos.y - 0.6, fz: -2.5 });
+        const capped = c.capped && uncapped[c.idx] < 0.5;
+        const t2 = gsap.timeline({ onComplete: () => (busy = null) });
+        t2.to(T, { on: 1, duration: 0.3 }, 0)
+          .to(T, flyTo(c.pos.x, c.pos.y + 0.6, 1.8, 0.8), 0)
+          .to(T, { ...flyTo(c.pos.x, c.pos.y + 0.4, 0.75, 0.45), face: 1, slow: 1 }, 0.8);
+        if (capped) {
+          t2.to(T, { z: 0.85, duration: 0.12, ease: 'power2.out' }, 1.35)
+            .to(T, { z: 0.5, duration: 0.1, ease: 'power2.in' }, 1.47)
+            .call(() => { burst(new THREE.Vector3(c.pos.x, c.pos.y, 0)); spike(0.12); }, [], 1.55)
+            .to(uncapped, { [c.idx]: 1, duration: 0.15 }, 1.55);
+        }
+        const d0 = capped ? 1.8 : 1.4;
+        t2.to(T, { pump: 1, duration: 0.2 }, d0)
+          .to(drunk, { [c.idx]: Math.min(0.75, drunk[c.idx] + 0.6), duration: 1.6, ease: 'none' }, d0)
+          .to(T, { pump: 0, duration: 0.2 }, d0 + 1.5)
+          .to(T, { ...flyTo(c.pos.x + 0.8, c.pos.y + 1.4, 2.4, 0.7), face: 0, slow: 0 }, d0 + 1.6)
+          .to(T, { on: 0, duration: 0.6 }, d0 + 2.1);
+        busy = t2;
+        gsap.to(drunk, { [c.idx]: 0, duration: 3, delay: d0 + 4, ease: 'power1.inOut', overwrite: false });
+        if (c.capped) gsap.to(uncapped, { [c.idx]: 0, duration: 0.8, delay: d0 + 7, ease: 'back.out(2)', overwrite: false });
+      };
+      const waggle = (pt: THREE.Vector3) => {
+        busy?.kill();
+        Object.assign(T, { x: bz.pos.x, y: bz.pos.y, z: bz.pos.z, wx: pt.x, wy: pt.y, wag: 0 });
+        busy = gsap.timeline({ onComplete: () => (busy = null) })
+          .to(T, { on: 1, duration: 0.3 }, 0)
+          .to(T, flyTo(pt.x, pt.y - 0.7, 1.3, 0.7), 0)
+          .to(T, { wag: 3, duration: 3.6, ease: 'none' }, 0.7)
+          .set(T, { wag: 0 }, 4.3)
+          .to(T, { on: 0, duration: 0.8 }, 4.3);
+      };
+
+      // ================= into a project, and back out =================
+      // D blends the camera from wherever it was to straight on at the
+      // flower, at the distance where one cell is handU() pixels: the size
+      // the project page opens at.
+      const D = { on: 0, f: 0, join: 0, active: false, from: null as null | typeof S.cam };
+      const diveCam = (f: number) => {
+        const c = flowerCentrePos(f);
+        const dist = window.innerHeight / (2 * handU() * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+        return { x: c.x, y: c.y, z: 0.03 + dist, tx: c.x, ty: c.y, tz: 0.03 };
+      };
+      const coverFlower = (slug: string) => {
+        cover.querySelectorAll<HTMLElement>('.jr-cover-shot').forEach((el) => {
+          const on = el.dataset.slug === slug;
+          el.classList.toggle('is-shown', on);
+          if (on) el.style.setProperty('--u', `${handU()}px`);
+        });
+      };
+      // where the bee waits on the screenshot: its top right corner, where the
+      // project page has it too
+      const CORNER = { x: 3.5, y: 1.95, z: 0.7 };
+      const dive = (f: number) => {
+        if (D.active) return;
+        busy?.kill();
+        const p = projects[f];
+        D.active = true;
+        D.f = f;
+        D.from = { ...camNow };
+        const c = flowerCentrePos(f);
+        Object.assign(T, { x: bz.pos.x, y: bz.pos.y, z: bz.pos.z, fx: c.x, fy: c.y, fz: -3 });
+        // Back from the project page lands here again, pulled out of this flower
+        history.replaceState(null, '', `?from=${p.slug}`);
+        sessionStorage.setItem('fk-dive', p.slug);
+        coverFlower(p.slug);
+        gsap.timeline()
+          .to(T, { on: 1, duration: 0.25 }, 0)
+          .to(T, { ...flyTo(c.x + CORNER.x, c.y + CORNER.y, CORNER.z, 0.9), face: 0.6 }, 0)
+          .to(D, { on: 1, duration: 1.2, ease: 'power3.inOut' }, 0)
+          .to(D, { join: 1, duration: 0.9, ease: 'power2.inOut' }, 0.15)
+          .call(() => { cover.classList.add('is-on'); gsap.fromTo(cover, { opacity: 0 }, { opacity: 1, duration: 0.25 }); }, [], 1.05)
+          .call(() => { window.location.href = projectUrl(p); }, [], 1.35);
+      };
+      // pulled back out to wherever the scroll has the camera
+      const surface = (delay = 0) => {
+        gsap.to(cover, { opacity: 0, duration: 0.35, delay, onComplete: () => { cover.classList.remove('is-on'); cover.style.opacity = ''; } });
+        D.from = null;
+        gsap.to(D, { on: 0, duration: reduceMotion ? 0 : 1.5, delay: delay + 0.1, ease: 'power3.inOut', onComplete: () => { D.active = false; } });
+        gsap.to(D, { join: 0, duration: reduceMotion ? 0 : 0.9, delay: delay + 0.35, ease: 'power2.inOut' });
+        const c = flowerCentrePos(D.f);
+        gsap.timeline({ delay: delay + 0.1 })
+          .to(T, { ...flyTo(c.x + 1, c.y + 1.4, 2.4, 1.1), face: 0 }, 0)
+          .to(T, { on: 0, duration: 0.6 }, 1);
+      };
+      window.addEventListener('pageshow', (e) => {
+        if ((e as PageTransitionEvent).persisted && D.active) surface();
+      });
+
+      // ================= out the back: the game =================
+      // The bee flies into the play cell, the frame goes dark and the game
+      // takes over at its own address. "Back to the hive" returns here.
+      const G = { fade: 0, busy: false };
+      const enterGame = () => {
+        if (G.busy || D.active || !exitCell) return;
+        G.busy = true;
+        D.active = true; // the hive stops taking clicks
+        busy?.kill();
+        const c = exitCell.pos;
+        Object.assign(T, { x: bz.pos.x, y: bz.pos.y, z: bz.pos.z, fx: c.x + 4, fy: c.y, fz: 0 });
+        gsap.timeline()
+          .to(T, { on: 1, duration: 0.25 }, 0)
+          .to(T, { ...flyTo(c.x, c.y, 0.4, 0.8), face: 0 }, 0)
+          .to(G, { fade: 1, duration: reduceMotion ? 0 : 0.45, ease: 'power2.in' }, 0.5)
+          .call(() => { location.href = '/hive/?from=journey'; }, [], reduceMotion ? 0 : 1);
+      };
+      // back from the game with the back button: the page comes out of the
+      // cache still dark, mid fly-in
+      window.addEventListener('pageshow', (e) => {
+        if (!(e as PageTransitionEvent).persisted || !G.busy) return;
+        G.fade = 0;
+        G.busy = false;
+        D.active = false;
+        T.on = 0;
+      });
+
+      // ================= pointer =================
+      const ray = new THREE.Raycaster();
+      const ndc = new THREE.Vector2(9, 9);
+      const mouse = { x: 0, y: 0 };
+      let hovered = -1;
+      let hoverCell = -1;
+      section.addEventListener('pointermove', (e) => {
+        const r = canvas.getBoundingClientRect();
+        ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+        mouse.x = ndc.x;
+        mouse.y = ndc.y;
+      });
+      section.addEventListener('pointerleave', () => ndc.set(9, 9));
+      // dragging the comb, once it is free: any way with a mouse, sideways on
+      // touch (up and down still scrolls the page)
+      let drag: { x: number; y: number; id: number; touch: boolean } | null = null;
+      let dragged = false;
+      section.addEventListener('pointerdown', (e) => {
+        if (S.free < 0.9 || D.active || G.busy) return;
+        drag = { x: e.clientX, y: e.clientY, id: e.pointerId, touch: e.pointerType !== 'mouse' };
+        dragged = false;
+      });
+      window.addEventListener('pointermove', (e) => {
+        if (!drag || e.pointerId !== drag.id) return;
+        const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+        if (!dragged && Math.hypot(dx, dy) < 6) return;
+        if (!dragged && drag.touch && Math.abs(dy) > Math.abs(dx)) { drag = null; return; } // a scroll, not a drag
+        dragged = true;
+        const perPx = (2 * TAN * camNow.z) / window.innerHeight;
+        pan.x -= dx * perPx;
+        if (!drag.touch) pan.y += dy * perPx;
+        drag.x = e.clientX;
+        drag.y = e.clientY;
+      });
+      const endDrag = () => { drag = null; };
+      window.addEventListener('pointerup', endDrag);
+      window.addEventListener('pointercancel', endDrag);
+      section.addEventListener('click', (e) => {
+        if (dragged) { dragged = false; return; }
+        if (G.busy) return;
+        if (S.mix < 1 && S.flip < 0.05 && st) {
+          const r = canvas.getBoundingClientRect();
+          ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+          ray.setFromCamera(ndc, rcam);
+          if (ray.intersectObject(sil).length) {
+            // as far as the bee being off the card and the card turned over
+            window.scrollTo({ top: st.start + ((st.end - st.start) * 0.8) / tl.duration(), behavior: 'smooth' });
+            return;
+          }
+        }
+        if (D.active || S.mix < 1) return;
+        // a tap has no hover first, so find what is under it here
+        const r = canvas.getBoundingClientRect();
+        ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+        ray.setFromCamera(ndc, camera);
+        const hit = ray.intersectObjects(tiles.map((x) => x.mesh))[0];
+        const f = hit ? (hit.object.userData.flower as number) : -1;
+        if (f < 0 && exitCell && S.free > 0.9 && ray.intersectObject(exitMesh).length) return enterGame();
+        if (f >= 0 && S.B > flowerDone[f] + 3.2) return dive(f);
+        if (S.free < 0.9 || reduceMotion) return;
+        const ch = ray.intersectObjects([walls, honey, caps])[0];
+        if (ch && ch.instanceId !== undefined && cells[ch.instanceId].flower < 0) return drink(cells[ch.instanceId]);
+        if (ray.ray.intersectPlane(plane, hitPt)) waggle(hitPt.clone());
+      });
+
+      // ================= size =================
+      let vw = 1, vh = 1;
+      let cardW = 3;
+      const visAt = (D: number, cam: THREE.PerspectiveCamera) => {
+        const h = 2 * D * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
+        return { h, w: h * cam.aspect };
+      };
+      const layout = () => {
+        // the hive first: everything else has to reach as far as it
+        const vs = visAt(SK_D, rcam);
+        const hs = Math.min(vs.h * 0.95, (vs.w * 0.8) / (0.5 * IMG)); // the skep about half the image wide
+        const ws = hs * IMG;
+        skepX = PAN + vs.w * (narrow ? 0.45 : 0.3);
+        const skepY = -vs.h / 2 + hs / 2 - vs.h * 0.02;
+        skep.scale.set(ws, hs, 1);
+        skep.position.set(skepX, skepY, -SK_D);
+        holeW.set(skepX + (HOLE.u - 0.5) * ws, skepY + (HOLE.v - 0.5) * hs, -SK_D + 0.01);
+        hole.position.copy(holeW);
+        hole.scale.setScalar(HOLE.r * hs);
+        const va = visAt(-AV.z, rcam);
+        cardW = narrow ? Math.min(va.w * 0.82, (va.h * 0.62 * CARD.w) / CARD.h) : Math.min(va.w * 0.7, (va.h * 0.56 * CARD.w) / CARD.h);
+        const xMin = -PAN, xMax = holeW.x, xMid = (xMin + xMax) / 2;
+        for (const L of layers) {
+          const v = visAt(L.D, rcam);
+          const tex = (L.mesh.material as THREE.MeshBasicMaterial).map!;
+          if (L.kind === 'sky') {
+            // tall enough to start high up in the dark and come down to the horizon
+            const fH = 0.46; // the horizon, as a fraction of the image from the bottom
+            const horizon = -0.04 * v.h;
+            let h = Math.max((Y0 + v.h / 2 - horizon) / (1 - fH), (horizon + v.h / 2) / fH, v.h * 1.1) * 1.05;
+            const w = Math.max(h * IMG, xMax - xMin + v.w + 1);
+            h = w / IMG;
+            L.mesh.scale.set(w, h, 1);
+            L.mesh.position.set(xMid, horizon - fH * h + h / 2, -L.D);
+          } else {
+            // a band along the bottom, mirrored side to side as far as the camera goes
+            const h = v.h * 1.04;
+            const tw = h * IMG;
+            const n = Math.max(1, Math.ceil((xMax - xMin + v.w + 1) / tw));
+            tex.repeat.x = n;
+            L.mesh.scale.set(tw * n, h, 1);
+            L.mesh.position.set(xMid, -v.h / 2 + h / 2 - v.h * 0.03, -L.D);
+            L.mesh.userData.y0 = L.mesh.position.y;
+            L.mesh.userData.h = h;
+          }
+        }
+      };
+      const resize = () => {
+        vw = section.clientWidth;
+        vh = section.clientHeight;
+        renderer.setSize(vw, vh, false);
+        const pr = renderer.getPixelRatio();
+        composer.setPixelRatio(pr);
+        composer.setSize(vw, vh);
+        bloom.resolution.set(vw / 2, vh / 2);
+        glitch.uniforms.uRes.value.set(vw, vh);
+        for (const cam of [camera, rcam]) {
+          cam.aspect = vw / vh;
+          cam.fov = vw < 760 ? 50 : 35;
+          cam.updateProjectionMatrix();
+        }
+        layout();
+      };
+      new ResizeObserver(resize).observe(section);
+      resize();
+
+      // ================= frame =================
+      const m4 = new THREE.Matrix4();
+      const q4 = new THREE.Quaternion();
+      const sc = new THREE.Vector3();
+      const p3 = new THREE.Vector3();
+      const tmp = new THREE.Vector3();
+      const hitPt = new THREE.Vector3();
+      const goal = new THREE.Vector3();
+      const faceAt = new THREE.Vector3();
+      const idle = new THREE.Vector3();
+      const camNow = { ...S.cam };
+      const camGoal = { ...S.cam };
+      const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -1.6);
+      const flowerLift = flowerCentres.map(() => 0);
+      const clock = new THREE.Clock();
+      let onScreen = true;
+      new IntersectionObserver(([en]) => { onScreen = en.isIntersecting; }).observe(section);
+      const CAM_KEYS = ['x', 'y', 'z', 'tx', 'ty', 'tz'] as const;
+      const restAt = new THREE.Vector3(); // where the bee waits once the hive is free
+      let restSet = false;
+
+      const frame = () => {
+        requestAnimationFrame(frame);
+        if (!onScreen) return;
+        const dt = Math.min(0.1, clock.getDelta());
+        const t = reduceMotion ? 0 : clock.elapsedTime;
+        const kCam = 1 - Math.pow(1 - 0.045, dt * 60); // the same ease at any frame rate
+        lead += (dirTarget - lead) * 0.035;
+        idle.set(lead >= 0 ? 2 : -2, 0, 0.6);
+        const inHive = S.mix >= 0.5;
+        if (inHive !== beeInHive) {
+          beeInHive = inHive;
+          (inHive ? hive : real).add(bz.bee);
+          // in at the hive entrance, out into the hive
+          if (inHive) bz.place(p3.set(0, -0.3, -0.8), tmp.set(0, 0, 3));
+          else bz.place(p3.copy(holeW).setZ(holeW.z - 0.6), tmp.copy(holeW).setZ(holeW.z - 3));
+        }
+        bz.setReal(1 - clamp01(S.wire) * 0.92);
+
+        // ================= the real world =================
+        const ap = ease(clamp01(S.approach));
+        const de = clamp01(S.dolly);
+        if (S.mix < 1) {
+          // high up in the dark, down into the meadow, across it, up to the
+          // hive and in at the entrance
+          const calm = 1 - de;
+          const x0 = -PAN + 2 * PAN * S.pan;
+          const x1 = x0 + (holeW.x - x0) * ap;
+          const y1 = Y0 * S.intro + holeW.y * 0.6 * ap;
+          const z1 = -ap * 2.5;
+          rcam.position.set(
+            x1 + (holeW.x - x1) * de + mouse.x * 0.12 * calm,
+            y1 + (holeW.y - y1) * de + mouse.y * 0.08 * calm,
+            z1 + (holeW.z + 0.25 - z1) * de,
+          );
+          rcam.lookAt(rcam.position.x, rcam.position.y, rcam.position.z - 10);
+          const w = S.world;
+          layers.forEach((L) => ((L.mesh.material as THREE.MeshBasicMaterial).opacity = w));
+          // rising to the hive entrance, the camera climbs over the flowers:
+          // the near ones drop out of the bottom of the frame, the far ones
+          // less, so nothing stands in front of the way in
+          const rise = ease(clamp01(S.approach * 1.15));
+          fore.mesh.position.y = fore.mesh.userData.y0 - rise * fore.mesh.userData.h * 0.95;
+          meadow.mesh.position.y = meadow.mesh.userData.y0 - rise * meadow.mesh.userData.h * 0.06;
+          skepMat.opacity = w;
+          holeMat.uniforms.uOpacity.value = w;
+          // the photo turns over like a coin; its back fades once it has
+          avatar.rotation.y = S.flip * Math.PI;
+          avatar.scale.setScalar(cardW * (1 - 0.25 * ease(S.flip)));
+          avatar.rotation.x = -0.06 * Math.sin(S.flip * Math.PI); // a slight tip as it turns, like a card
+          avatar.visible = S.flip < 0.999 && S.intro > 0.05;
+          avMat.opacity = avIn.v;
+          avBack.opacity = avIn.v * (1 - clamp01((S.flip - 0.55) / 0.45));
+          tmp.set(AV.x, AV.y - (cardW * CARD.h) / CARD.w / 2 - 0.2, AV.z).project(rcam);
+          nameEl.style.transform = `translate(-50%, ${((-tmp.y * 0.5 + 0.5) * vh).toFixed(1)}px)`;
+        }
+        if (!inHive) {
+          // waiting behind the photo; out when it turns; down with the camera
+          // into the meadow and ahead of it, dipping to the flowers; then in
+          // at the hive entrance
+          const vis = visAt(6.5, rcam);
+          const lx = vis.w * (narrow ? 0.18 : 0.2);
+          const dip = 0.55 * Math.pow(Math.max(0, Math.sin(S.pan * Math.PI * 6 - 0.6)), 6);
+          goal.set(
+            rcam.position.x + lead * lx + Math.sin(t * 0.7) * 0.22,
+            rcam.position.y - 0.35 - dip + Math.sin(t * 1.3) * 0.07,
+            rcam.position.z - 6.5,
+          );
+          // off the corner of the card and out in front of it
+          const out = ease(clamp01(S.flip / 0.4));
+          sil.getWorldPosition(p3);
+          p3.z += 0.05;
+          p3.lerp(tmp.set(AV.x + 0.15, AV.y - 0.05, AV.z + 1.1), out);
+          p3.x += Math.sin(t * 0.9) * 0.06 * out;
+          p3.y += Math.sin(t * 1.4) * 0.05 * out;
+          goal.lerp(p3, 1 - ease(clamp01((1 - S.intro) * 1.6)));
+          p3.copy(holeW).setZ(holeW.z + 0.9);
+          goal.lerp(p3, ap);
+          goal.z += (holeW.z - 0.6 - goal.z) * ease(clamp01((de - 0.25) * 2.2));
+          if (S.flip < 0.6) idle.set(0, 2, 0.8); // the way the drawing faces, then out
+          const peel = S.intro > 0.5 ? clamp01(S.flip / 0.4) : 1;
+          bz.bee.scale.setScalar(THREE.MathUtils.lerp((SIL.s * cardW) / 1.7, 0.45, ease(peel)));
+          bz.bee.visible = peel > 0.02;
+          silMat.opacity = avIn.v * (1 - clamp01(S.flip / 0.08));
+          bz.setPollen(clamp01(S.pan * 1.4));
+          bz.steer(goal, { t, ease: reduceMotion ? 1 : 0.07, idle, still: reduceMotion || S.flip < 0.02 });
+        }
+
+        // ================= the hive =================
+        if (S.mix > 0) {
+          // the project in focus (held on while it's built, hovered, or
+          // clicked) stays up; the rest of the comb sinks back out of its way
+          let wTop = 0, wNext = 0, fTop = -1;
+          for (let f = 0; f < flowerCentres.length; f++) {
+            const since = S.B - flowerDone[f] - 3.2;
+            const held = clamp01(since * 1.2) * clamp01(1 - (since - 4) / 3) * (1 - S.free);
+            const w = Math.max(held, flowerLift[f], D.f === f ? D.on : 0);
+            if (w > wTop) { wNext = wTop; wTop = w; fTop = f; } else if (w > wNext) wNext = w;
+          }
+          const fallOf = (f: number) => (reduceMotion ? 0 : ease(f === fTop ? wNext : wTop)) * 2.4;
+          for (const c of cells) {
+            const sink = fallOf(c.logoOf >= 0 ? c.logoOf : c.flower);
+            const local = localOf(c);
+            const kWall = clamp01(local / 1.6);
+            const kFill = clamp01((local - 0.8) / 1.8);
+            const kCap = clamp01((local - 2.0) / 1.2);
+            aBuild.setX(c.idx, kWall);
+            const tiled = c.flower >= 0 && local >= 3.2; // its tile is down: no wall between it and the next
+            if (kWall <= 0 || tiled) sc.setScalar(0.0001); else sc.set(1, 1, 0.15 + 0.85 * ease(kWall));
+            m4.compose(p3.set(c.pos.x, c.pos.y, -H - sink), q4, sc);
+            walls.setMatrixAt(c.idx, m4);
+            const swell = kFill > 0 && kFill < 1 ? Math.sin(t * 3 + c.idx) * 0.015 : 0;
+            const on = kFill > 0 ? 1 : 0.0001;
+            sc.set(on, on, Math.max(0.0001, ease(kFill) * c.level * (1 - drunk[c.idx]) * (H - 0.06) + swell));
+            m4.compose(p3.set(c.pos.x, c.pos.y, -H - sink), q4, sc);
+            honey.setMatrixAt(c.idx, m4);
+            const kc = c.capped && c.flower < 0 ? ease(kCap) * (1 - uncapped[c.idx]) : 0;
+            sc.setScalar(Math.max(0.0001, kc));
+            m4.compose(p3.set(c.pos.x, c.pos.y, -0.04 + (1 - kc) * 0.6 - sink), q4, sc);
+            caps.setMatrixAt(c.idx, m4);
+          }
+          aBuild.needsUpdate = true;
+          walls.instanceMatrix.needsUpdate = true;
+          honey.instanceMatrix.needsUpdate = true;
+          caps.instanceMatrix.needsUpdate = true;
+          back.scale.setScalar(Math.max(0.0001, ease(clamp01(S.back))));
+
+          // hover, once a flower is finished
+          ray.setFromCamera(ndc, camera);
+          const canHover = S.mix >= 1 && !D.active;
+          const hit = canHover && S.B > 0 ? ray.intersectObjects(tiles.map((x) => x.mesh))[0] : undefined;
+          const hf = hit ? (hit.object.userData.flower as number) : -1;
+          const next = hf >= 0 && S.B > flowerDone[hf] + 3.2 ? hf : -1;
+          hoverCell = -1;
+          if (canHover && next < 0 && S.free > 0.9) {
+            const ch = ray.intersectObjects([walls, honey, caps])[0];
+            if (ch && ch.instanceId !== undefined && cells[ch.instanceId].flower < 0) hoverCell = ch.instanceId;
+          }
+          const exitHover = !!exitCell && canHover && next < 0 && S.free > 0.9 && ray.intersectObject(exitMesh).length > 0;
+          if (exitHover) hoverCell = -1;
+          exitLift += ((exitHover ? 1 : 0) - exitLift) * 0.12;
+          const ek = ease(clamp01(S.free * 2 - 1));
+          exitMesh.scale.setScalar(Math.max(0.0001, ek));
+          exitMesh.rotation.y = (1 - ek) * Math.PI * 0.5;
+          exitMesh.position.z = 0.03 + (1 - ek) * 0.8 + exitLift * 0.6;
+          section.classList.toggle('is-pointing', next >= 0 || hoverCell >= 0 || exitHover);
+          if (!D.active) hovered = next;
+          flowerLift.forEach((_, f) => (flowerLift[f] += ((hovered === f && !D.active ? 1 : 0) - flowerLift[f]) * (D.active ? 0.2 : 0.1)));
+          joins.forEach((m, f) => {
+            m.visible = D.f === f && D.join > 0.001;
+            (m.material as THREE.ShaderMaterial).uniforms.uJoin.value = D.join;
+          });
+          for (const tile of tiles) {
+            tile.mesh.visible = !(D.f === tile.flower && D.join > 0.001);
+            const k = ease(clamp01((localOf(tile.cell) - 2.0) / 1.2));
+            const lift = flowerLift[tile.flower];
+            tile.mesh.scale.setScalar(Math.max(0.0001, k));
+            tile.mesh.rotation.y = (1 - k) * Math.PI * 0.5;
+            tile.mesh.position.z = 0.03 + (1 - k) * 0.8 + lift * 0.6 - fallOf(tile.flower); // all one height: one picture
+            (tile.mesh.material as THREE.MeshBasicMaterial).color.setScalar((0.9 + lift * 0.1) * (1 - 0.7 * (fallOf(tile.flower) / 2.4)));
+          }
+
+          if (inHive) {
+            beeAt(Math.max(0, S.B), goal);
+            if (S.free > 0) {
+              if (!restSet) { restAt.copy(goal).setZ(1.6); restSet = true; }
+              // it doesn't chase the pointer: it waits where it last went, and
+              // only goes over to a project when one is hovered
+              if (hovered >= 0) restAt.copy(flowerCentrePos(hovered)).add(tmp.set(1.6, 1.3, 1.6));
+              const target = p3.copy(restAt);
+              target.x = THREE.MathUtils.clamp(target.x, pathBox.min.x - 4, pathBox.max.x + 4);
+              target.y = THREE.MathUtils.clamp(target.y, pathBox.min.y - 4, pathBox.max.y + 4);
+              goal.lerp(target, S.free);
+            }
+            if (T.on > 0) {
+              p3.set(T.x, T.y, T.z);
+              if (T.wag > 0) {
+                const c = Math.floor(T.wag);
+                const f = T.wag - c;
+                const s = c % 2 ? -1 : 1;
+                if (f < 0.45) p3.set(T.wx, T.wy - 0.7 + (f / 0.45) * 1.4, 1.3);
+                else { const a = ((f - 0.45) / 0.55) * Math.PI; p3.set(T.wx + s * Math.sin(a) * 0.75, T.wy + Math.cos(a) * 0.7, 1.3); }
+              }
+              goal.lerp(p3, T.on);
+            }
+            const settled = T.on * T.slow;
+            goal.z += Math.sin(t * 1.6) * 0.06 * (1 - settled);
+            goal.y += Math.sin(t * 1.1) * 0.04;
+            bz.bee.scale.setScalar(THREE.MathUtils.lerp(0.4, narrow ? 0.85 : 1, ease(clamp01(S.hiveIn))));
+            // it spends its pollen on the build
+            bz.setPollen(clamp01(1 - Math.max(0, S.B) / FLOWERS_END));
+            bz.steer(goal, {
+              t, ease: reduceMotion ? 1 : 0.06 + T.on * 0.12,
+              face: faceAt.set(T.fx, T.fy, T.fz), faceAmount: T.face, idle,
+              settled, shake: T.wag > 0 && T.wag - Math.floor(T.wag) < 0.45 ? 1 : 0, pump: T.pump, still: reduceMotion,
+            });
+            beeLight.position.copy(bz.pos);
+            beeLight.intensity = 0.25;
+          }
+
+          crumbState.forEach((c, i) => {
+            if (c.life > 0) {
+              c.life -= 0.012;
+              c.v.y -= 0.004;
+              c.p.add(c.v);
+              c.r.x += 0.2; c.r.y += 0.15;
+            }
+            q4.setFromEuler(c.r);
+            sc.setScalar(c.life > 0 ? Math.min(1, c.life * 3) : 0.0001);
+            m4.compose(c.p, q4, sc);
+            crumbs.setMatrixAt(i, m4);
+          });
+          crumbs.instanceMatrix.needsUpdate = true;
+          q4.identity();
+          lattices.forEach((m, i) => { m.uniforms.uB.value = S.B; m.uniforms.uF.value = (S.reach * REACH_CELLS) / 20; m.uniforms.uTime.value = t; m.uniforms.uReal.value = clamp01(S.back); m.uniforms.uReach.value = REACH[i] * Math.max(0.001, ease(clamp01(S.reach))); });
+          looseBits.forEach((g) => {
+            g.rotation.x += g.userData.spin * 0.004;
+            g.rotation.y += g.userData.spin * 0.005;
+            g.position.y = g.userData.home.y + Math.sin(t * 0.4 + g.userData.bob) * 0.5;
+          });
+          dust.rotation.z = t * 0.01;
+          dust.position.y = Math.sin(t * 0.2) * 0.4;
+
+          // camera: the scroll's shot, or the dive. Once free, the last shot
+          // refits to the screen as it is now, and drags move it along the path
+          Object.assign(camGoal, S.cam);
+          if (S.free > 0) {
+            const live = liveOverview();
+            for (const k of CAM_KEYS) camGoal[k] += (live[k] - overview[k]) * S.free;
+          }
+          if (D.on > 0) {
+            const dc = diveCam(D.f);
+            const base = D.from ?? S.cam;
+            for (const k of CAM_KEYS) camGoal[k] = base[k] + (dc[k] - base[k]) * D.on;
+          }
+          const snap = reduceMotion || S.mix <= 0.001 || D.active;
+          for (const k of CAM_KEYS) camNow[k] += (camGoal[k] - camNow[k]) * (snap ? 1 : kCam);
+          const lean = 1 - D.on;
+          camera.position.set(camNow.x + mouse.x * 0.35 * lean, camNow.y + mouse.y * 0.25 * lean, camNow.z);
+          camera.lookAt(camNow.tx, camNow.ty, camNow.tz);
+
+          // names over the flowers: while the camera holds on one, or on hover
+          flowerCentres.forEach((_, fl) => {
+            const c = flowerCentrePos(fl);
+            tmp.set(c.x, c.y + 2.9, 0.4 + flowerLift[fl] * 0.8).project(camera);
+            labels[fl].style.transform = `translate(${((tmp.x * 0.5 + 0.5) * vw).toFixed(1)}px, ${((-tmp.y * 0.5 + 0.5) * vh).toFixed(1)}px) translate(-50%, -100%)`;
+            const since = S.B - flowerDone[fl] - 3.2;
+            const held = clamp01(since * 1.2) * clamp01(1 - (since - 4) / 3) * (1 - S.free);
+            labels[fl].style.opacity = String(Math.max(held, flowerLift[fl]) * (1 - D.on) * clamp01(S.mix * 2 - 1));
+          });
+          if (exitCell) {
+            tmp.set(exitCell.pos.x, exitCell.pos.y + 1.2, 0.4 + exitLift * 0.8).project(camera);
+            exitLabel.style.transform = `translate(${((tmp.x * 0.5 + 0.5) * vw).toFixed(1)}px, ${((-tmp.y * 0.5 + 0.5) * vh).toFixed(1)}px) translate(-50%, -100%)`;
+            exitLabel.style.opacity = String(exitLift * (1 - D.on));
+          }
+        }
+
+        nameEl.style.opacity = String(clamp01(1 - S.flip * 2.2));
+        titleEl.style.opacity = String(S.title);
+        if (S.free > 0.5) {
+          const txt = fitsAll ? 'Pick one. The bee knows the way.' : 'Pick one. Drag for the rest.';
+          if (playHint.textContent !== txt) playHint.textContent = txt;
+        }
+        playHint.style.opacity = String(clamp01((S.free - 0.6) * 2.5) * (1 - D.on));
+
+        // render: the meadow until the dark at the hive entrance, then the hive
+        fade.uniforms.uDark.value = Math.max(S.dark, G.fade);
+        bloom.enabled = S.mix >= 1; // no halo round the card, and no lift in its dark
+        renderPass.scene = S.mix >= 1 ? hive : real;
+        renderPass.camera = S.mix >= 1 ? camera : rcam;
+        glitch.uniforms.uTime.value = t;
+        glitch.uniforms.uAmt.value = reduceMotion ? 0 : S.glitch; // only the one flicker at the hive entrance
+        composer.render();
+      };
+
+      // ================= loading =================
+      // No loader to take away: the first frame is the page, Freddie's photo
+      // on the dark. The meadow, the hive and the screenshots load behind it;
+      // the hint under his name says Scroll once they are in.
+      let st: ScrollTrigger | null = null;
+      let started = false;
+      const returning = fromIdx >= 0 || fromHive;
+      if (returning) history.scrollRestoration = 'manual';
+      if (!returning) document.documentElement.style.overflow = 'hidden';
+      const start = () => {
+        if (started) return;
+        started = true;
+        document.documentElement.style.overflow = '';
+        section.classList.add('is-ready');
+        if (reduceMotion) {
+          tl.progress(1);
+          if (fromIdx >= 0) { D.f = fromIdx; surface(); }
+          return;
+        }
+        st = ScrollTrigger.create({
+          trigger: section,
+          start: 'top top',
+          end: () => `+=${window.innerHeight * 16}`,
+          pin: true,
+          scrub: 1.2,
+          animation: tl,
+          onUpdate: (self) => { if (Math.abs(self.getVelocity()) > 20) dirTarget = self.direction; },
+        });
+        if (returning) {
+          // straight to the end of the scroll, without replaying the way here.
+          // Again after load, because the browser restores the old position then.
+          const jump = () => {
+            window.scrollTo({ top: st!.end, behavior: 'instant' as ScrollBehavior }); // the site scrolls smoothly; this must jump
+            ScrollTrigger.update();
+            st!.getTween()?.progress(1);
+            tl.progress(1);
+          };
+          jump();
+          const up = (d: number) => { if (fromIdx >= 0) surface(d); };
+          if (document.readyState === 'complete') up(0.15);
+          else window.addEventListener('load', () => requestAnimationFrame(() => { jump(); up(0.1); }), { once: true });
+        }
+      };
+
+      if (fromHive && exitCell) {
+        // back from the game: at the end, beside the play cell
+        tl.progress(1);
+        hive.add(bz.bee);
+        beeInHive = true;
+        bz.place(p3.set(exitCell.pos.x - 0.6, exitCell.pos.y + 1, 1.6), tmp.set(exitCell.pos.x - 4, exitCell.pos.y, 1.6));
+        restAt.copy(p3);
+        restSet = true;
+      } else if (fromIdx >= 0) {
+        // straight back to where it left: in the hive, nose to the flower
+        tl.progress(1);
+        D.active = true;
+        D.on = 1;
+        D.join = 1;
+        D.f = fromIdx;
+        const c = flowerCentrePos(fromIdx);
+        Object.assign(T, { on: 1, x: c.x + CORNER.x, y: c.y + CORNER.y, z: CORNER.z, face: 0.6, fx: c.x, fy: c.y, fz: -3 });
+        hovered = -1;
+        Object.assign(camNow, diveCam(fromIdx));
+        hive.add(bz.bee);
+        beeInHive = true;
+        bz.place(p3.set(c.x + CORNER.x, c.y + CORNER.y, CORNER.z), tmp.set(c.x, c.y, -3));
+      }
+      frame();
+      const compiled = (renderer as any).compileAsync ? Promise.all([(renderer as any).compileAsync(hive, camera), (renderer as any).compileAsync(real, rcam)]) : Promise.resolve();
+      const texturesIn = new Promise<void>((res) => { loadMgr.onLoad = () => res(); });
+      const minTime = new Promise((res) => setTimeout(res, reduceMotion || returning ? 0 : 600));
+      Promise.all([compiled, texturesIn, minTime]).then(start, start);
+      setTimeout(start, 7000);
+    }
+  </script>
+</V2Layout>

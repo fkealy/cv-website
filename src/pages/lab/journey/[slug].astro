@@ -1,0 +1,276 @@
+---
+// Lab: a project, reached from the hive at /lab/journey. Opens on the whole
+// screenshot the hive's flower joined up into, at the same size and place,
+// then settles it into the page. "Back to the hive" runs that in reverse and
+// hands over to the hive, which pulls out and splits it back into cells.
+import V2Layout from '../../../layouts/V2Layout.astro';
+import JourneyShot from '../../../components/JourneyShot.astro';
+import { featuredProjects } from '../../../data/projects';
+
+export function getStaticPaths() {
+  const list = featuredProjects.filter((p) => p.slug);
+  return list.map((p, i) => ({
+    params: { slug: p.slug! },
+    props: { p, i, next: list[(i + 1) % list.length] },
+  }));
+}
+
+const { p, i, next } = Astro.props;
+const back = `/lab/journey/?from=${p.slug}`;
+---
+
+<V2Layout title={`${p.title} (lab) — fkealy`} description={p.blurb}>
+  <main class="pj jbg">
+    <div class="pj-stage">
+      <div class="pj-flower-wrap" data-slug={p.slug}>
+        <JourneyShot slug={p.slug!} title={p.title} class="pj-flower" />
+      </div>
+      <script is:inline>
+        // Before first paint: if the hive just dived into this project, start
+        // the screenshot where the hive left it, centred and big. The page
+        // script then settles it into place.
+        (function () {
+          var wrap = document.currentScript.previousElementSibling;
+          var f = wrap.querySelector('.jshot');
+          if (sessionStorage.getItem('fk-dive') !== wrap.dataset.slug) return;
+          sessionStorage.removeItem('fk-dive');
+          if (matchMedia('(prefers-reduced-motion: reduce)').matches || location.search.indexOf('static') >= 0) return;
+          var u0 = Math.min((0.92 * innerWidth) / 8.64, (0.8 * innerHeight) / 5.4);
+          var r = f.getBoundingClientRect();
+          var s = u0 / (r.height / 5.4);
+          var dx = innerWidth / 2 - (r.left + r.width / 2);
+          var dy = innerHeight / 2 - (r.top + r.height / 2);
+          f.style.transform = 'translate(' + dx + 'px, ' + dy + 'px) scale(' + s + ')';
+          f.dataset.flip = [dx, dy, s].join(',');
+          document.documentElement.classList.add('pj-from-hive');
+        })();
+      </script>
+
+      <div class="pj-text">
+        <p class="pj-index"><span>0{i + 1}</span> {p.year}</p>
+        <h1 class="pj-title">{p.title}</h1>
+        {p.kind && <p class="pj-kind">{p.kind}</p>}
+        {p.role && <p class="pj-role">{p.role}</p>}
+        <p class="pj-story">{p.story ?? p.blurb}</p>
+        <ul class="pj-links">
+          {p.caseStudy && <li><a href={p.caseStudy}>Read the case study →</a></li>}
+          {p.link && <li><a href={p.link} target="_blank" rel="noopener noreferrer">See it live ↗</a></li>}
+        </ul>
+        <nav class="pj-nav">
+          <a class="pj-back" href={back}>← Back to the hive</a>
+          <a class="pj-next" href={`/lab/journey/${next.slug}/`}>Next: {next.title} →</a>
+        </nav>
+      </div>
+    </div>
+  </main>
+  <canvas class="pj-bee" aria-hidden="true"></canvas>
+
+  <style is:global>
+    #gl { display: none; }
+    .pj { min-height: 100svh; max-width: none; padding: 0; color: #f2efe8; }
+    .pj-stage {
+      --u: min(calc(70svh / 5.4), calc(52vw / 8.64));
+      min-height: 100svh;
+      display: grid;
+      grid-template-columns: auto minmax(0, 34rem);
+      align-items: center;
+      justify-content: center;
+      gap: clamp(2rem, 5vw, 5rem);
+      padding: 6rem clamp(1.25rem, 4vw, 3rem) 4rem;
+    }
+    .pj-flower-wrap { position: relative; width: calc(var(--u) * 8.64); height: calc(var(--u) * 5.4); }
+    .pj-flower { position: absolute; left: 0; top: 0; will-change: transform; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45); }
+
+    .pj-index { display: flex; gap: 0.9rem; font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.12em; color: #8d8a94; }
+    .pj-index span { color: #f5b942; }
+    .pj-title { margin-top: 0.8rem; font-family: var(--font-display); font-weight: 800; font-size: clamp(3rem, 6vw, 6rem); line-height: 0.9; text-transform: uppercase; }
+    .pj-kind { margin-top: 1rem; font-size: 1.05rem; color: #f2efe8; }
+    .pj-role { margin-top: 0.3rem; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.14em; color: #8d8a94; }
+    .pj-story { margin-top: 1.6rem; font-size: 1rem; line-height: 1.6; color: #c9c5cc; }
+    .pj-links { list-style: none; display: flex; flex-wrap: wrap; gap: 0.6rem 1.6rem; margin-top: 1.8rem; }
+    .pj-links a { color: #f5b942; }
+    .pj-nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; margin-top: 3rem; padding-top: 1.2rem; border-top: 1px solid rgba(242, 239, 232, 0.14); font-size: 0.9rem; }
+    .pj-nav a { color: #f2efe8; }
+    .pj-nav a:hover, .pj-links a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+
+    .pj-text > * { animation: pj-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .pj-text > *:nth-child(2) { animation-delay: 0.05s; }
+    .pj-text > *:nth-child(3) { animation-delay: 0.1s; }
+    .pj-text > *:nth-child(4) { animation-delay: 0.15s; }
+    .pj-text > *:nth-child(n + 5) { animation-delay: 0.2s; }
+    @keyframes pj-in { from { opacity: 0; transform: translateY(14px); } }
+    /* arriving from the hive: the script brings the text in once the flower has landed */
+    .pj-from-hive .pj-text > * { animation: none; opacity: 0; }
+    .pj-from-hive .topbar { opacity: 0; }
+
+    .pj-bee { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 40; }
+
+    @media (max-width: 860px) {
+      .pj-stage {
+        --u: calc(92vw / 8.64);
+        grid-template-columns: minmax(0, 1fr);
+        justify-items: center;
+        align-content: start;
+        padding-top: 5.5rem;
+        gap: 2rem;
+      }
+      .pj-text { width: 100%; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .pj-text > * { animation: none; }
+    }
+  </style>
+
+  <script>
+    import * as THREE from 'three';
+    import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+    import gsap from 'gsap';
+    import { reduceMotion } from '../../../scripts/v2';
+    import { createBee } from '../../../scripts/bee';
+
+    const html = document.documentElement;
+    const wrap = document.querySelector<HTMLElement>('.pj-flower-wrap')!;
+    const flower = wrap.querySelector<HTMLElement>('.jshot')!;
+    const textEls = document.querySelectorAll<HTMLElement>('.pj-text > *');
+    const topbar = document.querySelector<HTMLElement>('.topbar');
+    const backLink = document.querySelector<HTMLAnchorElement>('.pj-back')!;
+    const canvas = document.querySelector<HTMLCanvasElement>('.pj-bee')!;
+    const fromHive = html.classList.contains('pj-from-hive');
+    const handU = () => Math.min((0.92 * window.innerWidth) / 8.64, (0.8 * window.innerHeight) / 5.4); // the hive's
+    const CORNER = { x: 3.5, y: 1.95, z: 0.7 }; // where the hive left the bee, in cells from the middle
+    const narrow = window.innerWidth < 760;
+
+    // ---------- the flower lands ----------
+    if (fromHive) {
+      const [dx, dy, s] = (flower.dataset.flip || '0,0,1').split(',').map(Number);
+      flower.style.transform = '';
+      gsap.set(flower, { x: dx, y: dy, scale: s });
+      gsap.timeline({ onComplete: () => html.classList.remove('pj-from-hive') })
+        .to(flower, { x: 0, y: 0, scale: 1, duration: 1.15, ease: 'power3.inOut' }, 0.15)
+        .fromTo(textEls, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.7, stagger: 0.05, ease: 'power3.out' }, 0.85)
+        .to(topbar, { opacity: 1, duration: 0.4 }, 1);
+    }
+
+    // ---------- the bee ----------
+    const glOK = (() => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; } })();
+    const bee = { goal: null as null | { x: number; y: number }, scale: 1 };
+    let beeReady = false;
+    let k = 1; // world units per pixel on the bee's plane
+    let vw = window.innerWidth, vh = window.innerHeight;
+    // the same corner at the hive's size, centred: where the dive left it
+    const handAt = () => {
+      const u = handU();
+      const dist = vh / (2 * u * Math.tan(THREE.MathUtils.degToRad(17.5)));
+      const near = dist / (dist - CORNER.z); // it sits a little above the picture
+      return { x: vw / 2 + CORNER.x * u * near, y: vh / 2 - CORNER.y * u * near };
+    };
+    if (glOK) {
+      const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setClearColor(0x000000, 0);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.1;
+      const scene = new THREE.Scene();
+      scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+      scene.environmentIntensity = 0.45;
+      const key = new THREE.DirectionalLight('#ffd49a', 3);
+      key.position.set(-4, 6, 10);
+      scene.add(key, new THREE.DirectionalLight('#6f86ff', 1.2).translateX(8).translateY(-4).translateZ(-3), new THREE.AmbientLight('#2a2230', 0.6));
+      const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 50);
+      camera.position.set(0, 0, 10);
+      const bz = createBee();
+      bz.setPollen(0);
+      scene.add(bz.bee);
+
+      const toWorld = (px: number, py: number, out: THREE.Vector3) => out.set((px - vw / 2) * k, -(py - vh / 2) * k, 0);
+      const resize = () => {
+        vw = window.innerWidth;
+        vh = window.innerHeight;
+        renderer.setSize(vw, vh, false);
+        camera.aspect = vw / vh;
+        camera.updateProjectionMatrix();
+        k = (2 * 10 * Math.tan(THREE.MathUtils.degToRad(17.5))) / vh;
+      };
+      window.addEventListener('resize', resize);
+      resize();
+
+      // how big the bee was in the hive at the moment of the dive, and how
+      // big it is here at rest
+      const bigScale = () => handU() * 1.1 * (narrow ? 0.85 : 1) * k; // its size in the hive at the dive
+      const restScale = () => (narrow ? 44 : 50) * k;
+      // where it rests: the screenshot's top right corner, as in the hive
+      const restAt = () => {
+        const r = wrap.getBoundingClientRect();
+        const u = r.height / 5.4;
+        return { x: r.left + r.width / 2 + CORNER.x * u, y: r.top + r.height / 2 - CORNER.y * u };
+      };
+
+      const goal = new THREE.Vector3();
+      const idle = new THREE.Vector3(-2, 0, 0.6);
+      const p0 = new THREE.Vector3();
+      if (fromHive) {
+        bee.scale = bigScale();
+        const h = handAt();
+        bz.place(toWorld(h.x, h.y, p0), p0.clone().setZ(-3));
+        gsap.to(bee, { scale: restScale(), duration: 1.2, delay: 0.25, ease: 'power3.inOut' });
+      } else {
+        bee.scale = restScale();
+        bz.place(toWorld(-80, vh * 0.3, p0));
+      }
+      beeReady = true;
+
+      let lastY = window.scrollY;
+      let lead = -1;
+      let leadTarget = -1;
+      window.addEventListener('scroll', () => {
+        const dy = window.scrollY - lastY;
+        lastY = window.scrollY;
+        if (Math.abs(dy) > 1) leadTarget = dy > 0 ? 1 : -1;
+      }, { passive: true });
+
+      const clock = new THREE.Clock();
+      const tick = () => {
+        requestAnimationFrame(tick);
+        const t = reduceMotion ? 0 : clock.elapsedTime;
+        lead += (leadTarget - lead) * 0.04;
+        idle.set(lead > 0 ? 2 : -2, lead > 0 ? -0.6 : 0.6, 0.6);
+        clock.getDelta();
+        const g = bee.goal ?? restAt();
+        toWorld(g.x, g.y, goal);
+        if (!bee.goal) {
+          goal.x += Math.sin(t * 0.8) * 10 * k;
+          goal.y += Math.sin(t * 1.3) * 6 * k;
+        }
+        bz.bee.scale.setScalar(bee.scale);
+        bz.steer(goal, { t, ease: reduceMotion ? 1 : bee.goal ? 0.12 : 0.06, idle, still: reduceMotion });
+        renderer.render(scene, camera);
+      };
+      tick();
+    }
+
+    // ---------- back to the hive: the same move, reversed ----------
+    backLink.addEventListener('click', (e) => {
+      if (reduceMotion || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault();
+      const r = flower.getBoundingClientRect();
+      const s = handU() / (r.height / 5.4);
+      const dx = window.innerWidth / 2 - (r.left + r.width / 2);
+      const dy = window.innerHeight / 2 - (r.top + r.height / 2);
+      if (beeReady) {
+        bee.goal = handAt();
+        gsap.to(bee, { scale: handU() * 1.1 * (narrow ? 0.85 : 1) * k, duration: 1, ease: 'power3.inOut' });
+      }
+      gsap.timeline({ onComplete: () => { window.location.href = backLink.href; } })
+        .to(textEls, { opacity: 0, y: -8, duration: 0.3, stagger: 0.02, ease: 'power2.in' }, 0)
+        .to(topbar, { opacity: 0, duration: 0.3 }, 0)
+        .to(flower, { x: dx, y: dy, scale: s, duration: 1, ease: 'power3.inOut' }, 0.15);
+    });
+    // coming back to this page from the hive with the browser's back button
+    window.addEventListener('pageshow', (e) => {
+      if (!e.persisted) return;
+      gsap.set(flower, { clearProps: 'transform' });
+      gsap.set([...textEls, topbar], { opacity: 1, y: 0 });
+      bee.goal = null;
+    });
+  </script>
+</V2Layout>
