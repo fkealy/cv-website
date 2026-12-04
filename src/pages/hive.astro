@@ -5,10 +5,10 @@
 import V2Layout from '../layouts/V2Layout.astro';
 ---
 
-<V2Layout title="Hold the hive — fkealy" description="Hornets are coming for the honey. Steer the swarm and it stings for you. A game, from fkealy in Bristol." ogImage="/og-hive.png?v=1" ogImageAlt="Hold the hive: a swarm of honeybees over a honeycomb, and a hornet coming in">
+<V2Layout nav="none" title="Hold the hive — fkealy" description="Hornets are coming for the honey. Steer the swarm and it stings for you. A game, from fkealy in Bristol." ogImage="/og-hive.png?v=1" ogImageAlt="Hold the hive: a swarm of honeybees over a honeycomb, and a hornet coming in">
   <section class="hv" aria-label="Hold the hive, a game">
     <canvas class="hv-gl" aria-hidden="true"></canvas>
-    <p class="hv-nogl" hidden>This game needs WebGL, and this browser hasn't got it switched on. <a href="/">Back to fkealy</a>.</p>
+    <p class="hv-nogl" hidden>This game needs WebGL, and this browser hasn't got it switched on. <a href="/" data-classic-href="/classic">Back to fkealy</a>.</p>
     <div class="hv-fade" aria-hidden="true"></div>
   </section>
 
@@ -676,7 +676,7 @@ import V2Layout from '../layouts/V2Layout.astro';
       const bee = createBee();
       const leave = () => {
         section.classList.add('is-out');
-        setTimeout(() => { location.href = fromJourney ? '/lab/journey/?from=hive' : '/'; }, 380);
+        setTimeout(() => { location.href = fromJourney ? '/?from=hive' : document.documentElement.dataset.view === 'classic' ? '/classic' : '/'; }, 380);
       };
       const game = createHiveGame({ bee, env, texLoader, root: section, reduceMotion, exitLabel: fromJourney ? 'Back to the hive' : 'fkealy.com', onExit: leave, beat, beatDays, from });
 

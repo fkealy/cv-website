@@ -1,11 +1,11 @@
 ---
-// Lab: a project, reached from the hive at /lab/journey. Opens on the whole
+// A project, reached from the hive on the home page. Opens on the whole
 // screenshot the hive's flower joined up into, at the same size and place,
 // then settles it into the page. "Back to the hive" runs that in reverse and
 // hands over to the hive, which pulls out and splits it back into cells.
-import V2Layout from '../../../layouts/V2Layout.astro';
-import JourneyShot from '../../../components/JourneyShot.astro';
-import { featuredProjects } from '../../../data/projects';
+import V2Layout from '../../layouts/V2Layout.astro';
+import JourneyShot from '../../components/JourneyShot.astro';
+import { featuredProjects } from '../../data/projects';
 
 export function getStaticPaths() {
   const list = featuredProjects.filter((p) => p.slug);
@@ -16,10 +16,10 @@ export function getStaticPaths() {
 }
 
 const { p, i, next } = Astro.props;
-const back = `/lab/journey/?from=${p.slug}`;
+const back = `/?from=${p.slug}`;
 ---
 
-<V2Layout title={`${p.title} (lab) — fkealy`} description={p.blurb}>
+<V2Layout part="work" title={`${p.title} — fkealy`} description={p.blurb}>
   <main class="pj jbg">
     <div class="pj-stage">
       <div class="pj-flower-wrap" data-slug={p.slug}>
@@ -58,7 +58,7 @@ const back = `/lab/journey/?from=${p.slug}`;
         </ul>
         <nav class="pj-nav">
           <a class="pj-back" href={back}>← Back to the hive</a>
-          <a class="pj-next" href={`/lab/journey/${next.slug}/`}>Next: {next.title} →</a>
+          <a class="pj-next" href={`/projects/${next.slug}/`}>Next: {next.title} →</a>
         </nav>
       </div>
     </div>
@@ -125,8 +125,8 @@ const back = `/lab/journey/?from=${p.slug}`;
     import * as THREE from 'three';
     import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
     import gsap from 'gsap';
-    import { reduceMotion } from '../../../scripts/v2';
-    import { createBee } from '../../../scripts/bee';
+    import { reduceMotion } from '../../scripts/v2';
+    import { createBee } from '../../scripts/bee';
 
     const html = document.documentElement;
     const wrap = document.querySelector<HTMLElement>('.pj-flower-wrap')!;

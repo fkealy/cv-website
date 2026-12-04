@@ -10,6 +10,16 @@ interface Props {
   ogImage?: string;
   /** Alt text for that image. */
   ogImageAlt?: string;
+  /** Which nav: 'auto' follows the view switch (hexagon cells for the hive,
+      the top bar for classic), 'classic' is the top bar only, 'none' leaves
+      it to the page. */
+  nav?: 'auto' | 'classic' | 'none';
+  /** Set on the two home pages: visiting one switches the site to its view. */
+  home?: 'hive' | 'classic';
+  /** Which part of the hive map this page is: its nav cell shows full. */
+  part?: 'home' | 'work' | 'services' | 'blog' | 'contact';
+  /** Keep the page out of search results (the classic home). */
+  noindex?: boolean;
 }
 
 const {
@@ -18,22 +28,38 @@ const {
   waveAmp = 1.0,
   ogImage: ogImagePath = '/og-image.png?v=6',
   ogImageAlt = 'The fkealy wordmark on a grid of dots, settling from a wave into stillness',
+  nav = 'auto',
+  home,
+  part,
+  noindex = false,
 } = Astro.props;
 
 // Absolute URLs for link previews (WhatsApp, iMessage, Slack, LinkedIn).
 const site = 'https://fkealy.com';
 const pageUrl = new URL(Astro.url.pathname, site).href;
 const ogImage = new URL(ogImagePath, site).href;
+import HexNav from '../components/HexNav.astro';
+import { CLASSIC_HOME } from '../data/nav';
+import ViewSwitch from '../components/ViewSwitch.astro';
 ---
 
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-home={home}>
 <head>
   <meta charset="utf-8" />
   <link rel="icon" type="image/svg+xml" href="/bee-favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content={description} />
   <meta name="theme-color" content="#0a0a0e" />
+  <script is:inline>
+    // Hive or classic, before first paint: a home page sets it, every other
+    // page follows the home last visited (see ViewSwitch).
+    try {
+      var h = document.documentElement.dataset.home;
+      if (h) localStorage.setItem('fk-view', h);
+      document.documentElement.dataset.view = h || localStorage.getItem('fk-view') || 'hive';
+    } catch (e) { document.documentElement.dataset.view = 'hive'; }
+  </script>
   <script is:inline>
     // Apply a saved inverted theme before first paint so it doesn't flash dark.
     try {
@@ -54,6 +80,7 @@ const ogImage = new URL(ogImagePath, site).href;
   <meta property="og:image:alt" content={ogImageAlt} />
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="canonical" href={pageUrl} />
+  {noindex && <meta name="robots" content="noindex" />}
   <title>{title}</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -70,20 +97,27 @@ const ogImage = new URL(ogImagePath, site).href;
   <!-- Custom cursor (desktop, fine pointers only) -->
   <div class="cursor" aria-hidden="true"><div class="cursor-dot"></div></div>
 
-  <header class="topbar">
+  {nav !== 'none' && <header class:list={['topbar', nav === 'auto' && 'is-auto']}>
     <!-- The full stop sits outside the link: it's the theme switch. -->
     <div class="brand-mark">
-      <a class="brand" href="/" data-hover>fkealy</a><button class="brand-dot" type="button" aria-label="Invert the colours" data-theme-toggle data-hover>.</button>
+      <a class="brand" href={CLASSIC_HOME} data-hover>fkealy</a><button class="brand-dot" type="button" aria-label="Invert the colours" data-theme-toggle data-hover>.</button>
     </div>
     <nav class="topnav" aria-label="Primary">
-      <a href="/#work" data-hover>Work</a>
-      <a href="/#services" class="topnav-secondary" data-hover>Services</a>
-      <a href="/#process" class="topnav-secondary" data-hover>Process</a>
-      <a href="/blog" data-hover>Blog</a>
-      <a href="/#contact" data-hover>Contact</a>
+      <a href={`${CLASSIC_HOME}#work`} class="topnav-work" data-hover>Work</a>
+      <a href={`${CLASSIC_HOME}#services`} class="topnav-secondary" data-hover>Services</a>
+      <a href={`${CLASSIC_HOME}#process`} class="topnav-secondary" data-hover>Process</a>
+      <a href="/blog" class="topnav-blog" data-hover>Blog</a>
+      <a href={`${CLASSIC_HOME}#contact`} data-hover>Contact</a>
     </nav>
-    <a class="topbar-cta" href="mailto:fkealy.dev@gmail.com" data-hover>fkealy.dev@gmail.com</a>
-  </header>
+    <div class="topbar-end">
+      <ViewSwitch current={home} />
+      <a class="topbar-cta" href="mailto:fkealy.dev@gmail.com" data-hover>fkealy.dev@gmail.com</a>
+    </div>
+  </header>}
+  {nav === 'auto' && <header class="hexbar">
+    <HexNav current={part} />
+    <ViewSwitch />
+  </header>}
 
   <main id="main">
     <slot />
@@ -248,6 +282,28 @@ const ogImage = new URL(ogImagePath, site).href;
       transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .topbar.is-hidden { transform: translateY(-110%); }
+    .topbar-end { display: flex; align-items: center; gap: 1.25rem; }
+    .topbar .vswitch { mix-blend-mode: normal; }
+    .topbar .vswitch a { font-size: 0.6rem; letter-spacing: 0.14em; opacity: 1; }
+    /* On the hive side the nav is comb cells, top left, with the switch
+       top right; it tucks away on the way down like the top bar. */
+    html:not([data-view='classic']) .topbar.is-auto { display: none; }
+    html[data-view='classic'] .hexbar { display: none; }
+    .hexbar {
+      position: fixed; z-index: 50; top: var(--hx-top); left: clamp(0.75rem, 2.5vw, 1.75rem); right: clamp(0.75rem, 2.5vw, 1.75rem);
+      display: flex; align-items: flex-start; justify-content: space-between; pointer-events: none;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .hexbar > * { pointer-events: auto; }
+    .hexbar.is-hidden { transform: translateY(calc(-100% - var(--hx-top) - 1rem)); }
+    /* the cells stand taller than the top bar did: the page starts under them */
+    html:not([data-view='classic']) .hexbar ~ main { padding-top: max(0px, calc(var(--hx-top) + var(--hx-cw) * 2.04 - 4rem)); }
+    @media (max-width: 480px) {
+      .topbar .vswitch a { letter-spacing: 0.06em; }
+      .topbar { gap: 0.75rem; }
+      .topnav { gap: 0.8rem; }
+    }
+    @media (max-width: 370px) { .topnav-blog, .topnav-work { display: none; } }
     .topbar a {
       color: var(--ink);
       text-decoration: none;
@@ -358,6 +414,19 @@ const ogImage = new URL(ogImagePath, site).href;
     });
     initCursor();
     initTopbar();
+    // a link back to the hive goes to the classic page instead in that view
+    if (document.documentElement.dataset.view === 'classic') {
+      document.querySelectorAll<HTMLAnchorElement>('a[data-classic-href]').forEach((a) => { a.href = a.dataset.classicHref!; });
+    }
+    const hexbar = document.querySelector('.hexbar');
+    if (hexbar) {
+      let lastY = window.scrollY;
+      window.addEventListener('scroll', () => {
+        const y = window.scrollY;
+        hexbar.classList.toggle('is-hidden', y > lastY && y > 120);
+        lastY = y;
+      }, { passive: true });
+    }
     initThemeToggle();
 
     // Leaving for a case study through a page transition: let the clicked

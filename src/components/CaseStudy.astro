@@ -82,7 +82,7 @@ const here = withCases.findIndex((p) => p.slug === project.slug);
 const next = withCases[(here + 1) % withCases.length];
 ---
 
-<V2Layout title={`${project.title} case study — fkealy`} description={description} waveAmp={0.45}>
+<V2Layout part="work" title={`${project.title} case study — fkealy`} description={description} waveAmp={0.45}>
   <section class="cs-top">
     <aside class="cs-info">
       <p class="cs-eyebrow"><span class="eyebrow-line"></span>Case study</p>
@@ -163,8 +163,8 @@ const next = withCases[(here + 1) % withCases.length];
     <h2 class="cs-cta-title" data-reveal>Got something that needs a brand and a build?</h2>
     <p class="cs-cta-sub">4 phases, each with a fixed price agreed before it starts.</p>
     <div class="cs-cta-links">
-      <a class="cs-button" href="/#contact" data-hover data-magnetic>Start a project</a>
-      <a class="ghost-link" href="/#work" data-hover>← All work</a>
+      <a class="cs-button" href="/#contact" data-classic-href="/classic#contact" data-hover data-magnetic>Start a project</a>
+      <a class="ghost-link" href="/#work" data-classic-href="/classic#work" data-hover>← All work</a>
     </div>
   </section>
 

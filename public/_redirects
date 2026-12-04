@@ -1,0 +1,5 @@
+# The hive was trialled at /lab/journey before it became the home page
+/lab/journey /  301
+/lab/journey/ /  301
+/lab/journey/:slug /projects/:slug/ 301
+/lab/journey/:slug/ /projects/:slug/ 301

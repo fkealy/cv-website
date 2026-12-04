@@ -10,7 +10,7 @@ const fmt = (d: Date) =>
   d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 ---
 
-<V2Layout title="Writing — fkealy" description="Notes on building products and what I learn along the way." waveAmp={0.45}>
+<V2Layout part="blog" title="Writing — fkealy" description="Notes on building products and what I learn along the way." waveAmp={0.45}>
   <section class="blog-hero">
     <p class="blog-eyebrow"><span class="eyebrow-line"></span>The blog</p>
     <h1 class="blog-title">
@@ -48,7 +48,7 @@ const fmt = (d: Date) =>
       </ul>
     )}
 
-    <a class="ghost-link" href="/" data-hover>← Back home</a>
+    <a class="ghost-link" href="/" data-classic-href="/classic" data-hover>← Back home</a>
   </section>
 
   <style is:global>

@@ -3,7 +3,7 @@ import V2Layout from '../layouts/V2Layout.astro';
 import { extraProjects as projects } from '../data/projects';
 ---
 
-<V2Layout
+<V2Layout part="work"
   title="Concepts — fkealy"
   description="Concepts from the practice: ideas built far enough to test for real."
   waveAmp={0.45}
@@ -48,7 +48,7 @@ import { extraProjects as projects } from '../data/projects';
       ))}
     </ul>
 
-    <a class="ghost-link" href="/" data-hover>← Back home</a>
+    <a class="ghost-link" href="/" data-classic-href="/classic" data-hover>← Back home</a>
   </section>
 
   <style is:global>

@@ -1,0 +1,29 @@
+---
+// Hive or classic: which front door the site uses. Each half is a link to
+// that home page, and whichever home was visited last is remembered
+// (fk-view), so the rest of the site's nav and links follow it.
+import { HIVE_HOME, CLASSIC_HOME } from '../data/nav';
+interface Props { current?: 'hive' | 'classic'; class?: string }
+const { current, class: cls = '' } = Astro.props;
+---
+<div class:list={['vswitch', !current && 'is-follow', cls]} role="group" aria-label="Site view">
+  <a href={HIVE_HOME} data-view-to="hive" aria-current={current === 'hive' ? 'page' : undefined}>Hive</a>
+  <a href={CLASSIC_HOME} data-view-to="classic" aria-current={current === 'classic' ? 'page' : undefined}>Classic</a>
+</div>
+
+<style is:global>
+  /* quiet: two small words, the one you're on lit, the other dim. It's an
+     escape hatch, not a feature */
+  .vswitch {
+    display: inline-flex; align-items: center; gap: 0.15rem;
+    font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.14em; text-transform: uppercase; line-height: 1;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+  }
+  .vswitch a { padding: 0.35rem 0.3rem; color: rgba(242, 239, 232, 0.4); text-decoration: none; transition: color 0.2s ease; }
+  .vswitch a + a::before { content: '/'; margin-right: 0.45rem; color: rgba(242, 239, 232, 0.25); }
+  .vswitch a:hover, .vswitch a:focus-visible { color: #f5b942; outline: none; }
+  .vswitch a:focus-visible { text-decoration: underline; text-underline-offset: 0.25em; }
+  .vswitch a[aria-current='page'],
+  html:not([data-view='classic']) .vswitch.is-follow a[data-view-to='hive'],
+  html[data-view='classic'] .vswitch.is-follow a[data-view-to='classic'] { color: rgba(242, 239, 232, 0.85); pointer-events: none; }
+</style>

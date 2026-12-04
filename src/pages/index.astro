@@ -1,741 +1,2415 @@
 ---
+// The home page: the bee's way in. One canvas from the first frame to the last, so
+// there is no loader to swap out: the page opens on Freddie's photo in the
+// dusk sky with the bee circling it while a ring fills as the rest loads.
+// Scrolling comes down into a real meadow (photographic layers at real
+// depths, so the parallax is true perspective), pans across it to a straw
+// hive, and follows the bee in through the entrance. In the dark inside, the
+// digital hive switches on, where each project is built as a flower of 7
+// cells. Clicking a project joins its cells up into the whole screenshot and
+// hands over to /projects/{slug} with the shot at exactly the same size
+// and place; coming back runs the same move in reverse. The bee faces the way it is flying, so scrolling
+// back turns it round instead of playing it backwards.
+import { getCollection } from 'astro:content';
 import V2Layout from '../layouts/V2Layout.astro';
-import { featuredProjects as projects } from '../data/projects';
+import JourneyShot from '../components/JourneyShot.astro';
+import HexNav from '../components/HexNav.astro';
+import ViewSwitch from '../components/ViewSwitch.astro';
+import { featuredProjects } from '../data/projects';
+import { services, phases, faqs, heroLines, heroPara, processIntro, email } from '../data/studio';
 
-const services = [
-  { title: 'Brand identity', text: 'Positioning, tone of voice, logo, colour and type. It all ends up in a guidelines document anyone on the team can follow.' },
-  { title: 'Websites', text: 'Sites built to bring in enquiries and bookings, and measured on how many they bring in.' },
-  { title: 'Apps and tools', text: 'Booking systems, client portals, internal tools and AI assistants, for when the business needs more than a website.' },
-  { title: 'Ongoing care', text: 'Hosting, updates and a monthly report on what the site brought in.' },
-];
+// the latest 3 posts, for the Writing stop in the studio
+const posts = (await getCollection('blog'))
+  .filter((post) => !post.data.draft)
+  .sort((a, b) => b.data.pubDate.getTime() - a.data.pubDate.getTime())
+  .slice(0, 3);
+const fmt = (d: Date) => d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 
-const phases = [
-  {
-    title: 'Discover',
-    aim: 'Understanding the business',
-    items: [
-      'Kick-off workshop and goals',
-      'A look at what\'s there now and where it costs time or money',
-      'What competitors are doing',
-      'What success means in your numbers: tours booked, enquiries per location',
-    ],
-    note: 'Fixed price. Can be booked on its own.',
-  },
-  {
-    title: 'Brand',
-    aim: 'Deciding how the business looks and sounds',
-    items: [
-      'Positioning and tone of voice',
-      'Logo, colour and type, refreshed or redrawn',
-      'Direction for photography',
-      'Brand guidelines',
-    ],
-  },
-  {
-    title: 'Design & prototype',
-    aim: 'Shaping the site or app',
-    items: [
-      'Site map and how people move through it',
-      'The key pages, designed',
-      'A clickable prototype to try on your phone',
-      'Feedback rounds, and sign-off before anything is built',
-    ],
-  },
-  {
-    title: 'Build & launch',
-    aim: 'Making it live and keeping it working',
-    items: [
-      'The full build',
-      'Booking, enquiry tracking and the tools you already use',
-      'Moving content across, redirects and analytics',
-      'Launch, training and handover',
-    ],
-  },
-];
-
-// No question marks: the brand voice allows one per page, and the contact
-// kicker has it.
-const faqs = [
-  {
-    q: 'What it costs',
-    a: 'Each phase has a fixed price, agreed before it starts, so there are no open-ended invoices. Discover is a small fixed-price first step, and it ends with a firm quote for everything after it.',
-  },
-  {
-    q: 'Where to start',
-    a: 'With Discover: 3 days on the business, its current site and its local market. Send a few lines below and we\'ll set up a call.',
-  },
-  {
-    q: 'Contract work inside a team',
-    a: 'For founders and product teams with more to build than people to build it. Prototypes, AI tools and internal automation, built in your codebase to your standards. Day rate, agreed up front.',
-  },
-];
+const data = featuredProjects
+  .filter((p) => p.slug)
+  .map((p) => ({ title: p.title, kind: p.kind ?? '', role: p.role ?? '', slug: p.slug! }));
 ---
 
-<V2Layout>
-  <!-- HERO -->
-  <!-- HERO: the statement, with a short paragraph beside it. The final full
-       stop is the theme switch, like the one by the topbar logo. -->
-  <section class="hero" id="top">
-    <h1 class="hero-statement">
-      <span class="line"><span>I take ideas</span></span>
-      <span class="line"><span>from first sketch</span></span>
-      <span class="line"><span>to a product that</span></span>
-      <span class="line"><span>works, and keeps working<button class="hero-dot" type="button" aria-label="Invert the colours" data-theme-toggle data-hover>.</button></span></span>
-    </h1>
-    <p class="hero-para">Websites, apps and the brands around them, for businesses that need them to earn. I design and build the whole thing, so nothing gets lost between the screens and the code. Based in Bristol, working UK-wide, and available for contract work.</p>
-  </section>
+<V2Layout nav="none" home="hive">
+  <section class="jr" aria-label="Freddie Kealy, and selected work">
+    <!-- The studio, under the comb. In the last view the bottom of the comb
+         has come away and its top shows; clicking it peels the rest of the
+         comb off. Real markup, so it reads without WebGL and gets indexed. -->
+    <div class="jr-studio">
+      <button class="jr-peek" type="button" data-studio-open aria-controls="studio-body" aria-expanded="false">
+        <span class="jr-peek-t">Services, process and contact</span>
+        <span class="jr-peek-k">Open ↓</span>
+      </button>
+      <div class="jr-studio-body" id="studio-body" inert>
+        <button class="st-back" type="button" data-studio-close>↑ Back to the work</button>
 
-  <!-- WORK: an index. Each thumbnail is a field of dots made from the
-       screenshot, and resolves into the picture on hover; the full thing is
-       on the case study page (scripts/work-preview.ts, initWorkThumbs). -->
-  <section class="work" id="work">
-    <ol class="work-list">
-      {projects.map((p, i) => {
-        const href = p.caseStudy ?? p.link;
-        const external = !p.caseStudy;
-        return (
-          <li class="work-row" data-row id={p.slug}>
-            <a class="work-link" href={href} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})} data-hover>
-              <span class="work-index">0{i + 1}</span>
-              <span class="work-title" style={p.caseStudy ? `view-transition-name: title-${p.slug}` : undefined}>{p.title}</span>
-              <span class="work-meta">
-                <span class="work-kind">{p.kind}</span>
-                <span class="work-role">{p.role}</span>
-              </span>
-              <span class="work-thumb" data-src={`/assets/work/${p.slug}-desktop.jpeg`} data-slug={p.slug} style={p.caseStudy ? `view-transition-name: shot-${p.slug}` : undefined} aria-hidden="true">
-                <img src={`/assets/work/${p.slug}-desktop.jpeg`} alt="" loading={i < 2 ? 'eager' : 'lazy'} width="1440" height="900" />
-              </span>
-              <span class="work-arrow" aria-hidden="true">{external ? '↗' : '→'}</span>
-            </a>
-          </li>
-        );
-      })}
-    </ol>
-  </section>
+        <header class="st-intro">
+          <h2 class="st-statement">{heroLines.map((l, i) => <span>{l}{i === heroLines.length - 1 && <span class="st-dot">.</span>}</span>)}</h2>
+          <p class="st-para">{heroPara}</p>
+        </header>
 
-  <!-- SERVICES -->
-  <section class="services" id="services">
-    <div class="section-head">
-      <h2 class="section-title" data-reveal>Services</h2>
-      <span class="section-count">04</span>
-    </div>
-    <ol class="service-list">
-      {services.map((s, i) => (
-        <li class="service" data-row>
-          <span class="service-index">0{i + 1}</span>
-          <h3 class="service-title">{s.title}</h3>
-          <p class="service-text">{s.text}</p>
-        </li>
-      ))}
-    </ol>
-  </section>
+        <section class="st-sec" data-st="services" aria-labelledby="st-services">
+          <div class="st-head"><h2 id="st-services">Services</h2><span class="st-count">04</span></div>
+          <ol class="st-rows">
+            {services.map((sv, i) => (
+              <li class="st-row">
+                <span class="st-index">0{i + 1}</span>
+                <h3>{sv.title}</h3>
+                <p>{sv.text}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
 
-  <!-- PROCESS -->
-  <section class="process" id="process">
-    <div class="section-head">
-      <h2 class="section-title" data-reveal>Process</h2>
-      <span class="section-count">04</span>
-    </div>
-    <p class="process-intro" data-reveal>
-      Every project runs in the same 4 phases. Each one ends with a sign-off and a payment, and nothing moves on until you're happy with it.
-      Most design processes stop at the handover to a developer. This one ends with the site live and taking enquiries.
-      Contract work runs on your team's process instead.
-    </p>
-    <ol class="phase-list">
-      {phases.map((ph, i) => (
-        <li class="phase" data-row>
-          <div class="phase-head">
-            <span class="phase-index">0{i + 1}</span>
-            <h3 class="phase-title">{ph.title}</h3>
-            <p class="phase-aim">{ph.aim}</p>
+        <section class="st-sec" data-st="process" aria-labelledby="st-process">
+          <div class="st-head"><h2 id="st-process">Process</h2><span class="st-count">04</span></div>
+          <p class="st-lede">{processIntro.join(' ')}</p>
+          <ol class="st-phases">
+            {phases.map((ph, i) => (
+              <li class="st-phase">
+                <span class="st-index">0{i + 1}</span>
+                <h3>{ph.title}</h3>
+                <p class="st-aim">{ph.aim}</p>
+                <ul>{ph.items.map((it) => <li>{it}</li>)}</ul>
+                {ph.note && <p class="st-note">{ph.note}</p>}
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section class="st-sec st-about" data-st="about" aria-label="About">
+          <img src="/assets/freddie-kealy.webp" alt="Freddie Kealy" width="210" height="210" loading="lazy" />
+          <div>
+            <p class="st-name">Freddie Kealy</p>
+            <p>Founder. 10 years as a software engineer, now designing and building from Bristol.</p>
+            <a href="/cv">Background →</a>
           </div>
-          <ul class="phase-items">
-            {ph.items.map((item) => <li>{item}</li>)}
-          </ul>
-          {ph.note && <p class="phase-note">{ph.note}</p>}
-        </li>
+        </section>
+
+        <section class="st-sec" data-st="writing" aria-labelledby="st-writing">
+          <div class="st-head"><h2 id="st-writing">Writing</h2><a class="st-count st-all" href="/blog">All posts →</a></div>
+          <ol class="st-posts">
+            {posts.map((post) => (
+              <li>
+                <a href={`/blog/${post.id}`}>
+                  <span class="st-post-t">{post.data.title}</span>
+                  <span class="st-post-d">{fmt(post.data.pubDate)}</span>
+                </a>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section class="st-sec" data-st="faq" aria-labelledby="st-faq">
+          <div class="st-head"><h2 id="st-faq">FAQ</h2></div>
+          <div class="st-faqs">
+            {faqs.map((f) => (
+              <details>
+                <summary><span>{f.q}</span><span class="st-plus" aria-hidden="true">+</span></summary>
+                <p>{f.a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+
+        <section class="st-sec st-contact" data-st="contact" aria-labelledby="st-contact">
+          <p class="st-kicker">Got something to build?</p>
+          <h2 id="st-contact" class="st-big">Start a project</h2>
+          <div class="st-actions">
+            <a class="st-mail" href={`mailto:${email}?subject=Project%20enquiry`}>Send an email ↗</a>
+            <button class="st-copy" type="button" data-copy={email} aria-label={`Copy the email address ${email}`}>
+              <span class="st-addr">{email}</span><span class="st-copy-tag" aria-hidden="true">Copy</span>
+            </button>
+          </div>
+          <p class="st-note-live" aria-live="polite"></p>
+          <p class="st-foot">© {new Date().getFullYear()} fkealy · Bristol</p>
+          <button class="st-back st-back-end" type="button" data-studio-close>↑ Back to the work</button>
+        </section>
+      </div>
+    </div>
+
+    <canvas class="jr-gl" aria-hidden="true"></canvas>
+
+    <!-- The nav: a strip of comb cells, not a text bar laid over the comb -->
+    <HexNav local class="jr-nav" />
+    <ViewSwitch current="hive" class="jr-switch" />
+
+    <div class="jr-name">
+      <!-- the card itself is drawn in the scene; these are its words for everyone else -->
+      <h1 class="jr-sr">Freddie Kealy</h1>
+      <p class="jr-sr">Brands, websites and apps. Designed and built in Bristol.</p>
+      <p class="jr-hint"><span class="jr-load">Loading</span><span class="jr-scroll">Scroll</span></p>
+    </div>
+
+
+    <div class="jr-title" aria-hidden="true">
+      <h2>Selected work<span class="dot">.</span></h2>
+    </div>
+
+
+    <!-- the project in focus, named: solid, never left half faded -->
+    <div class="jr-cap" aria-hidden="true"><span class="jr-cap-k"></span><span class="jr-cap-t"></span></div>
+    <!-- and in the last view, each one named under its hexagon -->
+    <div class="jr-tags" aria-hidden="true">
+      {data.map((p, i) => <span class="jr-tag" data-tag={i}><b>0{i + 1}</b>{p.title}</span>)}
+    </div>
+
+    <div class="jr-label jr-label-exit" aria-hidden="true">
+      <span class="jr-label-index">→</span>
+      <span class="jr-label-title">Hold the hive</span>
+      <span class="jr-label-kind">A game. Hornets, honey and a swarm</span>
+    </div>
+
+
+    <ol class="jr-list" id="work">
+      {data.map((p, i) => (
+        <li><a href={`/projects/${p.slug}/`}>0{i + 1} {p.title} · {p.kind}</a></li>
       ))}
     </ol>
   </section>
 
-  <!-- ABOUT -->
-  <section class="about" id="about">
-    <div class="person" data-reveal>
-      <img class="person-photo" src="/assets/freddie-kealy.webp" alt="Freddie Kealy" width="210" height="210" loading="lazy" />
-      <div class="person-text">
-        <p class="person-name">Freddie Kealy</p>
-        <p class="person-line">Founder. 10 years as a software engineer, now designing and building from Bristol.</p>
-        <a class="person-link" href="/cv" data-hover>Background →</a>
-      </div>
-    </div>
-  </section>
+  <!-- The hand-over: the backdrop and screenshot the project page opens on. Shown
+       at the end of a dive, and on the way back until the hive is drawn. -->
+  <div class="jr-cover jbg" aria-hidden="true">
+    {data.map((p) => <JourneyShot slug={p.slug} title={p.title} class="jr-cover-shot" data-slug={p.slug} />)}
+  </div>
 
-  <!-- FAQ -->
-  <section class="faq" id="faq">
-    <div class="section-head">
-      <h2 class="section-title" data-reveal>FAQ</h2>
-    </div>
-    <div class="faq-list">
-      {faqs.map((f) => (
-        <details class="faq-item" data-row>
-          <summary data-hover>
-            <span>{f.q}</span>
-            <span class="faq-arrow" aria-hidden="true">+</span>
-          </summary>
-          <p>{f.a}</p>
-        </details>
-      ))}
-    </div>
-  </section>
+<script is:inline>
+    (function () {
+      var c = document.querySelector('.jr-cover');
+      document.body.appendChild(c);
+      var s = new URLSearchParams(location.search).get('from');
+      if (!s) return;
+      var f = c.querySelector('[data-slug="' + s + '"]');
+      if (!f) return;
+      var u = Math.min((0.92 * innerWidth) / 8.64, (0.8 * innerHeight) / 5.4);
+      f.style.setProperty('--u', u + 'px');
+      f.classList.add('is-shown');
+      c.classList.add('is-on');
+    })();
+  </script>
 
-  <!-- CONTACT -->
-  <section class="contact" id="contact">
-    <p class="contact-kicker" data-reveal>Got something to build?</p>
-    <h2 class="contact-big">
-      <span class="word" data-split>START</span> <span class="word" data-split>A</span> <span class="word" data-split>PROJECT</span>
-    </h2>
-    <div class="contact-mail" data-reveal>
-      <div class="contact-actions">
-        <a class="mail-button" href="mailto:fkealy.dev@gmail.com?subject=Project%20enquiry" data-hover data-magnetic>Send an email ↗</a>
-        <button class="copy-mail" type="button" data-copy="fkealy.dev@gmail.com" aria-label="Copy the email address fkealy.dev@gmail.com" data-hover>
-          <span class="copy-addr">fkealy.dev@gmail.com</span>
-          <span class="copy-tag" aria-hidden="true"><span class="copy-tag-idle">Copy</span><span class="copy-tag-done">Copied</span></span>
-        </button>
-      </div>
-      <p class="contact-note" id="contact-note"></p>
-      <p class="sr-only" aria-live="polite" id="copy-status"></p>
-    </div>
-    <p class="contact-foot">© {new Date().getFullYear()} fkealy · Bristol</p>
-  </section>
+  <script type="application/json" id="jr-data" set:html={JSON.stringify(data)} />
 
   <style is:global>
-    /* Hero: statement on the left, a short paragraph on the right */
-    /* The hero sits on the work list's grid: the statement spans the name and
-       description columns, the paragraph starts where the thumbnails do. */
-    .hero {
-      display: grid;
-      grid-template-columns: var(--work-cols);
-      column-gap: var(--work-gap);
-      row-gap: 2rem;
-      align-items: end;
-      padding-top: clamp(8rem, 18vh, 11rem);
-      padding-bottom: clamp(2.5rem, 5vw, 4rem);
-    }
-    .hero-statement {
-      grid-column: 1 / 4;
-      font-family: var(--font-display);
-      font-weight: 800;
-      font-size: clamp(2.3rem, 3.9vw, 4.8rem);
-      line-height: 0.94;
-      text-transform: uppercase;
-      letter-spacing: 0;
-    }
-    /* Each line rises out of its own mask on load */
-    .hero-statement .line { display: block; white-space: nowrap; overflow: hidden; padding-bottom: 0.04em; margin-bottom: -0.04em; }
-    .hero-statement .line > span { display: inline-block; }
-    /* The full stop is the theme switch (scripts/theme.ts). */
-    .hero-dot {
-      display: inline-block;
-      font: inherit;
-      line-height: inherit;
-      color: var(--accent);
-      background: none;
-      border: 0;
-      padding: 0;
-      cursor: pointer;
-    }
-    .hero-dot:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 4px; }
-    .hero-para {
-      grid-column: 4 / 6;
-      font-size: clamp(0.95rem, 1.15vw, 1.1rem);
-      line-height: 1.55;
-      color: var(--ink-dim);
-      padding-bottom: 0.3em;
-      opacity: 0;
-    }
-    .no-motion .hero-para { opacity: 1; }
-    @media (max-width: 860px) {
-      .hero { grid-template-columns: 1fr; }
-      .hero-statement, .hero-para { grid-column: 1; }
-    }
-    @media (max-width: 600px) {
-      .hero-statement { font-size: 7vw; }
-    }
+    #gl { display: none; }
 
-    /* One set of columns for the hero and the work rows */
-    :root {
-      --work-cols: 2.5rem minmax(0, 1fr) minmax(0, 1.15fr) clamp(180px, 24vw, 340px) 1.5rem;
-      --work-gap: clamp(1rem, 2.5vw, 2.25rem);
-    }
+    /* the large viewport: Safari's toolbar hides as you scroll, and the hive
+       must still reach the bottom when it does */
+    .jr { position: relative; height: 100svh; height: 100lvh; max-width: none; padding: 0; overflow: hidden; background: #07070b; }
+    .jr-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; }
+    .has-jr-gl .jr.is-pointing { cursor: pointer; }
 
-    /* Work index: number, name, what it is, a dot thumbnail, an arrow */
-    .work { padding-top: 0; }
-    .work-list { list-style: none; border-top: 1px solid var(--line); }
-    .work-row { border-bottom: 1px solid var(--line); }
-    .work-link {
-      display: grid;
-      grid-template-columns: var(--work-cols);
-      align-items: center;
-      gap: var(--work-gap);
-      padding: clamp(0.9rem, 1.4vw, 1.2rem) 0;
-      color: var(--ink);
-      text-decoration: none;
-    }
-    .work-index { font-family: var(--font-mono); font-size: 0.8rem; color: var(--ink-dim); }
-    .work-title {
-      font-family: var(--font-display);
-      font-weight: 800;
-      font-size: clamp(1.8rem, 2.9vw, 3.2rem);
-      line-height: 1;
-      text-transform: uppercase;
-      transition: color 0.3s ease;
-    }
-    .work-meta { display: flex; flex-direction: column; gap: 0.3rem; }
-    .work-kind { font-size: 0.95rem; }
-    .work-role { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink-dim); white-space: nowrap; }
-    .work-arrow {
-      font-size: clamp(1.1rem, 2vw, 1.5rem);
-      color: var(--ink-dim);
-      transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), color 0.3s ease;
-    }
-    @media (hover: hover) {
-      .work-link:hover .work-title { color: var(--accent-text); }
-      .work-link:hover .work-arrow { color: var(--accent-text); transform: translateX(4px); }
-      .work-link[target]:hover .work-arrow { transform: translate(4px, -4px); }
-    }
-    .work-link:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 4px; }
-    @media (max-width: 760px) {
-      .work-link { grid-template-columns: 1.8rem minmax(0, 1fr) 1.2rem; row-gap: 0.8rem; }
-      .work-meta { grid-column: 2 / 3; }
-      .work-thumb { grid-column: 2 / 3; grid-row: 3; }
-      .work-arrow { grid-column: 3; grid-row: 1; }
-    }
-    .ghost-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.8rem;
-    }
-
-    /* Services */
-    .service-list { list-style: none; }
-    .service {
-      display: grid;
-      grid-template-columns: 3rem minmax(0, 1fr) minmax(0, 1.4fr);
-      gap: clamp(1rem, 3vw, 2.5rem);
-      align-items: baseline;
-      padding: clamp(1.2rem, 2.6vw, 1.8rem) 0.5rem;
-      border-bottom: 1px solid var(--line);
-    }
-    .service-index, .phase-index {
-      font-family: var(--font-mono);
-      font-size: 0.8rem;
-      color: var(--ink-dim);
-    }
-    .service-title, .phase-title {
-      font-family: var(--font-display);
-      font-size: clamp(2rem, 5vw, 3.4rem);
-      font-weight: 800;
-      line-height: 1;
-      text-transform: uppercase;
-    }
-    .service-text {
-      color: var(--ink-dim);
-      line-height: 1.6;
-      max-width: 48ch;
-      font-size: clamp(0.9rem, 1.9vw, 1.05rem);
-    }
-    @media (max-width: 700px) {
-      .service { grid-template-columns: 2.2rem minmax(0, 1fr); }
-      .service-text { grid-column: 2; }
-    }
-
-    /* Process */
-    .process-intro {
-      color: var(--ink-dim);
-      line-height: 1.6;
-      max-width: 62ch;
-      font-size: clamp(0.95rem, 2vw, 1.15rem);
-    }
-    .process-intro { margin-bottom: clamp(1.5rem, 4vw, 3rem); }
-    .phase-list {
-      list-style: none;
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      border-top: 1px solid var(--line);
-    }
-    .phase {
-      display: flex;
-      flex-direction: column;
-      gap: 1.2rem;
-      padding: clamp(1.2rem, 2.4vw, 1.8rem) clamp(0.8rem, 1.6vw, 1.4rem);
-      border-bottom: 1px solid var(--line);
-    }
-    .phase + .phase { border-left: 1px solid var(--line); }
-    .phase-head { display: flex; flex-direction: column; gap: 0.6rem; }
-    .phase-title { font-size: clamp(1.8rem, 3vw, 2.6rem); }
-    .phase-aim { color: var(--accent-text); font-size: 0.9rem; }
-    .phase-items {
-      list-style: none;
-      color: var(--ink-dim);
-      font-size: 0.92rem;
-      line-height: 1.5;
-      display: flex;
-      flex-direction: column;
-      gap: 0.55rem;
-      flex: 1;
-    }
-    .phase-items li { padding-left: 1rem; position: relative; }
-    .phase-items li::before {
-      content: '';
-      position: absolute;
-      left: 0;
-      top: 0.6em;
-      width: 0.4rem;
-      height: 1px;
-      background: var(--ink-dim);
-    }
-    .phase-note {
-      font-family: var(--font-mono);
-      font-size: 0.85rem;
-      color: var(--ink);
-      border-top: 1px solid var(--line);
-      padding-top: 1rem;
-    }
-    @media (max-width: 1000px) {
-      .phase-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .phase:nth-child(3) { border-left: 0; }
-    }
-    @media (max-width: 600px) {
-      .phase-list { grid-template-columns: minmax(0, 1fr); }
-      .phase + .phase { border-left: 0; }
-    }
-
-    /* FAQ */
-    .faq-item { border-bottom: 1px solid var(--line); }
-    .faq-item summary {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 1rem;
-      padding: clamp(1.1rem, 2.4vw, 1.6rem) 0.5rem;
-      cursor: pointer;
-      list-style: none;
-      font-size: clamp(1.15rem, 2.6vw, 1.6rem);
-      font-weight: 500;
-    }
-    .faq-item summary::-webkit-details-marker { display: none; }
-    .faq-item summary:hover { color: var(--accent-text); }
-    .faq-item summary:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
-    .faq-arrow { transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1); }
-    .faq-item[open] .faq-arrow { transform: rotate(45deg); color: var(--accent); }
-    .faq-item p {
-      color: var(--ink-dim);
-      line-height: 1.6;
-      max-width: 62ch;
-      padding: 0 0.5rem clamp(1.1rem, 2.4vw, 1.6rem);
-      font-size: clamp(0.95rem, 2vw, 1.1rem);
-    }
-
-    /* About: who you'd be working with. */
-    .about { text-align: left; }
-    .person {
-      display: flex;
-      align-items: center;
-      gap: clamp(1.25rem, 3vw, 2rem);
-      max-width: 44rem;
-    }
-    .person-photo {
-      flex: none;
-      width: clamp(88px, 12vw, 120px);
-      height: clamp(88px, 12vw, 120px);
-      border-radius: 50%;
-      object-fit: cover;
-      filter: grayscale(1);
-      border: 1px solid var(--line);
-    }
-    .person-name { font-weight: 600; font-size: clamp(1.25rem, 2.6vw, 1.6rem); }
-    .person-line {
-      margin-top: 0.4rem;
-      color: var(--ink-dim);
-      font-size: clamp(0.95rem, 1.6vw, 1.1rem);
-      line-height: 1.5;
-    }
-    .person-link {
-      display: inline-block;
-      margin-top: 0.5rem;
-      font-size: 0.85rem;
-      color: var(--ink);
-      text-decoration: none;
-      border-bottom: 1px solid var(--line);
-    }
-    .person-link:hover { color: var(--accent-text); border-color: var(--accent-text); }
-
-    /* Contact */
-    .contact {
+    .jr-name {
+      position: absolute; left: 50%; top: 0;
+      width: min(34rem, 88vw);
       text-align: center;
-      padding-bottom: 3rem;
+      transform: translate(-50%, 70vh);
+      pointer-events: none;
+      color: #f2efe8;
+      isolation: isolate;
     }
-    .contact-kicker {
-      font-family: var(--font-body);
-      text-transform: uppercase;
-      letter-spacing: 0.2em;
-      font-size: clamp(0.75rem, 1.6vw, 0.95rem);
-      color: var(--ink-dim);
-      margin-bottom: 1.5rem;
-    }
-    .contact-big {
-      display: inline-block;
-      font-family: var(--font-display);
-      font-size: clamp(3.4rem, 11vw, 10rem);
-      font-weight: 800;
-      letter-spacing: 0;
-      color: transparent;
-      -webkit-text-stroke: 2px var(--ink);
-      text-decoration: none;
-      line-height: 1;
-      overflow: hidden;
-      transition: color 0.4s ease, -webkit-text-stroke-color 0.4s ease;
-      will-change: transform;
-    }
-    .contact-actions {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      align-items: center;
-      gap: 0.9rem;
-    }
-    /* The button and the copy pill share a height and a type size so they
-       read as one pair. */
-    .mail-button {
-      display: inline-flex;
-      align-items: center;
-      height: 3.5rem;
-      padding: 0 1.8rem;
-      background: var(--accent);
-      color: var(--bg);
-      text-decoration: none;
-      font-size: 0.8rem;
-      font-weight: 600;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      border-radius: 999px;
-      transition: transform 0.2s ease;
-    }
-    [data-theme='inverted'] .mail-button { background: var(--ink); color: var(--accent); }
-    .mail-button:active, .copy-mail:active { transform: scale(0.97); }
-    .mail-button:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 3px; }
-    .contact-note { transition: color 0.3s ease; }
-    .contact-note.is-live { color: var(--ink); }
-    /* Copy the address: the tag flips to "Copied" and the address gets a
-       quick underline sweep, then both settle back. */
-    .contact-mail {
-      margin-top: clamp(1.5rem, 3vw, 2.5rem);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 1rem;
-    }
-    .copy-mail {
-      position: relative;
-      display: inline-flex;
-      align-items: center;
-      gap: 1rem;
-      height: 3.5rem;
-      font: inherit;
-      color: var(--ink);
-      background: none;
-      border: 1px solid var(--line);
-      border-radius: 999px;
-      padding: 0 0.45rem 0 1.5rem;
-      cursor: pointer;
-      transition: border-color 0.3s ease;
-    }
-    .copy-mail:hover, .copy-mail.is-copied { border-color: var(--accent-text); }
-    .copy-mail:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 3px; }
-    .copy-addr {
-      font-size: 0.95rem;
-      letter-spacing: 0.01em;
-      background: linear-gradient(var(--accent-text), var(--accent-text)) left bottom / 0 1px no-repeat;
-      padding-bottom: 2px;
-    }
-    .copy-mail.is-copied .copy-addr {
-      background-size: 100% 1px;
-      transition: background-size 0.5s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    .copy-tag {
-      position: relative;
-      display: inline-grid;
-      overflow: hidden;
-      font-size: 0.7rem;
-      text-transform: uppercase;
-      letter-spacing: 0.12em;
-      border: 1px solid var(--line);
-      border-radius: 999px;
-      color: var(--ink-dim);
-      padding: 0.6rem 1rem;
-      min-width: 6.5em;
-      transition: color 0.3s ease, border-color 0.3s ease;
-    }
-    .copy-mail:hover .copy-tag { color: var(--ink); border-color: var(--ink-dim); }
-    .copy-mail.is-copied .copy-tag { border-color: var(--accent-text); }
-    @media (max-width: 600px) {
-      .contact-actions { flex-direction: column; align-items: stretch; width: min(100%, 22rem); }
-      .mail-button, .copy-mail { justify-content: center; }
-    }
-    .copy-tag > span {
-      grid-area: 1 / 1;
-      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
-    }
-    .copy-tag-done { transform: translateY(110%); opacity: 0; color: var(--accent-text); }
-    .copy-mail.is-copied .copy-tag-idle { transform: translateY(-110%); opacity: 0; }
-    .copy-mail.is-copied .copy-tag-done { transform: translateY(0); opacity: 1; }
-    /* Empty until the visitor does something, so the pair stands alone. */
-    .contact-note { color: var(--ink-dim); font-size: 0.85rem; min-height: 1.3em; }
-    .sr-only {
+    .jr-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .jr-name .jr-hint { position: relative; height: 1em; margin-top: 1.2rem; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.22em; color: #8d8a94; }
+    .jr-hint span { position: absolute; left: 0; right: 0; transition: opacity 0.6s ease; }
+    .jr-scroll { opacity: 0; }
+    .is-ready .jr-load { opacity: 0; }
+    .is-ready .jr-scroll { opacity: 1; }
+
+    .jr-title {
       position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip: rect(0 0 0 0);
-      white-space: nowrap;
+      left: calc(max(0px, (100% - 1500px) / 2) + clamp(1.25rem, 4vw, 3rem));
+      bottom: clamp(2rem, 6vh, 4rem);
+      opacity: 0; pointer-events: none; color: #f2efe8;
     }
-    /* Each word is its own split span, so a narrow screen wraps between
-       words and never inside one. */
-    .contact-big .word { display: inline-block; white-space: nowrap; }
-    @media (max-width: 600px) {
-      .contact-big {
-        font-size: clamp(3.6rem, 22vw, 7rem);
-        line-height: 1.05;
-        -webkit-text-stroke-width: 1.2px;
-      }
-    }
-    .contact-foot {
-      margin-top: clamp(2.5rem, 6vw, 4rem);
-      font-family: var(--font-body);
-      font-size: 0.72rem;
-      color: var(--ink-dim);
-      letter-spacing: 0.08em;
+    .jr-title h2 { margin-top: 1rem; font-family: var(--font-display); font-weight: 800; font-size: clamp(3.4rem, 8vw, 8rem); line-height: 0.9; text-transform: uppercase; }
+    .jr-title .dot { color: #f5b942; }
+
+
+    /* The nav: a zigzag strip of comb cells, nested as cells sit (each half a
+       cell along and three quarters of one down from the last). Ink inside a
+       gold wax edge, so it reads on the dark and on the comb; amber when
+       pointed at. */
+    .jr-nav { position: absolute; z-index: 25; left: clamp(0.75rem, 2.5vw, 1.75rem); top: var(--hx-top); }
+    /* dropped into the comb: the wax wall for an edge, lit honey inside */
+    .jr-nav .hx-cell { transition: color 0.3s ease, background-color 0.3s ease; will-change: transform; }
+    .jr-nav.is-comb .hx-cell { background: #2b251f; }
+    .jr-nav.is-comb .hx-cell::before { inset: 2px; }
+    .jr-switch { position: absolute; z-index: 25; right: clamp(0.75rem, 2.5vw, 1.75rem); top: var(--hx-top); }
+    .jr.is-studio .jr-switch { visibility: visible; }
+    /* the smallest phones, and any phone on its side: smaller cells, or the nav eats the work */
+    @media (max-width: 380px), (max-height: 560px) {
+      .jr .jr-tag { font-size: 0.66rem; padding: 0.25rem 0.4rem 0.3rem; }
+      .jr .jr-peek-t { font-size: 1.1rem; }
+      .jr .jr-label-title { font-size: 1.2rem; }
     }
 
-    @media (prefers-reduced-motion: reduce) {
+    /* the project in focus: an ink block in the corner, swapped while hidden */
+    .jr-cap {
+      position: absolute;
+      left: calc(max(0px, (100% - 1500px) / 2) + clamp(1.25rem, 4vw, 3rem));
+      bottom: clamp(2rem, 6vh, 4rem);
+      display: flex; flex-direction: column; gap: 0.45rem;
+      padding: 0.9rem 1.2rem 1rem; background: #07070b; color: #f2efe8;
+      opacity: 0; transform: translateY(0.6rem); pointer-events: none;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+    .jr-cap.is-on { opacity: 1; transform: none; }
+    .jr-cap-k { font-family: var(--font-mono); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.12em; color: #f5b942; }
+    .jr-cap-t { font-family: var(--font-display); font-weight: 800; font-size: clamp(2.2rem, 5vw, 4.4rem); line-height: 0.9; text-transform: uppercase; }
+    /* the last view: a tag under each hexagon */
+    .jr-tags { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.35s ease; }
+    .jr-tags.is-on { opacity: 1; }
+    .jr-tag {
+      position: absolute; left: 0; top: 0;
+      display: inline-flex; align-items: baseline; gap: 0.5em;
+      padding: 0.4rem 0.7rem 0.45rem; background: #07070b; color: #f2efe8;
+      font-family: var(--font-display); font-weight: 800; font-size: clamp(0.95rem, 1.4vw, 1.3rem); line-height: 1; text-transform: uppercase; white-space: nowrap;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    .jr-tag b { font-family: var(--font-mono); font-weight: 400; font-size: 0.62em; color: #f5b942; }
+    .jr-tag.is-hot { background: #f5b942; color: #0a0a0e; }
+    .jr-tag.is-hot b { color: #0a0a0e; }
+
+    .jr-label {
+      position: absolute; left: 0; top: 0;
+      display: flex; flex-direction: column; align-items: center; gap: 0.2rem;
+      padding: 0.7rem 1.1rem 0.8rem; border-radius: 10px; background: rgba(7, 7, 11, 0.88);
+      opacity: 0; text-align: center; white-space: nowrap;
+      will-change: transform, opacity;
+    }
+    .jr-label-index { font-family: var(--font-mono); font-size: 0.72rem; color: #f5b942; }
+    .jr-label-title { font-family: var(--font-display); font-weight: 800; font-size: clamp(1.4rem, 2.4vw, 2.4rem); line-height: 1; text-transform: uppercase; color: #f2efe8; }
+    .jr-label-kind { font-size: 0.82rem; color: #c9c5cc; }
+
+    .jr-list { position: absolute; left: 1.5rem; bottom: 2rem; list-style: none; display: grid; gap: 0.6rem; }
+    .jr-list a { color: #f2efe8; }
+    .has-jr-gl .jr-list { width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    .no-jr-gl .jr-name { transform: translate(-50%, 30vh); text-align: center; }
+    .no-jr-gl .jr-sr { position: static; width: auto; height: auto; clip-path: none; white-space: normal; }
+
+    .jr-label-exit .jr-label-index { font-family: var(--font-body); }
+
+    .jr-cover { position: fixed; inset: 0; z-index: 2147483000; display: none; pointer-events: none; }
+    .jr-cover.is-on { display: block; }
+    .jr-cover-shot { position: absolute; left: 50%; top: 50%; margin: calc(var(--u) * -2.7) 0 0 calc(var(--u) * -4.32); display: none; }
+    .jr-cover-shot.is-shown { display: block; }
+
+    @media (max-width: 760px) {
+      .jr-label-kind { display: none; }
+      /* the bottom of a phone is the play cell and the studio: the hint goes up top */
+      .jr-tag { font-size: 0.78rem; padding: 0.3rem 0.5rem 0.35rem; }
+      .jr-cap { left: 1rem; bottom: 1.25rem; padding: 0.7rem 0.9rem 0.8rem; }
+    }
+
+    /* The studio under the comb: the site's inverted colours, amber page and
+       black type, so where the comb has come away reads as light */
+    .jr-studio { position: absolute; inset: 0; background: #110f0c; color: #efe9df; cursor: pointer; }
+    .jr.is-studio .jr-studio { z-index: 20; cursor: auto; }
+    .jr.is-studio .jr-gl, .jr.is-studio .jr-label-exit, .jr.is-studio .jr-tags, .jr.is-studio .jr-cap { visibility: hidden; }
+    .jr-peek {
+      position: absolute; left: 0; top: 0; z-index: 1;
+      display: flex; flex-direction: column; align-items: center; gap: 0.3rem;
+      padding: 0.6rem 0.9rem; border: 0; background: none; color: inherit; font: inherit;
+      text-align: center; cursor: pointer; opacity: 0; pointer-events: none;
+    }
+    .jr-peek.is-live { pointer-events: auto; }
+    .jr-peek:focus-visible { outline: none; opacity: 1 !important; }
+    .jr-peek:focus-visible .jr-peek-t { text-decoration: underline; text-underline-offset: 0.15em; }
+    .jr-peek-t { font-family: var(--font-display); font-weight: 800; font-size: clamp(1.3rem, 2.2vw, 2.1rem); line-height: 0.95; text-transform: uppercase; white-space: nowrap; transition: transform 0.3s ease; }
+    .jr-peek-k { font-family: var(--font-mono); font-size: 0.68rem; color: #f5b942; text-transform: uppercase; letter-spacing: 0.18em; }
+    .jr-peek:hover .jr-peek-t, .jr-studio:hover .jr-peek-t { transform: scale(1.04); }
+    .jr-studio-body {
+      position: absolute; inset: 0; top: calc(var(--hx-top) + var(--hx-cw) * 2.04 + 0.75rem); overflow-y: auto; overscroll-behavior: contain;
+      padding: clamp(1rem, 4vh, 2.5rem) clamp(1.25rem, 4vw, 3rem) 3rem;
+      opacity: 0; cursor: auto;
+    }
+    .jr-studio-body > * { max-width: 1200px; margin-left: auto; margin-right: auto; }
+    .st-back {
+      display: block; width: max-content; margin: 0 0 2rem; text-decoration: none;
+      padding: 0.65rem 1rem; border: 0; border-radius: 999px; background: #f5b942; color: #0a0a0e;
+      font: inherit; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.16em; cursor: pointer;
+    }
+    .jr-studio-body a:focus-visible, .jr-studio-body summary:focus-visible, .st-copy:focus-visible { outline: 2px solid #f5b942; outline-offset: 3px; }
+    .st-intro { display: grid; grid-template-columns: 1.6fr 1fr; gap: 2rem clamp(2rem, 5vw, 5rem); align-items: end; padding-bottom: clamp(3rem, 8vh, 6rem); }
+    .st-statement { font-family: var(--font-display); font-weight: 800; font-size: clamp(2.8rem, 6.4vw, 6.6rem); line-height: 0.9; text-transform: uppercase; }
+    .st-statement > span { display: block; }
+    .st-para { max-width: 30rem; font-size: 1.05rem; line-height: 1.5; }
+    .st-sec { padding: clamp(2.5rem, 7vh, 5rem) 0; border-top: 1px solid rgba(239, 233, 223, 0.22); }
+    .st-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 2rem; }
+    .st-head h2 { font-family: var(--font-display); font-weight: 800; font-size: clamp(2.4rem, 5vw, 4.4rem); line-height: 0.9; text-transform: uppercase; }
+    .st-count, .st-index { font-family: var(--font-mono); font-size: 0.75rem; color: #f5b942; }
+    .st-rows { list-style: none; }
+    .st-row { display: grid; grid-template-columns: 3rem 1fr 1.4fr; gap: 1rem 2rem; padding: 1.2rem 0; border-top: 1px solid rgba(239, 233, 223, 0.12); }
+    .st-row h3, .st-phase h3 { font-family: var(--font-display); font-weight: 800; font-size: clamp(1.5rem, 2.4vw, 2.2rem); line-height: 1; text-transform: uppercase; }
+    .st-row p { max-width: 34rem; line-height: 1.5; }
+    .st-lede { max-width: 44rem; margin-bottom: 2.5rem; font-size: 1.05rem; line-height: 1.55; }
+    .st-phases { list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.5rem; }
+    .st-phase { display: flex; flex-direction: column; gap: 0.6rem; padding-top: 1rem; border-top: 2px solid #f5b942; }
+    .st-aim { font-weight: 600; }
+    .st-phase ul { padding-left: 1.1rem; display: grid; gap: 0.35rem; font-size: 0.92rem; line-height: 1.4; }
+    .st-note { margin-top: auto; padding-top: 0.6rem; font-size: 0.85rem; font-style: italic; }
+    .st-about { display: flex; align-items: center; gap: clamp(1.25rem, 3vw, 2.5rem); }
+    .st-about img { width: clamp(110px, 14vw, 170px); height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 50%; filter: grayscale(1) contrast(1.05); }
+    .st-name { font-family: var(--font-display); font-weight: 800; font-size: clamp(1.8rem, 3vw, 2.6rem); line-height: 1; text-transform: uppercase; }
+    .st-about p + p { margin: 0.5rem 0 0.8rem; max-width: 30rem; line-height: 1.5; }
+    .jr-studio-body a { color: inherit; text-underline-offset: 0.2em; }
+    .st-posts { list-style: none; }
+    .st-posts a { display: flex; justify-content: space-between; align-items: baseline; gap: 1.5rem; padding: 1.1rem 0; border-top: 1px solid rgba(239, 233, 223, 0.12); text-decoration: none; }
+    .st-post-t { font-family: var(--font-display); font-weight: 800; font-size: clamp(1.4rem, 2.2vw, 2rem); line-height: 1; text-transform: uppercase; transition: color 0.2s ease; }
+    .st-posts a:hover .st-post-t { color: #f5b942; }
+    .st-post-d { flex: none; font-family: var(--font-mono); font-size: 0.72rem; color: #8d8a94; }
+    .jr-studio-body a.st-all { color: #f5b942; text-decoration: none; }
+    .st-faqs details { border-top: 1px solid rgba(239, 233, 223, 0.12); }
+    .st-faqs summary { display: flex; justify-content: space-between; gap: 1rem; padding: 1.1rem 0; list-style: none; cursor: pointer; font-family: var(--font-display); font-weight: 800; font-size: clamp(1.3rem, 2vw, 1.8rem); text-transform: uppercase; }
+    .st-faqs summary::-webkit-details-marker { display: none; }
+    .st-plus { transition: transform 0.3s ease; }
+    .st-faqs details[open] .st-plus { transform: rotate(45deg); }
+    .st-faqs details p { max-width: 44rem; padding-bottom: 1.2rem; line-height: 1.55; }
+    .st-contact { padding-bottom: 1rem; }
+    .st-kicker { font-size: 1.05rem; }
+    .st-big { margin: 0.4rem 0 2rem; font-family: var(--font-display); font-weight: 800; font-size: clamp(3.4rem, 11vw, 11rem); line-height: 0.85; text-transform: uppercase; }
+    .st-actions { display: flex; flex-wrap: wrap; gap: 0.8rem; }
+    .st-mail, .st-copy { display: inline-flex; align-items: center; gap: 0.8rem; padding: 0.95rem 1.4rem; border-radius: 999px; font: inherit; font-size: 1rem; text-decoration: none; cursor: pointer; }
+    .st-mail { background: #f5b942; color: #0a0a0e !important; }
+    .st-copy { border: 1.5px solid rgba(239, 233, 223, 0.55); background: none; color: inherit; }
+    .st-copy-tag { font-family: var(--font-mono); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.12em; }
+    .st-note-live { min-height: 1.4em; margin-top: 0.8rem; font-size: 0.9rem; }
+    .st-foot { margin-top: clamp(3rem, 10vh, 6rem); font-size: 0.8rem; }
+    .st-back-end { margin: 1.5rem 0 0; }
+    .jr-studio-body a.st-back { color: #0a0a0e; }
+    .no-jr-gl .jr { height: auto; overflow: visible; }
+    .no-jr-gl .jr-studio { position: relative; cursor: auto; }
+    .no-jr-gl .jr-peek, .no-jr-gl .st-back { display: none; }
+    .no-jr-gl .jr-studio-body { position: static; opacity: 1; overflow: visible; }
+    @media (max-width: 900px) {
+      .st-intro { grid-template-columns: 1fr; }
+      .st-phases { grid-template-columns: 1fr 1fr; }
+      .st-row { grid-template-columns: 2.2rem 1fr; }
+      .st-row p { grid-column: 2; }
+    }
+    @media (max-width: 560px) {
+      .st-phases { grid-template-columns: 1fr; }
     }
   </style>
 
   <script>
+    import * as THREE from 'three';
+    import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+    import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+    import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+    import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
     import gsap from 'gsap';
     import { ScrollTrigger } from 'gsap/ScrollTrigger';
-    import { reduceMotion, splitChars } from '../scripts/v2';
-    import { initWorkThumbs } from '../scripts/work-preview';
-
+    import { reduceMotion } from '../scripts/v2';
+    import { createBee } from '../scripts/bee';
     gsap.registerPlugin(ScrollTrigger);
 
-    // Copying the address: the pill flips to "Copied" for a couple of
-    // seconds. Falls back to selecting the text if the clipboard is
-    // blocked, so it can still be copied by hand.
-    const copyBtn = document.querySelector<HTMLButtonElement>('.copy-mail');
-    const copyStatus = document.getElementById('copy-status');
-    const address = copyBtn?.dataset.copy || 'fkealy.dev@gmail.com';
-    let copyTimer: number | undefined;
-    async function copyAddress(): Promise<boolean> {
-      try {
-        await navigator.clipboard.writeText(address);
-      } catch {
-        return false;
-      }
-      if (copyBtn) {
-        copyBtn.classList.add('is-copied');
-        window.clearTimeout(copyTimer);
-        copyTimer = window.setTimeout(() => {
-          copyBtn.classList.remove('is-copied');
-          if (copyStatus) copyStatus.textContent = '';
-        }, 2400);
-      }
-      if (copyStatus) copyStatus.textContent = 'Email address copied';
-      return true;
+    type P = { title: string; kind: string; role: string; slug: string };
+    const projects: P[] = JSON.parse(document.getElementById('jr-data')!.textContent || '[]');
+
+    const section = document.querySelector<HTMLElement>('.jr')!;
+    const canvas = document.querySelector<HTMLCanvasElement>('.jr-gl')!;
+    const exitLabel = document.querySelector<HTMLElement>('.jr-label-exit')!;
+    const nameEl = document.querySelector<HTMLElement>('.jr-name')!;
+    const titleEl = document.querySelector<HTMLElement>('.jr-title')!;
+    const cover = document.querySelector<HTMLElement>('.jr-cover')!;
+    const fromSlug = new URLSearchParams(location.search).get('from');
+    // The comb is built once, for the shape of the screen: 3 layouts, picked
+    // by aspect. Turn a phone or drag a window across a line and the page
+    // rebuilds for the new shape, landing back where it was (see rebuildFor).
+    type Shape = 'tall' | 'square' | 'wide';
+    const shapeOf = (a: number, was?: Shape): Shape => {
+      // a little give either side of each line, so a phone's address bar
+      // coming and going never flips it
+      const m = was ? 0.06 : 0;
+      const tallTo = 0.75 + (was === 'tall' ? m : -m), wideFrom = 1.45 + (was === 'wide' ? -m : m);
+      return a < tallTo ? 'tall' : a >= wideFrom ? 'wide' : 'square';
+    };
+    const rebuilt = (() => {
+      try { const v = JSON.parse(sessionStorage.getItem('fk-rebuild') || 'null'); sessionStorage.removeItem('fk-rebuild'); return v as { y: number; studio: boolean } | null; } catch { return null; }
+    })();
+    const fromIdx = projects.findIndex((p) => p.slug === fromSlug);
+    const fromHive = fromSlug === 'hive';
+    const projectUrl = (p: P) => `/projects/${p.slug}/`;
+    // one cell's size on screen when the shot hands over: shared with the project page
+    const handU = () => Math.min((0.92 * window.innerWidth) / 8.64, (0.8 * window.innerHeight) / 5.4);
+
+    const glOK = (() => {
+      try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; }
+    })();
+
+    // the address: copied by its button, and by the email button too in case
+    // no email app opens. Falls back to selecting it.
+    {
+      const copyBtn = document.querySelector<HTMLButtonElement>('.st-copy')!;
+      const tag = copyBtn.querySelector('.st-copy-tag')!;
+      const note = document.querySelector<HTMLElement>('.st-note-live')!;
+      const addr = copyBtn.dataset.copy!;
+      let timer = 0;
+      const copy = async () => {
+        try { await navigator.clipboard.writeText(addr); } catch { return false; }
+        tag.textContent = 'Copied';
+        clearTimeout(timer);
+        timer = window.setTimeout(() => { tag.textContent = 'Copy'; }, 2400);
+        return true;
+      };
+      copyBtn.addEventListener('click', async () => {
+        if (await copy()) { note.textContent = 'Email address copied.'; return; }
+        const range = document.createRange();
+        range.selectNodeContents(copyBtn.querySelector('.st-addr')!);
+        getSelection()?.removeAllRanges();
+        getSelection()?.addRange(range);
+      });
+      document.querySelector('.st-mail')!.addEventListener('click', async () => {
+        note.textContent = 'Opening your email app.';
+        if (await copy()) note.textContent = "Opening your email app. The address is copied too, if you'd rather paste it.";
+        window.setTimeout(() => { note.textContent = ''; }, 9000);
+      });
     }
-    copyBtn?.addEventListener('click', async () => {
-      if (await copyAddress()) return;
-      const range = document.createRange();
-      range.selectNodeContents(copyBtn.querySelector('.copy-addr')!);
-      const sel = window.getSelection();
-      sel?.removeAllRanges();
-      sel?.addRange(range);
-    });
 
-    // The email button opens the visitor's email app, which can take a
-    // second or do nothing on a machine without one. So the address is
-    // copied as well, and the note says both.
-    const mailButton = document.querySelector<HTMLAnchorElement>('.mail-button');
-    const contactNote = document.getElementById('contact-note');
-    const noteDefault = contactNote?.textContent || '';
-    let noteTimers: number[] = [];
-    function setNote(text: string, live: boolean) {
-      if (!contactNote) return;
-      contactNote.textContent = text;
-      contactNote.classList.toggle('is-live', live);
-    }
-    mailButton?.addEventListener('click', async () => {
-      noteTimers.forEach((t) => window.clearTimeout(t));
-      setNote('Opening your email app.', true);
-      const copied = await copyAddress();
-      if (copied) setNote("Opening your email app. The address is copied too, if you'd rather paste it.", true);
-      noteTimers = [
-        window.setTimeout(() => {
-          if (!copied) setNote('If nothing opened, copy the address instead.', true);
-        }, 2500),
-        window.setTimeout(() => setNote(noteDefault, false), 9000),
-      ];
-    });
-
-    // Work rows: one panel open at a time, screenshots on WebGL planes with
-    // the cursor-trailing card. See scripts/work-preview.ts.
-    initWorkThumbs();
-
-    if (reduceMotion) {
-      gsap.set('.hero-para', { opacity: 1 });
+    if (!glOK) {
+      document.documentElement.classList.add('no-jr-gl');
+      document.querySelector<HTMLElement>('.jr-studio-body')!.inert = false;
+      cover.classList.remove('is-on');
     } else {
-      // Hero intro: the statement rises line by line, then the paragraph
-      const tl = gsap.timeline({ defaults: { ease: 'power4.out' } });
-      tl.from('.hero-statement .line > span', { yPercent: 110, duration: 1, stagger: 0.08, delay: 0.15 })
-        .to('.hero-para', { opacity: 1, duration: 0.8 }, '-=0.6');
+      document.documentElement.classList.add('has-jr-gl');
+      const narrow = window.innerWidth < 760;
+      const builtShape = shapeOf(window.innerWidth / window.innerHeight);
 
-      // If rAF stalls (background tab on load, odd embedded contexts), make
-      // sure the hero never stays hidden.
-      setTimeout(() => {
-        if (tl.progress() < 1) tl.progress(1);
-      }, 3500);
+      // ================= renderer =================
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, narrow ? 1.5 : 2)); // a phone fills 3x the pixels for little gain
+      // Neutral, not ACES: ACES greys out whites, and the screenshots and the
+      // card are mostly white
+      renderer.toneMapping = THREE.NeutralToneMapping;
+      renderer.toneMappingExposure = 1;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      const BG = new THREE.Color('#07070b');
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      renderer.setClearColor(BG, 1); // after the PMREM bake, which leaves its own clear colour behind
+      const loadMgr = new THREE.LoadingManager();
+      const texLoader = new THREE.TextureLoader(loadMgr);
+      const seed = (n: number) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+      const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+      const ease = (v: number) => v * v * (3 - 2 * v);
 
-      // Section title reveals
-      document.querySelectorAll('[data-reveal]').forEach((el) => {
-        gsap.from(el, {
-          y: 50,
-          opacity: 0,
-          duration: 0.9,
-          ease: 'power3.out',
-          scrollTrigger: { trigger: el, start: 'top 88%' },
+      // ================================================================
+      // THE HIVE: the digital world. Same build as /lab/hive.
+      // ================================================================
+      const hive = new THREE.Scene();
+      hive.fog = new THREE.FogExp2(BG, 0.012);
+      hive.environment = env;
+      hive.environmentIntensity = 0.32;
+      const key = new THREE.DirectionalLight('#fff0dc', 2.7); // near white: a warm light on warm wax went orange
+      key.position.set(-7, 9, 12);
+      key.castShadow = true;
+      key.shadow.mapSize.set(2048, 2048);
+      Object.assign(key.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 40 });
+      key.shadow.bias = -0.0004;
+      key.shadow.normalBias = 0.02;
+      hive.add(key);
+      const rim = new THREE.DirectionalLight('#d8c8b4', 0.45); // soft, a little warm: a cool rim turned the amber muddy
+      rim.position.set(10, -6, -4);
+      hive.add(rim);
+      const beeLight = new THREE.PointLight('#ffb547', 0, 4.5, 2);
+      hive.add(beeLight);
+      hive.add(new THREE.AmbientLight('#201d22', 0.5));
+      const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 140);
+
+      const R = 1;
+      const H = 1.25;
+      const SQ3 = Math.sqrt(3);
+      const ax = (q: number, r: number) => new THREE.Vector3(SQ3 * R * (q + r / 2), 1.5 * R * r, 0);
+      const hexDist = (q: number, r: number) => (Math.abs(q) + Math.abs(r) + Math.abs(-q - r)) / 2;
+      const ring = (rad: number) => Array.from({ length: 6 }, (_, i) => {
+        const a = (Math.PI / 180) * (60 * i + 30);
+        return new THREE.Vector2(rad * Math.cos(a), rad * Math.sin(a));
+      });
+
+      // No edge to the comb: it carries on past the screen in every direction,
+      // and the projects sit along a path through it, snaking so the whole
+      // path fits the screen it's on. Each project is a big hexagon, 2 cells
+      // out from its middle, and they're 7 apart: 2 rows of bare comb between
+      // any two. The bee comes in at the first; after the last comes the play
+      // cell. Under it all, a band of sealed comb: the studio, underneath.
+      const PATH: [number, number][] = {
+        tall: [[0, 0], [7, 0], [11, -7], [4, -7], [7, -14], [14, -14]], // a phone: 2 columns, snaking down
+        square: [[0, 0], [7, 0], [14, 0], [7, -7], [14, -7], [21, -7]], // 3 across, then 2 under the gaps and the game out to the right
+        wide: [[0, 0], [7, -7], [7, 0], [14, -7], [14, 0], [21, -7]], // zigzag across the same 2 rows, the game last on the right
+      }[builtShape] as [number, number][];
+      const flowerCentres = PATH.slice(0, projects.length);
+      // nothing hangs off a project's hexagon: its name is HTML, solid, in the
+      // corner while it's in focus and under it in the last view
+      const plateCells = flowerCentres.map((): [number, number][] => []);
+      const HEX_R = 2; // how far out a project's hexagon goes
+      const pathBox = new THREE.Box2();
+      // the way out: the next step along the path after the last project,
+      // a cell that opens on the game
+      const EXIT: [number, number] | null = PATH[projects.length] ?? null;
+      [...flowerCentres, ...(EXIT ? [EXIT] : [])].forEach(([q, r]) => { const v = ax(q, r); pathBox.expandByPoint(new THREE.Vector2(v.x, v.y)); });
+      pathBox.expandByScalar(5.6); // a project's hexagon, its name, and a bit
+      // The studio's band: the comb along the bottom of the last view comes
+      // away as it arrives, and the top of the studio shows through. Clicking
+      // it peels the rest of the comb off from the bottom up.
+      // 2 rows, one bare row under the lowest names
+      const BAND = { top: pathBox.min.y - 1.6, bottom: pathBox.min.y - 3.7 };
+      pathBox.min.y = BAND.bottom - 0.9;
+      const pathMid = pathBox.getCenter(new THREE.Vector2());
+      const pathSize = pathBox.getSize(new THREE.Vector2());
+      const TAN = Math.tan(THREE.MathUtils.degToRad(narrow ? 25 : 17.5)); // half the lens: a phone's is wider (see resize)
+      // the last view: the whole path, as big as it fits
+      const overviewZ = Math.max(pathSize.x / (2 * TAN * (window.innerWidth / window.innerHeight)), pathSize.y / (2 * TAN));
+      // the comb reaches well past that view, with room for the camera's tilt
+      const halfW = overviewZ * TAN * (window.innerWidth / window.innerHeight) * 1.35 + 3;
+      const halfH = overviewZ * TAN * 1.75 + 4;
+      // the key light's shadow covers the whole comb, not just the middle of
+      // it: past its edge the cells lit up unshadowed, in pale blotches
+      key.position.set(pathMid.x - 7, pathMid.y + 9, 12);
+      key.target.position.set(pathMid.x, pathMid.y, 0);
+      hive.add(key.target);
+      Object.assign(key.shadow.camera, { left: -halfW - 4, right: halfW + 4, top: halfH + 4, bottom: -halfH - 4, near: 1, far: 60 });
+      key.shadow.camera.updateProjectionMatrix();
+      if (!narrow) key.shadow.mapSize.set(4096, 4096);
+      // A project with a logo has it in the top left corner cell of its hexagon.
+      const LOGOS: Record<string, { src: string; size: number }> = {
+        agreed: { src: '/assets/journey/agreed-a.webp', size: 1.25 },
+        yotpoint: { src: '/assets/journey/yotpoint-y.webp', size: 0.74 },
+      };
+      const logoCells = flowerCentres.map(([fq, fr], f): [number, number] | null => (LOGOS[projects[f].slug] ? [fq - 2, fr + 2] : null));
+      type Cell = { q: number; r: number; pos: THREE.Vector3; d: number; flower: number; logoOf: number; plateOf: number; exit: boolean; band: boolean; idx: number; at: number; level: number; capped: boolean };
+      const cells: Cell[] = [];
+      const rMax = Math.ceil((halfH + Math.abs(pathMid.y)) / 1.5) + 1;
+      const qMax = Math.ceil((halfW + Math.abs(pathMid.x)) / SQ3) + rMax;
+      for (let r = -rMax; r <= rMax; r++) {
+        for (let q = -qMax; q <= qMax; q++) {
+          const pp = ax(q, r);
+          if (Math.abs(pp.x - pathMid.x) > halfW || Math.abs(pp.y - pathMid.y) > halfH) continue;
+          const d = hexDist(q, r); // from the way in
+          const logoOf = logoCells.findIndex((lc) => lc !== null && lc[0] === q && lc[1] === r);
+          const plateOf = logoOf < 0 ? plateCells.findIndex((pc) => pc.some(([pq, pr]) => pq === q && pr === r)) : -1;
+          let flower = -1;
+          if (logoOf < 0 && plateOf < 0) flowerCentres.forEach(([fq, fr], f) => { if (hexDist(q - fq, r - fr) <= HEX_R) flower = f; });
+          const k = cells.length;
+          const exit = !!EXIT && flower < 0 && hexDist(q - EXIT[0], r - EXIT[1]) <= 1; // the play hexagon: 7 cells
+          const own = flower >= 0 || logoOf >= 0 || plateOf >= 0 || exit;
+          // its top edge steps up and down across the screen, like comb broken
+          // off by hand, but never closer than a cell to a project or the play hexagon
+          const edge = BAND.top + 1.1 + 1.7 * (0.6 * Math.sin(pp.x * 0.47 + 0.7) + 0.4 * Math.sin(pp.x * 0.19 + 2.1));
+          const clear = flowerCentres.every(([fq, fr]) => hexDist(q - fq, r - fr) > HEX_R + 1) && (!EXIT || hexDist(q - EXIT[0], r - EXIT[1]) > 2);
+          // and the studio's words always sit in the clear, never under a cell
+          const words = Math.abs(pp.x - pathMid.x) < (narrow ? 7.5 : 9) && pp.y <= BAND.top + 1.3;
+          const band = !own && clear && (pp.y <= edge || words);
+          cells.push({ q, r, pos: ax(q, r), d, flower, logoOf, plateOf, exit, band, idx: k, at: 0, level: own || band ? 1 : 0.8 + seed(k) * 0.17, capped: flower >= 0 || plateOf >= 0 || band || (!own && seed(k + 99) < 0.22) });
+        }
+      }
+      const N = cells.length;
+      // The peel: opening the studio takes the comb off from the bottom up,
+      // a row or so at a time, roughly in order. Each cell's turn, 0..1.
+      const peelAt = new Float32Array(N);
+      const holeNb = new Int32Array(N * 6).fill(-1);
+      const holeCorner = new Float32Array(N * 12);
+      const byQR = new Map<string, number>(cells.map((c) => [`${c.q},${c.r}`, c.idx]));
+      const NB: [number, number][] = [[0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1], [1, 0]]; // across edge i, from corner i to corner i+1
+      const peelLo = BAND.bottom, peelHi = pathBox.max.y + 2;
+      for (const c of cells) {
+        peelAt[c.idx] = Math.max(0, clamp01((c.pos.y - peelLo) / (peelHi - peelLo)) + (seed(c.idx + 71) - 0.5) * 0.06);
+        for (let i = 0; i < 6; i++) {
+          holeNb[c.idx * 6 + i] = byQR.get(`${c.q + NB[i][0]},${c.r + NB[i][1]}`) ?? -1;
+          const a = (Math.PI / 180) * (60 * i + 30);
+          holeCorner[c.idx * 12 + i * 2] = c.pos.x + R * Math.cos(a);
+          holeCorner[c.idx * 12 + i * 2 + 1] = c.pos.y + R * Math.sin(a);
+        }
+      }
+      const OPEN = { v: 0 }; // 0 the comb, 1 the comb all gone
+      const peelOf = (i: number) => (OPEN.v > 0 ? clamp01((OPEN.v * 1.2 - peelAt[i]) / 0.15) : 0);
+      const holeGone = new Uint8Array(N);
+      const STRIDE = 10;
+      const flowerCells = flowerCentres.map(([fq, fr], f) => {
+        const o = ax(fq, fr);
+        return cells
+          .filter((c) => c.flower === f)
+          .sort((a, b) => hexDist(a.q - fq, a.r - fr) - hexDist(b.q - fq, b.r - fr) || Math.atan2(a.pos.y - o.y, a.pos.x - o.x) - Math.atan2(b.pos.y - o.y, b.pos.x - o.x));
+      });
+      // the middle 7 one by one as the bee visits them, the outer ring round
+      // after them, and the logo and name plate last, all done by the time the
+      // scroll rests on the project (at 9.4: a tile is down 3.2 after it starts)
+      flowerCells.forEach((list, f) => list.forEach((c, k) => (c.at = f * STRIDE + (k < 7 ? k : 3.4 + (k - 7) * 0.22))));
+      cells.filter((c) => c.flower < 0).forEach((c) => (c.at = c.logoOf >= 0 ? c.logoOf * STRIDE + 5.6 : c.plateOf >= 0 ? c.plateOf * STRIDE + 5 + (c.q - flowerCentres[c.plateOf][0]) * 0.25 : 1000 + c.d + seed(c.idx + 41) * 1.2));
+      const flowerDone = flowerCentres.map((_, f) => f * STRIDE + 6);
+      const flowerCentrePos = (f: number) => ax(...flowerCentres[f]);
+      const FLOWERS_END = (flowerCentres.length - 1) * STRIDE + 9.4;
+      const REACH_CELLS = Math.max(...cells.map((c) => c.d)) + 6;
+      const localOf = (c: Cell) => (c.exit && c.q === EXIT![0] && c.r === EXIT![1] ? S.free * 4 : c.flower >= 0 || c.logoOf >= 0 || c.plateOf >= 0 ? S.B - c.at : S.reach * REACH_CELLS - (c.at - 1000));
+
+      const beeCells = flowerCells.map((l) => l.slice(0, 7)).flat(); // the bee does the middle 7
+      const path = new THREE.CatmullRomCurve3(beeCells.map((c) => new THREE.Vector3(c.pos.x, c.pos.y, 1.5)), false, 'centripetal', 0.4);
+      const beeAt = (b: number, out: THREE.Vector3) => {
+        const f = THREE.MathUtils.clamp(Math.floor(b / STRIDE), 0, flowerCentres.length - 1);
+        const k = THREE.MathUtils.clamp(b - f * STRIDE, 0, STRIDE);
+        const i = f * 7 + (k <= 6 ? k : 6 + (k - 6) / (STRIDE - 6));
+        return path.getPoint(THREE.MathUtils.clamp(i / (beeCells.length - 1), 0, 1), out);
+      };
+
+      const dissolve = (mat: THREE.MeshPhysicalMaterial) => {
+        mat.onBeforeCompile = (sh) => {
+          sh.vertexShader = sh.vertexShader
+            .replace('#include <common>', '#include <common>\nattribute float aBuild;\nvarying float vBuild;\nvarying vec3 vWP;')
+            .replace('#include <fog_vertex>', '#include <fog_vertex>\nvBuild = aBuild;\nvWP = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;');
+          sh.fragmentShader = sh.fragmentShader
+            .replace('#include <common>', '#include <common>\nvarying float vBuild;\nvarying vec3 vWP;\nfloat hh(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }')
+            .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+              float n = hh(floor(vWP * 7.0));
+              float e = vBuild * 1.2 - n;
+              if (e < 0.0) discard;
+              float glow = 1.0 - smoothstep(0.0, 0.14, e);
+              totalEmissiveRadiance += mix(vec3(0.2, 0.7, 1.0), vec3(1.0, 0.55, 0.08), smoothstep(0.3, 0.9, vBuild)) * glow * 3.0;`);
+        };
+        return mat;
+      };
+      const waxMat = dissolve(new THREE.MeshPhysicalMaterial({
+        // old wax, dark and matte: the comb is the ground the work sits on,
+        // not the show
+        color: '#2b251f', roughness: 0.62, metalness: 0, clearcoat: 0.12, clearcoatRoughness: 0.6,
+        sheen: 0.35, sheenRoughness: 0.6, sheenColor: new THREE.Color('#6e5a40'),
+      }));
+      const honeyMat = new THREE.MeshPhysicalMaterial({
+        // little reflection: at a glancing angle a sharp, bright one turned
+        // the far cells pale pink
+        // deep and dark, a glint where the light catches it, never lit from inside
+        color: '#74461a', roughness: 0.3, metalness: 0, transmission: 0.4, thickness: 1.1, ior: 1.49, specularIntensity: 0.3,
+        attenuationColor: new THREE.Color('#4a2706'), attenuationDistance: 0.55,
+        emissive: new THREE.Color('#2e1702'), emissiveIntensity: 0.2, envMapIntensity: 0.06,
+      });
+      const capMat = new THREE.MeshPhysicalMaterial({
+        color: '#ffffff', roughness: 0.85, sheen: 0.2, sheenColor: new THREE.Color('#d8cbb4'), sheenRoughness: 0.8,
+      });
+
+      // the further back a cell sinks, the darker it gets: the comb behind a
+      // project in focus goes into shade
+      const shadeBySink = (mat: THREE.Material) => {
+        const prev = mat.onBeforeCompile;
+        mat.onBeforeCompile = (sh, r) => {
+          prev?.call(mat, sh, r);
+          sh.vertexShader = sh.vertexShader
+            .replace('#include <common>', '#include <common>\nvarying float vSinkZ;')
+            .replace('#include <project_vertex>', `#include <project_vertex>
+              vec4 sinkP = vec4(transformed, 1.0);
+              #ifdef USE_INSTANCING
+                sinkP = instanceMatrix * sinkP;
+              #endif
+              vSinkZ = (modelMatrix * sinkP).z;`);
+          sh.fragmentShader = sh.fragmentShader
+            .replace('#include <common>', '#include <common>\nvarying float vSinkZ;')
+            .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.rgb *= mix(1.0, 0.18, smoothstep(-1.3, -2.5, vSinkZ));');
+        };
+      };
+      [waxMat, honeyMat, capMat].forEach(shadeBySink);
+      const wallShape = new THREE.Shape(ring(0.985));
+      wallShape.holes.push(new THREE.Path(ring(0.87).reverse()));
+      const wallGeo = new THREE.ExtrudeGeometry(wallShape, { depth: H, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.02, bevelSegments: 2, curveSegments: 1 });
+      const aBuild = new THREE.InstancedBufferAttribute(new Float32Array(N), 1);
+      wallGeo.setAttribute('aBuild', aBuild);
+      const walls = new THREE.InstancedMesh(wallGeo, waxMat, N);
+      walls.castShadow = true;
+      walls.receiveShadow = true;
+      hive.add(walls);
+      const honeyGeo = new THREE.CylinderGeometry(0.87, 0.87, 1, 6, 1);
+      honeyGeo.rotateX(Math.PI / 2);
+      honeyGeo.translate(0, 0, 0.5);
+      const honey = new THREE.InstancedMesh(honeyGeo, honeyMat, N);
+      honey.receiveShadow = true;
+      hive.add(honey);
+      const capGeo = new THREE.SphereGeometry(0.9, 6, 4, 0, Math.PI * 2, 0, Math.PI / 2);
+      capGeo.rotateX(Math.PI / 2);
+      capGeo.rotateZ(Math.PI / 6);
+      capGeo.scale(1, 1, 0.12);
+      const caps = new THREE.InstancedMesh(capGeo, capMat, N);
+      caps.castShadow = true;
+      caps.receiveShadow = true;
+      hive.add(caps);
+      const capCol = new THREE.Color();
+      for (let i = 0; i < N; i++) caps.setColorAt(i, capCol.set('#5e4c36').offsetHSL((seed(i + 3) - 0.5) * 0.01, (seed(i + 5) - 0.5) * 0.04, (seed(i + 9) - 0.5) * 0.08));
+      const back = new THREE.Mesh(new THREE.PlaneGeometry(halfW * 2.4, halfH * 2.4), new THREE.MeshStandardMaterial({ color: '#120d08', roughness: 0.9 }));
+      back.position.x = pathMid.x;
+      back.position.y = pathMid.y;
+      back.position.z = -H - 2.6; // behind the comb even when it sinks back
+      back.receiveShadow = true;
+      back.scale.setScalar(0.0001);
+      hive.add(back);
+
+      // project flowers: 7 tiles per project, each a slice of the screenshot.
+      // Full size, so they meet edge to edge and read as one picture; the
+      // walls inside a finished project go once its tiles are down.
+      const tileShape = new THREE.Shape(ring(1.004));
+      // How each screenshot sits in its flower. The flower only covers the
+      // middle of a screenshot, so each gets a focus point (0..1 from the top
+      // left) and a zoom (over 1 shows more of it), with the gaps filled in
+      // the page's own background colour. Joining up crossfades to the whole
+      // screenshot.
+      const FRAMING: Record<string, { fx: number; fy: number; z: number }> = {
+        agreed: { fx: 0.5, fy: 0.46, z: 1.08 },
+        yotpoint: { fx: 0.5, fy: 0.36, z: 1.12 },
+        'studio-rowan': { fx: 0.27, fy: 0.4, z: 1.05 },
+        'villa-la-mole': { fx: 0.5, fy: 0.48, z: 1.55 },
+      };
+      const fullTex: THREE.Texture[] = [];
+      const FW = 5.4; // the screenshot's height in units (8.64 wide), centred on its hexagon
+      const TH = 8.2; // the height the tiles' texture covers: the whole hexagon
+      const flowerMats = flowerCentres.map((_, f) => {
+        const slug = projects[f].slug;
+        const fr = FRAMING[slug] ?? { fx: 0.5, fy: 0.5, z: 1 };
+        // taller than the shot (TH units against its 5.4), so the hexagon's
+        // top row gets the page's own colour above the screenshot
+        const cv = document.createElement('canvas');
+        cv.width = 1728;
+        cv.height = Math.round(1080 * (TH / FW));
+        const tex = new THREE.CanvasTexture(cv);
+        const full = texLoader.load(`/assets/work/${slug}-desktop.jpeg`, (t) => {
+          const img = t.image as HTMLImageElement;
+          const g = cv.getContext('2d')!;
+          g.drawImage(img, 0, 0, 1, 1, 0, 0, cv.width, cv.height); // the page's corner colour, as the fill
+          const dw = 1728 / fr.z, dh = 1080 / fr.z;
+          g.imageSmoothingQuality = 'high';
+          g.drawImage(img, cv.width / 2 - fr.fx * dw, cv.height / 2 - fr.fy * dh, dw, dh);
+          tex.needsUpdate = true;
+        });
+        full.colorSpace = THREE.SRGBColorSpace;
+        full.anisotropy = 8;
+        fullTex.push(full);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = 8;
+        // unlit, unfogged and not tone mapped: the work shows as it is, with
+        // no haze of the room over it
+        return new THREE.MeshBasicMaterial({ map: tex, fog: false, toneMapped: false });
+      });
+      type Tile = { mesh: THREE.Mesh; cell: Cell; flower: number; ring: number };
+      const tiles: Tile[] = [];
+      cells.filter((c) => c.flower >= 0).forEach((c) => {
+        const off = c.pos.clone().sub(flowerCentrePos(c.flower));
+        const g = new THREE.ShapeGeometry(tileShape);
+        const pos = g.attributes.position as THREE.BufferAttribute;
+        const uv = g.attributes.uv as THREE.BufferAttribute;
+        for (let i = 0; i < pos.count; i++) uv.setXY(i, 0.5 + (pos.getX(i) + off.x) / (FW * 1.6), 0.5 + (pos.getY(i) + off.y) / TH);
+        const mesh = new THREE.Mesh(g, flowerMats[c.flower]);
+        mesh.position.set(c.pos.x, c.pos.y, 0.03);
+        mesh.castShadow = true;
+        mesh.userData.flower = c.flower;
+        mesh.scale.setScalar(0.0001);
+        hive.add(mesh);
+        tiles.push({ mesh, cell: c, flower: c.flower, ring: hexDist(c.q - flowerCentres[c.flower][0], c.r - flowerCentres[c.flower][1]) });
+      });
+
+      // the logo cells: the logo on a white plate, a size smaller than the
+      // cell so its wall still shows round it
+      cells.filter((c) => c.logoOf >= 0).forEach((c) => {
+        const f = c.logoOf;
+        const cv = document.createElement('canvas');
+        cv.width = cv.height = 512;
+        const g = cv.getContext('2d')!;
+        g.fillStyle = '#f7f6f2';
+        g.fillRect(0, 0, 512, 512);
+        const tex = new THREE.CanvasTexture(cv);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = 8;
+        const img = new Image();
+        img.src = LOGOS[projects[f].slug].src;
+        img.decode().then(() => {
+          const d = 512 * 0.5 * LOGOS[projects[f].slug].size; // size 1 = 0.9 units, about the inside of the cell
+          g.drawImage(img, 256 - d / 2, 256 - d / 2, d, d);
+          tex.needsUpdate = true;
+        }).catch(() => {});
+        const geo = new THREE.ShapeGeometry(new THREE.Shape(ring(0.9)));
+        const pos = geo.attributes.position as THREE.BufferAttribute;
+        const uv = geo.attributes.uv as THREE.BufferAttribute;
+        for (let i = 0; i < pos.count; i++) uv.setXY(i, 0.5 + pos.getX(i) / 1.8, 0.5 + pos.getY(i) / 1.8);
+        const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, fog: false, toneMapped: false }));
+        mesh.position.set(c.pos.x, c.pos.y, 0.03);
+        mesh.castShadow = true;
+        mesh.userData.flower = f;
+        mesh.scale.setScalar(0.0001);
+        hive.add(mesh);
+        tiles.push({ mesh, cell: c, flower: f, ring: 2 });
+      });
+
+      // the way out: the game. Its own look, so it never reads as more work:
+      // a hexagon of 7 cells striped black and amber like a hornet, with a
+      // black middle that says play
+      const exitCell = (EXIT && cells.find((c) => c.q === EXIT[0] && c.r === EXIT[1])) || null;
+      const exitMesh = (() => {
+        const S5 = 5.2; // the texture's square, in units: the 7 cells just fit
+        const cv = document.createElement('canvas');
+        cv.width = cv.height = 1024;
+        const g = cv.getContext('2d')!;
+        const tex = new THREE.CanvasTexture(cv);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = 8;
+        const u = 1024 / S5; // pixels per unit
+        const hexPath = (rad: number) => {
+          g.beginPath();
+          for (let i = 0; i < 6; i++) {
+            const a = (Math.PI / 180) * (60 * i + 30);
+            g[i ? 'lineTo' : 'moveTo'](512 + rad * u * Math.cos(a), 512 - rad * u * Math.sin(a));
+          }
+          g.closePath();
+        };
+        const draw = () => {
+          // ink, with a fine amber line just inside the edge of the 7 cells:
+          // a door, not a warning sign
+          g.fillStyle = '#0b0b10';
+          g.fillRect(0, 0, 1024, 1024);
+          g.save();
+          g.beginPath();
+          for (let i = 0; i < 6; i++) {
+            const a = (Math.PI / 180) * (60 * i);
+            g[i ? 'lineTo' : 'moveTo'](512 + 2.42 * u * Math.cos(a), 512 - 2.42 * u * Math.sin(a));
+          }
+          g.closePath();
+          g.lineWidth = 0.035 * u;
+          g.strokeStyle = 'rgba(245, 185, 66, 0.85)';
+          g.stroke();
+          g.restore();
+          g.fillStyle = '#f5b942';
+          g.textAlign = 'center';
+          g.textBaseline = 'alphabetic';
+          g.font = `400 ${0.16 * u}px "JetBrains Mono", monospace`;
+          g.fillText('06 · A GAME', 512, 512 - 0.78 * u);
+          g.fillStyle = '#f2efe8';
+          g.font = `800 ${0.74 * u}px "Big Shoulders Display", sans-serif`;
+          g.fillText('HOLD', 512, 512 - 0.04 * u);
+          g.fillText('THE HIVE', 512, 512 + 0.62 * u);
+          g.fillStyle = '#f5b942';
+          g.font = `400 ${0.16 * u}px "JetBrains Mono", monospace`;
+          g.fillText('PLAY  →', 512, 512 + 1.02 * u);
+          tex.needsUpdate = true;
+        };
+        draw();
+        Promise.all(['800 150px "Big Shoulders Display"', '400 40px "JetBrains Mono"'].map((f) => document.fonts.load(f).catch(() => null))).then(draw);
+        // the outline of the 7 cells: each outer cell's 3 corners on the outside
+        const outline: THREE.Vector2[] = [];
+        for (let k = 0; k < 6; k++) {
+          const cx = SQ3 * Math.cos((Math.PI / 3) * k), cy = SQ3 * Math.sin((Math.PI / 3) * k);
+          for (let i = 0; i < 6; i++) {
+            const a = (Math.PI / 180) * (60 * i + 30);
+            const x = cx + Math.cos(a), y = cy + Math.sin(a);
+            if (Math.hypot(x, y) > 1.5 && !outline.some((v) => Math.abs(v.x - x) < 1e-3 && Math.abs(v.y - y) < 1e-3)) outline.push(new THREE.Vector2(x, y));
+          }
+        }
+        outline.sort((a, b) => Math.atan2(a.y, a.x) - Math.atan2(b.y, b.x));
+        const geo = new THREE.ShapeGeometry(new THREE.Shape(outline.map((v) => v.multiplyScalar(1.004))));
+        const pos = geo.attributes.position as THREE.BufferAttribute;
+        const uv = geo.attributes.uv as THREE.BufferAttribute;
+        for (let i = 0; i < pos.count; i++) uv.setXY(i, 0.5 + pos.getX(i) / S5, 0.5 + pos.getY(i) / S5);
+        const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, fog: false, toneMapped: false }));
+        m.castShadow = true;
+        m.scale.setScalar(0.0001);
+        if (exitCell) { m.position.set(exitCell.pos.x, exitCell.pos.y, 0.03); hive.add(m); }
+        return m;
+      })();
+      let exitLift = 0;
+
+      // each project's whole screenshot, cut into the same hex grid. Clicking
+      // a project joins it up: the hexagon's cells that hang outside the
+      // screenshot fold away, the gaps inside it fill in, then the seams close
+      // and it is one picture, the size the page opens at
+      const joins = flowerMats.map((fm, f) => {
+        const mat = new THREE.ShaderMaterial({
+          uniforms: { map: { value: fm.map }, mapFull: { value: fullTex[f] }, uJoin: { value: 0 }, uLogo: { value: logoCells[f] ? 1 : 0 } },
+          vertexShader: `varying vec2 vP;
+            void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+          fragmentShader: `uniform sampler2D map, mapFull; uniform float uJoin, uLogo; varying vec2 vP;
+            const vec2 SHOT = vec2(${(FW * 1.6).toFixed(2)}, ${FW.toFixed(2)});
+            float hexR(vec2 o) { // distance to a pointy-top hex edge, in inradii
+              o = abs(o);
+              return max(o.x, dot(o, vec2(0.5, 0.8660254)));
+            }
+            void main() {
+              // which cell of the R=1 grid, centred on the project
+              float r = vP.y / 1.5;
+              float q = vP.x / 1.7320508 - r * 0.5;
+              vec3 c = vec3(q, r, -q - r);
+              vec3 rc = floor(c + 0.5);
+              vec3 dd = abs(rc - c);
+              if (dd.x > dd.y && dd.x > dd.z) rc.x = -rc.y - rc.z;
+              else if (dd.y > dd.z) rc.y = -rc.x - rc.z;
+              float ringD = (abs(rc.x) + abs(rc.y) + abs(rc.z)) * 0.5;
+              vec2 centre = vec2(1.7320508 * (rc.x + rc.y * 0.5), 1.5 * rc.y);
+              // in the picture already: the hexagon, less its logo corner
+              bool shown = ringD <= 2.0 && !(uLogo > 0.5 && rc.x < -1.5 && rc.y > 1.5);
+              // wanted at the end: any cell the screenshot's rectangle reaches
+              bool wanted = abs(centre.x) < SHOT.x * 0.5 + 0.6 && abs(centre.y) < SHOT.y * 0.5 + 0.7;
+              float k = clamp(uJoin * 4.0 - ringD * 0.35, 0.0, 1.0);
+              float grow = shown ? (wanted ? 1.0 : 1.0 - k) : (wanted ? k : 0.0);
+              float seal = smoothstep(0.82, 1.0, uJoin);
+              float size = grow * mix(1.004, 1.06, seal) * 0.8660254;
+              if (hexR(vP - centre) > size) discard;
+              // the edges straighten into the screenshot's own
+              if (seal > 0.0 && (abs(vP.x) > SHOT.x * 0.5 + (1.0 - seal) * 2.0 || abs(vP.y) > SHOT.y * 0.5 + (1.0 - seal) * 2.0)) discard;
+              vec2 uvT = vec2(0.5 + vP.x / SHOT.x, 0.5 + vP.y / ${TH.toFixed(2)});
+              vec2 uvF = clamp(vP / SHOT + 0.5, 0.0, 1.0);
+              vec3 framed = texture2D(map, uvT).rgb, whole = texture2D(mapFull, uvF).rgb;
+              gl_FragColor = vec4(mix(framed, whole, smoothstep(0.5, 0.95, uJoin)) * mix(0.9, 1.0, uJoin), 1.0);
+            }`,
+        });
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(FW * 1.6 + 2, TH + 1), mat);
+        m.position.copy(flowerCentrePos(f)).setZ(0.05);
+        m.visible = false;
+        hive.add(m);
+        return m;
+      });
+
+      // the sim's lattice
+      const latticeGeo = (rad: number, scale: number, z: number, idxFor: (x: number, y: number) => number) => {
+        const pts: number[] = [];
+        const idx: number[] = [];
+        for (let q = -rad; q <= rad; q++) {
+          for (let r = -rad; r <= rad; r++) {
+            if (hexDist(q, r) > rad) continue;
+            const c = ax(q, r).multiplyScalar(scale);
+            const v = ring(scale);
+            const id = idxFor(c.x, c.y);
+            for (let i = 0; i < 6; i++) {
+              const a = v[i], b = v[(i + 1) % 6];
+              pts.push(c.x + a.x, c.y + a.y, z, c.x + b.x, c.y + b.y, z);
+              idx.push(id, id);
+            }
+          }
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+        g.setAttribute('aIdx', new THREE.Float32BufferAttribute(idx, 1));
+        return g;
+      };
+      const nearestIdx = (x: number, y: number) => {
+        let best = 1e9, id = 9999;
+        for (const c of cells) {
+          const dd = (c.pos.x - x) ** 2 + (c.pos.y - y) ** 2;
+          if (dd < best) { best = dd; id = c.idx; }
+        }
+        if (best >= 0.5) return 9999;
+        const c = cells[id];
+        return c.flower >= 0 ? c.at : 5000 + (c.at - 1000);
+      };
+      const latticeMat = (color: string, alpha: number, reach: number) => new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+        uniforms: { uB: { value: 0 }, uF: { value: 0 }, uTime: { value: 0 }, uColor: { value: new THREE.Color(color) }, uAlpha: { value: alpha }, uReach: { value: reach }, uReal: { value: 0 } },
+        vertexShader: `
+          attribute float aIdx; varying float vIdx; varying vec3 vP;
+          void main(){ vIdx = aIdx; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: `
+          uniform float uB, uF, uTime, uAlpha, uReach, uReal; uniform vec3 uColor;
+          varying float vIdx; varying vec3 vP;
+          void main(){
+            float r = length(vP.xy);
+            float edge = 1.0 - smoothstep(uReach * 0.55, uReach, r);
+            float isF = step(4999.0, vIdx) * step(vIdx, 8999.0);
+            float v = mix(vIdx, vIdx - 5000.0, isF);
+            float b = mix(uB, uF * 20.0, isF);
+            float built = smoothstep(b - 0.5, b - 3.0, v);
+            float front = exp(-abs(v - b) * 0.9) * step(vIdx, 9000.0) * step(0.01, b) * 0.6;
+            float scan = smoothstep(0.0, 0.9, 1.0 - abs(fract(vP.y * 0.04 - uTime * 0.12) - 0.5) * 6.0);
+            vec3 col = mix(uColor, vec3(1.0, 0.62, 0.15), front);
+            float a = (uAlpha * (0.55 + scan * 0.9) * (1.0 - built) + front * 0.9) * edge;
+            a *= mix(1.0, 0.35, uReal);
+            gl_FragColor = vec4(col * a, a);
+          }`,
+      });
+      const nearLattice = new THREE.LineSegments(latticeGeo(Math.ceil(REACH_CELLS * 1.1), 1, -H - 0.01, nearestIdx), latticeMat('#4fb4ff', 0.5, REACH_CELLS * 1.6));
+      const farLattice = new THREE.LineSegments(latticeGeo(Math.ceil(REACH_CELLS / 2.2) + 4, 2.6, -18, () => 9999), latticeMat('#5a5cff', 0.22, REACH_CELLS * 2.6));
+      const floorLattice = new THREE.LineSegments(latticeGeo(Math.ceil(REACH_CELLS / 1.6) + 4, 1.8, 0, () => 9999), latticeMat('#4fb4ff', 0.16, REACH_CELLS * 1.8));
+      floorLattice.rotation.x = -Math.PI / 2;
+      floorLattice.position.y = -11;
+      hive.add(nearLattice, farLattice, floorLattice);
+      const lattices = [nearLattice, farLattice, floorLattice].map((l) => l.material as THREE.ShaderMaterial);
+      const REACH = lattices.map((m) => m.uniforms.uReach.value as number); // the sim switches on from the middle out
+
+      // loose cells drifting past, and dust
+      const looseWax = new THREE.MeshPhysicalMaterial({ color: '#3a2a16', roughness: 0.4, clearcoat: 0.5, sheen: 0.7, sheenColor: new THREE.Color('#8a5a1c') });
+      const looseGeo = new THREE.ExtrudeGeometry(wallShape, { depth: H * 0.8, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.02, bevelSegments: 2, curveSegments: 1 });
+      const looseBits = Array.from({ length: 0 }, (_, i) => {
+        const g = new THREE.Group();
+        g.add(new THREE.Mesh(looseGeo, looseWax));
+        if (i % 2 === 0) {
+          const h = new THREE.Mesh(honeyGeo, honeyMat);
+          h.scale.set(1, 1, H * 0.6);
+          g.add(h);
+        }
+        const a = seed(i) * Math.PI * 2;
+        const rr = 9 + seed(i + 7) * 9;
+        g.position.set(Math.cos(a) * rr, Math.sin(a) * rr * 0.7, 2 + seed(i + 3) * 9);
+        g.rotation.set(seed(i + 1) * 3, seed(i + 2) * 3, seed(i + 4) * 3);
+        g.scale.setScalar(0.5 + seed(i + 5) * 0.7);
+        g.userData = { spin: (seed(i + 6) - 0.5) * 0.4, bob: seed(i + 8) * 6, home: g.position.clone() };
+        hive.add(g);
+        return g;
+      });
+      const DUST = narrow ? 260 : 520;
+      const dPos = new Float32Array(DUST * 3);
+      const dCol = new Float32Array(DUST * 3);
+      const cA = new THREE.Color('#ffbf55'), cB = new THREE.Color('#58b8ff');
+      for (let i = 0; i < DUST; i++) {
+        dPos.set([pathMid.x + (seed(i * 3) - 0.5) * halfW * 2, pathMid.y + (seed(i * 3 + 1) - 0.5) * halfH * 2, (seed(i * 3 + 2) - 0.5) * 30 - 2], i * 3);
+        const c = seed(i * 5) < 0.55 ? cA : cB;
+        dCol.set([c.r, c.g, c.b], i * 3);
+      }
+      const dustGeo = new THREE.BufferGeometry();
+      dustGeo.setAttribute('position', new THREE.BufferAttribute(dPos, 3));
+      dustGeo.setAttribute('color', new THREE.BufferAttribute(dCol, 3));
+      const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ size: 0.06, vertexColors: true, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }));
+      hive.add(dust);
+
+      // ================================================================
+      // THE REAL WORLD: photographic layers at real depths. The camera
+      // moves past them, so the parallax is true perspective.
+      // ================================================================
+      const real = new THREE.Scene();
+      real.environment = env;
+      real.environmentIntensity = 0.35;
+      const rcam = new THREE.PerspectiveCamera(35, 1, 0.1, 200);
+      const sun = new THREE.DirectionalLight('#ffb27a', 2.6); // low, behind and to the right
+      sun.position.set(6, 2, -10);
+      const front = new THREE.DirectionalLight('#ffe2c0', 1.3);
+      front.position.set(-3, 3, 8);
+      real.add(sun, front, new THREE.AmbientLight('#3a2c30', 0.9));
+      const realTargets = [sun, front];
+      realTargets.forEach((l) => real.add(l.target));
+
+      const PAN = narrow ? 2 : 3; // the meadow pan runs from -PAN to +PAN
+      const Y0 = narrow ? 5 : 4.2;  // how high up the page starts, before coming down into the meadow
+      const IMG = 16 / 9;
+      const loadLayer = (name: string, mirror: boolean) => {
+        const t = texLoader.load(`/assets/journey/${name}.webp`);
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+        if (mirror) t.wrapS = THREE.MirroredRepeatWrapping;
+        return t;
+      };
+      type Layer = { mesh: THREE.Mesh; D: number; kind: 'sky' | 'band' };
+      const layer = (name: string, D: number, kind: Layer['kind']): Layer => {
+        const tex = loadLayer(name, kind === 'band');
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0, fog: false }));
+        mesh.position.z = -D;
+        real.add(mesh);
+        return { mesh, D, kind };
+      };
+      const sky = layer('sky', 45, 'sky');
+      const meadow = layer('meadow', 16, 'band');
+      const fore = layer('fore', 5.5, 'band');
+      const layers = [sky, meadow, fore];
+
+      // the hive: a straw skep standing in the meadow past the end of the pan.
+      // The bee goes in at the entrance and the camera follows it into the dark.
+      const SK_D = 10;
+      const HOLE = { u: 0.4952, v: 0.2655, r: 0.083 }; // the entrance, measured off the image (r in image heights)
+      const skepMat = new THREE.MeshBasicMaterial({ map: loadLayer('hive', false), transparent: true, depthWrite: false, opacity: 0, fog: false, color: new THREE.Color('#c9b8a4') });
+      const skep = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), skepMat);
+      real.add(skep);
+      // the inside of the entrance: real geometry, so it stays crisp however close the camera gets
+      const holeMat = new THREE.ShaderMaterial({
+        transparent: true, depthWrite: true,
+        uniforms: { uOpacity: { value: 0 } },
+        vertexShader: `varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: `uniform float uOpacity; varying vec2 vP;
+          void main(){ float r = length(vP); float a = 1.0 - smoothstep(0.82, 1.0, r); gl_FragColor = vec4(0.0, 0.0, 0.0, a * uOpacity); }`,
+      });
+      const hole = new THREE.Mesh(new THREE.CircleGeometry(1, 64), holeMat);
+      real.add(hole);
+      const holeW = new THREE.Vector3(); // the entrance, in the world
+      let skepX = PAN + 3;
+
+      // Freddie's business card, on the dark to start with. Scrolling turns
+      // it over, and the bee was behind it. Landscape on a wide screen,
+      // portrait on a phone. Drawn to a canvas once the photo and fonts are in.
+      const AV = new THREE.Vector3(-PAN, Y0, -7);
+      const CARD = narrow ? { w: 1000, h: 1500 } : { w: 1600, h: 1000 };
+      const avatar = new THREE.Group();
+      avatar.position.copy(AV);
+      real.add(avatar);
+      const cardCanvas = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+      const frontC = cardCanvas(CARD.w, CARD.h);
+      const backC = cardCanvas(CARD.w, CARD.h);
+      const cardTex = (c: HTMLCanvasElement) => {
+        const t = new THREE.CanvasTexture(c);
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.anisotropy = 8;
+        return t;
+      };
+      const frontTex = cardTex(frontC);
+      const backTex = cardTex(backC);
+      const avMat = new THREE.MeshBasicMaterial({ map: frontTex, transparent: true, opacity: 0, fog: false });
+      const avBack = new THREE.MeshBasicMaterial({ map: backTex, transparent: true, opacity: 0, fog: false });
+      const avFront = new THREE.Mesh(new THREE.PlaneGeometry(1, CARD.h / CARD.w), avMat);
+      const avRear = new THREE.Mesh(new THREE.PlaneGeometry(1, CARD.h / CARD.w), avBack);
+      avRear.rotation.y = Math.PI;
+      avatar.add(avFront, avRear);
+      const avIn = { v: 0 };
+      // a flat bee in the corner of the card, seen from above. It peels off
+      // as the card turns (or when it's clicked) and becomes the real one
+      const silC = cardCanvas(256, 256);
+      {
+        const g = silC.getContext('2d')!;
+        g.translate(128, 136);
+        g.fillStyle = '#0b0b10';
+        g.strokeStyle = '#0b0b10';
+        g.lineWidth = 5;
+        // wings, outlined
+        [-1, 1].forEach((sd) => {
+          g.save(); g.scale(sd, 1);
+          g.beginPath(); g.ellipse(44, -26, 46, 22, -0.45, 0, Math.PI * 2); g.stroke();
+          g.beginPath(); g.ellipse(34, 6, 30, 15, 0.35, 0, Math.PI * 2); g.stroke();
+          g.restore();
+        });
+        // head, thorax, abdomen with its stripes cut out
+        g.beginPath(); g.arc(0, -62, 18, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.ellipse(0, -24, 26, 24, 0, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.ellipse(0, 40, 30, 50, 0, 0, Math.PI * 2); g.fill();
+        g.globalCompositeOperation = 'destination-out';
+        [24, 46, 68].forEach((yy) => g.fillRect(-40, yy, 80, 7));
+        g.globalCompositeOperation = 'source-over';
+        // antennae
+        [-1, 1].forEach((sd) => { g.beginPath(); g.moveTo(6 * sd, -76); g.quadraticCurveTo(14 * sd, -100, 30 * sd, -104); g.stroke(); });
+      }
+      const silTex = cardTex(silC);
+      const silMat = new THREE.MeshBasicMaterial({ map: silTex, transparent: true, opacity: 0, fog: false, depthWrite: false });
+      const SIL = narrow ? { x: 0.36, y: -0.62, s: 0.17 } : { x: 0.41, y: -0.26, s: 0.13 }; // in card widths, from the middle
+      const sil = new THREE.Mesh(new THREE.PlaneGeometry(SIL.s, SIL.s), silMat);
+      sil.position.set(SIL.x, SIL.y, 0.004);
+      sil.rotation.z = -0.5;
+      avatar.add(sil);
+      const drawCard = async () => {
+        const photo = new Image();
+        photo.src = '/assets/freddie-kealy.webp';
+        await Promise.all([
+          photo.decode(),
+          document.fonts.load('800 100px "Big Shoulders Display"'),
+          document.fonts.load('400 40px "Archivo"'),
+          document.fonts.load('400 30px "JetBrains Mono"'),
+        ]).catch(() => {});
+        const { w, h } = CARD;
+        const ink = '#0b0b10', paper = '#f2efe8', amber = '#f5b942', grey = '#6b6772';
+        // a honeycomb, pointy-top cells of radius r, fading out from (cx, cy)
+        const comb = (x: CanvasRenderingContext2D, cx: number, cy: number, r: number, reach: number, stroke: string, fill: string) => {
+          const dx = Math.sqrt(3) * r, dy = 1.5 * r;
+          for (let row = -12; row <= 12; row++) {
+            for (let col = -14; col <= 14; col++) {
+              const px = cx + (col + (row & 1 ? 0.5 : 0)) * dx;
+              const py = cy + row * dy;
+              const d = Math.hypot(px - cx, py - cy) / reach;
+              if (d > 1) continue;
+              x.beginPath();
+              for (let i = 0; i < 6; i++) {
+                const a = (Math.PI / 3) * i + Math.PI / 6;
+                const hx = px + r * 0.94 * Math.cos(a), hy = py + r * 0.94 * Math.sin(a);
+                i ? x.lineTo(hx, hy) : x.moveTo(hx, hy);
+              }
+              x.closePath();
+              x.globalAlpha = (1 - d) ** 1.4;
+              // a few cells capped with honey, the way the hive fills
+              if (Math.sin(col * 12.9898 + row * 78.233) * 43758.5453 % 1 > 0.62) { x.fillStyle = fill; x.fill(); }
+              x.strokeStyle = stroke;
+              x.lineWidth = 2;
+              x.stroke();
+            }
+          }
+          x.globalAlpha = 1;
+        };
+        const mark = (x: CanvasRenderingContext2D, px: number, py: number, size: number, col: string) => {
+          x.font = `800 ${size}px "Big Shoulders Display"`;
+          x.textAlign = 'left';
+          x.fillStyle = col;
+          x.fillText('FKEALY', px, py);
+          x.fillStyle = amber;
+          x.fillText('.', px + x.measureText('FKEALY').width + 2, py);
+        };
+
+        // front
+        const x = frontC.getContext('2d')!;
+        x.fillStyle = paper;
+        x.fillRect(0, 0, w, h);
+        if (narrow) comb(x, w * 0.85, h * 0.08, 70, w * 0.75, 'rgba(190, 125, 15, 0.6)', 'rgba(245, 185, 66, 0.45)');
+        else comb(x, w * 0.92, h * 0.1, 80, w * 0.55, 'rgba(190, 125, 15, 0.6)', 'rgba(245, 185, 66, 0.45)');
+        x.textBaseline = 'alphabetic';
+        const pad = narrow ? 80 : 100;
+        mark(x, pad, pad + 40, 56, ink);
+        // the photo is small, so it stays small: a circle, near its own size
+        const D = narrow ? 300 : 260;
+        const av = narrow ? { x: pad, y: h * 0.36 } : { x: pad, y: h - pad - D };
+        if (photo.naturalWidth) {
+          x.save();
+          x.beginPath(); x.arc(av.x + D / 2, av.y + D / 2, D / 2, 0, Math.PI * 2); x.clip();
+          x.imageSmoothingEnabled = true;
+          x.imageSmoothingQuality = 'high';
+          x.filter = 'grayscale(1) contrast(1.05)';
+          x.drawImage(photo, av.x, av.y, D, D);
+          x.restore();
+        }
+        x.beginPath(); x.arc(av.x + D / 2, av.y + D / 2, D / 2 + 6, 0, Math.PI * 2);
+        x.strokeStyle = amber; x.lineWidth = 4; x.stroke();
+        x.fillStyle = ink;
+        if (narrow) {
+          const ty = av.y + D + 160;
+          x.font = '800 150px "Big Shoulders Display"';
+          x.fillText('FREDDIE', pad - 6, ty);
+          x.fillText('KEALY', pad - 6, ty + 140);
+          x.font = '400 42px "Archivo"';
+          x.fillText('Brands, websites and apps.', pad, ty + 230);
+          x.fillStyle = grey;
+          x.fillText('Designed and built in Bristol.', pad, ty + 286);
+          x.font = '400 28px "JetBrains Mono"';
+          x.fillText('BRISTOL · UK-WIDE', pad, h - pad);
+        } else {
+          const tx = av.x + D + 70;
+          x.font = '800 140px "Big Shoulders Display"';
+          x.fillText('FREDDIE KEALY', tx - 6, av.y + 120);
+          x.font = '400 40px "Archivo"';
+          x.fillText('Brands, websites and apps.', tx, av.y + 190);
+          x.fillStyle = grey;
+          x.fillText('Designed and built in Bristol.', tx, av.y + 244);
+          x.font = '400 26px "JetBrains Mono"';
+          x.textAlign = 'right';
+          x.fillText('BRISTOL · UK-WIDE', w - pad, pad + 34);
+          x.textAlign = 'left';
+        }
+        frontTex.needsUpdate = true;
+
+        // back: the hive side. Dark, combed all over, the mark in the middle
+        const y = backC.getContext('2d')!;
+        y.fillStyle = '#14131a';
+        y.fillRect(0, 0, w, h);
+        comb(y, w / 2, h / 2, narrow ? 70 : 80, Math.hypot(w, h) * 0.62, 'rgba(245, 185, 66, 0.22)', 'rgba(245, 185, 66, 0.08)');
+        y.font = '800 96px "Big Shoulders Display"';
+        const mw = y.measureText('FKEALY.').width;
+        mark(y, w / 2 - mw / 2, h / 2 + 34, 96, paper);
+        backTex.needsUpdate = true;
+        gsap.to(avIn, { v: 1, duration: 0.8, ease: 'power2.out' });
+      };
+      drawCard();
+
+      // ================================================================
+      // THE BEE: the same bee everywhere
+      // ================================================================
+      const bz = createBee();
+      real.add(bz.bee);
+      let beeInHive = false;
+
+      // ================= post =================
+      // multisampled, so edges stay clean through the post passes
+      const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
+      const renderPass = new RenderPass(real, rcam);
+      composer.addPass(renderPass);
+      // The composer's buffer takes the clear colour as written, and the output
+      // pass then tone maps it: Neutral pulls near-blacks apart, which turned
+      // #07070b navy. Clear with the value that comes out the far end as #07070b.
+      {
+        const lo = Math.min(BG.r, BG.g, BG.b);
+        const x = Math.sqrt(lo / 6.25); // Neutral's dark offset is x - 6.25x²
+        renderPass.clearColor = new THREE.Color().setRGB(BG.r - lo + x, BG.g - lo + x, BG.b - lo + x, THREE.SRGBColorSpace);
+        renderPass.clearAlpha = 1;
+      }
+      const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.22, 0.35, 1.05); // only what is brighter than white: the build sparks, never the work
+      composer.addPass(bloom);
+      // through the entrance: the frame goes dark, the worlds swap, and the
+      // hive comes up out of the dark
+      const fade = new ShaderPass({
+        uniforms: { tDiffuse: { value: null }, uDark: { value: 0 } },
+        vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: `uniform sampler2D tDiffuse; uniform float uDark; varying vec2 vUv;
+          void main(){ vec4 c = texture2D(tDiffuse, vUv); gl_FragColor = vec4(c.rgb * (1.0 - uDark), 1.0); }`,
+      });
+      composer.addPass(fade);
+      composer.addPass(new OutputPass());
+      const glitch = new ShaderPass({
+        uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uAmt: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) } },
+        vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: `
+          uniform sampler2D tDiffuse; uniform float uTime, uAmt; uniform vec2 uRes; varying vec2 vUv;
+          float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
+          void main(){
+            vec2 uv = vUv;
+            float tick = floor(uTime * 18.0);
+            float band = floor(uv.y * mix(14.0, 46.0, h(vec2(tick, 3.0))));
+            if (h(vec2(band, tick)) < uAmt * 0.5) uv.x += (h(vec2(band, tick + 1.0)) - 0.5) * 0.14 * uAmt;
+            vec2 blk = floor(uv * vec2(24.0, 14.0));
+            if (h(blk + tick) < max(0.0, uAmt - 0.15) * 0.15) uv = (blk + 0.5) / vec2(24.0, 14.0);
+            vec2 dir = (uv - 0.5) * (uAmt * 0.03);
+            vec3 col = vec3(texture2D(tDiffuse, uv + dir).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - dir).b);
+            col *= 1.0 - (uAmt * 0.12) * (0.5 + 0.5 * sin(vUv.y * uRes.y * 1.6));
+            col += (h(vUv * uRes + uTime) - 0.5) * (uAmt * 0.08); // at rest: the picture untouched
+            col = mix(col, col * vec3(0.7, 1.0, 1.25), uAmt * 0.35);
+            gl_FragColor = vec4(col, 1.0);
+          }`,
+      });
+      composer.addPass(glitch);
+
+      // ================= what the scroll drives =================
+      const S = {
+        flip: 0,      // Freddie's photo turning over to show the bee
+        intro: 1,     // 1 = up in the dark, 0 = down in the meadow
+        world: 0, pan: 0, approach: 0, dolly: 0, dark: 0, mix: 0, reach: 0, wire: 0, glitch: 0,
+        title: 0, hiveIn: 0,
+        B: -1.5, F: 0, free: 0, back: 0,
+        cam: { x: 0, y: -0.6, z: 4.2, tx: 0, ty: 0, tz: 0 },
+      };
+      // a stop on the way: a project. Far enough back for the whole hexagon
+      // and its name, a little below and to the side, looking in
+      const stopView = (c: THREE.Vector3) => ({ x: c.x + 2.5, y: c.y - 4.4, z: narrow ? 27 : 20, tx: c.x, ty: c.y - 0.5, tz: -0.2 });
+      const flowerView = (f: number) => {
+        return stopView(flowerCentrePos(f));
+      };
+      // the whole path at once, the comb still running off every edge
+      // aimed at about the middle: the studio's band fills what would
+      // otherwise be bare comb along the bottom
+      const AIM = 0.2;
+      const overview = { x: pathMid.x + 1, y: pathMid.y - 3 + AIM, z: overviewZ + 1.5, tx: pathMid.x, ty: pathMid.y + AIM, tz: -1 };
+      // the same, fitted to the screen as it is now (it may have been resized),
+      // never so far out that the work gets small; past that, it drags
+      const Z_MAX = narrow ? 64 : 56; // a phone fits the whole path, since it can only be dragged sideways
+      const pan = { x: 0, y: 0 };
+      const navEl = document.querySelector<HTMLElement>('.jr-nav')!;
+      const liveOverview = () => {
+        const a = window.innerWidth / window.innerHeight;
+        // the nav cells along the top and the studio's words along the bottom
+        // are a fixed size in pixels, so on a small screen they take a bigger
+        // share of it: keep the work clear of both
+        const vhNow = window.innerHeight;
+        const topPx = navEl.getBoundingClientRect().bottom + 6, botPx = peekH * 0.7;
+        const fy = Math.max(0.45, 1 - (topPx + botPx) / vhNow);
+        const zFit = Math.max(pathSize.x / (2 * TAN * a), pathSize.y / (2 * TAN * fy));
+        const z = Math.min(zFit, Z_MAX);
+        const shift = (((topPx - botPx) / 2) * 2 * z * TAN) / vhNow; // aim up, so the work moves down off the nav
+        // how far the middle can move and still keep the path on screen
+        const mx = Math.max(0, (pathSize.x - 2 * z * TAN * a) / 2), my = Math.max(0, (pathSize.y - 2 * z * TAN * fy) / 2);
+        pan.x = THREE.MathUtils.clamp(pan.x, -mx, mx);
+        pan.y = THREE.MathUtils.clamp(pan.y, -my, my);
+        return { x: pathMid.x + pan.x + 1, y: pathMid.y + pan.y - 3 + AIM + shift, z: z + 1.5, tx: pathMid.x + pan.x, ty: pathMid.y + pan.y + AIM + shift, tz: -1 };
+      };
+
+      // Scrubbed. The photo turns over, the bee comes down into the meadow,
+      // across it to the hive and in at the entrance; in the dark the hive
+      // switches on. Every value is keyed to scroll, so going back undoes it
+      // exactly; only the bee is free, so it turns round rather than reversing.
+      const tl = gsap.timeline({ paused: true, defaults: { ease: 'power2.inOut' } }); // the scroll drives it; left running it plays itself while the page loads
+      tl.to(S, { flip: 1, duration: 0.7, ease: 'power2.inOut' }, 0)
+        .to(S, { intro: 0, duration: 1.3, ease: 'power2.inOut' }, 0.45)
+        .to(S, { world: 1, duration: 1.0, ease: 'power1.out' }, 0.5)
+        .to(S, { pan: 1, duration: 2.6, ease: 'none' }, 1.3)
+        .to(S, { approach: 1, duration: 1.0 }, 3.7)
+        .to(S, { dolly: 1, duration: 1.0, ease: 'power2.in' }, 4.6)
+        .to(S, { dark: 1, duration: 0.4, ease: 'power1.in' }, 5.2)
+        .to(S, { mix: 1, duration: 0.001, ease: 'none' }, 5.6)
+        .to(S, { dark: 0, duration: 0.7, ease: 'power1.out' }, 5.6)
+        .to(S, { reach: 1, duration: 1.6, ease: 'power1.out' }, 5.6)
+        .to(S, { glitch: 0.3, duration: 0.2, ease: 'power2.in' }, 5.55)
+        .to(S, { glitch: 0, duration: 0.5, ease: 'power2.out' }, 5.75)
+        .to(S, { wire: 1, duration: 0.2 }, 5.5)
+        .to(S, { wire: 0, duration: 0.6 }, 6.0)
+        .to(S.cam, { z: 9.5, y: -1.6, duration: 1.2, ease: 'power1.out' }, 5.6)
+        .to(S, { hiveIn: 1, duration: 0.8 }, 5.6)
+        .to(S, { back: 1, duration: 0.8 }, 5.9)
+        .to(S, { title: 1, duration: 0.4 }, 6.1)
+        .to(S, { title: 0, duration: 0.4 }, 7.2)
+        .to(S, { B: 0, duration: 0.5, ease: 'none' }, 6.4);
+      let at = 6.9;
+      flowerCentres.forEach((_, f) => {
+        tl.to(S.cam, { ...flowerView(f), duration: 0.8 }, at)
+          .to(S, { B: f * STRIDE + 9.4, duration: 1.8, ease: 'none' }, at + 0.35);
+        at += 0.35 + 1.8 + 0.6;
+      });
+      tl.to(S.cam, { ...overview, duration: 1.8 }, at)
+        .to(S, { free: 1, duration: 0.8 }, at + 1.2);
+
+      // which way the page is being scrolled; the bee leads in that direction
+      let dirTarget = 1;
+      let lead = 1;
+
+      // ================= play =================
+      const T = { on: 0, x: 0, y: 0, z: 2, face: 0, fx: 0, fy: 0, fz: -2, pump: 0, wag: 0, wx: 0, wy: 0, slow: 0 };
+      const drunk = new Float32Array(N);
+      const uncapped = new Float32Array(N);
+      let busy: gsap.core.Timeline | null = null;
+      // the cell being drunk from: if the bee's sent off mid-drink, that cell still ends up empty
+      let sipping = -1;
+      const stopBusy = () => {
+        busy?.kill();
+        busy = null;
+        if (sipping >= 0) { gsap.to(drunk, { [sipping]: 1, duration: 0.5, ease: 'power1.out' }); sipping = -1; }
+      };
+      const CRUMBS = 26;
+      const crumbs = new THREE.InstancedMesh(new THREE.BoxGeometry(0.07, 0.07, 0.04), capMat, CRUMBS);
+      crumbs.castShadow = true;
+      const crumbState = Array.from({ length: CRUMBS }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), r: new THREE.Euler(), life: 0 }));
+      hive.add(crumbs);
+      const burst = (at: THREE.Vector3) => crumbState.forEach((c, i) => {
+        c.p.copy(at).add(new THREE.Vector3((seed(i) - 0.5) * 1.2, (seed(i + 1) - 0.5) * 1.2, 0.05));
+        c.v.set((seed(i + 2) - 0.5) * 0.08, (seed(i + 3) - 0.2) * 0.06, 0.04 + seed(i + 4) * 0.06);
+        c.r.set(seed(i + 5) * 3, seed(i + 6) * 3, 0);
+        c.life = 1;
+      });
+      const flyTo = (x: number, y: number, z: number, d = 0.9) => ({ x, y, z, duration: d, ease: 'power2.inOut' });
+      const spikes = { v: 0 };
+      const spike = (v = 1) => { if (!reduceMotion) gsap.fromTo(spikes, { v }, { v: 0, duration: 0.7, ease: 'expo.out', overwrite: true }); };
+
+      const drink = (c: Cell) => {
+        stopBusy();
+        Object.assign(T, { x: bz.pos.x, y: bz.pos.y, z: bz.pos.z, fx: c.pos.x, fy: c.pos.y - 0.6, fz: -2.5 });
+        const capped = c.capped && uncapped[c.idx] < 0.5;
+        const t2 = gsap.timeline({ onComplete: () => (busy = null) });
+        t2.to(T, { on: 1, duration: 0.3 }, 0)
+          .to(T, flyTo(c.pos.x, c.pos.y + 0.6, 1.8, 0.8), 0)
+          .to(T, { ...flyTo(c.pos.x, c.pos.y + 0.4, 0.75, 0.45), face: 1, slow: 1 }, 0.8);
+        if (capped) {
+          t2.to(T, { z: 0.85, duration: 0.12, ease: 'power2.out' }, 1.35)
+            .to(T, { z: 0.5, duration: 0.1, ease: 'power2.in' }, 1.47)
+            .call(() => { burst(new THREE.Vector3(c.pos.x, c.pos.y, 0)); spike(0.12); }, [], 1.55)
+            .to(uncapped, { [c.idx]: 1, duration: 0.15 }, 1.55);
+        }
+        const d0 = capped ? 1.8 : 1.4;
+        t2.to(T, { pump: 1, duration: 0.2 }, d0)
+          .call(() => { sipping = c.idx; }, [], d0)
+          .to(drunk, { [c.idx]: 1, duration: 1.6, ease: 'none' }, d0) // drunk dry, and it stays that way: the comb can be cleared out
+          .call(() => { sipping = -1; }, [], d0 + 1.6)
+          .to(T, { pump: 0, duration: 0.2 }, d0 + 1.5)
+          .to(T, { ...flyTo(c.pos.x + 0.8, c.pos.y + 1.4, 2.4, 0.7), face: 0, slow: 0 }, d0 + 1.6)
+          .to(T, { on: 0, duration: 0.6 }, d0 + 2.1);
+        busy = t2;
+      };
+      const waggle = (pt: THREE.Vector3) => {
+        stopBusy();
+        Object.assign(T, { x: bz.pos.x, y: bz.pos.y, z: bz.pos.z, wx: pt.x, wy: pt.y, wag: 0 });
+        busy = gsap.timeline({ onComplete: () => (busy = null) })
+          .to(T, { on: 1, duration: 0.3 }, 0)
+          .to(T, flyTo(pt.x, pt.y - 0.7, 1.3, 0.7), 0)
+          .to(T, { wag: 3, duration: 3.6, ease: 'none' }, 0.7)
+          .set(T, { wag: 0 }, 4.3)
+          .to(T, { on: 0, duration: 0.8 }, 4.3);
+      };
+
+      // ================= into a project, and back out =================
+      // D blends the camera from wherever it was to straight on at the
+      // flower, at the distance where one cell is handU() pixels: the size
+      // the project page opens at.
+      const D = { on: 0, f: 0, join: 0, active: false, from: null as null | typeof S.cam };
+      const diveCam = (f: number) => {
+        const c = flowerCentrePos(f);
+        const dist = window.innerHeight / (2 * handU() * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+        return { x: c.x, y: c.y, z: 0.03 + dist, tx: c.x, ty: c.y, tz: 0.03 };
+      };
+      const coverFlower = (slug: string) => {
+        cover.querySelectorAll<HTMLElement>('.jr-cover-shot').forEach((el) => {
+          const on = el.dataset.slug === slug;
+          el.classList.toggle('is-shown', on);
+          if (on) el.style.setProperty('--u', `${handU()}px`);
+        });
+      };
+      // where the bee waits on the screenshot: its top right corner, where the
+      // project page has it too
+      const CORNER = { x: 3.5, y: 1.95, z: 0.7 };
+      const dive = (f: number) => {
+        if (D.active) return;
+        stopBusy();
+        const p = projects[f];
+        D.active = true;
+        D.f = f;
+        D.from = { ...camNow };
+        const c = flowerCentrePos(f);
+        Object.assign(T, { x: bz.pos.x, y: bz.pos.y, z: bz.pos.z, fx: c.x, fy: c.y, fz: -3 });
+        // Back from the project page lands here again, pulled out of this flower
+        history.replaceState(null, '', `?from=${p.slug}`);
+        sessionStorage.setItem('fk-dive', p.slug);
+        coverFlower(p.slug);
+        gsap.timeline()
+          .to(T, { on: 1, duration: 0.25 }, 0)
+          .to(T, { ...flyTo(c.x + CORNER.x, c.y + CORNER.y, CORNER.z, 0.9), face: 0.6 }, 0)
+          .to(D, { on: 1, duration: 1.2, ease: 'power3.inOut' }, 0)
+          .to(D, { join: 1, duration: 0.9, ease: 'power2.inOut' }, 0.15)
+          .call(() => { cover.classList.add('is-on'); gsap.fromTo(cover, { opacity: 0 }, { opacity: 1, duration: 0.25 }); }, [], 1.05)
+          .call(() => { window.location.href = projectUrl(p); }, [], 1.35);
+      };
+      // pulled back out to wherever the scroll has the camera
+      const surface = (delay = 0) => {
+        gsap.to(cover, { opacity: 0, duration: 0.35, delay, onComplete: () => { cover.classList.remove('is-on'); cover.style.opacity = ''; } });
+        D.from = null;
+        gsap.to(D, { on: 0, duration: reduceMotion ? 0 : 1.5, delay: delay + 0.1, ease: 'power3.inOut', onComplete: () => { D.active = false; } });
+        gsap.to(D, { join: 0, duration: reduceMotion ? 0 : 0.9, delay: delay + 0.35, ease: 'power2.inOut' });
+        const c = flowerCentrePos(D.f);
+        gsap.timeline({ delay: delay + 0.1 })
+          .to(T, { ...flyTo(c.x + 1, c.y + 1.4, 2.4, 1.1), face: 0 }, 0)
+          .to(T, { on: 0, duration: 0.6 }, 1);
+      };
+      window.addEventListener('pageshow', (e) => {
+        if ((e as PageTransitionEvent).persisted && D.active) surface();
+      });
+
+      // ================= out the back: the game =================
+      // The bee flies into the play cell, the frame goes dark and the game
+      // takes over at its own address. "Back to the hive" returns here.
+      const G = { fade: 0, busy: false };
+      const enterGame = () => {
+        if (G.busy || D.active || !exitCell) return;
+        G.busy = true;
+        D.active = true; // the hive stops taking clicks
+        stopBusy();
+        const c = exitCell.pos;
+        Object.assign(T, { x: bz.pos.x, y: bz.pos.y, z: bz.pos.z, fx: c.x + 4, fy: c.y, fz: 0 });
+        gsap.timeline()
+          .to(T, { on: 1, duration: 0.25 }, 0)
+          .to(T, { ...flyTo(c.x, c.y, 0.4, 0.8), face: 0 }, 0)
+          .to(G, { fade: 1, duration: reduceMotion ? 0 : 0.45, ease: 'power2.in' }, 0.5)
+          .call(() => { location.href = '/hive/?from=journey'; }, [], reduceMotion ? 0 : 1);
+      };
+      // back from the game with the back button: the page comes out of the
+      // cache still dark, mid fly-in
+      window.addEventListener('pageshow', (e) => {
+        if (!(e as PageTransitionEvent).persisted || !G.busy) return;
+        G.fade = 0;
+        G.busy = false;
+        D.active = false;
+        T.on = 0;
+      });
+
+      // ================= the studio, under the comb =================
+      // Its top shows where the bottom of the comb came away in the last view.
+      // Clicking it peels the rest off from the bottom up until the studio is
+      // the page; "Back to the work" lays the comb back down, top first.
+      const studio = document.querySelector<HTMLElement>('.jr-studio')!;
+      const studioBody = document.querySelector<HTMLElement>('.jr-studio-body')!;
+      const peek = document.querySelector<HTMLButtonElement>('[data-studio-open]')!;
+      let studioOpen = false;
+      let studioTween: gsap.core.Tween | null = null;
+      const openStudio = (to?: string, instant = false) => {
+        if (studioOpen || D.active || G.busy) return;
+        stopBusy();
+        if (st && S.free < 0.9) {
+          window.scrollTo({ top: st.end, behavior: 'instant' as ScrollBehavior });
+          ScrollTrigger.update();
+          st.getTween()?.progress(1);
+          tl.progress(1);
+        }
+        studioBody.inert = false;
+        peek.setAttribute('aria-expanded', 'true');
+        const done = () => {
+          studioOpen = true;
+          section.classList.add('is-studio');
+          studioBody.style.opacity = '1';
+          const target = to ? studioBody.querySelector<HTMLElement>(`[data-st="${to.slice(1)}"]`) : null;
+          const place = () => { studioBody.scrollTop = target ? target.offsetTop - 80 : 0; };
+          place();
+          // re-pinning the section on load puts it back to the top
+          if (target) {
+            const again = () => { ScrollTrigger.removeEventListener('refresh', again); requestAnimationFrame(place); };
+            ScrollTrigger.addEventListener('refresh', again);
+          }
+          studioBody.querySelector<HTMLElement>('[data-studio-close]')!.focus({ preventScroll: true });
+        };
+        studioTween?.kill();
+        if (instant || reduceMotion) { OPEN.v = 1; done(); return; }
+        studioTween = gsap.to(OPEN, { v: 1, duration: 1.5, ease: 'power1.inOut', onComplete: done });
+      };
+      const closeStudio = (instant = false) => {
+        if (!studioOpen && OPEN.v === 0) return;
+        studioOpen = false;
+        section.classList.remove('is-studio');
+        studioBody.inert = true;
+        studioBody.style.opacity = '0';
+        peek.setAttribute('aria-expanded', 'false');
+        studioTween?.kill();
+        if (instant || reduceMotion) OPEN.v = 0;
+        else studioTween = gsap.to(OPEN, { v: 0, duration: 1.2, ease: 'power2.out', onComplete: () => { studioBody.scrollTop = 0; } });
+        peek.focus({ preventScroll: true });
+      };
+      // the nav: Work goes to the last view, Contact into the studio
+      document.querySelector('[data-nav="work"]')!.addEventListener('click', (e) => {
+        e.preventDefault();
+        if (studioOpen || OPEN.v > 0) { closeStudio(); return; }
+        if (st) window.scrollTo({ top: st.end, behavior: 'smooth' });
+      });
+      // Services, Blog and Contact are stops in the studio: open it there,
+      // or glide to it when it's open already
+      ([['services', 'services'], ['blog', 'writing'], ['contact', 'contact']] as const).forEach(([nav, sec]) => {
+        navEl.querySelector(`[data-nav="${nav}"]`)!.addEventListener('click', (e) => {
+          e.preventDefault();
+          if (studioOpen) {
+            const t = studioBody.querySelector<HTMLElement>(`[data-st="${sec}"]`);
+            if (t) studioBody.scrollTo({ top: t.offsetTop - 80, behavior: 'smooth' });
+          } else openStudio(`#${sec}`);
         });
       });
+      // fk: back to the start, Freddie's photo
+      navEl.querySelector('[data-nav="home"]')!.addEventListener('click', (e) => {
+        e.preventDefault();
+        if (studioOpen || OPEN.v > 0) closeStudio(true);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+      // the whole strip that shows is the way in, not just its words
+      studio.addEventListener('click', (e) => { if (!studioOpen && OPEN.v === 0 && !(e.target as Element).closest('.jr-studio-body')) openStudio(); });
+      studio.querySelectorAll('[data-studio-close]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); closeStudio(); }));
+      window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && studioOpen) closeStudio(); });
+      // the page scrolled back up under it: the comb has it back
+      ScrollTrigger.addEventListener('scrollEnd', () => { if ((studioOpen || OPEN.v > 0) && S.free < 0.5) closeStudio(true); });
 
-      // Row reveals — kept gentle so the section titles carry the energy
-      document.querySelectorAll('[data-row]').forEach((el) => {
-        gsap.from(el, {
-          y: 24,
-          opacity: 0,
-          duration: 1,
-          ease: 'power2.out',
-          scrollTrigger: { trigger: el, start: 'top 92%' },
+      // ================= pointer =================
+      const ray = new THREE.Raycaster();
+      const ndc = new THREE.Vector2(9, 9);
+      const mouse = { x: 0, y: 0 };
+      let hovered = -1;
+      let hoverCell = -1;
+      let bandHover = false;
+      section.addEventListener('pointermove', (e) => {
+        const r = canvas.getBoundingClientRect();
+        ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+        mouse.x = ndc.x;
+        mouse.y = ndc.y;
+      });
+      section.addEventListener('pointerleave', () => ndc.set(9, 9));
+      // dragging the comb, once it is free: any way with a mouse, sideways on
+      // touch (up and down still scrolls the page)
+      let drag: { x: number; y: number; id: number; touch: boolean } | null = null;
+      let dragged = false;
+      section.addEventListener('pointerdown', (e) => {
+        if (S.free < 0.9 || D.active || G.busy || OPEN.v > 0 || (e.target as Element).closest('.jr-studio, .jr-nav')) return;
+        drag = { x: e.clientX, y: e.clientY, id: e.pointerId, touch: e.pointerType !== 'mouse' };
+        dragged = false;
+      });
+      window.addEventListener('pointermove', (e) => {
+        if (!drag || e.pointerId !== drag.id) return;
+        const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+        if (!dragged && Math.hypot(dx, dy) < 6) return;
+        if (!dragged && drag.touch && Math.abs(dy) > Math.abs(dx)) { drag = null; return; } // a scroll, not a drag
+        dragged = true;
+        const perPx = (2 * TAN * camNow.z) / window.innerHeight;
+        pan.x -= dx * perPx;
+        if (!drag.touch) pan.y += dy * perPx;
+        drag.x = e.clientX;
+        drag.y = e.clientY;
+      });
+      const endDrag = () => { drag = null; };
+      window.addEventListener('pointerup', endDrag);
+      window.addEventListener('pointercancel', endDrag);
+      section.addEventListener('click', (e) => {
+        if (dragged) { dragged = false; return; }
+        if (G.busy || OPEN.v > 0 || (e.target as Element).closest('.jr-studio, .jr-nav')) return;
+        if (S.mix < 1 && S.flip < 0.05 && st) {
+          const r = canvas.getBoundingClientRect();
+          ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+          ray.setFromCamera(ndc, rcam);
+          if (ray.intersectObject(sil).length) {
+            // as far as the bee being off the card and the card turned over
+            window.scrollTo({ top: st.start + ((st.end - st.start) * 0.8) / tl.duration(), behavior: 'smooth' });
+            return;
+          }
+        }
+        if (D.active || S.mix < 1) return;
+        // a tap has no hover first, so find what is under it here
+        const r = canvas.getBoundingClientRect();
+        ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+        ray.setFromCamera(ndc, camera);
+        const hit = ray.intersectObjects(tiles.map((x) => x.mesh))[0];
+        const f = hit ? (hit.object.userData.flower as number) : -1;
+        if (f < 0 && exitCell && S.free > 0.9 && ray.intersectObject(exitMesh).length) return enterGame();
+        if (f >= 0 && S.B > flowerDone[f] + 3.2) return dive(f);
+        if (S.free < 0.9) return;
+        const ch = ray.intersectObjects([walls, honey, caps])[0];
+        if (ch && ch.instanceId !== undefined && cells[ch.instanceId].band) return openStudio(); // what's left of the band's edge
+        if (reduceMotion) return;
+        if (ch && ch.instanceId !== undefined && cells[ch.instanceId].flower < 0 && drunk[ch.instanceId] < 0.99) return drink(cells[ch.instanceId]);
+        if (ray.ray.intersectPlane(plane, hitPt)) waggle(hitPt.clone());
+      });
+
+      // ================= size =================
+      let vw = 1, vh = 1;
+      let cardW = 3;
+      const visAt = (D: number, cam: THREE.PerspectiveCamera) => {
+        const h = 2 * D * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
+        return { h, w: h * cam.aspect };
+      };
+      const layout = () => {
+        // the hive first: everything else has to reach as far as it
+        const vs = visAt(SK_D, rcam);
+        const hs = Math.min(vs.h * 0.95, (vs.w * 0.8) / (0.5 * IMG)); // the skep about half the image wide
+        const ws = hs * IMG;
+        skepX = PAN + vs.w * (narrow ? 0.45 : 0.3);
+        const skepY = -vs.h / 2 + hs / 2 - vs.h * 0.02;
+        skep.scale.set(ws, hs, 1);
+        skep.position.set(skepX, skepY, -SK_D);
+        holeW.set(skepX + (HOLE.u - 0.5) * ws, skepY + (HOLE.v - 0.5) * hs, -SK_D + 0.01);
+        hole.position.copy(holeW);
+        hole.scale.setScalar(HOLE.r * hs);
+        const va = visAt(-AV.z, rcam);
+        cardW = narrow ? Math.min(va.w * 0.82, (va.h * 0.62 * CARD.w) / CARD.h) : Math.min(va.w * 0.7, (va.h * 0.56 * CARD.w) / CARD.h);
+        const xMin = -PAN, xMax = holeW.x, xMid = (xMin + xMax) / 2;
+        for (const L of layers) {
+          const v = visAt(L.D, rcam);
+          const tex = (L.mesh.material as THREE.MeshBasicMaterial).map!;
+          if (L.kind === 'sky') {
+            // tall enough to start high up in the dark and come down to the horizon
+            const fH = 0.46; // the horizon, as a fraction of the image from the bottom
+            const horizon = -0.04 * v.h;
+            let h = Math.max((Y0 + v.h / 2 - horizon) / (1 - fH), (horizon + v.h / 2) / fH, v.h * 1.1) * 1.05;
+            const w = Math.max(h * IMG, xMax - xMin + v.w + 1);
+            h = w / IMG;
+            L.mesh.scale.set(w, h, 1);
+            L.mesh.position.set(xMid, horizon - fH * h + h / 2, -L.D);
+          } else {
+            // a band along the bottom, mirrored side to side as far as the camera goes
+            const h = v.h * 1.04;
+            const tw = h * IMG;
+            const n = Math.max(1, Math.ceil((xMax - xMin + v.w + 1) / tw));
+            tex.repeat.x = n;
+            L.mesh.scale.set(tw * n, h, 1);
+            L.mesh.position.set(xMid, -v.h / 2 + h / 2 - v.h * 0.03, -L.D);
+            L.mesh.userData.y0 = L.mesh.position.y;
+            L.mesh.userData.h = h;
+          }
+        }
+      };
+      const resize = () => {
+        vw = section.clientWidth;
+        vh = section.clientHeight;
+        renderer.setSize(vw, vh, false);
+        const pr = renderer.getPixelRatio();
+        composer.setPixelRatio(pr);
+        composer.setSize(vw, vh);
+        bloom.resolution.set(vw / 2, vh / 2);
+        glitch.uniforms.uRes.value.set(vw, vh);
+        for (const cam of [camera, rcam]) {
+          cam.aspect = vw / vh;
+          cam.fov = vw < 760 ? 50 : 35;
+          cam.updateProjectionMatrix();
+        }
+        layout();
+      };
+      // crossing into another shape rebuilds the page for it, once the
+      // window has settled, and comes back to the same place
+      let rebuildT = 0;
+      const rebuildFor = () => {
+        const off = () => shapeOf(window.innerWidth / window.innerHeight, builtShape) !== builtShape || (window.innerWidth < 760) !== narrow;
+        if (!off()) return;
+        clearTimeout(rebuildT);
+        rebuildT = window.setTimeout(() => {
+          if (!off()) return;
+          if (D.active) { rebuildFor(); return; } // not mid-dive: wait for it to land
+          sessionStorage.setItem('fk-rebuild', JSON.stringify({ y: window.scrollY, studio: section.classList.contains('is-studio') }));
+          // no page transition: it's the same page, rebuilt
+          window.addEventListener('pageswap', (e: Event) => {
+            const vt = (e as Event & { viewTransition?: ViewTransition }).viewTransition;
+            if (!vt) return;
+            vt.ready.catch(() => {});
+            vt.finished.catch(() => {});
+            vt.skipTransition();
+          }, { once: true });
+          const u = new URL(location.href);
+          u.searchParams.delete('from');
+          u.hash = '';
+          location.replace(u.href);
+        }, 450);
+      };
+      new ResizeObserver(() => { resize(); measureNav(); rebuildFor(); }).observe(section);
+      resize();
+
+      // ================= frame =================
+      const m4 = new THREE.Matrix4();
+      const fallM = new THREE.Matrix4();
+      const toOrigin = new THREE.Matrix4();
+      const qf = new THREE.Quaternion();
+      const eu = new THREE.Euler();
+      let holeN = 0, holeSig = 0, holeSigWas = -1;
+      let holeLoops: number[][] = [];
+      let clipWas = '';
+      let peekOpWas = '', bodyOpWas = '';
+      // the peek's words, measured when the size can change rather than every frame
+      let peekW = 320, peekH = 70;
+      const measurePeek = () => { peekW = peek.offsetWidth || peekW; peekH = peek.offsetHeight || peekH; };
+      new ResizeObserver(measurePeek).observe(peek);
+      // a label pinned to a point in the comb, nudged in so none of it goes
+      // off the screen; ax, ay say which point of the label sits on it
+      const EDGE = 10;
+      const keepIn = (el: HTMLElement, x: number, y: number, ax: number, ay: number): [number, number] => {
+        const w = el.offsetWidth, h = el.offsetHeight;
+        const l = THREE.MathUtils.clamp(x - w * ax, EDGE, Math.max(EDGE, vw - w - EDGE));
+        const t = THREE.MathUtils.clamp(y - h * ay, EDGE, Math.max(EDGE, vh - h - EDGE));
+        return [l, t];
+      };
+      const capEl = document.querySelector<HTMLElement>('.jr-cap')!;
+      const capK = capEl.querySelector<HTMLElement>('.jr-cap-k')!, capT = capEl.querySelector<HTMLElement>('.jr-cap-t')!;
+      let capWant = -1, capShown = -1, capOff = 0;
+      const tagsEl = document.querySelector<HTMLElement>('.jr-tags')!;
+      const tagEls = [...tagsEl.querySelectorAll<HTMLElement>('.jr-tag')];
+      let tagsWas = false;
+      // The nav, in the last view: its 4 cells drop into the comb, each onto
+      // a real cell in the top left, the right size, so the menu is part of
+      // the comb and not a sticker on it. Elsewhere (the intro, the studio,
+      // a dive) they sit where the CSS puts them.
+      const navCells = [...navEl.querySelectorAll<HTMLElement>('.hx-cell')];
+      const NAV_AX: [number, number][] = [[0, 0], [1, -1], [1, 0], [2, -1], [2, 0]]; // fk, Work, Services, Blog, Contact: as the CSS zigzag
+      let navNat: { x: number; y: number; w: number }[] = [];
+      const measureNav = () => {
+        navCells.forEach((el) => (el.style.transform = ''));
+        navNat = navCells.map((el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width }; });
+      };
+      let navQ = NaN, navR = NaN, navWas = '';
+      // the map: which part you're in, and how far through it
+      const MIX_AT = 5.6; // when the hive switches on, in the timeline: the work starts there
+      const stSec = (k: string) => studioBody.querySelector<HTMLElement>(`[data-st="${k}"]`)!;
+      let mapWas = '';
+      const mapAt = (): [number, number] => {
+        if (studioOpen) {
+          // in the studio: services (with the process and about), then
+          // writing, then the FAQ and contact
+          const b = studioBody, look = b.scrollTop + b.clientHeight * 0.4;
+          const starts = [0, stSec('writing').offsetTop, stSec('faq').offsetTop, b.scrollHeight - b.clientHeight * 0.6];
+          for (let k = 0; k < 3; k++) {
+            if (look < starts[k + 1] || k === 2) return [2 + k, clamp01((look - starts[k]) / Math.max(1, starts[k + 1] - starts[k]))];
+          }
+        }
+        if (D.active || S.mix >= 1) return [1, S.free > 0.9 ? 1 : clamp01((tl.time() - MIX_AT) / (tl.duration() - MIX_AT))];
+        return [0, clamp01(tl.time() / MIX_AT)];
+      };
+      const drawMap = () => {
+        const [at, fill] = mapAt();
+        const key = `${at}:${fill.toFixed(2)}`;
+        if (key === mapWas) return;
+        mapWas = key;
+        navCells.forEach((el, i) => {
+          const f = i < at ? 1 : i === at ? fill : 0;
+          if (i < at) el.dataset.state = 'done'; else if (i === at) el.dataset.state = 'now'; else delete el.dataset.state;
+          el.style.setProperty('--fill', f.toFixed(3));
+          if (i === at) el.setAttribute('aria-current', 'location'); else el.removeAttribute('aria-current');
         });
-      });
+      };
+      const combPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -0.02);
+      const navHit = new THREE.Vector3(), navP = new THREE.Vector3();
+      const toScreen = (q: number, r: number) => {
+        const v = ax(q, r);
+        navP.set(v.x, v.y, 0.02).project(camera);
+        return [(navP.x * 0.5 + 0.5) * vw, (-navP.y * 0.5 + 0.5) * vh];
+      };
+      const q4 = new THREE.Quaternion();
+      const sc = new THREE.Vector3();
+      const p3 = new THREE.Vector3();
+      const tmp = new THREE.Vector3();
+      const hitPt = new THREE.Vector3();
+      const goal = new THREE.Vector3();
+      const faceAt = new THREE.Vector3();
+      const idle = new THREE.Vector3();
+      const camNow = { ...S.cam };
+      const camGoal = { ...S.cam };
+      const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -1.6);
+      const flowerLift = flowerCentres.map(() => 0);
+      const clock = new THREE.Clock();
+      let onScreen = true;
+      new IntersectionObserver(([en]) => { onScreen = en.isIntersecting; }).observe(section);
+      const CAM_KEYS = ['x', 'y', 'z', 'tx', 'ty', 'tz'] as const;
+      const restAt = new THREE.Vector3(); // where the bee waits once the hive is free
+      let restSet = false;
 
-      // Contact big-type reveal
-      const contactChars = Array.from(document.querySelectorAll('.contact-big [data-split]')).flatMap(splitChars);
-      gsap.from(contactChars, {
-        yPercent: 110,
-        duration: 0.9,
-        stagger: 0.04,
-        ease: 'power4.out',
-        scrollTrigger: { trigger: '.contact', start: 'top 70%' },
-      });
+      const frame = () => {
+        requestAnimationFrame(frame);
+        if (studioOpen) drawMap(); // the scene sleeps under the studio; the map still follows its scroll
+        if (!onScreen || studioOpen) return;
+        const dt = Math.min(0.1, clock.getDelta());
+        const t = reduceMotion ? 0 : clock.elapsedTime;
+        const kCam = 1 - Math.pow(1 - 0.045, dt * 60); // the same ease at any frame rate
+        lead += (dirTarget - lead) * 0.035;
+        idle.set(lead >= 0 ? 2 : -2, 0, 0.6);
+        const inHive = S.mix >= 0.5;
+        if (inHive !== beeInHive) {
+          beeInHive = inHive;
+          (inHive ? hive : real).add(bz.bee);
+          // in at the hive entrance, out into the hive
+          if (inHive) bz.place(p3.set(0, -0.3, -0.8), tmp.set(0, 0, 3));
+          else bz.place(p3.copy(holeW).setZ(holeW.z - 0.6), tmp.copy(holeW).setZ(holeW.z - 3));
+        }
+        bz.setReal(1 - clamp01(S.wire) * 0.92);
+
+        // ================= the real world =================
+        const ap = ease(clamp01(S.approach));
+        const de = clamp01(S.dolly);
+        if (S.mix < 1) {
+          // high up in the dark, down into the meadow, across it, up to the
+          // hive and in at the entrance
+          const calm = 1 - de;
+          const x0 = -PAN + 2 * PAN * S.pan;
+          const x1 = x0 + (holeW.x - x0) * ap;
+          const y1 = Y0 * S.intro + holeW.y * 0.6 * ap;
+          const z1 = -ap * 2.5;
+          rcam.position.set(
+            x1 + (holeW.x - x1) * de + mouse.x * 0.12 * calm,
+            y1 + (holeW.y - y1) * de + mouse.y * 0.08 * calm,
+            z1 + (holeW.z + 0.25 - z1) * de,
+          );
+          rcam.lookAt(rcam.position.x, rcam.position.y, rcam.position.z - 10);
+          const w = S.world;
+          layers.forEach((L) => ((L.mesh.material as THREE.MeshBasicMaterial).opacity = w));
+          // rising to the hive entrance, the camera climbs over the flowers:
+          // the near ones drop out of the bottom of the frame, the far ones
+          // less, so nothing stands in front of the way in
+          const rise = ease(clamp01(S.approach * 1.15));
+          fore.mesh.position.y = fore.mesh.userData.y0 - rise * fore.mesh.userData.h * 0.95;
+          meadow.mesh.position.y = meadow.mesh.userData.y0 - rise * meadow.mesh.userData.h * 0.06;
+          skepMat.opacity = w;
+          holeMat.uniforms.uOpacity.value = w;
+          // the photo turns over like a coin; its back fades once it has
+          avatar.rotation.y = S.flip * Math.PI;
+          avatar.scale.setScalar(cardW * (1 - 0.25 * ease(S.flip)));
+          avatar.rotation.x = -0.06 * Math.sin(S.flip * Math.PI); // a slight tip as it turns, like a card
+          avatar.visible = S.flip < 0.999 && S.intro > 0.05;
+          avMat.opacity = avIn.v;
+          avBack.opacity = avIn.v * (1 - clamp01((S.flip - 0.55) / 0.45));
+          tmp.set(AV.x, AV.y - (cardW * CARD.h) / CARD.w / 2 - 0.2, AV.z).project(rcam);
+          nameEl.style.transform = `translate(-50%, ${((-tmp.y * 0.5 + 0.5) * vh).toFixed(1)}px)`;
+        }
+        if (!inHive) {
+          // waiting behind the photo; out when it turns; down with the camera
+          // into the meadow and ahead of it, dipping to the flowers; then in
+          // at the hive entrance
+          const vis = visAt(6.5, rcam);
+          const lx = vis.w * (narrow ? 0.18 : 0.2);
+          const dip = 0.55 * Math.pow(Math.max(0, Math.sin(S.pan * Math.PI * 6 - 0.6)), 6);
+          goal.set(
+            rcam.position.x + lead * lx + Math.sin(t * 0.7) * 0.22,
+            rcam.position.y - 0.35 - dip + Math.sin(t * 1.3) * 0.07,
+            rcam.position.z - 6.5,
+          );
+          // off the corner of the card and out in front of it
+          const out = ease(clamp01(S.flip / 0.4));
+          sil.getWorldPosition(p3);
+          p3.z += 0.05;
+          p3.lerp(tmp.set(AV.x + 0.15, AV.y - 0.05, AV.z + 1.1), out);
+          p3.x += Math.sin(t * 0.9) * 0.06 * out;
+          p3.y += Math.sin(t * 1.4) * 0.05 * out;
+          goal.lerp(p3, 1 - ease(clamp01((1 - S.intro) * 1.6)));
+          p3.copy(holeW).setZ(holeW.z + 0.9);
+          goal.lerp(p3, ap);
+          goal.z += (holeW.z - 0.6 - goal.z) * ease(clamp01((de - 0.25) * 2.2));
+          if (S.flip < 0.6) idle.set(0, 2, 0.8); // the way the drawing faces, then out
+          const peel = S.intro > 0.5 ? clamp01(S.flip / 0.4) : 1;
+          bz.bee.scale.setScalar(THREE.MathUtils.lerp((SIL.s * cardW) / 1.7, 0.45, ease(peel)));
+          bz.bee.visible = peel > 0.02;
+          silMat.opacity = avIn.v * (1 - clamp01(S.flip / 0.08));
+          bz.setPollen(clamp01(S.pan * 1.4));
+          bz.steer(goal, { t, ease: reduceMotion ? 1 : 0.07, idle, still: reduceMotion || S.flip < 0.02 });
+        }
+
+        // ================= the hive =================
+        if (S.mix > 0) {
+          // the project in focus (held on while it's built, hovered, or
+          // clicked) stays up; the rest of the comb sinks back out of its way
+          let wTop = 0, wNext = 0, fTop = -1;
+          for (let f = 0; f < flowerCentres.length; f++) {
+            const since = S.B - flowerDone[f] - 3.2;
+            const held = clamp01(since * 1.2) * clamp01(1 - (since - 4) / 3) * (1 - S.free);
+            const w = Math.max(held, flowerLift[f], D.f === f ? D.on : 0);
+            if (w > wTop) { wNext = wTop; wTop = w; fTop = f; } else if (w > wNext) wNext = w;
+          }
+          const fallOf = (f: number) => (reduceMotion ? 0 : ease(f === fTop ? wNext : wTop)) * 2.4;
+          holeN = 0; holeSig = 0;
+          for (const c of cells) {
+            const sink = fallOf(c.logoOf >= 0 ? c.logoOf : c.plateOf >= 0 ? c.plateOf : c.flower);
+            // peeled off: it tips forward, drops and shrinks away
+            // the band comes away as the last view arrives, so the studio's top shows
+            let gk = peelOf(c.idx);
+            if (c.band) gk = Math.max(gk, clamp01((S.free - 0.45) / 0.35 - peelAt[c.idx] * 3));
+            if (reduceMotion && gk > 0) gk = 1;
+            // its spot is cut away the moment its turn comes, so nothing dark
+            // shows behind it; the cell itself lifts off up over the comb
+            holeGone[c.idx] = gk > 0 ? 1 : 0;
+            if (gk > 0) { holeN++; holeSig = (holeSig + (c.idx + 1) * 2654435761) % 4294967296; }
+            if (gk > 0) {
+              qf.setFromEuler(eu.set(-gk * (1.4 + seed(c.idx + 5) * 0.8), gk * (seed(c.idx + 6) - 0.5) * 1.2, gk * (seed(c.idx + 7) - 0.5) * 1.2));
+              fallM.compose(p3.set(c.pos.x, c.pos.y + gk * 1.6, gk * 2.6), qf, sc.setScalar(Math.max(0.0001, 1 - ease(clamp01((gk - 0.35) / 0.65)))));
+              fallM.multiply(toOrigin.makeTranslation(-c.pos.x, -c.pos.y, 0));
+            }
+            const local = localOf(c);
+            const kWall = clamp01(local / 1.6);
+            const kFill = clamp01((local - 0.8) / 1.8);
+            const kCap = clamp01((local - 2.0) / 1.2);
+            aBuild.setX(c.idx, kWall);
+            const tiled = c.flower >= 0 && local >= 3.2; // its tile is down: no wall between it and the next
+            if (kWall <= 0 || tiled) sc.setScalar(0.0001); else sc.set(1, 1, 0.15 + 0.85 * ease(kWall));
+            m4.compose(p3.set(c.pos.x, c.pos.y, -H - sink), q4, sc);
+            if (gk > 0) m4.premultiply(fallM);
+            walls.setMatrixAt(c.idx, m4);
+            const swell = kFill > 0 && kFill < 1 ? Math.sin(t * 3 + c.idx) * 0.015 : 0;
+            const on = kFill > 0 ? 1 : 0.0001;
+            sc.set(on, on, Math.max(0.0001, ease(kFill) * c.level * (1 - drunk[c.idx]) * (H - 0.06) + swell));
+            m4.compose(p3.set(c.pos.x, c.pos.y, -H - sink), q4, sc);
+            if (gk > 0) m4.premultiply(fallM);
+            honey.setMatrixAt(c.idx, m4);
+            const kc = c.capped && c.flower < 0 ? ease(kCap) * (1 - uncapped[c.idx]) : 0;
+            sc.setScalar(Math.max(0.0001, kc));
+            m4.compose(p3.set(c.pos.x, c.pos.y, -0.04 + (1 - kc) * 0.6 - sink), q4, sc);
+            if (gk > 0) m4.premultiply(fallM);
+            caps.setMatrixAt(c.idx, m4);
+          }
+          aBuild.needsUpdate = true;
+          walls.instanceMatrix.needsUpdate = true;
+          honey.instanceMatrix.needsUpdate = true;
+          caps.instanceMatrix.needsUpdate = true;
+          back.scale.setScalar(Math.max(0.0001, ease(clamp01(S.back))));
+
+          // hover, once a flower is finished
+          ray.setFromCamera(ndc, camera);
+          const canHover = S.mix >= 1 && !D.active;
+          const hit = canHover && S.B > 0 ? ray.intersectObjects(tiles.map((x) => x.mesh))[0] : undefined;
+          const hf = hit ? (hit.object.userData.flower as number) : -1;
+          const next = hf >= 0 && S.B > flowerDone[hf] + 3.2 ? hf : -1;
+          hoverCell = -1;
+          bandHover = false;
+          if (canHover && next < 0 && S.free > 0.9 && OPEN.v <= 0) {
+            const ch = ray.intersectObjects([walls, honey, caps])[0];
+            if (ch && ch.instanceId !== undefined && cells[ch.instanceId].flower < 0 && !cells[ch.instanceId].band && drunk[ch.instanceId] < 0.99) hoverCell = ch.instanceId;
+            bandHover = !!ch && ch.instanceId !== undefined && cells[ch.instanceId].band;
+          }
+          const exitHover = !!exitCell && canHover && next < 0 && S.free > 0.9 && ray.intersectObject(exitMesh).length > 0;
+          if (exitHover) hoverCell = -1;
+          exitLift += ((exitHover ? 1 : 0) - exitLift) * 0.12;
+          const ek = ease(clamp01(S.free * 2 - 1));
+          exitMesh.scale.setScalar(Math.max(0.0001, ek));
+          exitMesh.rotation.y = (1 - ek) * Math.PI * 0.5;
+          exitMesh.position.z = 0.03 + (1 - ek) * 0.8 + exitLift * 0.6;
+          section.classList.toggle('is-pointing', next >= 0 || hoverCell >= 0 || exitHover || bandHover);
+          if (!D.active) hovered = next;
+          flowerLift.forEach((_, f) => (flowerLift[f] += ((hovered === f && !D.active ? 1 : 0) - flowerLift[f]) * (D.active ? 0.2 : 0.1)));
+          joins.forEach((m, f) => {
+            m.visible = D.f === f && D.join > 0.001;
+            (m.material as THREE.ShaderMaterial).uniforms.uJoin.value = D.join;
+          });
+          for (const tile of tiles) {
+            tile.mesh.visible = !(D.f === tile.flower && D.join > 0.001);
+            const k = ease(clamp01((localOf(tile.cell) - 2.0) / 1.2));
+            const lift = flowerLift[tile.flower];
+            const gk = peelOf(tile.cell.idx);
+            tile.mesh.scale.setScalar(Math.max(0.0001, k * (1 - ease(clamp01((gk - 0.35) / 0.65)))));
+            tile.mesh.rotation.y = (1 - k) * Math.PI * 0.5;
+            tile.mesh.rotation.x = -gk * 1.6;
+            tile.mesh.position.y = tile.cell.pos.y + gk * 1.6;
+            tile.mesh.position.z = 0.03 + (1 - k) * 0.8 + lift * 0.6 - fallOf(tile.flower) + gk * 2.6; // all one height: one picture
+            (tile.mesh.material as THREE.MeshBasicMaterial).color.setScalar(1 - 0.7 * (fallOf(tile.flower) / 2.4));
+          }
+
+          if (inHive) {
+            beeAt(Math.max(0, S.B), goal);
+            if (S.free > 0) {
+              if (!restSet) { restAt.copy(goal).setZ(1.6); restSet = true; }
+              // it doesn't chase the pointer: it waits where it last went, and
+              // only goes over to a project when one is hovered
+              if (hovered >= 0) restAt.copy(flowerCentrePos(hovered)).add(tmp.set(1.6, 1.3, 1.6));
+              const target = p3.copy(restAt);
+              target.x = THREE.MathUtils.clamp(target.x, pathBox.min.x - 4, pathBox.max.x + 4);
+              target.y = THREE.MathUtils.clamp(target.y, pathBox.min.y - 4, pathBox.max.y + 4);
+              goal.lerp(target, S.free);
+            }
+            if (T.on > 0) {
+              p3.set(T.x, T.y, T.z);
+              if (T.wag > 0) {
+                const c = Math.floor(T.wag);
+                const f = T.wag - c;
+                const s = c % 2 ? -1 : 1;
+                if (f < 0.45) p3.set(T.wx, T.wy - 0.7 + (f / 0.45) * 1.4, 1.3);
+                else { const a = ((f - 0.45) / 0.55) * Math.PI; p3.set(T.wx + s * Math.sin(a) * 0.75, T.wy + Math.cos(a) * 0.7, 1.3); }
+              }
+              goal.lerp(p3, T.on);
+            }
+            const settled = T.on * T.slow;
+            goal.z += Math.sin(t * 1.6) * 0.06 * (1 - settled);
+            goal.y += Math.sin(t * 1.1) * 0.04;
+            bz.bee.scale.setScalar(THREE.MathUtils.lerp(0.4, narrow ? 0.85 : 1, ease(clamp01(S.hiveIn))));
+            // it spends its pollen on the build
+            bz.setPollen(clamp01(1 - Math.max(0, S.B) / FLOWERS_END));
+            bz.steer(goal, {
+              t, ease: reduceMotion ? 1 : 0.06 + T.on * 0.12,
+              face: faceAt.set(T.fx, T.fy, T.fz), faceAmount: T.face, idle,
+              settled, shake: T.wag > 0 && T.wag - Math.floor(T.wag) < 0.45 ? 1 : 0, pump: T.pump, still: reduceMotion,
+            });
+            beeLight.position.copy(bz.pos);
+            beeLight.intensity = 0.25;
+          }
+
+          crumbState.forEach((c, i) => {
+            if (c.life > 0) {
+              c.life -= 0.012;
+              c.v.y -= 0.004;
+              c.p.add(c.v);
+              c.r.x += 0.2; c.r.y += 0.15;
+            }
+            q4.setFromEuler(c.r);
+            sc.setScalar(c.life > 0 ? Math.min(1, c.life * 3) : 0.0001);
+            m4.compose(c.p, q4, sc);
+            crumbs.setMatrixAt(i, m4);
+          });
+          crumbs.instanceMatrix.needsUpdate = true;
+          q4.identity();
+          lattices.forEach((m, i) => { m.uniforms.uB.value = S.B; m.uniforms.uF.value = (S.reach * REACH_CELLS) / 20; m.uniforms.uTime.value = t; m.uniforms.uReal.value = clamp01(S.back); m.uniforms.uReach.value = REACH[i] * Math.max(0.001, ease(clamp01(S.reach))); });
+          looseBits.forEach((g) => {
+            g.rotation.x += g.userData.spin * 0.004;
+            g.rotation.y += g.userData.spin * 0.005;
+            g.position.y = g.userData.home.y + Math.sin(t * 0.4 + g.userData.bob) * 0.5;
+          });
+          dust.rotation.z = t * 0.01;
+          dust.position.y = Math.sin(t * 0.2) * 0.4;
+
+          // camera: the scroll's shot, or the dive. Once free, the last shot
+          // refits to the screen as it is now, and drags move it along the path
+          Object.assign(camGoal, S.cam);
+          if (S.free > 0) {
+            const live = liveOverview();
+            for (const k of CAM_KEYS) camGoal[k] += (live[k] - overview[k]) * S.free;
+          }
+          if (D.on > 0) {
+            const dc = diveCam(D.f);
+            const base = D.from ?? S.cam;
+            for (const k of CAM_KEYS) camGoal[k] = base[k] + (dc[k] - base[k]) * D.on;
+          }
+          const snap = reduceMotion || S.mix <= 0.001 || D.active;
+          for (const k of CAM_KEYS) camNow[k] += (camGoal[k] - camNow[k]) * (snap ? 1 : kCam);
+          const lean = 1 - D.on;
+          camera.position.set(camNow.x + mouse.x * 0.35 * lean, camNow.y + mouse.y * 0.25 * lean, camNow.z);
+          camera.lookAt(camNow.tx, camNow.ty, camNow.tz);
+
+          if (exitCell) {
+            tmp.set(exitCell.pos.x, exitCell.pos.y + 2.7, 0.4 + exitLift * 0.8).project(camera);
+            const [lx, ly] = keepIn(exitLabel, (tmp.x * 0.5 + 0.5) * vw, (-tmp.y * 0.5 + 0.5) * vh, 0.5, 1);
+            exitLabel.style.transform = `translate(${lx.toFixed(1)}px, ${ly.toFixed(1)}px)`;
+            exitLabel.style.opacity = String(exitLift * (1 - D.on));
+          }
+
+          // the peel: cut out of the canvas so the studio shows through. The
+          // outline is the edge between gone cells and the rest, traced once
+          // when it changes and projected every frame.
+          if (holeN && holeSig !== holeSigWas) {
+            holeSigWas = holeSig;
+            const out = new Map<string, number[][]>(); // corner -> edges leaving it
+            const kOf = (x: number, y: number) => `${Math.round(x * 100)},${Math.round(y * 100)}`;
+            for (let i = 0; i < N; i++) {
+              if (!holeGone[i]) continue;
+              for (let e = 0; e < 6; e++) {
+                const n = holeNb[i * 6 + e];
+                if (n >= 0 && holeGone[n]) continue;
+                const f = (e + 1) % 6;
+                const ax0 = holeCorner[i * 12 + e * 2], ay0 = holeCorner[i * 12 + e * 2 + 1];
+                const k = kOf(ax0, ay0);
+                if (!out.has(k)) out.set(k, []);
+                out.get(k)!.push([ax0, ay0, holeCorner[i * 12 + f * 2], holeCorner[i * 12 + f * 2 + 1]]);
+              }
+            }
+            holeLoops = [];
+            for (const [k0, list] of out) {
+              while (list.length) {
+                const loop: number[] = [];
+                let edge = list.pop()!;
+                let guard = 0;
+                while (edge && guard++ < 20000) {
+                  loop.push(edge[0], edge[1]);
+                  const k = kOf(edge[2], edge[3]);
+                  if (k === k0 && !list.length) break;
+                  edge = out.get(k)?.pop()!;
+                }
+                holeLoops.push(loop);
+              }
+            }
+          }
+          let clip = '';
+          if (holeN) {
+            camera.updateMatrixWorld();
+            const zc = -H * 0.6 - fallOf(-1);
+            let d = `M-20 -20H${vw + 20}V${vh + 20}H-20Z`;
+            for (const loop of holeLoops) {
+              for (let i = 0; i < loop.length; i += 2) {
+                tmp.set(loop[i], loop[i + 1], zc).project(camera);
+                d += `${i ? 'L' : 'M'}${((tmp.x * 0.5 + 0.5) * vw).toFixed(1)} ${((-tmp.y * 0.5 + 0.5) * vh).toFixed(1)}`;
+              }
+              d += 'Z';
+            }
+            clip = `path(evenodd, "${d}")`;
+          }
+          if (clip !== clipWas) { canvas.style.clipPath = clip; clipWas = clip; }
+
+          // the studio's top, showing where the band came away: its words sit
+          // in the middle of the strip
+          const shown = ease(clamp01((S.free - 0.75) / 0.25)) * (1 - Math.min(1, OPEN.v * 4)) * (1 - D.on);
+          if (shown > 0) {
+            // hung from just under the band's top, so however small the
+            // screen it never rides up into the names above it
+            tmp.set(pathMid.x + pan.x, BAND.top - 0.45, -H * 0.6).project(camera);
+            const pw = peekW / 2 + 8;
+            const px = THREE.MathUtils.clamp((tmp.x * 0.5 + 0.5) * vw, pw, vw - pw), py = Math.min((-tmp.y * 0.5 + 0.5) * vh, vh - peekH - 8);
+            peek.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px) translate(-50%, 0)`;
+          }
+          const sOp = shown.toFixed(2), bOp = ease(clamp01(OPEN.v * 1.6 - 0.3)).toFixed(2);
+          if (sOp !== peekOpWas) { peek.style.opacity = sOp; peek.classList.toggle('is-live', shown > 0.5); peekOpWas = sOp; }
+          if (bOp !== bodyOpWas) { studioBody.style.opacity = bOp; bodyOpWas = bOp; }
+
+          // the caption: the project the scroll has in focus. Only ever all
+          // there or gone; the words change while it's gone
+          // (from its hexagon being done until the next one starts)
+          const fAt = Math.floor((S.B - 7) / STRIDE);
+          const inFocus = S.B >= 7 ? Math.min(fAt, flowerCentres.length - 1) : -1;
+          capWant = S.free < 0.5 && D.on < 0.05 && S.mix >= 1 ? inFocus : -1;
+          if (capWant !== capShown) {
+            const now = performance.now();
+            if (capEl.classList.contains('is-on')) { capEl.classList.remove('is-on'); capOff = now; }
+            else if (now - capOff > 350) {
+              if (capWant >= 0) {
+                const p = projects[capWant];
+                capK.textContent = `${String(capWant + 1).padStart(2, '0')}  ·  ${p.kind}`;
+                capT.textContent = p.title;
+                capEl.classList.add('is-on');
+              }
+              capShown = capWant;
+            }
+          }
+          // the nav into the comb
+          let sn = ease(clamp01((S.free - 0.6) / 0.4)) * (1 - Math.min(1, OPEN.v * 3)) * (1 - D.on);
+          // only where a comb cell is big enough to read a word in and hit
+          // with a thumb: on a phone the cells are too small, so it stays put
+          if (sn > 0.001 && navNat.length) {
+            const [ax0] = toScreen(0, 0), [ax1] = toScreen(1, 0);
+            if (ax1 - ax0 < 42) sn = 0;
+          }
+          if (sn > 0.001 && navNat.length) {
+            // the comb cell under the home cell's own spot, kept unless
+            // another is clearly nearer: the mouse lean shouldn't make it hop
+            ndc.set((navNat[0].x / vw) * 2 - 1, -(navNat[0].y / vh) * 2 + 1);
+            ray.setFromCamera(ndc, camera);
+            if (ray.ray.intersectPlane(combPlane, navHit)) {
+              const rf = navHit.y / (1.5 * R), qf = navHit.x / (SQ3 * R) - rf / 2;
+              let rq = Math.round(qf), rr = Math.round(rf);
+              const rs = Math.round(-qf - rf);
+              const dq = Math.abs(rq - qf), dr = Math.abs(rr - rf), ds = Math.abs(rs + qf + rf);
+              if (dq > dr && dq > ds) rq = -rr - rs; else if (dr > ds) rr = -rq - rs;
+              if (Number.isNaN(navQ)) { navQ = rq; navR = rr; }
+              else if (rq !== navQ || rr !== navR) {
+                const [ax0, ay0] = toScreen(navQ, navR), [ax1, ay1] = toScreen(rq, rr);
+                if (Math.hypot(ax1 - navNat[0].x, ay1 - navNat[0].y) < Math.hypot(ax0 - navNat[0].x, ay0 - navNat[0].y) - navNat[0].w * 0.3) { navQ = rq; navR = rr; }
+              }
+            }
+            const [cx, cy] = toScreen(navQ, navR), [ex] = toScreen(navQ + 1, navR);
+            const scale = (ex - cx) / navNat[0].w; // one cell along is one cell wide
+            navCells.forEach((el, i) => {
+              const [tx, ty] = toScreen(navQ + NAV_AX[i][0], navR + NAV_AX[i][1]);
+              const n = navNat[i];
+              el.style.transform = `translate(${((tx - n.x) * sn).toFixed(1)}px, ${((ty - n.y) * sn).toFixed(1)}px) scale(${(1 + (scale - 1) * sn).toFixed(3)})`;
+            });
+          }
+          const navNow = sn > 0.001 ? 'comb' : '';
+          if (navNow !== navWas) {
+            if (!navNow) { navCells.forEach((el) => (el.style.transform = '')); navQ = NaN; }
+            navEl.classList.toggle('is-comb', sn > 0.5);
+            navWas = navNow;
+          }
+          if ((sn > 0.5) !== navEl.classList.contains('is-comb')) navEl.classList.toggle('is-comb', sn > 0.5);
+          // the tags under each hexagon, in the last view
+          const tagsOn = S.free > 0.9 && OPEN.v === 0 && !D.active;
+          if (tagsOn !== tagsWas) { tagsEl.classList.toggle('is-on', tagsOn); tagsWas = tagsOn; }
+          if (tagsOn) {
+            tagEls.forEach((el, f) => {
+              const c = flowerCentrePos(f);
+              tmp.set(c.x, c.y - 4.15, 0.05 - fallOf(f)).project(camera);
+              const [lx, ly] = keepIn(el, (tmp.x * 0.5 + 0.5) * vw, (-tmp.y * 0.5 + 0.5) * vh, 0.5, 0);
+              el.style.transform = `translate(${lx.toFixed(1)}px, ${ly.toFixed(1)}px)`;
+              el.classList.toggle('is-hot', hovered === f);
+            });
+          }
+        }
+
+        drawMap();
+        nameEl.style.opacity = String(clamp01(1 - S.flip * 2.2));
+        titleEl.style.opacity = String(S.title);
+
+        // render: the meadow until the dark at the hive entrance, then the hive
+        fade.uniforms.uDark.value = Math.max(S.dark, G.fade);
+        bloom.enabled = S.mix >= 1; // no halo round the card, and no lift in its dark
+        renderPass.scene = S.mix >= 1 ? hive : real;
+        renderPass.camera = S.mix >= 1 ? camera : rcam;
+        glitch.uniforms.uTime.value = t;
+        glitch.uniforms.uAmt.value = reduceMotion ? 0 : S.glitch; // only the one flicker at the hive entrance
+        composer.render();
+      };
+
+      // ================= loading =================
+      // No loader to take away: the first frame is the page, Freddie's photo
+      // on the dark. The meadow, the hive and the screenshots load behind it;
+      // the hint under his name says Scroll once they are in.
+      let st: ScrollTrigger | null = null;
+      let started = false;
+      const toStudio = /^#(studio|services|process|about|writing|faq|contact)$/.test(location.hash) ? location.hash : rebuilt?.studio ? '#studio' : '';
+      const toWork = location.hash === '#work'; // from another page's Work: straight to the work
+      const returning = fromIdx >= 0 || fromHive || !!toStudio || !!rebuilt || toWork;
+      if (returning) history.scrollRestoration = 'manual';
+      if (!returning) document.documentElement.style.overflow = 'hidden';
+      const start = () => {
+        if (started) return;
+        started = true;
+        document.documentElement.style.overflow = '';
+        section.classList.add('is-ready');
+        if (reduceMotion) {
+          tl.progress(1);
+          if (fromIdx >= 0) { D.f = fromIdx; surface(); }
+          if (toStudio) openStudio(toStudio === '#studio' ? undefined : toStudio, true);
+          return;
+        }
+        st = ScrollTrigger.create({
+          trigger: section,
+          start: 'top top',
+          end: () => `+=${window.innerHeight * 16}`,
+          pin: true,
+          scrub: 1.2,
+          animation: tl,
+          onUpdate: (self) => { if (Math.abs(self.getVelocity()) > 20) dirTarget = self.direction; },
+        });
+        if (returning) {
+          // straight to the end of the scroll, without replaying the way here.
+          // Again after load, because the browser restores the old position then.
+          // a rebuild goes back to where it was instead, mid-way or not
+          const to = () => (rebuilt && !rebuilt.studio ? Math.min(rebuilt.y, st!.end) : st!.end);
+          const jump = () => {
+            if (!(st!.end > 0)) ScrollTrigger.refresh(); // not measured yet when the page was already loaded
+            window.scrollTo({ top: to(), behavior: 'instant' as ScrollBehavior }); // the site scrolls smoothly; this must jump
+            ScrollTrigger.update();
+            st!.getTween()?.progress(1);
+            if (to() >= st!.end) tl.progress(1);
+          };
+          jump();
+          if (toStudio) openStudio(toStudio === '#studio' ? undefined : toStudio, true);
+          const up = (d: number) => { if (fromIdx >= 0) surface(d); };
+          if (document.readyState === 'complete') { requestAnimationFrame(jump); up(0.15); }
+          else window.addEventListener('load', () => requestAnimationFrame(() => { jump(); up(0.1); }), { once: true });
+        }
+      };
+
+      if (fromHive && exitCell) {
+        // back from the game: at the end, beside the play cell
+        tl.progress(1);
+        hive.add(bz.bee);
+        beeInHive = true;
+        bz.place(p3.set(exitCell.pos.x - 0.6, exitCell.pos.y + 1, 1.6), tmp.set(exitCell.pos.x - 4, exitCell.pos.y, 1.6));
+        restAt.copy(p3);
+        restSet = true;
+      } else if (fromIdx >= 0) {
+        // straight back to where it left: in the hive, nose to the flower
+        tl.progress(1);
+        D.active = true;
+        D.on = 1;
+        D.join = 1;
+        D.f = fromIdx;
+        const c = flowerCentrePos(fromIdx);
+        Object.assign(T, { on: 1, x: c.x + CORNER.x, y: c.y + CORNER.y, z: CORNER.z, face: 0.6, fx: c.x, fy: c.y, fz: -3 });
+        hovered = -1;
+        Object.assign(camNow, diveCam(fromIdx));
+        hive.add(bz.bee);
+        beeInHive = true;
+        bz.place(p3.set(c.x + CORNER.x, c.y + CORNER.y, CORNER.z), tmp.set(c.x, c.y, -3));
+      }
+      frame();
+      const compiled = (renderer as any).compileAsync ? Promise.all([(renderer as any).compileAsync(hive, camera), (renderer as any).compileAsync(real, rcam)]) : Promise.resolve();
+      const texturesIn = new Promise<void>((res) => { loadMgr.onLoad = () => res(); });
+      const minTime = new Promise((res) => setTimeout(res, reduceMotion || returning ? 0 : 600));
+      Promise.all([compiled, texturesIn, minTime]).then(start, start);
+      setTimeout(start, 7000);
     }
   </script>
 </V2Layout>

@@ -1,0 +1,674 @@
+---
+import V2Layout from '../layouts/V2Layout.astro';
+import { featuredProjects as projects } from '../data/projects';
+import { services, phases, faqs } from '../data/studio';
+---
+
+<V2Layout nav="classic" home="classic" noindex title="fkealy (classic)">
+  <!-- HERO -->
+  <!-- HERO: the statement, with a short paragraph beside it. The final full
+       stop is the theme switch, like the one by the topbar logo. -->
+  <section class="hero" id="top">
+    <h1 class="hero-statement">
+      <span class="line"><span>I take ideas</span></span>
+      <span class="line"><span>from first sketch</span></span>
+      <span class="line"><span>to a product that</span></span>
+      <span class="line"><span>works, and keeps working<button class="hero-dot" type="button" aria-label="Invert the colours" data-theme-toggle data-hover>.</button></span></span>
+    </h1>
+    <p class="hero-para">Websites, apps and the brands around them, for businesses that need them to earn. I design and build the whole thing, so nothing gets lost between the screens and the code. Based in Bristol, working UK-wide, and available for contract work.</p>
+  </section>
+
+  <!-- WORK: an index. Each thumbnail is a field of dots made from the
+       screenshot, and resolves into the picture on hover; the full thing is
+       on the case study page (scripts/work-preview.ts, initWorkThumbs). -->
+  <section class="work" id="work">
+    <ol class="work-list">
+      {projects.map((p, i) => {
+        const href = p.caseStudy ?? p.link;
+        const external = !p.caseStudy;
+        return (
+          <li class="work-row" data-row id={p.slug}>
+            <a class="work-link" href={href} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})} data-hover>
+              <span class="work-index">0{i + 1}</span>
+              <span class="work-title" style={p.caseStudy ? `view-transition-name: title-${p.slug}` : undefined}>{p.title}</span>
+              <span class="work-meta">
+                <span class="work-kind">{p.kind}</span>
+                <span class="work-role">{p.role}</span>
+              </span>
+              <span class="work-thumb" data-src={`/assets/work/${p.slug}-desktop.jpeg`} data-slug={p.slug} style={p.caseStudy ? `view-transition-name: shot-${p.slug}` : undefined} aria-hidden="true">
+                <img src={`/assets/work/${p.slug}-desktop.jpeg`} alt="" loading={i < 2 ? 'eager' : 'lazy'} width="1440" height="900" />
+              </span>
+              <span class="work-arrow" aria-hidden="true">{external ? '↗' : '→'}</span>
+            </a>
+          </li>
+        );
+      })}
+    </ol>
+  </section>
+
+  <!-- SERVICES -->
+  <section class="services" id="services">
+    <div class="section-head">
+      <h2 class="section-title" data-reveal>Services</h2>
+      <span class="section-count">04</span>
+    </div>
+    <ol class="service-list">
+      {services.map((s, i) => (
+        <li class="service" data-row>
+          <span class="service-index">0{i + 1}</span>
+          <h3 class="service-title">{s.title}</h3>
+          <p class="service-text">{s.text}</p>
+        </li>
+      ))}
+    </ol>
+  </section>
+
+  <!-- PROCESS -->
+  <section class="process" id="process">
+    <div class="section-head">
+      <h2 class="section-title" data-reveal>Process</h2>
+      <span class="section-count">04</span>
+    </div>
+    <p class="process-intro" data-reveal>
+      Every project runs in the same 4 phases. Each one ends with a sign-off and a payment, and nothing moves on until you're happy with it.
+      Most design processes stop at the handover to a developer. This one ends with the site live and taking enquiries.
+      Contract work runs on your team's process instead.
+    </p>
+    <ol class="phase-list">
+      {phases.map((ph, i) => (
+        <li class="phase" data-row>
+          <div class="phase-head">
+            <span class="phase-index">0{i + 1}</span>
+            <h3 class="phase-title">{ph.title}</h3>
+            <p class="phase-aim">{ph.aim}</p>
+          </div>
+          <ul class="phase-items">
+            {ph.items.map((item) => <li>{item}</li>)}
+          </ul>
+          {ph.note && <p class="phase-note">{ph.note}</p>}
+        </li>
+      ))}
+    </ol>
+  </section>
+
+  <!-- ABOUT -->
+  <section class="about" id="about">
+    <div class="person" data-reveal>
+      <img class="person-photo" src="/assets/freddie-kealy.webp" alt="Freddie Kealy" width="210" height="210" loading="lazy" />
+      <div class="person-text">
+        <p class="person-name">Freddie Kealy</p>
+        <p class="person-line">Founder. 10 years as a software engineer, now designing and building from Bristol.</p>
+        <a class="person-link" href="/cv" data-hover>Background →</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="faq" id="faq">
+    <div class="section-head">
+      <h2 class="section-title" data-reveal>FAQ</h2>
+    </div>
+    <div class="faq-list">
+      {faqs.map((f) => (
+        <details class="faq-item" data-row>
+          <summary data-hover>
+            <span>{f.q}</span>
+            <span class="faq-arrow" aria-hidden="true">+</span>
+          </summary>
+          <p>{f.a}</p>
+        </details>
+      ))}
+    </div>
+  </section>
+
+  <!-- CONTACT -->
+  <section class="contact" id="contact">
+    <p class="contact-kicker" data-reveal>Got something to build?</p>
+    <h2 class="contact-big">
+      <span class="word" data-split>START</span> <span class="word" data-split>A</span> <span class="word" data-split>PROJECT</span>
+    </h2>
+    <div class="contact-mail" data-reveal>
+      <div class="contact-actions">
+        <a class="mail-button" href="mailto:fkealy.dev@gmail.com?subject=Project%20enquiry" data-hover data-magnetic>Send an email ↗</a>
+        <button class="copy-mail" type="button" data-copy="fkealy.dev@gmail.com" aria-label="Copy the email address fkealy.dev@gmail.com" data-hover>
+          <span class="copy-addr">fkealy.dev@gmail.com</span>
+          <span class="copy-tag" aria-hidden="true"><span class="copy-tag-idle">Copy</span><span class="copy-tag-done">Copied</span></span>
+        </button>
+      </div>
+      <p class="contact-note" id="contact-note"></p>
+      <p class="sr-only" aria-live="polite" id="copy-status"></p>
+    </div>
+    <p class="contact-foot">© {new Date().getFullYear()} fkealy · Bristol</p>
+  </section>
+
+  <style is:global>
+    /* Hero: statement on the left, a short paragraph on the right */
+    /* The hero sits on the work list's grid: the statement spans the name and
+       description columns, the paragraph starts where the thumbnails do. */
+    .hero {
+      display: grid;
+      grid-template-columns: var(--work-cols);
+      column-gap: var(--work-gap);
+      row-gap: 2rem;
+      align-items: end;
+      padding-top: clamp(8rem, 18vh, 11rem);
+      padding-bottom: clamp(2.5rem, 5vw, 4rem);
+    }
+    .hero-statement {
+      grid-column: 1 / 4;
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: clamp(2.3rem, 3.9vw, 4.8rem);
+      line-height: 0.94;
+      text-transform: uppercase;
+      letter-spacing: 0;
+    }
+    /* Each line rises out of its own mask on load */
+    .hero-statement .line { display: block; white-space: nowrap; overflow: hidden; padding-bottom: 0.04em; margin-bottom: -0.04em; }
+    .hero-statement .line > span { display: inline-block; }
+    /* The full stop is the theme switch (scripts/theme.ts). */
+    .hero-dot {
+      display: inline-block;
+      font: inherit;
+      line-height: inherit;
+      color: var(--accent);
+      background: none;
+      border: 0;
+      padding: 0;
+      cursor: pointer;
+    }
+    .hero-dot:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 4px; }
+    .hero-para {
+      grid-column: 4 / 6;
+      font-size: clamp(0.95rem, 1.15vw, 1.1rem);
+      line-height: 1.55;
+      color: var(--ink-dim);
+      padding-bottom: 0.3em;
+      opacity: 0;
+    }
+    .no-motion .hero-para { opacity: 1; }
+    @media (max-width: 860px) {
+      .hero { grid-template-columns: 1fr; }
+      .hero-statement, .hero-para { grid-column: 1; }
+    }
+    @media (max-width: 600px) {
+      .hero-statement { font-size: 7vw; }
+    }
+
+    /* One set of columns for the hero and the work rows */
+    :root {
+      --work-cols: 2.5rem minmax(0, 1fr) minmax(0, 1.15fr) clamp(180px, 24vw, 340px) 1.5rem;
+      --work-gap: clamp(1rem, 2.5vw, 2.25rem);
+    }
+
+    /* Work index: number, name, what it is, a dot thumbnail, an arrow */
+    .work { padding-top: 0; }
+    .work-list { list-style: none; border-top: 1px solid var(--line); }
+    .work-row { border-bottom: 1px solid var(--line); }
+    .work-link {
+      display: grid;
+      grid-template-columns: var(--work-cols);
+      align-items: center;
+      gap: var(--work-gap);
+      padding: clamp(0.9rem, 1.4vw, 1.2rem) 0;
+      color: var(--ink);
+      text-decoration: none;
+    }
+    .work-index { font-family: var(--font-mono); font-size: 0.8rem; color: var(--ink-dim); }
+    .work-title {
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: clamp(1.8rem, 2.9vw, 3.2rem);
+      line-height: 1;
+      text-transform: uppercase;
+      transition: color 0.3s ease;
+    }
+    .work-meta { display: flex; flex-direction: column; gap: 0.3rem; }
+    .work-kind { font-size: 0.95rem; }
+    .work-role { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink-dim); white-space: nowrap; }
+    .work-arrow {
+      font-size: clamp(1.1rem, 2vw, 1.5rem);
+      color: var(--ink-dim);
+      transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), color 0.3s ease;
+    }
+    @media (hover: hover) {
+      .work-link:hover .work-title { color: var(--accent-text); }
+      .work-link:hover .work-arrow { color: var(--accent-text); transform: translateX(4px); }
+      .work-link[target]:hover .work-arrow { transform: translate(4px, -4px); }
+    }
+    .work-link:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 4px; }
+    @media (max-width: 760px) {
+      .work-link { grid-template-columns: 1.8rem minmax(0, 1fr) 1.2rem; row-gap: 0.8rem; }
+      .work-meta { grid-column: 2 / 3; }
+      .work-thumb { grid-column: 2 / 3; grid-row: 3; }
+      .work-arrow { grid-column: 3; grid-row: 1; }
+    }
+    .ghost-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.8rem;
+    }
+
+    /* Services */
+    .service-list { list-style: none; }
+    .service {
+      display: grid;
+      grid-template-columns: 3rem minmax(0, 1fr) minmax(0, 1.4fr);
+      gap: clamp(1rem, 3vw, 2.5rem);
+      align-items: baseline;
+      padding: clamp(1.2rem, 2.6vw, 1.8rem) 0.5rem;
+      border-bottom: 1px solid var(--line);
+    }
+    .service-index, .phase-index {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--ink-dim);
+    }
+    .service-title, .phase-title {
+      font-family: var(--font-display);
+      font-size: clamp(2rem, 5vw, 3.4rem);
+      font-weight: 800;
+      line-height: 1;
+      text-transform: uppercase;
+    }
+    .service-text {
+      color: var(--ink-dim);
+      line-height: 1.6;
+      max-width: 48ch;
+      font-size: clamp(0.9rem, 1.9vw, 1.05rem);
+    }
+    @media (max-width: 700px) {
+      .service { grid-template-columns: 2.2rem minmax(0, 1fr); }
+      .service-text { grid-column: 2; }
+    }
+
+    /* Process */
+    .process-intro {
+      color: var(--ink-dim);
+      line-height: 1.6;
+      max-width: 62ch;
+      font-size: clamp(0.95rem, 2vw, 1.15rem);
+    }
+    .process-intro { margin-bottom: clamp(1.5rem, 4vw, 3rem); }
+    .phase-list {
+      list-style: none;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      border-top: 1px solid var(--line);
+    }
+    .phase {
+      display: flex;
+      flex-direction: column;
+      gap: 1.2rem;
+      padding: clamp(1.2rem, 2.4vw, 1.8rem) clamp(0.8rem, 1.6vw, 1.4rem);
+      border-bottom: 1px solid var(--line);
+    }
+    .phase + .phase { border-left: 1px solid var(--line); }
+    .phase-head { display: flex; flex-direction: column; gap: 0.6rem; }
+    .phase-title { font-size: clamp(1.8rem, 3vw, 2.6rem); }
+    .phase-aim { color: var(--accent-text); font-size: 0.9rem; }
+    .phase-items {
+      list-style: none;
+      color: var(--ink-dim);
+      font-size: 0.92rem;
+      line-height: 1.5;
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+      flex: 1;
+    }
+    .phase-items li { padding-left: 1rem; position: relative; }
+    .phase-items li::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 0.6em;
+      width: 0.4rem;
+      height: 1px;
+      background: var(--ink-dim);
+    }
+    .phase-note {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      color: var(--ink);
+      border-top: 1px solid var(--line);
+      padding-top: 1rem;
+    }
+    @media (max-width: 1000px) {
+      .phase-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .phase:nth-child(3) { border-left: 0; }
+    }
+    @media (max-width: 600px) {
+      .phase-list { grid-template-columns: minmax(0, 1fr); }
+      .phase + .phase { border-left: 0; }
+    }
+
+    /* FAQ */
+    .faq-item { border-bottom: 1px solid var(--line); }
+    .faq-item summary {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      padding: clamp(1.1rem, 2.4vw, 1.6rem) 0.5rem;
+      cursor: pointer;
+      list-style: none;
+      font-size: clamp(1.15rem, 2.6vw, 1.6rem);
+      font-weight: 500;
+    }
+    .faq-item summary::-webkit-details-marker { display: none; }
+    .faq-item summary:hover { color: var(--accent-text); }
+    .faq-item summary:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+    .faq-arrow { transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1); }
+    .faq-item[open] .faq-arrow { transform: rotate(45deg); color: var(--accent); }
+    .faq-item p {
+      color: var(--ink-dim);
+      line-height: 1.6;
+      max-width: 62ch;
+      padding: 0 0.5rem clamp(1.1rem, 2.4vw, 1.6rem);
+      font-size: clamp(0.95rem, 2vw, 1.1rem);
+    }
+
+    /* About: who you'd be working with. */
+    .about { text-align: left; }
+    .person {
+      display: flex;
+      align-items: center;
+      gap: clamp(1.25rem, 3vw, 2rem);
+      max-width: 44rem;
+    }
+    .person-photo {
+      flex: none;
+      width: clamp(88px, 12vw, 120px);
+      height: clamp(88px, 12vw, 120px);
+      border-radius: 50%;
+      object-fit: cover;
+      filter: grayscale(1);
+      border: 1px solid var(--line);
+    }
+    .person-name { font-weight: 600; font-size: clamp(1.25rem, 2.6vw, 1.6rem); }
+    .person-line {
+      margin-top: 0.4rem;
+      color: var(--ink-dim);
+      font-size: clamp(0.95rem, 1.6vw, 1.1rem);
+      line-height: 1.5;
+    }
+    .person-link {
+      display: inline-block;
+      margin-top: 0.5rem;
+      font-size: 0.85rem;
+      color: var(--ink);
+      text-decoration: none;
+      border-bottom: 1px solid var(--line);
+    }
+    .person-link:hover { color: var(--accent-text); border-color: var(--accent-text); }
+
+    /* Contact */
+    .contact {
+      text-align: center;
+      padding-bottom: 3rem;
+    }
+    .contact-kicker {
+      font-family: var(--font-body);
+      text-transform: uppercase;
+      letter-spacing: 0.2em;
+      font-size: clamp(0.75rem, 1.6vw, 0.95rem);
+      color: var(--ink-dim);
+      margin-bottom: 1.5rem;
+    }
+    .contact-big {
+      display: inline-block;
+      font-family: var(--font-display);
+      font-size: clamp(3.4rem, 11vw, 10rem);
+      font-weight: 800;
+      letter-spacing: 0;
+      color: transparent;
+      -webkit-text-stroke: 2px var(--ink);
+      text-decoration: none;
+      line-height: 1;
+      overflow: hidden;
+      transition: color 0.4s ease, -webkit-text-stroke-color 0.4s ease;
+      will-change: transform;
+    }
+    .contact-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 0.9rem;
+    }
+    /* The button and the copy pill share a height and a type size so they
+       read as one pair. */
+    .mail-button {
+      display: inline-flex;
+      align-items: center;
+      height: 3.5rem;
+      padding: 0 1.8rem;
+      background: var(--accent);
+      color: var(--bg);
+      text-decoration: none;
+      font-size: 0.8rem;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      border-radius: 999px;
+      transition: transform 0.2s ease;
+    }
+    [data-theme='inverted'] .mail-button { background: var(--ink); color: var(--accent); }
+    .mail-button:active, .copy-mail:active { transform: scale(0.97); }
+    .mail-button:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 3px; }
+    .contact-note { transition: color 0.3s ease; }
+    .contact-note.is-live { color: var(--ink); }
+    /* Copy the address: the tag flips to "Copied" and the address gets a
+       quick underline sweep, then both settle back. */
+    .contact-mail {
+      margin-top: clamp(1.5rem, 3vw, 2.5rem);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1rem;
+    }
+    .copy-mail {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 1rem;
+      height: 3.5rem;
+      font: inherit;
+      color: var(--ink);
+      background: none;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 0 0.45rem 0 1.5rem;
+      cursor: pointer;
+      transition: border-color 0.3s ease;
+    }
+    .copy-mail:hover, .copy-mail.is-copied { border-color: var(--accent-text); }
+    .copy-mail:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 3px; }
+    .copy-addr {
+      font-size: 0.95rem;
+      letter-spacing: 0.01em;
+      background: linear-gradient(var(--accent-text), var(--accent-text)) left bottom / 0 1px no-repeat;
+      padding-bottom: 2px;
+    }
+    .copy-mail.is-copied .copy-addr {
+      background-size: 100% 1px;
+      transition: background-size 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .copy-tag {
+      position: relative;
+      display: inline-grid;
+      overflow: hidden;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: var(--ink-dim);
+      padding: 0.6rem 1rem;
+      min-width: 6.5em;
+      transition: color 0.3s ease, border-color 0.3s ease;
+    }
+    .copy-mail:hover .copy-tag { color: var(--ink); border-color: var(--ink-dim); }
+    .copy-mail.is-copied .copy-tag { border-color: var(--accent-text); }
+    @media (max-width: 600px) {
+      .contact-actions { flex-direction: column; align-items: stretch; width: min(100%, 22rem); }
+      .mail-button, .copy-mail { justify-content: center; }
+    }
+    .copy-tag > span {
+      grid-area: 1 / 1;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+    }
+    .copy-tag-done { transform: translateY(110%); opacity: 0; color: var(--accent-text); }
+    .copy-mail.is-copied .copy-tag-idle { transform: translateY(-110%); opacity: 0; }
+    .copy-mail.is-copied .copy-tag-done { transform: translateY(0); opacity: 1; }
+    /* Empty until the visitor does something, so the pair stands alone. */
+    .contact-note { color: var(--ink-dim); font-size: 0.85rem; min-height: 1.3em; }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+    /* Each word is its own split span, so a narrow screen wraps between
+       words and never inside one. */
+    .contact-big .word { display: inline-block; white-space: nowrap; }
+    @media (max-width: 600px) {
+      .contact-big {
+        font-size: clamp(3.6rem, 22vw, 7rem);
+        line-height: 1.05;
+        -webkit-text-stroke-width: 1.2px;
+      }
+    }
+    .contact-foot {
+      margin-top: clamp(2.5rem, 6vw, 4rem);
+      font-family: var(--font-body);
+      font-size: 0.72rem;
+      color: var(--ink-dim);
+      letter-spacing: 0.08em;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+    }
+  </style>
+
+  <script>
+    import gsap from 'gsap';
+    import { ScrollTrigger } from 'gsap/ScrollTrigger';
+    import { reduceMotion, splitChars } from '../scripts/v2';
+    import { initWorkThumbs } from '../scripts/work-preview';
+
+    gsap.registerPlugin(ScrollTrigger);
+
+    // Copying the address: the pill flips to "Copied" for a couple of
+    // seconds. Falls back to selecting the text if the clipboard is
+    // blocked, so it can still be copied by hand.
+    const copyBtn = document.querySelector<HTMLButtonElement>('.copy-mail');
+    const copyStatus = document.getElementById('copy-status');
+    const address = copyBtn?.dataset.copy || 'fkealy.dev@gmail.com';
+    let copyTimer: number | undefined;
+    async function copyAddress(): Promise<boolean> {
+      try {
+        await navigator.clipboard.writeText(address);
+      } catch {
+        return false;
+      }
+      if (copyBtn) {
+        copyBtn.classList.add('is-copied');
+        window.clearTimeout(copyTimer);
+        copyTimer = window.setTimeout(() => {
+          copyBtn.classList.remove('is-copied');
+          if (copyStatus) copyStatus.textContent = '';
+        }, 2400);
+      }
+      if (copyStatus) copyStatus.textContent = 'Email address copied';
+      return true;
+    }
+    copyBtn?.addEventListener('click', async () => {
+      if (await copyAddress()) return;
+      const range = document.createRange();
+      range.selectNodeContents(copyBtn.querySelector('.copy-addr')!);
+      const sel = window.getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(range);
+    });
+
+    // The email button opens the visitor's email app, which can take a
+    // second or do nothing on a machine without one. So the address is
+    // copied as well, and the note says both.
+    const mailButton = document.querySelector<HTMLAnchorElement>('.mail-button');
+    const contactNote = document.getElementById('contact-note');
+    const noteDefault = contactNote?.textContent || '';
+    let noteTimers: number[] = [];
+    function setNote(text: string, live: boolean) {
+      if (!contactNote) return;
+      contactNote.textContent = text;
+      contactNote.classList.toggle('is-live', live);
+    }
+    mailButton?.addEventListener('click', async () => {
+      noteTimers.forEach((t) => window.clearTimeout(t));
+      setNote('Opening your email app.', true);
+      const copied = await copyAddress();
+      if (copied) setNote("Opening your email app. The address is copied too, if you'd rather paste it.", true);
+      noteTimers = [
+        window.setTimeout(() => {
+          if (!copied) setNote('If nothing opened, copy the address instead.', true);
+        }, 2500),
+        window.setTimeout(() => setNote(noteDefault, false), 9000),
+      ];
+    });
+
+    // Work rows: one panel open at a time, screenshots on WebGL planes with
+    // the cursor-trailing card. See scripts/work-preview.ts.
+    initWorkThumbs();
+
+    if (reduceMotion) {
+      gsap.set('.hero-para', { opacity: 1 });
+    } else {
+      // Hero intro: the statement rises line by line, then the paragraph
+      const tl = gsap.timeline({ defaults: { ease: 'power4.out' } });
+      tl.from('.hero-statement .line > span', { yPercent: 110, duration: 1, stagger: 0.08, delay: 0.15 })
+        .to('.hero-para', { opacity: 1, duration: 0.8 }, '-=0.6');
+
+      // If rAF stalls (background tab on load, odd embedded contexts), make
+      // sure the hero never stays hidden.
+      setTimeout(() => {
+        if (tl.progress() < 1) tl.progress(1);
+      }, 3500);
+
+      // Section title reveals
+      document.querySelectorAll('[data-reveal]').forEach((el) => {
+        gsap.from(el, {
+          y: 50,
+          opacity: 0,
+          duration: 0.9,
+          ease: 'power3.out',
+          scrollTrigger: { trigger: el, start: 'top 88%' },
+        });
+      });
+
+      // Row reveals — kept gentle so the section titles carry the energy
+      document.querySelectorAll('[data-row]').forEach((el) => {
+        gsap.from(el, {
+          y: 24,
+          opacity: 0,
+          duration: 1,
+          ease: 'power2.out',
+          scrollTrigger: { trigger: el, start: 'top 92%' },
+        });
+      });
+
+      // Contact big-type reveal
+      const contactChars = Array.from(document.querySelectorAll('.contact-big [data-split]')).flatMap(splitChars);
+      gsap.from(contactChars, {
+        yPercent: 110,
+        duration: 0.9,
+        stagger: 0.04,
+        ease: 'power4.out',
+        scrollTrigger: { trigger: '.contact', start: 'top 70%' },
+      });
+    }
+  </script>
+</V2Layout>

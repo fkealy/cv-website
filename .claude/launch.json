@@ -23,6 +23,21 @@
       ],
       "port": 4330,
       "autoPort": false
+    },
+    {
+      "name": "astro-dev-lan",
+      "runtimeExecutable": "bun",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--",
+        "--ignore-lock",
+        "--host",
+        "--port",
+        "4331"
+      ],
+      "port": 4331,
+      "autoPort": false
     }
   ]
 }

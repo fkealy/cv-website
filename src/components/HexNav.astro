@@ -1,0 +1,77 @@
+---
+// The nav as a strip of comb cells, nested as cells sit: each half a cell
+// along and three quarters of one down from the last. It is also a map of
+// the hive, in the order you meet it: the intro, the work, then the studio's
+// services, writing and contact. An amber line draws round the edge of the
+// cell for where you are as you go through that part (--fill, 0 to 1),
+// clockwise from the top; the ones behind you keep a quieter full outline. On the hive (local) the page drives it; a sub page marks
+// its own part with `current`. Locally, Work, Services, Blog and Contact are
+// handled by the page's own script; everywhere else they go back to the hive.
+import { HIVE_HOME } from '../data/nav';
+type Part = 'home' | 'work' | 'services' | 'blog' | 'contact';
+interface Props { local?: boolean; current?: Part; class?: string }
+const { local = false, current, class: cls = '' } = Astro.props;
+const at = (hash: string) => (local ? hash : `${HIVE_HOME}${hash}`);
+const cells: { part: Part; label: string; href: string }[] = [
+  { part: 'home', label: 'fk', href: HIVE_HOME },
+  { part: 'work', label: 'Work', href: at('#work') },
+  { part: 'services', label: 'Services', href: at('#services') },
+  { part: 'blog', label: 'Blog', href: local ? '#writing' : '/blog' },
+  { part: 'contact', label: 'Contact', href: at('#contact') },
+];
+const order = cells.map((c) => c.part);
+const now = current ? order.indexOf(current) : -1;
+---
+<nav class:list={['hexnav', cls]} aria-label="Primary">
+  {cells.map((c, i) => (
+    <a
+      class:list={['hx-cell', c.part === 'home' && 'hx-home']}
+      href={c.href}
+      data-nav={c.part}
+      data-state={now < 0 ? undefined : i === now ? 'now' : i < now ? 'done' : undefined}
+      aria-current={i === now ? 'page' : undefined}
+      aria-label={c.part === 'home' ? 'fkealy, home' : undefined}
+      style={now >= 0 && i <= now ? '--fill: 1' : undefined}
+    >
+      <svg class="hx-ring" viewBox="0 0 100 115.47" aria-hidden="true"><polygon pathLength="1" points="50,2.9 97.5,30.3 97.5,85.2 50,112.6 2.5,85.2 2.5,30.3" /></svg>
+      {c.part === 'home' ? <span class="hx-mark">fk<span class="hx-dot">.</span></span> : c.label}
+    </a>
+  ))}
+</nav>
+
+<style is:global>
+  :root { --hx-cw: clamp(3.4rem, 4.4vw, 4.2rem); --hx-top: clamp(0.75rem, 2.2vw, 1.4rem); }
+  @media (max-width: 760px) { :root { --hx-cw: 3rem; } }
+  /* the smallest phones, and any phone on its side: smaller cells, or the nav eats the page */
+  @media (max-width: 380px), (max-height: 560px) { :root { --hx-cw: 2.5rem; --hx-top: 0.6rem; } }
+  .hexnav { display: flex; padding-bottom: calc(var(--hx-cw) * 0.866 + 2px); }
+  .hx-cell {
+    --fill: 0;
+    position: relative; isolation: isolate; display: grid; place-items: center;
+    width: var(--hx-cw); height: calc(var(--hx-cw) * 1.1547);
+    margin-right: calc(var(--hx-cw) * -0.5 + 2px);
+    clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+    background: #4a3e2e; color: #f2efe8; text-decoration: none;
+    font-family: var(--font-display); font-weight: 800; font-size: calc(var(--hx-cw) * 0.21); line-height: 1; text-transform: uppercase; letter-spacing: 0.02em;
+    transition: color 0.25s ease;
+  }
+  /* the cell's inside, dark, inside a dim wax edge */
+  .hx-cell::before { content: ''; position: absolute; inset: 3px; z-index: -1; clip-path: inherit; background: #0b0b10; }
+  /* the line that goes round it: pathLength 1, so the dash offset is the
+     share still to go */
+  .hx-ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+  .hx-ring polygon { fill: none; stroke: #f5b942; stroke-width: 3; stroke-linejoin: round; stroke-dasharray: 1 1; opacity: 0; transition: opacity 0.3s ease; }
+  .hx-ring polygon { vector-effect: non-scaling-stroke; }
+  .hx-ring polygon { stroke-dashoffset: calc(1 - var(--fill)); }
+  .hx-cell[data-state='done'] .hx-ring polygon { opacity: 0.4; }
+  .hx-cell[data-state='now'] .hx-ring polygon { opacity: 1; }
+  .hx-cell:nth-child(even) { top: calc(var(--hx-cw) * 0.866 + 2px); }
+  /* the wordmark, cut down: fk in off-white with its amber full stop on
+     the line beside it, as one word, sat a touch low to look centred */
+  .hx-home { font-size: calc(var(--hx-cw) * 0.44); text-transform: none; letter-spacing: -0.01em; color: #f2efe8; }
+  .hx-mark { display: block; transform: translate(0.03em, 0.04em); }
+  .hx-dot { color: #f5b942; }
+  /* pointed at: the word goes amber and the line closes round it */
+  .hx-cell:hover, .hx-cell:focus-visible { color: #f5b942; outline: none; }
+  .hx-cell:hover .hx-ring polygon, .hx-cell:focus-visible .hx-ring polygon { opacity: 1; stroke-dashoffset: 0; }
+</style>
