@@ -43,6 +43,32 @@ type Opts = {
 };
 
 // ---------------- saved between visits ----------------
+// Three save slots, each a whole game: its own colonies, bank, upgrades and
+// field guide. Slot 1 keeps the keys from before there were slots, so an old
+// save is simply slot 1. The others put -2 or -3 on the end
+const SAVE_SLOTS = 3;
+const SLOT_KEY = 'fk-hive-slot';
+const PLAYED_KEY = 'fk-hive-played';
+let slot = (() => { try { const n = Number(localStorage.getItem(SLOT_KEY)); return n >= 1 && n <= SAVE_SLOTS ? n : 1; } catch { return 1; } })();
+const keyOf = (k: string, n = slot) => (n === 1 ? k : `${k}-${n}`);
+const played = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(PLAYED_KEY) || '{}') || {}; } catch { return {}; } };
+const markPlayed = () => { try { localStorage.setItem(PLAYED_KEY, JSON.stringify({ ...played(), [slot]: Date.now() })); } catch { /* private mode */ } };
+const useSlot = (n: number) => { slot = n; try { localStorage.setItem(SLOT_KEY, String(n)); } catch { /* private mode */ } };
+const slotEmpty = (n: number) => { try { return !localStorage.getItem(keyOf(SAVE, n)) && !localStorage.getItem(keyOf(WORLD, n)) && !localStorage.getItem(keyOf(RUN, n)); } catch { return true; } };
+const wipeSlot = (n: number) => {
+  try {
+    [SAVE, WORLD, RUN].forEach((k) => localStorage.removeItem(keyOf(k, n)));
+    const p = played(); delete p[n]; localStorage.setItem(PLAYED_KEY, JSON.stringify(p));
+  } catch { /* private mode */ }
+};
+// a peek at a slot without switching to it, for the saves list
+const peekSlot = (n: number) => {
+  const read = (k: string) => { try { return JSON.parse(localStorage.getItem(keyOf(k, n)) || 'null'); } catch { return null; } };
+  const s = read(SAVE) as Partial<Save> | null, w = read(WORLD) as World | null;
+  const cols = Array.isArray(w?.cols) ? w!.cols : [];
+  const run = cols.find((c) => c.id === w!.active) ?? cols[0] ?? null;
+  return { run, cols: cols.length, bestDay: s?.bestDay ?? 0, best: s?.best ?? 0, at: played()[n] ?? 0 };
+};
 const SAVE = 'fk-hive-game';
 // the colony: every worker has a name, a habit and an age; so does the queen
 // worn: days of life used up early, by flying and by mites
@@ -57,13 +83,13 @@ type Save = { best: number; bestDay: number; bank: number; up: { bees: number; s
 const STATS0: Stats = { honey: 0, down: 0, lost: 0, raised: 0, days: 0 };
 const load = (): Save => {
   try {
-    const s = JSON.parse(localStorage.getItem(SAVE) || '');
+    const s = JSON.parse(localStorage.getItem(keyOf(SAVE)) || '');
     return { best: s.best || 0, bestDay: s.bestDay || 0, bank: s.bank || 0, up: { bees: s.up?.bees || 0, stings: s.up?.stings || 0, heat: s.up?.heat || 0, floor: s.up?.floor || 0, farmer: s.up?.farmer || 0 }, guide: Array.isArray(s.guide) ? s.guide : [], worked: s.worked && typeof s.worked === 'object' ? s.worked : {}, read: Array.isArray(s.read) ? s.read : [], fallen: Array.isArray(s.fallen) ? s.fallen : [], reigns: Array.isArray(s.reigns) ? s.reigns : [], stats: { ...STATS0, ...(s.stats || {}) }, places: Array.isArray(s.places) ? s.places : [0], line: Array.isArray(s.line) ? s.line : [], bought: Array.isArray(s.bought) ? s.bought : [], tips: Array.isArray(s.tips) ? s.tips : [], hives: Array.isArray(s.hives) ? s.hives : [] };
   } catch {
     return { best: 0, bestDay: 0, bank: 0, up: { bees: 0, stings: 0, heat: 0, floor: 0, farmer: 0 }, guide: [], worked: {}, read: [], fallen: [], reigns: [], stats: { ...STATS0 }, places: [0], line: [], bought: [], tips: [], hives: [] };
   }
 };
-const store = (s: Save) => { try { localStorage.setItem(SAVE, JSON.stringify(s)); } catch { /* private mode */ } };
+const store = (s: Save) => { try { localStorage.setItem(keyOf(SAVE), JSON.stringify(s)); markPlayed(); } catch { /* private mode */ } };
 // a run of days, saved each morning so a lost day can be tried again
 const RUN = 'fk-hive-run';
 type TowerKind = 'guard' | 'patch' | 'trap';
@@ -73,12 +99,12 @@ type Run = { day: number; base: number; honey: number; reducer: boolean; dmg: nu
 const WORLD = 'fk-hive-world';
 type World = { active: string; cols: Run[] };
 const newId = () => Math.random().toString(36).slice(2, 8);
-const storeWorld = (w: World) => { try { localStorage.setItem(WORLD, JSON.stringify(w)); localStorage.removeItem(RUN); } catch { /* private mode */ } };
+const storeWorld = (w: World) => { try { localStorage.setItem(keyOf(WORLD), JSON.stringify(w)); localStorage.removeItem(keyOf(RUN)); markPlayed(); } catch { /* private mode */ } };
 // An old single-run save gets moved into the world once and stored straight
 // away. (It used to get a new id on every read, so saving it added a copy.)
 const loadWorld = (): World => {
   try {
-    const w: World = JSON.parse(localStorage.getItem(WORLD) || '');
+    const w: World = JSON.parse(localStorage.getItem(keyOf(WORLD)) || '');
     if (w && Array.isArray(w.cols)) {
       // tidy up those copies: same queen, same day, one of them never given an id
       const twin = (a: Run, b: Run) => a !== b && a.day === b.day && a.place === b.place && a.queen?.n === b.queen?.n && a.queen?.born === b.queen?.born;
@@ -87,7 +113,7 @@ const loadWorld = (): World => {
       return w;
     }
   } catch { /* none yet */ }
-  try { const r = JSON.parse(localStorage.getItem(RUN) || ''); if (r && r.day) { r.id = r.id || newId(); const w = { active: r.id, cols: [r] }; storeWorld(w); return w; } } catch { /* none */ }
+  try { const r = JSON.parse(localStorage.getItem(keyOf(RUN)) || ''); if (r && r.day) { r.id = r.id || newId(); const w = { active: r.id, cols: [r] }; storeWorld(w); return w; } } catch { /* none */ }
   return { active: '', cols: [] };
 };
 const loadRun = (): Run | null => { const w = loadWorld(); return w.cols.find((c) => c.id === w.active) ?? null; };
@@ -1742,7 +1768,7 @@ export function createHiveGame(o: Opts) {
         : `<span><kbd>Mouse</kbd> or <kbd>WASD</kbd> to fly</span>${(run0?.day ?? 1) >= HORNET_DAY ? '<span><kbd>Space</kbd> heat ball</span>' : ''}`}</p>
       <div class="hg-menu-go">
         <button type="button" class="hg-primary hg-big" data-start>${run0 && run0.day > 1 ? `Carry on: day ${run0.day}` : 'Start day 1'}</button>
-        <div class="hg-menu-more"><button type="button" data-fresh${run0 && run0.day > 1 ? '' : ' hidden'}>New colony</button><button type="button" data-endless>Endless</button></div>
+        <div class="hg-menu-more"><button type="button" data-fresh${run0 && run0.day > 1 ? '' : ' hidden'}>New colony</button><button type="button" data-endless>Endless</button><button type="button" data-saves-open>Saves</button></div>
       </div>
       <nav class="hg-dock" aria-label="Your colony">
         ${PLACES_OF_BOOK.map(([k, label, icon]) => `<button type="button" data-book="${k}">${icon}${label}${k === 'map' ? '<span data-world-n></span>' : k === 'guide' ? '<span data-guide-n></span>' : k === 'hive' ? '<span data-ups-n title="Upgrades you can afford"></span>' : ''}</button>`).join('')}
@@ -1755,6 +1781,12 @@ export function createHiveGame(o: Opts) {
       <p class="hg-setup-sub" data-setup-sub></p>
       <div class="hg-setup-body" data-setup-body></div>
       <div class="hg-actions"><button type="button" data-setup-next>Next</button><button type="button" data-setup-back>Back</button></div>
+    </div>
+    <div class="hg-panel hg-worldp hg-saves" data-saves hidden role="dialog" aria-labelledby="hg-saves-h">
+      <h2 id="hg-saves-h">Saves<span class="dot">.</span></h2>
+      <p class="hg-small">${SAVE_SLOTS} games, kept apart. Each has its own colonies, honey, upgrades and field guide, and saves itself as you play.</p>
+      <ul class="hg-cols" data-saves-list></ul>
+      <div class="hg-actions"><button type="button" data-saves-back>Back</button></div>
     </div>
     <div class="hg-panel hg-guide hg-colony" data-colony hidden>
       <h2 data-book-title>Your colony<span class="dot">.</span></h2>
@@ -1907,7 +1939,7 @@ export function createHiveGame(o: Opts) {
   let countShown = -1;
   const elHeat = $<HTMLElement>('[data-heat]'), elHeatFill = $('.hg-heat-fill'), elToast = $('[data-toast]');
   const elMenu = $('[data-menu]'), elOver = $('[data-over]'), elNight = $('[data-night]'), elBuild = $('[data-buildbar]'), elPop = $('[data-pop]');
-  const elSetup = $('[data-setup]');
+  const elSetup = $('[data-setup]'), elSaves = $('[data-saves]');
   // A list that runs past the bottom of the screen says so: a "More" pill just
   // above the buttons (a tap scrolls on), and the list itself fades out at the
   // bottom edge. Both go once you've reached the end
@@ -3017,7 +3049,7 @@ export function createHiveGame(o: Opts) {
     clouds.length = 0;
   };
   const panels = (show: HTMLElement | null) => {
-    for (const p of [elMenu, elOver, elNight, elColony, elSetup]) p.hidden = p !== show;
+    for (const p of [elMenu, elOver, elNight, elColony, elSetup, elSaves]) p.hidden = p !== show;
     if (show) { elCard.classList.remove('is-on'); cardT = 0; reading = false; }
     elBuild.hidden = true;
     elPop.hidden = true;
@@ -3079,6 +3111,47 @@ export function createHiveGame(o: Opts) {
     menuCard();
     hud.classList.remove('is-playing');
   };
+  // ---- saves ----
+  // a slot to delete asks once, in its own row, before it goes
+  let savesAsk = 0;
+  const savesList = () => {
+    const when = (t: number) => (t ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '');
+    const rows = Array.from({ length: SAVE_SLOTS }, (_, i) => {
+      const n = i + 1, on = n === slot, empty = slotEmpty(n);
+      const cls = on ? ' class="is-active"' : '';
+      if (savesAsk === n) {
+        return `<li${cls}><div><b>Delete save ${n}?</b><span>Its colonies, honey, upgrades and field guide all go. You can't get them back.</span></div><div class="hg-save-btns"><button type="button" class="hg-save-del" data-save-yes="${n}">Delete</button><button type="button" data-save-no>Keep</button></div></li>`;
+      }
+      if (empty) {
+        return `<li${cls}><div><b>Save ${n}</b><span>Empty</span></div><div class="hg-save-btns">${on ? '<em>This one</em>' : ''}<button type="button" data-save-new="${n}">New game</button></div></li>`;
+      }
+      const p = peekSlot(n), r = p.run;
+      const line = r ? `Queen ${r.queen?.n ?? 'unknown'} · ${PLACES[r.place ?? 0].short} · day ${r.day}` : 'No colony going';
+      const more = [p.cols > 1 ? plural(p.cols, 'colony', 'colonies') : '', p.bestDay ? `best ${plural(p.bestDay, 'day')}` : '', p.at ? `played ${when(p.at)}` : ''].filter(Boolean).join(' · ');
+      return `<li${cls}><div><b>Save ${n}</b><span>${line}</span>${more ? `<span>${more}</span>` : ''}</div><div class="hg-save-btns">${on ? '<em>Playing</em>' : `<button type="button" data-save-play="${n}">Play</button>`}<button type="button" class="hg-save-del" data-save-del="${n}" aria-label="Delete save ${n}">Delete</button></div></li>`;
+    });
+    const list = $('[data-saves-list]');
+    list.innerHTML = rows.join('');
+    const btn = (sel: string, fn: (n: number) => void) => list.querySelectorAll<HTMLElement>(sel).forEach((b) => b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const k = Object.keys(b.dataset)[0];
+      fn(Number(b.dataset[k]));
+    }));
+    btn('[data-save-play]', (n) => { switchSlot(n); menu(); });
+    btn('[data-save-new]', (n) => { switchSlot(n); menu(); startDays(true); });
+    btn('[data-save-del]', (n) => { savesAsk = n; savesList(); list.querySelector<HTMLElement>('[data-save-no]')?.focus(); });
+    list.querySelector('[data-save-no]')?.addEventListener('click', (e) => { e.stopPropagation(); savesAsk = 0; savesList(); });
+    btn('[data-save-yes]', (n) => {
+      savesAsk = 0;
+      wipeSlot(n);
+      // the save you're on, wiped: carry on in the same slot, from nothing
+      if (n === slot) { switchSlot(n); freshHive(); setHiveLook('skep'); menuCard(); }
+      toast(`Save ${n} deleted`);
+      savesList();
+    });
+  };
+  const switchSlot = (n: number) => { useSlot(n); Object.assign(save, load()); };
+  const openSaves = () => { savesAsk = 0; savesList(); panels(elSaves); };
   // ---- days ----
   const morning = () => {
     phase = 'forage';
@@ -3941,6 +4014,11 @@ export function createHiveGame(o: Opts) {
     }
     if (reading) return;
     if (!elSetup.hidden) { if (down) setupKey(e); return; }
+    // the saves list: buttons work as buttons, Esc goes back (or backs out of a delete)
+    if (!elSaves.hidden) {
+      if (down && k === 'Escape') { e.preventDefault(); if (savesAsk) { savesAsk = 0; savesList(); } else menu(); }
+      return;
+    }
     // the book is open: Esc or Back closes it, numbers switch tabs
     if (!elColony.hidden) {
       if (!down) return;
@@ -3987,6 +4065,8 @@ export function createHiveGame(o: Opts) {
   on('[data-fresh]', () => startDays(true, true));
   on('[data-fresh2]', () => startDays(true));
   on('[data-endless]', endless);
+  on('[data-saves-open]', openSaves);
+  on('[data-saves-back]', () => { savesAsk = 0; menu(); });
   hud.querySelectorAll<HTMLElement>('[data-book]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); openBook(b.dataset.book!, elMenu); }));
   on('[data-world-over]', () => openBook('map', elOver));
   on('[data-colony-night]', () => openBook('comb', elNight));
