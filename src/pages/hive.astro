@@ -247,6 +247,34 @@ import V2Layout from '../layouts/V2Layout.astro';
   @media (prefers-reduced-motion: reduce) { .hg-drag::after { animation: none; } }
   .hg-panel[data-night] .hg-small { margin-top: 0.5rem; }
   .hg-panel[data-night] { max-height: calc(100% - 2rem); overflow-y: auto; }
+  /* Long panels scroll, but their buttons don't: they stay pinned to the bottom
+     edge, over a fade, so Next is always in reach on a phone */
+  .hg-panel[data-over] { max-height: calc(100% - 2rem); overflow-y: auto; }
+  .hg-panel.hg-nightp > .hg-actions, .hg-panel[data-over] > .hg-actions {
+    --pad: clamp(1.4rem, 4vw, 2.2rem);
+    position: sticky; bottom: calc(-1 * var(--pad)); z-index: 2;
+    margin: 1rem calc(-1 * var(--pad)) calc(-1 * var(--pad)); padding: 1.1rem var(--pad) var(--pad);
+    background: linear-gradient(rgba(9, 9, 13, 0), rgba(9, 9, 13, 0.97) 1.1rem); border-radius: 0 0 14px 14px;
+  }
+  @media (max-width: 640px) {
+    .hg-panel.hg-nightp > .hg-actions, .hg-panel[data-over] > .hg-actions { gap: 0.45rem; }
+    .hg-panel.hg-nightp > .hg-actions button, .hg-panel[data-over] > .hg-actions button { padding: 0.7rem 0.95rem; font-size: 0.68rem; letter-spacing: 0.1em; }
+    .hg-panel.hg-nightp > .hg-actions button:first-child, .hg-panel[data-over] > .hg-actions button:first-child { flex: 1 0 100%; padding: 0.85rem; }
+  }
+  /* more below: a pill above the buttons, and the list fading out at its bottom edge */
+  .hg-setup > .hg-actions, .hg-colony > .hg-actions { position: relative; }
+  .hg .hg-more { position: absolute; left: 50%; top: 0; transform: translate(-50%, calc(-100% - 0.5rem)); display: none; align-items: center; gap: 0.35rem; padding: 0.4rem 0.85rem !important; border-radius: 999px; border: 1px solid rgba(245, 185, 66, 0.55) !important; background: rgba(10, 10, 14, 0.92) !important; color: #f5b942 !important; font-size: 0.64rem !important; flex: none !important; text-transform: uppercase; letter-spacing: 0.14em !important; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5); z-index: 3; }
+  .hg .hg-more::after { content: ''; width: 0.4rem; height: 0.4rem; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-0.12rem) rotate(45deg); }
+  .hg .hg-more.is-on { display: inline-flex; animation: hg-more 1.6s ease-in-out infinite; }
+  @keyframes hg-more { 50% { transform: translate(-50%, calc(-100% - 0.2rem)); } }
+  .hg-setup-body.is-more, .hg-tab-body.is-more { -webkit-mask-image: linear-gradient(#000 calc(100% - 3rem), transparent); mask-image: linear-gradient(#000 calc(100% - 3rem), transparent); }
+  @media (prefers-reduced-motion: reduce) { .hg .hg-more.is-on { animation: none; } }
+  /* honey spent: a coin that flies from what you bought into the honey count */
+  .hg-spend { position: absolute; left: 0; top: 0; z-index: 40; display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.35rem 0.6rem; border-radius: 999px; background: #f5b942; color: #0a0a0e; font-family: var(--font-mono); font-size: 0.95rem; font-weight: 600; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5), 0 0 0 3px rgba(245, 185, 66, 0.25); pointer-events: none; will-change: transform, opacity; }
+  .hg-spend .hg-hex { background: #0a0a0e; width: 0.7rem; height: 0.8rem; }
+  .hg-bank.is-down b { color: #ff5a48; }
+  .hg-bank.is-down { animation: hg-bump 0.45s ease; }
+  @media (prefers-reduced-motion: reduce) { .hg-bank.is-down { animation: none; } }
   /* on a computer it's the space bar, so just a slim meter at the bottom */
   .hg-heatbar {
     position: absolute; left: 50%; bottom: max(1.4rem, env(safe-area-inset-bottom)); transform: translateX(-50%);
@@ -381,6 +409,7 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-up-lvl i { width: 0.42rem; height: 0.42rem; border-radius: 50%; border: 1px solid rgba(245, 185, 66, 0.6); }
   .hg-up-lvl i.on { background: #f5b942; border-color: #f5b942; }
   .hg-ups .hg-up-short { grid-column: 1 / -1; }
+  .hg-ups[hidden] { display: none; }
   .hg-ups .hg-bank { display: flex; align-items: center; justify-content: flex-end; gap: 0.4rem; margin: 0 0 0.1rem; }
   .hg-actions { display: flex; gap: 0.6rem; justify-content: center; pointer-events: auto; }
   .hg-actions button { padding: 0.8rem 1.3rem; border-radius: 999px; border: 1px solid rgba(242, 239, 232, 0.25); background: transparent; text-transform: uppercase; letter-spacing: 0.14em; font-size: 0.75rem; }
@@ -746,6 +775,11 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg .hg-kp-row button { width: 2rem; height: 2rem; border-radius: 50%; border: 1px solid rgba(242, 239, 232, 0.22); background: transparent; font-size: 1.05rem; line-height: 1; }
   .hg .hg-kp-row button:hover { border-color: #f5b942; color: #f5b942; }
   .hg-kp-row output { display: grid; text-align: center; line-height: 1.15; }
+  /* the beekeeper's name: 16px so a phone doesn't zoom in when it's tapped */
+  .hg-kp-row.hg-kp-name { grid-template-columns: 5.6rem minmax(0, 1fr); }
+  .hg-kp-name input { width: 100%; min-width: 0; box-sizing: border-box; padding: 0.5rem 0.7rem; border-radius: 8px; border: 1px solid rgba(242, 239, 232, 0.22); background: rgba(7, 7, 11, 0.6); color: #f2efe8; font: 600 16px/1.2 var(--font-body); text-align: center; user-select: text; -webkit-user-select: text; pointer-events: auto; }
+  .hg-kp-name input::placeholder { color: #8d8a94; font-weight: 400; }
+  .hg-kp-name input:focus { outline: none; border-color: #f5b942; box-shadow: 0 0 0 3px rgba(245, 185, 66, 0.2); }
   .hg-kp-row output b { font-weight: 600; font-size: 0.92rem; }
   .hg-kp-row output small { font-size: 0.66rem; font-style: italic; color: #8d8a94; }
   .hg-kp-slide { grid-template-columns: 5.6rem minmax(0, 1fr) 2.2rem; padding-right: 0.7rem; }
@@ -768,6 +802,7 @@ import V2Layout from '../layouts/V2Layout.astro';
     .hg-kp-tag { top: 0.4rem; left: auto; right: 0.6rem; }
     .hg-kp-row { grid-template-columns: 4.4rem 2rem minmax(0, 1fr) 2rem; padding-left: 0.55rem; }
     .hg-kp-slide { grid-template-columns: 4.4rem minmax(0, 1fr) 2rem; }
+    .hg-kp-row.hg-kp-name { grid-template-columns: 4.4rem minmax(0, 1fr); }
   }
   /* the night, a step at a time */
   .hg-panel.hg-nightp { max-height: calc(100% - 2rem); overflow-y: auto; }

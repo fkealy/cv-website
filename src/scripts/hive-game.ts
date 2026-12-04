@@ -214,7 +214,7 @@ const REDUCER_COST = 50;
 // from before there was a choice are a local mix, with nothing extra
 type Breed = 'local' | 'amm' | 'buckfast' | 'carnica' | 'ligustica';
 type HiveKind = 'skep' | 'national' | 'wbc' | 'topbar';
-type Keeper = { hair: number; face: number; suit: number; looks: number };
+type Keeper = { hair: number; face: number; suit: number; looks: number; name?: string };
 const BREEDS: Record<Breed, { name: string; many: string; latin: string; col: string; band: string; trait: string; fact: string }> = {
   amm: { name: 'British black bee', many: 'British black bees', latin: 'Apis mellifera mellifera', col: '#4a3c30', band: '#1a130d', trait: 'Mornings last 5 seconds longer', fact: "Britain's own honeybee. Dark and hardy, and out foraging on cool, damp days when other bees stay in." },
   buckfast: { name: 'Buckfast', many: 'Buckfast bees', latin: 'Bred in Devon', col: '#c98a3a', band: '#2a1a0c', trait: 'Mites build up a quarter slower', fact: 'Bred by Brother Adam, a monk at Buckfast Abbey, to be gentle and to fight off disease.' },
@@ -238,10 +238,16 @@ const HIVE_PICKS: HiveKind[] = ['national', 'wbc', 'topbar', 'skep'];
 // "Carniolan bees in a WBC". Colonies from before the choice: a local mix in a skep
 const breedOf = (r: Run): Breed => (r.breed && r.breed in BREEDS ? r.breed : 'local');
 const hiveOf = (r: Run): HiveKind => (r.hiveKind && r.hiveKind in HIVES ? r.hiveKind : 'skep');
-const kindLine = (r: Run) => `${BREEDS[breedOf(r)].many} in a ${HIVES[hiveOf(r)].short}`;
-const KEEPER0: Keeper = { hair: 0, face: 0, suit: 0, looks: 50 };
+// the beekeeper's name, as typed: trimmed, kept short, and safe to put in HTML
+const NAME_MAX = 18;
+const cleanName = (x?: string) => (x ?? '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX);
+const escHTML = (x: string) => x.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+const kindLine = (r: Run) => `${BREEDS[breedOf(r)].many} in a ${HIVES[hiveOf(r)].short}${cleanName(r.keeper?.name) ? `, kept by ${escHTML(cleanName(r.keeper?.name))}` : ''}`;
+const KEEPER0: Keeper = { hair: 0, face: 0, suit: 0, looks: 50, name: '' };
+// for Randomise: names a beekeeper might have
+const KEEPER_NAMES = ['Sam', 'Robin', 'Jo', 'Frankie', 'Alex', 'Hazel', 'Rowan', 'Morgan', 'Ash', 'Charlie', 'Bramble', 'Kit', 'Ellis', 'Jules', 'Sky', 'Billie'];
 // the character creator. Every option is real, and every one of them is under the suit
-const KEEPER_ROWS: { key: Exclude<keyof Keeper, 'looks'>; label: string; under: string; opts: string[] }[] = [
+const KEEPER_ROWS: { key: Exclude<keyof Keeper, 'looks' | 'name'>; label: string; under: string; opts: string[] }[] = [
   { key: 'hair', label: 'Hair', under: 'under the hat', opts: ['Short', 'Curly', 'Long', 'Mohican', 'Bald', 'Bun', 'Mullet'] },
   { key: 'face', label: 'Face', under: 'behind the veil', opts: ['Freckles', 'Beard', 'Big grin', 'Moustache', 'Stern', 'Winking'] },
   { key: 'suit', label: 'Suit', under: 'bees go for dark colours', opts: ['White', 'Also white', 'Ivory', 'Brilliant white', 'Eggshell', 'Magnolia'] },
@@ -1404,7 +1410,19 @@ export function createHiveGame(o: Opts) {
     for (const m of [ab, front, wings, eyes]) { if (!m) continue; m.count = 0; m.frustumCulled = false; scene.add(m); }
     return { ab, front, wings, eyes };
   };
-  const swarmMesh = insectSet(beeGeo(), stripes(['#1a1208', '#e9a21a', '#1a1208', '#f0b02a', '#1a1208', '#e09a18', '#1a1208', '#e9a21a']), MAX_SWARM + MAX_GUARDS + 1, '#ffffff', 1, '#ffc865', 0.9); // + 1 for the dancer
+  const swarmTex = stripes(['#1a1208', '#e9a21a', '#1a1208', '#f0b02a', '#1a1208', '#e09a18', '#1a1208', '#e9a21a']);
+  const swarmMesh = insectSet(beeGeo(), swarmTex, MAX_SWARM + MAX_GUARDS + 1, '#ffffff', 1, '#ffc865', 0.9); // + 1 for the dancer
+  // the swarm wears the colours of the bees picked for the colony: a black bee
+  // colony really is dark, an Italian one golden. A local mix is the old amber
+  const paintSwarm = (b: Breed) => {
+    const B = BREEDS[b], c = swarmTex.image as HTMLCanvasElement, x = c.getContext('2d')!;
+    const lift = (hex: string, k: number) => '#' + new THREE.Color(hex).multiplyScalar(k).getHexString();
+    const bands = b === 'local'
+      ? ['#1a1208', '#e9a21a', '#1a1208', '#f0b02a', '#1a1208', '#e09a18', '#1a1208', '#e9a21a']
+      : [B.band, B.col, B.band, lift(B.col, 1.08), B.band, lift(B.col, 0.94), B.band, B.col];
+    bands.forEach((col, i) => { x.fillStyle = col; x.fillRect((i * c.width) / bands.length, 0, c.width / bands.length + 1, c.height); });
+    swarmTex.needsUpdate = true;
+  };
   // tail to waist: a dark tip, the wide orange band, then black with thin yellow edges
   const enemyMesh = insectSet(hornetGeo(), stripes(['#160c06', '#d97f24', '#e8902c', '#e8902c', '#160c06', '#160c06', '#b88a2c', '#160c06', '#160c06', '#b88a2c', '#160c06', '#160c06']), MAX_ENEMY, '#d9a66a', 1, '#ff6a2a', 0.45);
   // the common wasp: even yellow and black bands, black at the very tip
@@ -1573,6 +1591,8 @@ export function createHiveGame(o: Opts) {
   let mites = 4, flown = 0, treated = false;
   // the colony's kind of bee, its hive, and its beekeeper (who looks exactly like every other beekeeper)
   let breed: Breed = 'local', hiveKind: HiveKind = 'skep', keeper: Keeper = { ...KEEPER0 };
+  // the beekeeper by name if they've got one, in HTML-safe form
+  const who = () => escHTML(cleanName(keeper.name)) || 'the beekeeper';
   // a hive's ups and downs only count if it was picked: colonies from before the choice just look like a skep
   let hiveChosen = false;
   const trait = (k: HiveKind) => hiveChosen && hiveKind === k;
@@ -1718,7 +1738,7 @@ export function createHiveGame(o: Opts) {
         </li>
       </ol>
       <p class="hg-keys">${coarse
-        ? `<span><i class="hg-drag"></i>Drag to fly</span>${(run0?.day ?? 1) >= HORNET_DAY ? '<span><i class="hg-hex"></i>Heat ball</span>' : ''}`
+        ? `<span><i class="hg-drag"></i>Hold and push to fly</span>${(run0?.day ?? 1) >= HORNET_DAY ? '<span><i class="hg-hex"></i>Heat ball</span>' : ''}`
         : `<span><kbd>Mouse</kbd> or <kbd>WASD</kbd> to fly</span>${(run0?.day ?? 1) >= HORNET_DAY ? '<span><kbd>Space</kbd> heat ball</span>' : ''}`}</p>
       <div class="hg-menu-go">
         <button type="button" class="hg-primary hg-big" data-start>${run0 && run0.day > 1 ? `Carry on: day ${run0.day}` : 'Start day 1'}</button>
@@ -1767,7 +1787,7 @@ export function createHiveGame(o: Opts) {
         <p data-flight-text></p>
       </section>
       <section data-step="spend" hidden>
-        <p class="hg-small">You're the beekeeper. Banked honey pays for the hive's upkeep, and upgrades that last between runs.</p>
+        <p class="hg-small" data-spend-intro>You're the beekeeper. Banked honey pays for the hive's upkeep, and upgrades that last between runs.</p>
         <div class="hg-ups hg-treat" data-night-treat hidden><button type="button" data-treat></button></div>
         <div class="hg-ups" data-night-ups></div>
       </section>
@@ -1828,6 +1848,58 @@ export function createHiveGame(o: Opts) {
     bumpT.set(el, window.setTimeout(() => el.classList.remove('is-up', 'is-down'), 700));
   };
   const bumpT = new WeakMap<HTMLElement, number>();
+  // Spending honey you can see: a "−N" coin leaves what you bought and flies
+  // into the honey count, which then ticks down. lastTap is the button the
+  // purchase came from (caught before its own click handler runs)
+  let lastTap: DOMRect | null = null;
+  const rollNum = (el: Element, from: number, to: number) => {
+    if (o.reduceMotion || from === to) { el.textContent = String(to); return; }
+    const t0 = performance.now(), dur = 550;
+    const step = (now: number) => {
+      const k = Math.min(1, (now - t0) / dur);
+      if (!el.isConnected) return;
+      el.textContent = String(Math.round(from + (to - from) * (1 - (1 - k) ** 3)));
+      if (k < 1) requestAnimationFrame(step);
+    };
+    el.textContent = String(from);
+    requestAnimationFrame(step);
+  };
+  const spendFx = (cost: number, bankFrom?: number) => {
+    if (cost <= 0) return;
+    // the honey at the top counts down from what it showed
+    honeyFrom = Number(elHoney.textContent) || 0; honeyRollT = o.reduceMotion ? 0 : HONEY_ROLL * 0.75;
+    try { navigator.vibrate?.(15); } catch { /* not on this phone */ }
+    const root = o.root.getBoundingClientRect();
+    // fly to the banked count on the panel you're in, if one's showing, else the honey at the top
+    const banks = Array.from(hud.querySelectorAll<HTMLElement>('[data-bank]')).filter((b) => b.offsetParent !== null);
+    const goal = banks[0] ?? elHoney;
+    const pill = goal === elHoney ? elHoney.parentElement! : goal.closest<HTMLElement>('.hg-bank') ?? goal;
+    const from = lastTap ?? goal.getBoundingClientRect(), to = goal.getBoundingClientRect();
+    const coin = document.createElement('span');
+    coin.className = 'hg-spend';
+    coin.innerHTML = `<i class="hg-hex"></i>−${cost}`;
+    hud.appendChild(coin);
+    const x0 = from.left + from.width / 2 - root.left, y0 = from.top + from.height / 2 - root.top;
+    const x1 = to.left + to.width / 2 - root.left, y1 = to.top + to.height / 2 - root.top;
+    const land = () => {
+      coin.remove();
+      bump(pill, false);
+      if (bankFrom !== undefined && goal !== elHoney) rollNum(goal, bankFrom, bankFrom - cost);
+    };
+    if (o.reduceMotion) {
+      coin.style.transform = `translate(${x0}px, ${y0}px) translate(-50%, -50%)`;
+      coin.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 900 }).onfinish = land;
+      return;
+    }
+    // up off the button first, then a curve into the count
+    const mx = (x0 + x1) / 2, my = Math.min(y0, y1) - 60;
+    coin.animate([
+      { transform: `translate(${x0}px, ${y0}px) translate(-50%, -50%) scale(0.6)`, opacity: 0 },
+      { transform: `translate(${x0}px, ${y0 - 28}px) translate(-50%, -50%) scale(1.15)`, opacity: 1, offset: 0.25 },
+      { transform: `translate(${mx}px, ${my}px) translate(-50%, -50%) scale(1)`, opacity: 1, offset: 0.6 },
+      { transform: `translate(${x1}px, ${y1}px) translate(-50%, -50%) scale(0.55)`, opacity: 0.9 },
+    ], { duration: 820, easing: 'cubic-bezier(.45,0,.3,1)' }).onfinish = land;
+  };
   const num = (n: number) => (Math.abs(n - Math.round(n)) < 0.05 ? String(Math.round(n)) : n.toFixed(1));
   let lastHp = HIVE_HP, lagHp = HIVE_HP, lastBees = 1, lastStings = 80, hurtT = 0;
   const elHoney = $('[data-honey]'), elBees = $('[data-bees]'), elStings = $('[data-stings]'), elHive = $('[data-hive]'), elClock = $('[data-clock]');
@@ -1836,6 +1908,32 @@ export function createHiveGame(o: Opts) {
   const elHeat = $<HTMLElement>('[data-heat]'), elHeatFill = $('.hg-heat-fill'), elToast = $('[data-toast]');
   const elMenu = $('[data-menu]'), elOver = $('[data-over]'), elNight = $('[data-night]'), elBuild = $('[data-buildbar]'), elPop = $('[data-pop]');
   const elSetup = $('[data-setup]');
+  // A list that runs past the bottom of the screen says so: a "More" pill just
+  // above the buttons (a tap scrolls on), and the list itself fades out at the
+  // bottom edge. Both go once you've reached the end
+  const moreCue = (scroller: HTMLElement, anchor: HTMLElement, fade: boolean) => {
+    const pill = document.createElement('button');
+    pill.type = 'button';
+    pill.className = 'hg-more';
+    pill.tabIndex = -1;
+    pill.setAttribute('aria-hidden', 'true');
+    pill.textContent = 'More';
+    anchor.appendChild(pill);
+    const check = () => {
+      const more = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight > 12;
+      pill.classList.toggle('is-on', more);
+      if (fade) scroller.classList.toggle('is-more', more);
+    };
+    pill.addEventListener('click', (e) => { e.stopPropagation(); scroller.scrollBy({ top: scroller.clientHeight * 0.7, behavior: o.reduceMotion ? 'auto' : 'smooth' }); });
+    scroller.addEventListener('scroll', check, { passive: true });
+    new ResizeObserver(check).observe(scroller);
+    new MutationObserver(() => requestAnimationFrame(check)).observe(scroller, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+    requestAnimationFrame(check);
+  };
+  moreCue(elNight, elNight.querySelector<HTMLElement>(':scope > .hg-actions')!, false);
+  moreCue(elOver, elOver.querySelector<HTMLElement>(':scope > .hg-actions')!, false);
+  moreCue(elSetup.querySelector<HTMLElement>('[data-setup-body]')!, elSetup.querySelector<HTMLElement>(':scope > .hg-actions')!, true);
+  { const col = hud.querySelector<HTMLElement>('[data-colony]')!; moreCue(col.querySelector<HTMLElement>('[data-colony-body]')!, col.querySelector<HTMLElement>(':scope > .hg-actions')!, true); }
   const elShop = $('[data-shop]'), elShopTip = $('[data-shop-tip]'), elNudge = $('[data-nudge]');
   const elHint = $('[data-hint]'), elMap = $('[data-map]'), elArrow = $('[data-arrow]'), elStick = $('[data-stick]');
   const mapCv = elMap.querySelector('canvas')!, mapCx = mapCv.getContext('2d')!;
@@ -2045,11 +2143,13 @@ export function createHiveGame(o: Opts) {
   const hivesToBuy = () => HIVE_PICKS.filter(hiveLocked);
   const unlockHive = (k: HiveKind) => {
     if (!hiveLocked(k) || save.bank < HIVES[k].cost) return false;
+    const was = save.bank;
     save.bank -= HIVES[k].cost;
     save.hives.push(k);
     store(save);
     hud.querySelectorAll('[data-bank]').forEach((x) => (x.textContent = String(save.bank)));
     toast(`${HIVES[k].name} hive: yours for every new colony`, true);
+    queueMicrotask(() => spendFx(HIVES[k].cost, was));
     return true;
   };
   const upsCan = () => upsShown().filter((u) => save.up[u.key] < u.max && save.bank >= u.cost(save.up[u.key])).length + hivesToBuy().filter((k) => save.bank >= HIVES[k].cost).length;
@@ -2075,6 +2175,7 @@ export function createHiveGame(o: Opts) {
       b.addEventListener('click', (e) => {
         e.stopPropagation();
         if (b.disabled) return;
+        const was = save.bank;
         save.bank -= cost;
         save.up[u.key] = lvl + 1;
         store(save);
@@ -2083,6 +2184,7 @@ export function createHiveGame(o: Opts) {
         toast(`${u.name}: level ${lvl + 1}`);
         drawUps(ups, u.key);
         menuUps();
+        spendFx(cost, was);
       });
       ups.appendChild(b);
     });
@@ -2886,6 +2988,7 @@ export function createHiveGame(o: Opts) {
     day = r.day; base = r.base; honey = r.honey; reducer = r.reducer; dmg = r.dmg; fireEvery = r.fireEvery;
     place = r.place ?? 0; queens = r.queens ?? 0; moves = r.moves ?? 0; mites = r.mites ?? 4;
     breed = breedOf(r);
+    paintSwarm(breed);
     hiveKind = hiveOf(r);
     hiveChosen = !!r.hiveKind;
     keeper = { ...KEEPER0, ...(r.keeper || {}) };
@@ -2936,6 +3039,7 @@ export function createHiveGame(o: Opts) {
     honey = 0; today.honey0 = 0; heat = 0; time = 0; volleyT = 0; fireEvery = 0.4; dmg = 1; wave = 0; peak = 1; hiveHp = HIVE_HP;
     day = 1; nectar = 0; reducer = false;
     breed = 'local'; hiveKind = 'skep'; keeper = { ...KEEPER0 }; hiveChosen = false;
+    paintSwarm('local');
     setHiveLook('skep');
     queens = 0; moves = 0; pollen = 0; moveNext = false; rolled = true; mites = 4; flown = 0;
     if (place !== 0) { place = 0; dressPlace(); }
@@ -3157,7 +3261,7 @@ export function createHiveGame(o: Opts) {
     if (lostNames.length) afternoon += lostNames.length <= 3 ? ` <em>${listOf(lostNames)}</em> died holding the line.` : ` ${b(lostNames.length, true)} bees died holding the line, <em>${listOf(lostNames.slice(0, 2))}</em> among them.`;
     // night
     const banked = today.made - today.spent;
-    let nightLine = `Queen ${queen.n} laid: ${b(1 + born)} more ${1 + born === 1 ? 'bee' : 'bees'} in the morning${born ? ', raised on the pollen' : ''}.`;
+    let nightLine = `${cleanName(keeper.name) ? `<em>${who()}</em> shut the hive up for the night. ` : ''}Queen ${queen.n} laid: ${b(1 + born)} more ${1 + born === 1 ? 'bee' : 'bees'} in the morning${born ? ', raised on the pollen' : ''}.`;
     if (died.length) nightLine += died.length === 1 ? ` <em>${died[0].n}</em> died of old age, at ${plural(day - died[0].born, 'day')}.` : ` ${b(died.length)} bees died of old age.`;
     if (banked > 0) nightLine += ` ${b(banked)} honey went in the bank.`;
     if (wear >= 1.4) nightLine += " A long morning's flying wore their wings.";
@@ -3191,6 +3295,7 @@ export function createHiveGame(o: Opts) {
     today.honey0 = honey; // it's in the bank now
     store(save);
     $('[data-night-title]').innerHTML = `Day ${day} held<span class="dot">.</span>`;
+    $('[data-spend-intro]').innerHTML = `You're ${cleanName(keeper.name) ? `${who()}, the beekeeper` : 'the beekeeper'}. Banked honey pays for the hive's upkeep, and upgrades that last between runs.`;
     if (o.beatDays && day === o.beatDays + 1) toast(`Beaten: they held it for ${plural(o.beatDays, 'day')}`, true);
     $('[data-night-tally]').innerHTML = story(born, old.map((b) => b.w), wear);
     $('[data-night-mites]').innerHTML = miteBar(mites0);
@@ -3346,6 +3451,7 @@ export function createHiveGame(o: Opts) {
     const founded = () => {
       if (!c) return;
       breed = c.breed; hiveKind = c.hive; keeper = { ...c.keeper }; hiveChosen = true;
+      paintSwarm(breed);
       setHiveLook(hiveKind);
       if (breed === 'carnica') { setSwarm(base + 2); reslot(); putSwarmHome(); } // Carniolans build up fast
     };
@@ -3400,6 +3506,7 @@ export function createHiveGame(o: Opts) {
     face: ["Lovely face. It's behind the veil.", 'The bees will never know.', 'Great. Keep the veil on.'],
     suit: ['Bees go for dark colours. So: white.', 'A brave shade of white.', 'Practically a different suit.'],
     rand: ['A whole new you. Same suit.', 'Transformed. Somehow exactly the same.', 'Completely different, honestly.'],
+    name: ['Lovely name. The bees will call you "the big one".', "It's going on the hive. In very small letters.", 'The bees will never use it. Lovely, though.'],
   };
   let sayN = 0;
   const say = (k: string) => {
@@ -3441,11 +3548,17 @@ export function createHiveGame(o: Opts) {
     } else {
       body.innerHTML = `<div class="hg-keeper">
         <figure class="hg-kp-fig" data-kp-fig><span class="hg-kp-tag">Preview</span>${KEEPER_ART}<figcaption>You look great. Nobody will ever know.</figcaption></figure>
-        <div class="hg-kp-rows">${keeperRows()}
+        <div class="hg-kp-rows">
+          <label class="hg-kp-row hg-kp-name"><span class="hg-kp-label">Name</span><input type="text" maxlength="${NAME_MAX}" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="Your name" value="${escHTML(cleanName(choice.keeper.name))}" data-kp-name></label>
+          ${keeperRows()}
           <label class="hg-kp-row hg-kp-slide"><span class="hg-kp-label">Good looks</span><input type="range" min="0" max="100" value="${choice.keeper.looks}" data-kp-looks><output data-kp-looks-n>${choice.keeper.looks}</output></label>
           <button type="button" class="hg-kp-rand" data-kp-rand>Randomise</button>
         </div>
       </div>`;
+      const nameIn = body.querySelector<HTMLInputElement>('[data-kp-name]')!;
+      nameIn.addEventListener('input', () => { choice.keeper.name = nameIn.value.slice(0, NAME_MAX); });
+      nameIn.addEventListener('change', () => { choice.keeper.name = cleanName(nameIn.value); nameIn.value = choice.keeper.name; if (choice.keeper.name) say('name'); });
+      nameIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); nameIn.blur(); } });
       const range = body.querySelector<HTMLInputElement>('[data-kp-looks]')!;
       range.addEventListener('input', () => {
         choice.keeper.looks = Number(range.value);
@@ -3462,7 +3575,7 @@ export function createHiveGame(o: Opts) {
     else return;
     elSetup.querySelectorAll<HTMLElement>('[data-pick]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.pick === k)));
   };
-  const turnKeeper = (key: Exclude<keyof Keeper, 'looks'>, d: number) => {
+  const turnKeeper = (key: Exclude<keyof Keeper, 'looks' | 'name'>, d: number) => {
     const row = KEEPER_ROWS.find((r) => r.key === key)!;
     choice.keeper[key] = (choice.keeper[key] + d + row.opts.length) % row.opts.length;
     hud.querySelector(`[data-kp-out="${key}"] b`)!.textContent = row.opts[choice.keeper[key]];
@@ -3488,6 +3601,7 @@ export function createHiveGame(o: Opts) {
   const setupNext = () => {
     if (setupStep < 2) { setupStep++; if (setupStep === 1) setHiveLook(choice.hive); drawSetup(); return; }
     elSetup.hidden = true;
+    choice.keeper.name = cleanName(choice.keeper.name);
     setupGo?.({ ...choice, keeper: { ...choice.keeper } });
   };
   elSetup.addEventListener('click', (e) => {
@@ -3503,10 +3617,12 @@ export function createHiveGame(o: Opts) {
       if (unlockHive(k)) { choice.hive = k; setHiveLook(k); drawSetup(); menuUps(); }
       else toast(`${HIVES[k].cost - save.bank} more banked honey for the ${HIVES[k].name}`);
     } else if (b.dataset.pick) setPick(b.dataset.pick);
-    else if (b.dataset.kp) turnKeeper(b.dataset.kp as Exclude<keyof Keeper, 'looks'>, Number(b.dataset.d));
+    else if (b.dataset.kp) turnKeeper(b.dataset.kp as Exclude<keyof Keeper, 'looks' | 'name'>, Number(b.dataset.d));
     else if (b.matches('[data-kp-rand]')) {
       KEEPER_ROWS.forEach((r) => { choice.keeper[r.key] = Math.floor(Math.random() * r.opts.length); hud.querySelector(`[data-kp-out="${r.key}"] b`)!.textContent = r.opts[choice.keeper[r.key]]; });
       choice.keeper.looks = Math.floor(Math.random() * 101);
+      choice.keeper.name = KEEPER_NAMES[Math.floor(Math.random() * KEEPER_NAMES.length)];
+      hud.querySelector<HTMLInputElement>('[data-kp-name]')!.value = choice.keeper.name;
       hud.querySelector<HTMLInputElement>('[data-kp-looks]')!.value = String(choice.keeper.looks);
       hud.querySelector('[data-kp-looks-n]')!.textContent = String(choice.keeper.looks);
       say('rand');
@@ -3596,14 +3712,21 @@ export function createHiveGame(o: Opts) {
   const purse = () => save.bank + honey - today.honey0;
   const canSpend = () => today.gift + Math.max(0, Math.min(purse(), today.made + FROM_BANK - today.spent));
   // the beekeeper's starter goes first
-  const spend = (cost: number) => { today.built++; today.cost += cost; const g = Math.min(today.gift, cost); today.gift -= g; honey -= cost - g; today.spent += cost - g; drawAllow(); };
+  const spend = (cost: number) => {
+    const allow = canSpend();
+    today.built++; today.cost += cost; const g = Math.min(today.gift, cost); today.gift -= g; honey -= cost - g; today.spent += cost - g; drawAllow();
+    spendFx(cost);
+    // the shop's "to spend" number ticks down too
+    const n = hud.querySelector('[data-allow-n]');
+    if (n) rollNum(n, allow, canSpend());
+  };
   function drawAllow() {
     const el = hud.querySelector('[data-allow]');
     if (!el) return;
     const n = canSpend();
     $('[data-allow-n]').textContent = String(n);
-    el.textContent = today.gift > 0
-      ? (n === today.gift ? 'to spend, from the beekeeper to get you started' : `to spend, ${today.gift} of it from the beekeeper`)
+    el.innerHTML = today.gift > 0
+      ? (n === today.gift ? `to spend, from ${who()} to get you started` : `to spend, ${today.gift} of it from ${who()}`)
       : n > 0 ? 'to spend today' : 'to spend. Bring nectar home in the morning to make honey';
     drawShop();
   }
@@ -3810,6 +3933,7 @@ export function createHiveGame(o: Opts) {
   };
   const onKey = (e: KeyboardEvent, down: boolean) => {
     if (!active) return;
+    if ((e.target as HTMLElement).closest?.('input[type="text"], textarea')) return;
     const k = e.code;
     if (k === 'KeyL' || (k === 'Escape' && reading)) {
       if (down) { e.preventDefault(); if (reading) closeCard(); else openCard(); }
@@ -3848,6 +3972,11 @@ export function createHiveGame(o: Opts) {
     }
   };
   const onKeyDown = (e: KeyboardEvent) => onKey(e, true);
+  const onTapFrom = (e: PointerEvent) => {
+    const b = (e.target as HTMLElement).closest?.('button');
+    lastTap = b && hud.contains(b) ? b.getBoundingClientRect() : new DOMRect(e.clientX - 1, e.clientY - 1, 2, 2);
+  };
+  const onKeyFrom = () => { lastTap = null; };
   const onKeyUp = (e: KeyboardEvent) => onKey(e, false);
   const on = (sel: string, fn: () => void) => hud.querySelector(sel)?.addEventListener('click', (e) => { e.stopPropagation(); fn(); });
   elHeat.addEventListener('click', (e) => { e.stopPropagation(); heatBall(); });
@@ -3866,6 +3995,7 @@ export function createHiveGame(o: Opts) {
   on('[data-roll-go]', roll);
   on('[data-treat]', () => {
     if (treated || save.bank < TREAT_COST || phase !== 'night') return;
+    const was = save.bank;
     save.bank -= TREAT_COST;
     store(save);
     mites *= 0.2;
@@ -3874,6 +4004,7 @@ export function createHiveGame(o: Opts) {
     hud.querySelectorAll('[data-bank]').forEach((x) => (x.textContent = String(save.bank)));
     drawTreat();
     drawUps($('[data-night-ups]'));
+    spendFx(TREAT_COST, was);
   });
   on('[data-again]', again);
   on('[data-morning]', nightNext);
@@ -4731,7 +4862,7 @@ export function createHiveGame(o: Opts) {
       // holds while the first drops are in the air, then counts up as they land
       const k = THREE.MathUtils.clamp((1 - honeyRollT / HONEY_ROLL - 0.35) / 0.65, 0, 1);
       honeyShown = Math.round(honeyFrom + (honeyNow - honeyFrom) * k);
-      if (honeyRollT === 0) bump(elHoney.parentElement!, true);
+      if (honeyRollT === 0) bump(elHoney.parentElement!, honeyNow >= honeyFrom);
     }
     elHoney.textContent = String(honeyShown);
     elHive.textContent = String(Math.ceil(hiveHp));
@@ -4973,6 +5104,8 @@ export function createHiveGame(o: Opts) {
     hud.classList.add('is-on');
     scene.add(bee.bee);
     bee.setReal(1);
+    window.addEventListener('pointerdown', onTapFrom, true);
+    window.addEventListener('keydown', onKeyFrom, true);
     window.addEventListener('pointerdown', onDown, { passive: false });
     window.addEventListener('pointermove', onMove, { passive: false });
     window.addEventListener('pointerup', onUp);
@@ -4985,6 +5118,8 @@ export function createHiveGame(o: Opts) {
     active = false;
     hud.classList.remove('is-on', 'is-playing');
     window.removeEventListener('pointerdown', onDown);
+    window.removeEventListener('pointerdown', onTapFrom, true);
+    window.removeEventListener('keydown', onKeyFrom, true);
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', onUp);
     window.removeEventListener('pointercancel', onUp);
