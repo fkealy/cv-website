@@ -20,6 +20,8 @@ interface Props {
   part?: 'home' | 'work' | 'services' | 'blog' | 'contact';
   /** Keep the page out of search results (the classic home). */
   noindex?: boolean;
+  /** Swap the bee favicon for a page's own (the hive game has an app icon). */
+  favicon?: { href: string; type: string };
 }
 
 const {
@@ -32,6 +34,7 @@ const {
   home,
   part,
   noindex = false,
+  favicon = { href: '/bee-favicon.svg', type: 'image/svg+xml' },
 } = Astro.props;
 
 // Absolute URLs for link previews (WhatsApp, iMessage, Slack, LinkedIn).
@@ -47,7 +50,7 @@ import ViewSwitch from '../components/ViewSwitch.astro';
 <html lang="en" data-home={home}>
 <head>
   <meta charset="utf-8" />
-  <link rel="icon" type="image/svg+xml" href="/bee-favicon.svg" />
+  <link rel="icon" type={favicon.type} href={favicon.href} />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content={description} />
   <meta name="theme-color" content="#0a0a0e" />
@@ -82,6 +85,7 @@ import ViewSwitch from '../components/ViewSwitch.astro';
   <link rel="canonical" href={pageUrl} />
   {noindex && <meta name="robots" content="noindex" />}
   <title>{title}</title>
+  <slot name="head" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
