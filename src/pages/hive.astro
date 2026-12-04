@@ -81,7 +81,6 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-heat:disabled { cursor: default; }
   /* the time of day, under the bar */
   .hg-clock { position: absolute; left: 0; right: 0; top: calc(max(0.9rem, env(safe-area-inset-top)) + 2.6rem); text-align: center; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.16em; color: #f2efe8; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.7); }
-  .hg-nectar { background: #f6e7a8; }
   /* the time left in the stage, under the clock */
   .hg-time { position: absolute; left: 50%; top: calc(max(0.9rem, env(safe-area-inset-top)) + 3.75rem); transform: translateX(-50%); width: min(15rem, 60vw); height: 5px; border-radius: 99px; background: rgba(7, 7, 11, 0.55); box-shadow: 0 0 0 1px rgba(242, 239, 232, 0.14); overflow: hidden; display: none; }
   .hg-time.is-on { display: block; }
@@ -173,12 +172,23 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-hivebar.is-on { opacity: 1; }
   .hg-hivebar span { font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.14em; color: #a9a5b0; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); }
   .hg-hivebar span b { font-family: var(--font-mono); letter-spacing: 0; font-size: 1.05rem; font-weight: 600; color: #f2efe8; }
-  .hg-hivebar i { position: relative; display: block; width: min(15rem, 46vw); height: 0.75rem; border-radius: 999px; overflow: hidden; background: rgba(7, 7, 11, 0.8); box-shadow: 0 0 0 2px rgba(7, 7, 11, 0.8); }
-  .hg-hivebar em { position: absolute; inset: 0; transform-origin: left; border-radius: inherit; }
-  .hg-hivebar-lag { background: #f2efe8; }
-  .hg-hivebar-fill { background: #7cc36a; }
-  .hg-hivebar.is-mid .hg-hivebar-fill { background: #f5b942; }
-  .hg-hivebar.is-low .hg-hivebar-fill { background: #ff5a48; }
+  /* the hive's health as comb cells, honey in each, emptying from the right */
+  .hg-hivebar { grid-auto-flow: column; align-items: center; gap: 1.1rem; padding: 0.55rem 0.9rem 0.6rem; }
+  .hg-hp { display: grid; justify-items: center; gap: 0.35rem; }
+  .hg-cells { display: flex; gap: 3px; }
+  .hg-cells s { position: relative; display: block; width: clamp(1.05rem, 2.2vw, 1.4rem); aspect-ratio: 1 / 1.1547; overflow: hidden; background: rgba(242, 239, 232, 0.12); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); text-decoration: none; }
+  .hg-cells u, .hg-cells em { position: absolute; inset: 0; transform-origin: 50% 100%; }
+  .hg-cells u { background: #f2efe8; }
+  .hg-cells em { background: linear-gradient(#ffd36b, #e8961d); }
+  .hg-hivebar.is-low .hg-cells em { background: linear-gradient(#ff8a6e, #e0442f); }
+  .hg-hivebar.is-low .hg-cells { animation: hg-pulse 0.8s ease-in-out infinite alternate; }
+  /* the stings left: big, beside the hive, warm when low and red when out */
+  .hg-ammo { display: grid; justify-items: center; padding-left: 1.1rem; border-left: 1px solid rgba(242, 239, 232, 0.14); }
+  .hg-ammo[hidden] { display: none; }
+  .hg-ammo b { font-family: var(--font-display); font-weight: 800; font-size: clamp(1.6rem, 3vw, 2.1rem); line-height: 0.9; color: #f2efe8; }
+  .hg-ammo span { font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.14em; color: #a9a5b0; white-space: nowrap; }
+  .hg-ammo.is-low b { color: #f5b942; animation: hg-pulse 0.7s ease-in-out infinite alternate; }
+  .hg-ammo.is-out b, .hg-ammo.is-out span { color: #ff7a64; }
   .hg-hivebar.is-low span b { color: #ff7a64; }
   .hg-badge { display: flex; align-items: baseline; gap: 0.25rem; padding: 0.2rem 0.55rem; border-radius: 999px; background: rgba(7, 7, 11, 0.72); opacity: 0; transition: opacity 0.3s ease; }
   .hg-badge.is-on { opacity: 1; }
@@ -216,10 +226,10 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-stat.is-down b { color: #ff5a48; }
   .hg-stat.is-down { background: rgba(120, 20, 15, 0.85); }
   .hg-badge.is-up b, .hg-badge.is-down b { display: inline-block; animation: hg-bump 0.45s ease; }
-  .hg-hivebar.is-down i { animation: hg-shake 0.35s ease; }
+  .hg-hivebar.is-down .hg-cells { animation: hg-shake 0.35s ease; }
   @keyframes hg-bump { 30% { transform: scale(1.25); } }
   @keyframes hg-shake { 20% { transform: translateX(-4px); } 40% { transform: translateX(4px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
-  @media (prefers-reduced-motion: reduce) { .hg-stat.is-up, .hg-stat.is-down, .hg-badge b, .hg-hivebar.is-down i { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .hg-stat.is-up, .hg-stat.is-down, .hg-badge b, .hg-hivebar.is-down .hg-cells, .hg-hivebar.is-low .hg-cells, .hg-ammo.is-low b { animation: none; } }
   .hg-toast {
     position: absolute; left: 50%; top: 22%; transform: translate(-50%, 0.6rem);
     font-family: var(--font-display); font-weight: 800; font-size: clamp(1.6rem, 4vw, 2.8rem); text-transform: uppercase; white-space: nowrap;
@@ -613,6 +623,13 @@ import V2Layout from '../layouts/V2Layout.astro';
     .hg .hg-x::after { content: '✕'; font-size: 0.8rem; }
     .hg-heat { width: 4.4rem; height: 5rem; }
     .hg-heat-label { font-size: 0.95rem; }
+    /* clear of the heat ball, which sits bottom right */
+    .hg-hivebar { bottom: calc(max(1.2rem, env(safe-area-inset-bottom)) + 5.6rem); }
+  }
+  @media (max-width: 380px) {
+    .hg-hivebar { gap: 0.75rem; padding: 0.5rem 0.7rem; }
+    .hg-cells s { width: 0.9rem; }
+    .hg-ammo { padding-left: 0.75rem; }
     .hg-toast { white-space: normal; width: calc(100% - 2rem); text-align: center; font-size: 1.5rem; line-height: 1; }
     .hg-steps { gap: 0.4rem; }
     .hg-steps li { padding: 0.7rem 0.2rem 0.6rem; }
