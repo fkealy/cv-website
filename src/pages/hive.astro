@@ -302,6 +302,16 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-patchtag b { font-size: 0.88rem; font-weight: 600; color: #f2efe8; }
   .hg-patchtag span { font-size: 0.72rem; color: rgba(242, 239, 232, 0.7); }
   .hg-patchtag.is-dry span { color: #f5b942; }
+  /* how much is left in the patch: it drains while the bees drink */
+  .hg-pt-bar { display: block; width: 100%; min-width: 6.5rem; height: 4px; margin-top: 0.3rem; border-radius: 2px; background: rgba(242, 239, 232, 0.14); overflow: hidden; }
+  .hg-pt-bar s { display: block; height: 100%; background: #f5b942; transform-origin: 0 50%; transition: transform 0.2s linear; }
+  .hg-patchtag.is-dry .hg-pt-bar { display: none; }
+  .hg-patchtag.is-drinking { border-color: rgba(245, 185, 66, 0.75); box-shadow: 0 0 0 3px rgba(245, 185, 66, 0.15); }
+  .hg-patchtag.is-drinking span { color: #f5b942; }
+  /* the thumbstick: wherever a finger goes down in the meadow */
+  .hg-stick { position: absolute; left: 0; top: 0; width: 6.4rem; height: 6.4rem; margin: -3.2rem 0 0 -3.2rem; border-radius: 50%; border: 2px solid rgba(242, 239, 232, 0.35); background: rgba(7, 7, 11, 0.28); display: none; place-items: center; pointer-events: none; will-change: transform; }
+  .hg-stick.is-on { display: grid; }
+  .hg-stick i { width: 2.6rem; height: 2.6rem; border-radius: 50%; background: rgba(245, 185, 66, 0.85); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45); }
   /* spray's name, in its ring */
   .hg-sprtag { position: absolute; left: 0; top: 0; padding: 0.2rem 0.55rem; border-radius: 999px; background: rgba(120, 20, 10, 0.75); color: #ffd9cf; font-size: 0.66rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.16em; opacity: 0; transition: opacity 0.3s; pointer-events: none; white-space: nowrap; will-change: transform; }
   .hg-sprtag.is-on { opacity: 1; }
@@ -822,7 +832,13 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-roll-key { font-size: 0.76rem !important; }
   @media (prefers-reduced-motion: reduce) { .hg-die.is-rolling, .hg-die.is-landed { animation: none; } }
   @media (max-width: 760px) {
-    .hg-card { right: 0.75rem; top: auto; bottom: calc(max(1.2rem, env(safe-area-inset-bottom)) + 9.5rem); }
+    /* a find is a slim strip under the clock and the hint, well clear of the swarm and your thumb */
+    .hg-card { right: 0.75rem; top: calc(max(0.9rem, env(safe-area-inset-top)) + 8.4rem); bottom: auto; }
+    .hg-card:not(.is-open) { grid-template-columns: 2.2rem minmax(0, 1fr) auto; padding: 0.4rem 0.45rem 0.4rem 0.45rem; width: min(15rem, calc(100% - 1.5rem)); }
+    .hg-card:not(.is-open) .hg-photo, .hg-card:not(.is-open) > svg { width: 2.2rem; height: 2.2rem; }
+    .hg .hg-card:not(.is-open) .hg-card-more { grid-column: auto; padding: 0.5rem 0.7rem; }
+    .hg-card:not(.is-open) .hg-card-gift { font-size: 0.62rem !important; }
+    .hg-toast { top: 30%; }
     .hg-card.is-open { top: calc(max(0.9rem, env(safe-area-inset-top)) + 5.5rem); bottom: auto; max-height: calc(100% - 17rem); grid-template-columns: 3.4rem minmax(0, 1fr) auto; }
     .hg-card.is-open .hg-photo, .hg-card.is-open > svg { width: 3.4rem; height: 3.4rem; }
     .hg-guide-grid { grid-template-columns: 1fr; }

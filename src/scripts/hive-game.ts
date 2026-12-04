@@ -1645,7 +1645,7 @@ export function createHiveGame(o: Opts) {
         <div class="hg-ammo" data-ammo><b data-ammo-n>80</b><span data-ammo-l>stings</span></div>
       </div>
       <div class="hg-badge" data-badge><b>1</b><small>bees</small></div>
-      <div class="hg-patchtag" data-patchtag><b data-pt-name></b><span data-pt-note></span></div>
+      <div class="hg-patchtag" data-patchtag><b data-pt-name></b><span data-pt-note></span><i class="hg-pt-bar"><s data-pt-bar></s></i></div>
     </div>
     <div class="hg-bar">
       <span class="hg-stat" title="Honey: pays for upgrades and mite treatment"><i class="hg-hex"></i><span class="hg-lbl">Honey</span> <b data-honey>0</b></span>
@@ -1663,6 +1663,7 @@ export function createHiveGame(o: Opts) {
     <p class="hg-hint" data-hint></p>
     <div class="hg-map" data-map aria-hidden="true"><canvas></canvas><span>Meadow</span></div>
     <div class="hg-arrow" data-arrow aria-hidden="true"><i></i><span></span></div>
+    <div class="hg-stick" data-stick aria-hidden="true"><i></i></div>
     ${coarse
       ? '<button class="hg-heat" type="button" data-heat aria-label="Heat ball"><span class="hg-heat-fill"></span><span class="hg-heat-label">Heat ball</span></button>'
       : '<div class="hg-heatbar" data-heat aria-hidden="true"><span class="hg-heat-label">Heat ball</span><span class="hg-heatbar-track"><span class="hg-heat-fill"></span></span><kbd>Space</kbd></div>'}
@@ -1797,7 +1798,7 @@ export function createHiveGame(o: Opts) {
     </div>`;
   o.root.appendChild(hud);
   const $ = <T extends HTMLElement>(s: string) => hud.querySelector<T>(s)!;
-  const elTag = $('[data-patchtag]'), elTagName = $('[data-pt-name]'), elTagNote = $('[data-pt-note]');
+  const elTag = $('[data-patchtag]'), elTagName = $('[data-pt-name]'), elTagNote = $('[data-pt-note]'), elTagBar = $('[data-pt-bar]');
   const elNecStat = $('[data-nec-stat]'), elNec = $('[data-nec]'), elBrood = $('[data-brood]'), elBroodCell = $('[data-brood-cell]'), elBroodFill = $('[data-brood-fill]'), elBroodN = $('[data-brood-n]');
   // what the bees drink flies home as dots: amber nectar into the nectar count, yellow pollen into
   // the brood cell. The counts only go up as the dots land, so you can see what each flower is worth
@@ -1836,7 +1837,7 @@ export function createHiveGame(o: Opts) {
   const elMenu = $('[data-menu]'), elOver = $('[data-over]'), elNight = $('[data-night]'), elBuild = $('[data-buildbar]'), elPop = $('[data-pop]');
   const elSetup = $('[data-setup]');
   const elShop = $('[data-shop]'), elShopTip = $('[data-shop-tip]'), elNudge = $('[data-nudge]');
-  const elHint = $('[data-hint]'), elMap = $('[data-map]'), elArrow = $('[data-arrow]');
+  const elHint = $('[data-hint]'), elMap = $('[data-map]'), elArrow = $('[data-arrow]'), elStick = $('[data-stick]');
   const mapCv = elMap.querySelector('canvas')!, mapCx = mapCv.getContext('2d')!;
   const elArrowName = elArrow.querySelector('span')!;
   let toastT = 0;
@@ -1901,6 +1902,7 @@ export function createHiveGame(o: Opts) {
     if (!g || reading || !elCard.classList.contains('is-on')) return;
     reading = true;
     keys.l = keys.r = keys.u = keys.d = false;
+    stickOff();
     elCard.classList.add('is-open');
     const gf = gift(cardKey);
     if (gf) { gf.apply(); save.read.push(cardKey); store(save); }
@@ -1915,11 +1917,11 @@ export function createHiveGame(o: Opts) {
     elCard.classList.remove('is-open');
     const t = tierOf(key);
     cardKick = t > 1 ? `Level ${t} of 3` : 'New in the field guide';
-    elCard.innerHTML = `${photo(g)}<div><p class="hg-card-kick">${t > 1 ? `Level ${t} in the guide` : 'New in the guide'}${pips(g)}</p><h3>${g.name}</h3>${gift(key) ? `<p class="hg-card-gift">Read it for ${gift(key)!.label}</p>` : ''}</div><button type="button" class="hg-card-more">${coarse ? 'Tap to learn more' : 'Press <kbd>L</kbd> to learn more'}</button>`;
+    elCard.innerHTML = `${photo(g)}<div><p class="hg-card-kick">${t > 1 ? `Level ${t} in the guide` : 'New in the guide'}${pips(g)}</p><h3>${g.name}</h3>${gift(key) ? `<p class="hg-card-gift">Read it for ${gift(key)!.label}</p>` : ''}</div><button type="button" class="hg-card-more">${coarse ? 'Read' : 'Press <kbd>L</kbd> to learn more'}</button>`;
     elCard.querySelector('button')!.addEventListener('click', (e) => { e.stopPropagation(); openCard(); });
     elCard.hidden = false;
     requestAnimationFrame(() => elCard.classList.add('is-on'));
-    cardT = 6;
+    cardT = coarse ? 4.5 : 6;
   };
   // Every find gets its own small card, one at a time with a breath between
   // them, so they never pile up. Up to 3 wait their turn; anything past that
@@ -2836,7 +2838,7 @@ export function createHiveGame(o: Opts) {
   const DANCE_LAP = 1.5;
   const DANCE_LAPS = 3;
   const dance = { on: false, t: 0, x: 0, z: 0, ux: 0, uz: -1, L: 1, wag: 3, patch: -1, lx: 0, lz: 0, beam: -1, bx: 0, bz: 0, bd: 0 };
-  let nextDance = 0, dances = 0;
+  let nextDance = 0, dances = 0, drank = 0;
   const startDance = () => {
     // the best patch going: what's left in it, how rich the flower is in nectar
     // and pollen, and how far it is. Foragers dance hardest for the best ones
@@ -3070,7 +3072,7 @@ export function createHiveGame(o: Opts) {
   };
   const hideFoes = () => { elFoes.classList.remove('is-on'); foesT = 0; };
   const goHome = () => {
-    phase = 'home';
+    phase = 'home'; stickOff();
     enemies.forEach((e) => { if (e.alive) { e.alive = false; burst(e.x, FLY, e.z, 6, '#f1c040'); } }); // the scouts go back to their nest
     clouds.forEach((c) => (c.fade = Math.min(c.fade, 0.5)));
     toast('Midday. Back to the hive');
@@ -3742,8 +3744,12 @@ export function createHiveGame(o: Opts) {
   // ---------------- input ----------------
   // In the afternoon the swarm goes round the arc: to the pointer's side of
   // the hive with a mouse, or by as much as a finger drags across. In the
-  // morning it flies anywhere: to the pointer, or after a dragging finger.
+  // morning it flies anywhere: to the pointer, or with a thumbstick that
+  // appears wherever a finger goes down. Hold and push to fly; let go to stop.
   let touch: { id: number; x: number; y: number } | null = null;
+  let stick: { id: number; ox: number; oy: number; x: number; y: number } | null = null;
+  const STICK_R = 46; // px of push for full speed
+  const stickOff = () => { stick = null; elStick.classList.remove('is-on'); };
   const onDown = (e: PointerEvent) => {
     if (!active || (e.target as HTMLElement).closest('button, a, .hg-pop, .hg-panel, .hg-shop, .hg-card')) return;
     if (phase === 'build') {
@@ -3756,7 +3762,16 @@ export function createHiveGame(o: Opts) {
       else elPop.hidden = true;
       return;
     }
-    if (e.pointerType !== 'mouse') { touch = { id: e.pointerId, x: e.clientX, y: e.clientY }; e.preventDefault(); }
+    if (e.pointerType === 'mouse') return;
+    e.preventDefault();
+    if (phase === 'forage' && !reading) {
+      if (stick) return;
+      const r = o.root.getBoundingClientRect();
+      stick = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY };
+      elStick.style.transform = `translate(${(e.clientX - r.left).toFixed(0)}px, ${(e.clientY - r.top).toFixed(0)}px)`;
+      (elStick.firstElementChild as HTMLElement).style.transform = '';
+      elStick.classList.add('is-on');
+    } else touch = { id: e.pointerId, x: e.clientX, y: e.clientY };
   };
   const onMove = (e: PointerEvent) => {
     if (!active || reading || (phase !== 'defend' && phase !== 'forage')) return;
@@ -3765,6 +3780,16 @@ export function createHiveGame(o: Opts) {
       if (!p) return;
       if (phase === 'defend') P.ta = Math.atan2(p.x, -Math.min(p.z, -0.6));
       else { P.tx = p.x; P.tz = p.z; }
+    } else if (stick && e.pointerId === stick.id) {
+      // the stick's origin follows a thumb that pushes past the rim, so it never runs out of travel
+      let dx = e.clientX - stick.ox, dy = e.clientY - stick.oy;
+      const d = Math.hypot(dx, dy);
+      if (d > STICK_R * 1.6) { const k = (d - STICK_R * 1.6) / d; stick.ox += dx * k; stick.oy += dy * k; dx = e.clientX - stick.ox; dy = e.clientY - stick.oy; }
+      stick.x = e.clientX; stick.y = e.clientY;
+      const r = o.root.getBoundingClientRect(), m = Math.min(1, STICK_R / Math.max(1, Math.hypot(dx, dy)));
+      elStick.style.transform = `translate(${(stick.ox - r.left).toFixed(0)}px, ${(stick.oy - r.top).toFixed(0)}px)`;
+      (elStick.firstElementChild as HTMLElement).style.transform = `translate(${(dx * m).toFixed(0)}px, ${(dy * m).toFixed(0)}px)`;
+      e.preventDefault();
     } else if (touch && e.pointerId === touch.id) {
       const r = o.root.getBoundingClientRect();
       const dx = (e.clientX - touch.x) / r.width, dy = (e.clientY - touch.y) / r.width;
@@ -3775,7 +3800,14 @@ export function createHiveGame(o: Opts) {
       e.preventDefault();
     }
   };
-  const onUp = (e: PointerEvent) => { if (touch && e.pointerId === touch.id) touch = null; };
+  const onUp = (e: PointerEvent) => {
+    if (touch && e.pointerId === touch.id) touch = null;
+    if (stick && e.pointerId === stick.id) {
+      stickOff();
+      // stop about where it is, rather than flying on to wherever the target got to
+      P.tx = P.x + P.vx * 0.12; P.tz = P.z + P.vz * 0.12;
+    }
+  };
   const onKey = (e: KeyboardEvent, down: boolean) => {
     if (!active) return;
     const k = e.code;
@@ -4058,6 +4090,16 @@ export function createHiveGame(o: Opts) {
     } else if (phase === 'forage' || phase === 'home') {
       if (phase === 'forage') {
         P.tx += ((keys.r ? 1 : 0) - (keys.l ? 1 : 0)) * 9 * dt;
+        if (stick) {
+          // the thumbstick: past a small dead zone, the further it's pushed the faster.
+          // The target stays just ahead of the swarm, so letting go stops it on the spot
+          const dx = stick.x - stick.ox, dy = stick.y - stick.oy, d = Math.hypot(dx, dy);
+          const push = THREE.MathUtils.clamp((d - 6) / (STICK_R - 6), 0, 1);
+          if (push > 0) {
+            P.tx = P.x + (dx / d) * push * 2.4;
+            P.tz = P.z + (dy / d) * push * 2.4;
+          } else { P.tx = P.x; P.tz = P.z; }
+        }
         P.tz += ((keys.d ? 1 : 0) - (keys.u ? 1 : 0)) * 9 * dt;
         const d = Math.hypot(P.tx, P.tz);
         if (d > FIELD) { P.tx *= FIELD / d; P.tz *= FIELD / d; }
@@ -4201,6 +4243,7 @@ export function createHiveGame(o: Opts) {
     pollen += pollenIn;
     if (drinking) {
       tagPatch = drinking; tagT = 1.4;
+      if (!drank++) toast('Stay over the flowers. The bees drink while you wait', true);
       dotN += sipped; dotP += pollenIn;
     } else tagT = Math.max(0, tagT - dt);
     workedIn.forEach((w, i) => {
@@ -4711,8 +4754,11 @@ export function createHiveGame(o: Opts) {
       elTag.style.transform = `translate(${q.x}px, ${q.y}px) translate(-50%, -100%)`;
       const dry = pt.at.every((f) => f.n <= 0.01);
       elTagName.textContent = g?.name ?? spc.name;
-      elTagNote.textContent = dry ? 'Drunk dry' : g?.does ?? '';
+      const left = pt.max > 0 ? THREE.MathUtils.clamp(pt.n / pt.max, 0, 1) : 0;
+      elTagNote.textContent = dry ? 'Drunk dry' : drinkK > 0.5 ? `Drinking · ${Math.max(1, Math.round(left * 100))}% left` : g?.does ?? '';
+      elTagBar.style.transform = `scaleX(${left.toFixed(3)})`;
       elTag.classList.toggle('is-dry', dry);
+      elTag.classList.toggle('is-drinking', !dry && drinkK > 0.5);
     }
     // spray's name, in the middle of its ring
     for (const c of clouds) {
@@ -4885,8 +4931,8 @@ export function createHiveGame(o: Opts) {
       : phase !== 'forage' ? ''
         : edgeT > 0 ? "That's the hedge. The meadow stops here"
           : dance.on && patches[dance.patch] ? `A dance for ${SPECIES[patches[dance.patch].sp].name.toLowerCase()}. It's lit up on the map`
-            : drinking ? 'Drinking. Keep the swarm over the flowers'
-              : aimAt ? 'Fly to the flowers. The map shows the patches you know'
+            : drinking ? 'Stay here. The bees are drinking'
+              : aimAt ? `Fly over the flowers and stay there. ${coarse ? 'Hold and push to fly' : 'The map shows the patches you know'}`
                 : 'Look about, or wait for the next dance';
     camera.updateMatrixWorld();
     focusY = project(P.x, FLY, P.z).y * 0.5 + 0.5;
