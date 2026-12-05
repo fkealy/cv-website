@@ -24,6 +24,7 @@ import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Bee } from './bee';
 import { openBeeView, type Part, type Sheet } from './bee-view';
+import { KEEPER_ART } from './hive-keeper-art';
 
 type Opts = {
   bee: Bee;
@@ -36,7 +37,7 @@ type Opts = {
   /** someone else's score, from a shared link: days held */
   beatDays?: number;
   /** who sent it: their queen, the place they ended in, bees at the biggest */
-  from?: { q?: string; p?: number; b?: number };
+  from?: { q?: string; p?: number; b?: number; k?: string };
 };
 
 // ---------------- saved between visits ----------------
@@ -1678,15 +1679,17 @@ export function createHiveGame(o: Opts) {
   const hud = document.createElement('div');
   hud.className = 'hg';
   // a score someone sent: the menu leads with it
-  const fromQ = o.from?.q && QUEEN_NAMES.includes(o.from.q) ? o.from.q : '';
+  // a name off the list, maybe with a number after it: Cecily, or Cecily II
+  const fromQ = o.from?.q && /^[A-Za-z]+( [IVXLC]{1,6})?$/.test(o.from.q) && QUEEN_NAMES.includes(o.from.q.split(' ')[0]) ? o.from.q : '';
   const fromP = o.from?.p != null && PLACES[o.from.p] ? o.from.p : -1;
+  const fromK = escHTML(cleanName(o.from?.k));
   function challengeHTML() {
     const n = o.beatDays;
     if (!n) return '';
     const at = fromP >= 0 ? `${['In', 'On', 'In', 'At'][fromP]} ${PLACES[fromP].name}` : '';
     const sub = [at, o.from?.b ? `${o.from.b} bees at the biggest` : ''].filter(Boolean).join(', ');
     return `<div class="hg-challenge">
-      <p class="hg-challenge-from">${fromQ ? `From Queen ${fromQ}'s colony` : 'Someone sent you this'}</p>
+      <p class="hg-challenge-from">${fromQ ? `From Queen ${fromQ}'s colony` : 'Someone sent you this'}${fromK ? `, kept by ${fromK}` : ''}</p>
       <p class="hg-challenge-n"><b>${n.toLocaleString('en-GB')}</b><span>${n === 1 ? 'day with the hive held' : 'days with the hive held'}</span></p>
       <p class="hg-challenge-sub">${sub ? `${sub}. ` : ''}Beat it.</p>
     </div>`;
@@ -1702,10 +1705,9 @@ export function createHiveGame(o: Opts) {
       <div class="hg-patchtag" data-patchtag><b data-pt-name></b><span data-pt-note></span><em data-pt-risk></em><i class="hg-pt-bar"><s data-pt-bar></s></i><p class="hg-pt-new" data-pt-new hidden><span data-pt-new-t></span><button type="button" data-pt-read>${coarse ? 'Read' : 'Read <kbd>L</kbd>'}</button></p></div>
     </div>
     <div class="hg-bar">
-      <span class="hg-stat" title="Honey: pays for upgrades and mite treatment"><i class="hg-hex"></i><span class="hg-lbl">Honey</span> <b data-honey>0</b></span>
+      <span class="hg-stat hg-honeyp" title="Honey: pays for upgrades and mite treatment. In the morning, the nectar coming home sits beside it"><i class="hg-hex"></i><span class="hg-lbl">Honey</span> <b data-honey>0</b><span class="hg-nec" data-nec-stat hidden><i class="hg-drop"></i><b>+<span data-nec>0</span></b><span class="hg-lbl">nectar</span></span></span>
       <span class="hg-stat hg-hive">Hive <b data-hive>${HIVE_HP}</b></span>
       <span class="hg-stat hg-beestat" title="Bees in the swarm"><i class="hg-beeic"></i><span class="hg-lbl">Bees</span> <b data-bees>1</b></span>
-      <span class="hg-stat hg-nec" data-nec-stat hidden><i class="hg-drop"></i><span class="hg-lbl">Nectar</span> <b data-nec>0</b></span>
       <span class="hg-stat hg-brood" data-brood hidden title="Every 3 pollen raises a bee overnight"><i class="hg-broodcell" data-brood-cell><s data-brood-fill></s></i><span class="hg-lbl">Brood</span> <b data-brood-n>0</b></span>
       <span class="hg-stat hg-queens" data-queens hidden>Spare queens <b>0</b></span>
       <span class="hg-stat hg-stings">Stings <b data-stings>80</b></span>
@@ -2553,60 +2555,18 @@ export function createHiveGame(o: Opts) {
   const closeBook = () => { if (colonyFrom === elMenu) menuCard(); panels(colonyFrom); };
 
   // ---------------- the share card ----------------
-  const card = async () => {
-    const c = document.createElement('canvas');
-    c.width = 1080;
-    c.height = 1350;
-    const g = c.getContext('2d')!;
-    g.fillStyle = '#0a0a0e';
-    g.fillRect(0, 0, 1080, 1350);
-    // comb, fading in from the top right
-    const R = 46;
-    for (let row = -1; row < 22; row++) {
-      for (let k = -1; k < 16; k++) {
-        const x = k * R * Math.sqrt(3) + (row % 2 ? (R * Math.sqrt(3)) / 2 : 0);
-        const y = row * R * 1.5;
-        const a = Math.max(0, 0.35 - Math.hypot(1080 - x, y) / 2600);
-        if (a <= 0.01) continue;
-        g.strokeStyle = `rgba(245, 185, 66, ${a})`;
-        g.lineWidth = 3;
-        g.beginPath();
-        for (let i = 0; i < 6; i++) {
-          const an = (Math.PI / 180) * (60 * i + 30);
-          g[i ? 'lineTo' : 'moveTo'](x + (R - 4) * Math.cos(an), y + (R - 4) * Math.sin(an));
-        }
-        g.closePath();
-        g.stroke();
-      }
-    }
-    await document.fonts.load('800 160px "Big Shoulders Display"').catch(() => {});
-    g.fillStyle = '#f2efe8';
-    g.font = '800 170px "Big Shoulders Display", "Arial Narrow", sans-serif';
-    g.textBaseline = 'alphabetic';
-    g.fillText('HOLD THE', 90, 330);
-    g.fillText('HIVE', 90, 490);
-    const w = g.measureText('HIVE').width;
-    g.fillStyle = '#f5b942';
-    g.fillText('.', 90 + w, 490);
-    const s = shareScore();
-    g.font = '800 380px "Big Shoulders Display", "Arial Narrow", sans-serif';
-    g.fillText(String(s.n), 82, 950);
-    g.fillStyle = '#f2efe8';
-    g.font = '500 54px Archivo, system-ui, sans-serif';
-    g.fillText(s.line, 92, 1040);
-    g.fillStyle = '#8d8a94';
-    // a long line shrinks to fit the card
-    let fs = 40;
-    do g.font = `500 ${fs}px Archivo, system-ui, sans-serif`; while (g.measureText(s.sub).width > 900 && (fs -= 2) > 26);
-    g.fillText(s.sub, 92, 1110);
-    g.fillStyle = '#f5b942';
-    g.font = '600 34px Archivo, system-ui, sans-serif';
-    g.fillText(s.who.toUpperCase(), 92, 600);
-    g.fillStyle = '#f5b942';
-    g.font = '500 40px "JetBrains Mono", ui-monospace, monospace';
-    g.fillText('fkealy.com/hive', 92, 1250);
-    return new Promise<Blob | null>((res) => c.toBlob(res, 'image/png'));
+  // The server draws it (src/server/hive-card.ts) from the run's details, saved
+  // under a random id; the link and the picture both use that id
+  const herLine = () => {
+    // from the first queen down to this one, through each one's mother
+    const byId = new Map(save.line.map((l) => [l.id, l] as const));
+    const out: string[] = [];
+    const seen = new Set<string>();
+    let l = queen?.id ? byId.get(queen.id) : undefined;
+    while (l && !seen.has(l.id)) { seen.add(l.id); out.unshift(l.n); l = l.mum ? byId.get(l.mum) : undefined; }
+    return out.length ? out : [queen.n];
   };
+  const runDetails = () => ({ d: daysHeld(), q: queen.n, p: place, b: peak, k: cleanName(keeper.name), br: breed, h: hiveKind, line: herLine().slice(-8), n: Math.max(1, save.line.length) });
   const daysHeld = () => (phase === 'night' ? day : day - 1);
   // who they held it against, by how far they got
   const against = () => { const d = daysHeld(); return d >= EURO_DAY ? 'wasps and two kinds of hornet' : d >= HORNET_DAY ? 'wasps and Asian hornets' : 'wasps'; };
@@ -2622,26 +2582,49 @@ export function createHiveGame(o: Opts) {
     elSheetImg.removeAttribute('src');
     sheetFrom?.focus();
   };
+  // a run shared twice gets the same id, card and link
+  let lastShare: { key: string; id: Promise<string | null> } | null = null;
+  const saveRun = async (body: string) => {
+    try {
+      const r = await fetch('/hive/api/share', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+      return r.ok ? ((await r.json()) as { id: string }).id : null;
+    } catch { return null; }
+  };
   const share = async () => {
     const s = shareScore();
     sheetFrom = document.activeElement as HTMLElement | null;
     sheetText = s.text;
-    sheetUrl = `${location.origin}/hive/?${s.q}`;
+    sheetFile = null;
+    const key = JSON.stringify(runDetails());
+    if (lastShare?.key !== key) lastShare = { key, id: saveRun(key) };
+    const mine = lastShare;
     $('[data-sheet-msg]').textContent = s.text;
-    $('[data-sheet-url]').textContent = sheetUrl.replace(/^https?:\/\//, '');
+    $('[data-sheet-url]').textContent = 'Making your card…';
     elSheetCopy.textContent = 'Copy link';
     elSheetShare.hidden = !navigator.share;
+    elSheetSave.hidden = true;
+    // the link has to exist before it can be sent
+    elSheetCopy.disabled = elSheetShare.disabled = true;
     elSheet.hidden = false;
     $('[data-sheet-close]').focus();
-    const blob = await card().catch(() => null);
-    sheetFile = blob ? new File([blob], `hold-the-hive-${s.n}.png`, { type: 'image/png' }) : null;
-    if (blob && !elSheet.hidden) {
-      const url = URL.createObjectURL(blob);
-      elSheetImg.src = url;
-      elSheetImg.alt = `Hold the hive: ${s.n} ${s.line}. ${s.who}.`;
-      elSheetSave.href = url;
-      elSheetSave.download = sheetFile!.name;
-    }
+    const id = await mine.id;
+    if (lastShare !== mine || elSheet.hidden) return;
+    // no server to save it (offline, say): the plain link still works, without a card
+    sheetUrl = id ? `${location.origin}/hive/?s=${id}` : `${location.origin}/hive/?${s.q}`;
+    $('[data-sheet-url]').textContent = sheetUrl.replace(/^https?:\/\//, '');
+    elSheetCopy.disabled = elSheetShare.disabled = false;
+    if (!id) return;
+    // the picture, fetched as a file too so the phone's share menu can send it
+    const pic = await fetch(`/hive/card/${id}-tall.png`).then((r) => (r.ok ? r.blob() : null)).catch(() => null);
+    if (!pic || lastShare !== mine || elSheet.hidden) return;
+    sheetFile = new File([pic], `hold-the-hive-${s.n}-${id}.png`, { type: 'image/png' });
+    if (elSheetImg.src) URL.revokeObjectURL(elSheetImg.src);
+    const url = URL.createObjectURL(pic);
+    elSheetImg.src = url;
+    elSheetImg.alt = `Hold the hive: ${s.n} ${s.line}. ${s.who}. Card ${id}.`;
+    elSheetSave.href = url;
+    elSheetSave.download = sheetFile.name;
+    elSheetSave.hidden = false;
   };
   elSheetShare.addEventListener('click', async () => {
     try {
@@ -3295,7 +3278,7 @@ export function createHiveGame(o: Opts) {
   };
   // nectar into honey: drops pour out of the hive into the honey count, and it counts up as they land
   const HONEY_ROLL = 1.4;
-  let honeyFrom = 0, honeyRollT = 0;
+  let honeyFrom = 0, honeyRollT = 0, necPour = 0; // necPour: the morning's nectar, draining out of the pill as the honey counts up
   const pourHoney = (n: number, from: number) => {
     if (n <= 0) return;
     honeyFrom = from;
@@ -3358,6 +3341,7 @@ export function createHiveGame(o: Opts) {
     today.gathered = Math.max(today.gathered, today.made); // per-frame rounding can slip past the running count
     const before = purse();
     honey += today.made;
+    necPour = o.reduceMotion ? 0 : Math.floor(nectar + 1e-6);
     nectar = 0;
     today.gift = day === 1 && moves === 0 ? STARTER : 0;
     allow0 = canSpend();
@@ -3644,22 +3628,6 @@ export function createHiveGame(o: Opts) {
     topbar: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 44l2-12M40 44l-2-12" stroke="#4b3320" stroke-width="2.4"/><path d="M5 22h38l-4 11H9z" fill="#a8743f"/><path d="M3 22L24 13l21 9z" fill="#6f7b5a"/><g fill="#120a05"><circle cx="18" cy="27" r="1.3"/><circle cx="24" cy="27" r="1.3"/><circle cx="30" cy="27" r="1.3"/></g></svg>',
     skep: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 40c0-16 7-28 16-28s16 12 16 28z" fill="#c79a52"/><g fill="none" stroke="#9c7536" stroke-width="1.3"><path d="M9 35h30M10.5 30h27M12.5 25h23M15.5 20h17M19.5 15.5h9"/></g><circle cx="24" cy="11" r="2.6" fill="#c79a52"/><rect x="5" y="40" width="38" height="3" rx="1" fill="#5a3c22"/><path d="M20 40a4 4 0 0 1 8 0z" fill="#120a05"/></svg>',
   };
-  // every beekeeper, whatever you pick: white suit, hat and veil, gloves, a smoker
-  const KEEPER_ART = `<svg viewBox="0 0 120 190" aria-hidden="true">
-    <ellipse cx="60" cy="183" rx="34" ry="5" fill="rgba(0,0,0,.35)"/>
-    <path d="M42 150h14v30H40zM64 150h14l2 30H64z" fill="#2a2a30"/>
-    <path d="M36 72c0-8 10-12 24-12s24 4 24 12l4 80H32z" fill="#f2efe8"/>
-    <path d="M36 76L18 118l9 4 15-30M84 76l18 42-9 4-15-30" fill="#e9e6dd"/>
-    <circle cx="22" cy="122" r="7" fill="#d9b27a"/><circle cx="98" cy="122" r="7" fill="#d9b27a"/>
-    <path d="M60 68v84" stroke="#c9c5bb" stroke-width="1.4"/><rect x="66" y="96" width="12" height="10" rx="1.5" fill="none" stroke="#c9c5bb" stroke-width="1.2"/>
-    <path d="M38 118h44" stroke="#dcd9d0" stroke-width="3"/>
-    <g transform="translate(96 124)"><rect x="-6" y="0" width="12" height="20" rx="2" fill="#9aa0a6"/><path d="M-6 0l6-7 6 7" fill="#7c8288"/><circle cx="0" cy="-10" r="4" fill="#cfcac2" opacity=".5"/><circle cx="4" cy="-17" r="5" fill="#cfcac2" opacity=".35"/></g>
-    <path d="M36 30h48l6 40c-8 6-52 6-60 0z" fill="#1d1d23"/>
-    <path d="M36 30h48l6 40c-8 6-52 6-60 0z" fill="url(#hgveil)"/>
-    <ellipse cx="60" cy="30" rx="34" ry="8" fill="#e9e6dd"/>
-    <path d="M44 30c0-14 32-14 32 0" fill="#f2efe8"/>
-    <defs><pattern id="hgveil" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 0h4v4" fill="none" stroke="#3a3a42" stroke-width=".8"/></pattern></defs>
-  </svg>`;
   const SAY: Record<string, string[]> = {
     hair: ["Very nice. It's under the hat.", 'Bold. Nobody will see it.', 'Suits you. Well, the hat does.'],
     face: ["Lovely face. It's behind the veil.", 'The bees will never know.', 'Great. Keep the veil on.'],
@@ -5159,8 +5127,9 @@ export function createHiveGame(o: Opts) {
       // holds while the first drops are in the air, then counts up as they land
       const k = THREE.MathUtils.clamp((1 - honeyRollT / HONEY_ROLL - 0.35) / 0.65, 0, 1);
       honeyShown = Math.round(honeyFrom + (honeyNow - honeyFrom) * k);
-      if (honeyRollT === 0) bump(elHoney.parentElement!, honeyNow >= honeyFrom);
-    }
+      if (necPour) elNec.textContent = String(Math.round(necPour * (1 - k)));
+      if (honeyRollT === 0) { bump(elHoney.parentElement!, honeyNow >= honeyFrom); necPour = 0; }
+    } else necPour = 0;
     elHoney.textContent = String(honeyShown);
     elHive.textContent = String(Math.ceil(hiveHp));
     elHive.parentElement!.classList.toggle('is-out', hiveHp <= 5);
@@ -5219,7 +5188,7 @@ export function createHiveGame(o: Opts) {
     }
     // the haul, flying home
     const gathering = onStage && (phase === 'forage' || phase === 'home');
-    elNecStat.hidden = !gathering; // nectar is only nectar until it's home
+    elNecStat.hidden = !(gathering || necPour > 0); // nectar is only nectar until it's home, then it pours into the honey
     elBrood.hidden = !gathering;
     // the top bar only carries what matters now. Stings and the hive's health are by the
     // hive in the afternoon, and the swarm's size floats over the swarm, so none of them go up here
@@ -5263,7 +5232,7 @@ export function createHiveGame(o: Opts) {
     }
     if (!dots.length) { flyN = 0; flyP = 0; }
     const shownP = Math.max(0, pollen - flyP - dotP), brood = Math.floor(shownP / 3 + 1e-6);
-    elNec.textContent = String(Math.floor(Math.max(0, nectar - flyN - dotN) + 1e-6));
+    if (!necPour) elNec.textContent = String(Math.floor(Math.max(0, nectar - flyN - dotN) + 1e-6));
     elBroodN.textContent = String(brood);
     elBroodFill.style.height = `${(((shownP / 3) % 1) * 100).toFixed(0)}%`;
     if (brood > broodWas && gathering) { bump(elBrood, true); elBroodCell.classList.remove('is-full'); void elBroodCell.offsetWidth; elBroodCell.classList.add('is-full'); }
