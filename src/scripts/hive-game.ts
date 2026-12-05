@@ -17,8 +17,6 @@
 //              the queen lays, so there's one more bee in the morning
 // Lose the hive and that day can be tried again.
 //
-// Endless. Just the afternoon, getting harder, until the hornets get in.
-//
 // Some hornets glow and carry something: bring one down and the hive keeps it.
 // Honey charges the heat ball: the swarm balls up and shivers until it's too
 // hot for anything near it, which is what real honeybees do to hornets.
@@ -35,11 +33,10 @@ type Opts = {
   reduceMotion: boolean;
   exitLabel: string;
   onExit: () => void;
-  /** someone else's score, from a shared link */
-  beat?: number;
+  /** someone else's score, from a shared link: days held */
   beatDays?: number;
-  /** who sent it: their queen, the place they ended in, bees at the biggest, the wave they reached */
-  from?: { q?: string; p?: number; b?: number; w?: number };
+  /** who sent it: their queen, the place they ended in, bees at the biggest */
+  from?: { q?: string; p?: number; b?: number };
 };
 
 // ---------------- saved between visits ----------------
@@ -1585,9 +1582,7 @@ export function createHiveGame(o: Opts) {
   const save = load();
   // the heat ball is for hornets: it isn't mentioned until you've met one
   const metHornets = () => save.guide.includes('hornet') || save.guide.includes('euro');
-  type Mode = 'days' | 'endless';
   type Phase = 'menu' | 'forage' | 'home' | 'build' | 'defend' | 'night' | 'over';
-  let mode: Mode = 'days';
   let phase: Phase = 'menu';
   let active = false;
   // the swarm's centre and the way it faces (a: 0 = down the meadow). On the
@@ -1673,13 +1668,13 @@ export function createHiveGame(o: Opts) {
   const fromQ = o.from?.q && QUEEN_NAMES.includes(o.from.q) ? o.from.q : '';
   const fromP = o.from?.p != null && PLACES[o.from.p] ? o.from.p : -1;
   function challengeHTML() {
-    const n = o.beatDays ?? o.beat;
+    const n = o.beatDays;
     if (!n) return '';
     const at = fromP >= 0 ? `${['In', 'On', 'In', 'At'][fromP]} ${PLACES[fromP].name}` : '';
-    const sub = [at, o.from?.b ? `${o.from.b} bees at the biggest` : '', o.beat && o.from?.w ? `wave ${o.from.w}` : ''].filter(Boolean).join(', ');
+    const sub = [at, o.from?.b ? `${o.from.b} bees at the biggest` : ''].filter(Boolean).join(', ');
     return `<div class="hg-challenge">
       <p class="hg-challenge-from">${fromQ ? `From Queen ${fromQ}'s colony` : 'Someone sent you this'}</p>
-      <p class="hg-challenge-n"><b>${n.toLocaleString('en-GB')}</b><span>${o.beatDays ? (n === 1 ? 'day with the hive held' : 'days with the hive held') : 'honey before the hornets got in'}</span></p>
+      <p class="hg-challenge-n"><b>${n.toLocaleString('en-GB')}</b><span>${n === 1 ? 'day with the hive held' : 'days with the hive held'}</span></p>
       <p class="hg-challenge-sub">${sub ? `${sub}. ` : ''}Beat it.</p>
     </div>`;
   }
@@ -1767,7 +1762,7 @@ export function createHiveGame(o: Opts) {
         : `<span><kbd>Mouse</kbd> or <kbd>WASD</kbd> to fly</span>${(run0?.day ?? 1) >= HORNET_DAY ? '<span><kbd>Space</kbd> heat ball</span>' : ''}`}</p>
       <div class="hg-menu-go">
         <button type="button" class="hg-primary hg-big" data-start>${run0 && run0.day > 1 ? `Carry on: day ${run0.day}` : 'Start day 1'}</button>
-        <div class="hg-menu-more"><button type="button" data-fresh${run0 && run0.day > 1 ? '' : ' hidden'}>New colony</button><button type="button" data-endless>Endless</button><button type="button" data-saves-open>Saves</button></div>
+        <div class="hg-menu-more"><button type="button" data-fresh${run0 && run0.day > 1 ? '' : ' hidden'}>New colony</button><button type="button" data-saves-open>Saves</button></div>
       </div>
       <nav class="hg-dock" aria-label="Your colony">
         ${PLACES_OF_BOOK.map(([k, label, icon]) => `<button type="button" data-book="${k}">${icon}${label}${k === 'map' ? '<span data-world-n></span>' : k === 'guide' ? '<span data-guide-n></span>' : k === 'hive' ? '<span data-ups-n title="Upgrades you can afford"></span>' : ''}</button>`).join('')}
@@ -2060,8 +2055,9 @@ export function createHiveGame(o: Opts) {
     elCard.classList.remove('is-open');
     const t = tierOf(key);
     cardKick = t > 1 ? `Level ${t} of 3` : 'New in the field guide';
-    elCard.innerHTML = `${photo(g)}<div><p class="hg-card-kick">${t > 1 ? `Level ${t} in the guide` : 'New in the guide'}${pips(g)}</p><h3>${g.name}</h3>${gift(key) ? `<p class="hg-card-gift">Read it for ${gift(key)!.label}</p>` : ''}</div><button type="button" class="hg-card-more">${coarse ? 'Read' : 'Press <kbd>L</kbd> to learn more'}</button>`;
-    elCard.querySelector('button')!.addEventListener('click', (e) => { e.stopPropagation(); openCard(); });
+    elCard.innerHTML = `${photo(g)}<div><p class="hg-card-kick">${t > 1 ? `Level ${t} in the guide` : 'New in the guide'}${pips(g)}</p><h3>${g.name}</h3>${gift(key) ? `<p class="hg-card-gift">Read it for ${gift(key)!.label}</p>` : ''}</div><button type="button" class="hg-card-more">${coarse ? 'Read' : 'Press <kbd>L</kbd> to learn more'}</button><button type="button" class="hg-dismiss" aria-label="Close">✕</button>`;
+    elCard.querySelector('.hg-card-more')!.addEventListener('click', (e) => { e.stopPropagation(); openCard(); });
+    elCard.querySelector('.hg-dismiss')!.addEventListener('click', (e) => { e.stopPropagation(); cardT = 0.01; }); // it's in the guide either way
     elCard.hidden = false;
     requestAnimationFrame(() => elCard.classList.add('is-on'));
     cardT = coarse ? 4.5 : 6;
@@ -2265,7 +2261,7 @@ export function createHiveGame(o: Opts) {
   };
   const colonyNow = () => {
     if (phase === 'menu') { const r = loadRun(); return { bees: r?.bees ?? [], q: r?.queen ?? null, d: r?.day ?? 1, spare: r?.queens ?? 0, mt: r?.mites ?? 4, sk: r?.hiveKind === 'skep' }; }
-    return { bees: swarm.map((b) => b.w), q: mode === 'days' ? queen : null, d: day, spare: queens, mt: mites, sk: blind() };
+    return { bees: swarm.map((b) => b.w), q: queen, d: day, spare: queens, mt: mites, sk: blind() };
   };
   // the queens' family tree, under the map: a swarm or a fallen hive passes the crown on
   const queensHTML = () => {
@@ -2562,9 +2558,7 @@ export function createHiveGame(o: Opts) {
   const daysHeld = () => (phase === 'night' ? day : day - 1);
   // who they held it against, by how far they got
   const against = () => { const d = daysHeld(); return d >= EURO_DAY ? 'wasps and two kinds of hornet' : d >= HORNET_DAY ? 'wasps and Asian hornets' : 'wasps'; };
-  const shareScore = () => mode === 'days'
-    ? { n: daysHeld(), line: `${daysHeld() === 1 ? 'day' : 'days'} with the hive held`, who: `Queen ${queen.n} · ${PLACES[place].short}`, sub: `Against ${against()}. ${peak} bees at the biggest.`, q: `days=${daysHeld()}&q=${encodeURIComponent(queen.n)}&p=${place}&b=${peak}`, text: `I held the hive for ${daysHeld()} ${daysHeld() === 1 ? 'day' : 'days'} against ${against()}. Beat it.` }
-    : { n: honey, line: 'honey before the hornets got in', who: 'Endless', sub: `Wave ${wave}. ${peak} bees at the biggest.`, q: `beat=${honey}&w=${wave}&b=${peak}`, text: `${honey} honey before the hornets got in. Beat it.` };
+  const shareScore = () => ({ n: daysHeld(), line: `${daysHeld() === 1 ? 'day' : 'days'} with the hive held`, who: `Queen ${queen.n} · ${PLACES[place].short}`, sub: `Against ${against()}. ${peak} bees at the biggest.`, q: `days=${daysHeld()}&q=${encodeURIComponent(queen.n)}&p=${place}&b=${peak}`, text: `I held the hive for ${daysHeld()} ${daysHeld() === 1 ? 'day' : 'days'} against ${against()}. Beat it.` });
   // the share sheet: the picture, the message, and the ways to send it
   const elSheet = $('[data-sheet]'), elSheetImg = $<HTMLImageElement>('[data-sheet-img]'), elSheetSave = $<HTMLAnchorElement>('[data-sheet-save]');
   const elSheetShare = $<HTMLButtonElement>('[data-sheet-share]'), elSheetCopy = $<HTMLButtonElement>('[data-sheet-copy]');
@@ -2697,8 +2691,8 @@ export function createHiveGame(o: Opts) {
   // hornets there ease off a little to match
   const dd = () => Math.max(1, day - moves * 2);
   const late = () => Math.max(0, dd() - 4);
-  const tough = () => (mode === 'days' ? 1 + (dd() - 1) * 0.25 + late() ** 2 * 0.08 + time / 240 : 1 + time / 70);
-  const pace = () => (mode === 'days' ? 1 + Math.min(0.9, (dd() - 1) * 0.08) : 1 + Math.min(0.8, time / 200));
+  const tough = () => 1 + (dd() - 1) * 0.25 + late() ** 2 * 0.08 + time / 240;
+  const pace = () => 1 + Math.min(0.9, (dd() - 1) * 0.08);
   const makeEnemy = (kind: Enemy['kind'], x: number, z: number, extra: Partial<Enemy> = {}) => {
     if (enemies.length >= MAX_ENEMY) return null;
     const tg = tough(), pc = pace();
@@ -2732,7 +2726,7 @@ export function createHiveGame(o: Opts) {
   // what comes, in the days: the place's own mix
   // what comes, in the days: wasps alone at first, then the place's own mix,
   // always with some wasps in it, and the European hornet only from EURO_DAY
-  const hornetsOut = () => mode === 'endless' || day >= HORNET_DAY;
+  const hornetsOut = () => day >= HORNET_DAY;
   const foeMix = (): Partial<Record<Foe, number>> => {
     if (day < HORNET_DAY) return { wasp: 1 };
     const m: Partial<Record<Foe, number>> = { ...PLACES[place].foes };
@@ -2746,7 +2740,6 @@ export function createHiveGame(o: Opts) {
   // today's, most first
   const foesToday = () => { const m = foeMix(); return (Object.keys(m) as Foe[]).sort((a, b) => m[b]! - m[a]!); };
   const foe = (): Enemy['kind'] => {
-    if (mode !== 'days') return 'hornet';
     const mix = foeMix();
     let r = Math.random();
     for (const k of Object.keys(mix) as Foe[]) if ((r -= mix[k]!) <= 0) return k;
@@ -2762,8 +2755,10 @@ export function createHiveGame(o: Opts) {
   // over its front runner (or sits at the screen's edge, pointing) until it's close
   const WHO: Record<Enemy['kind'], [string, string]> = { wasp: ['wasp', 'wasps'], hornet: ['Asian hornet', 'Asian hornets'], euro: ['European hornet', 'European hornets'], scout: ['hornet scout', 'hornet scouts'], giant: ['giant hornet', 'giant hornets'], prize: ['glowing one', 'glowing ones'] };
   let waveMsg = '', waveMsgT = 0;
-  type Incoming = { e: Enemy; el: HTMLElement };
+  type Incoming = { e: Enemy; el: HTMLElement; w: number; h: number };
   const incoming: Incoming[] = [];
+  const tagged = new Set<Enemy['kind']>(); // kinds that have had their 'after the honey' line this afternoon
+  const AFTER_TAG: Partial<Record<Enemy['kind'], string>> = { wasp: 'After the honey', hornet: 'After your bees', euro: 'After the hive' };
   const dropIncoming = (i: number) => { incoming[i].el.remove(); incoming.splice(i, 1); };
   const callWave = (es: Enemy[], where: string, leads: number[]) => {
     if (!es.length) return;
@@ -2771,7 +2766,7 @@ export function createHiveGame(o: Opts) {
     es.forEach((e) => count.set(e.kind, (count.get(e.kind) ?? 0) + 1));
     const parts = [...count].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n} ${WHO[k][n === 1 ? 0 : 1]}`);
     const what = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0];
-    waveMsg = mode === 'days' ? `Wave ${wavesDone + 1} of ${waves}: ${what}, ${where}` : `${what}, ${where}`; // endless has the wave number up in the clock
+    waveMsg = `Wave ${wavesDone + 1} of ${waves}: ${what}, ${where}`;
     waveMsgT = 4;
     const top = [...count].sort((a, b) => b[1] - a[1])[0][0];
     for (const i of leads) {
@@ -2779,16 +2774,20 @@ export function createHiveGame(o: Opts) {
       if (!e) continue;
       const el = document.createElement('div');
       el.className = `hg-incoming is-${top}`;
-      el.innerHTML = `<span>${count.get(top)} ${WHO[top][count.get(top) === 1 ? 0 : 1]}</span><i></i>`;
+      const g = !tagged.has(top) && AFTER_TAG[top] ? GUIDE.find((x) => x.key === top) : undefined;
+      el.innerHTML = `<span>${g ? photo(g) : ''}<b>${count.get(top)} ${WHO[top][count.get(top) === 1 ? 0 : 1]}${g ? `<small>${AFTER_TAG[top]}</small>` : ''}</b></span><i></i>`;
+      if (g) el.classList.add('is-rich');
       elWorld.appendChild(el);
-      incoming.push({ e, el });
+      const sp = el.firstElementChild as HTMLElement;
+      incoming.push({ e, el, w: sp.offsetWidth, h: sp.offsetHeight });
     }
+    if (leads.length) tagged.add(top);
   };
   const formation = () => {
     wave++;
     const n0 = enemies.length;
     let where = '', leads: number[] = [];
-    const n = mode === 'days' ? Math.min(30, 1 + day + Math.floor(late() * 1.5) + wavesDone * 2) : Math.min(26, 2 + Math.floor(wave * 1.3));
+    const n = Math.min(30, 1 + day + Math.floor(late() * 1.5) + wavesDone * 2);
     const kind = Math.random();
     if (kind < 0.3 || wave < 2) {
       // a file down one line
@@ -2816,7 +2815,7 @@ export function createHiveGame(o: Opts) {
     }
     callWave(enemies.slice(n0), where, leads);
     // later days, scouts slip in round the edges while the swarm's busy
-    if (mode === 'days' && day >= 5) for (let i = 0; i < day - 3; i++) scout((i % 2 ? 1 : -1) * COME * (0.7 + Math.random() * 0.3), 3 + Math.random() * 6);
+    if (day >= 5) for (let i = 0; i < day - 3; i++) scout((i % 2 ? 1 : -1) * COME * (0.7 + Math.random() * 0.3), 3 + Math.random() * 6);
   };
 
   // ---------------- effects ----------------
@@ -2831,7 +2830,7 @@ export function createHiveGame(o: Opts) {
   const newWorker = (born = day): Worker => {
     const taken = new Set(swarm.map((b) => b.w.n));
     const free = NAMES.filter((x) => !taken.has(x));
-    return { n: free.length ? pick(free) : `${pick(NAMES)} ${['II', 'III', 'IV'][Math.floor(Math.random() * 3)]}`, t: Math.floor(Math.random() * TRAITS.length), born, life: Math.round((32 + Math.random() * 14) * (1 - (mode === 'days' ? mites : 0) / 250)), held: 0 };
+    return { n: free.length ? pick(free) : `${pick(NAMES)} ${['II', 'III', 'IV'][Math.floor(Math.random() * 3)]}`, t: Math.floor(Math.random() * TRAITS.length), born, life: Math.round((32 + Math.random() * 14) * (1 - mites / 250)), held: 0 };
   };
   // queens are named like royals: a name that's been used before gets a numeral
   const newQueen = (born: number, mum: string | null = null): Queen => {
@@ -2843,7 +2842,7 @@ export function createHiveGame(o: Opts) {
   };
   // into the family tree, once she's really reigning somewhere
   const enrol = (q: Queen, col: string, at = place) => {
-    if (mode !== 'days' || !q.id || save.line.some((l) => l.id === q.id)) return;
+    if (!q.id || save.line.some((l) => l.id === q.id)) return;
     save.line.push({ id: q.id, n: q.n, mum: q.mum ?? null, at, day, col });
   };
   let colId = '', moveTo = 0;
@@ -2854,7 +2853,7 @@ export function createHiveGame(o: Opts) {
     save.fallen.length = Math.min(save.fallen.length, 500);
   };
   const endReign = (how: string) => {
-    if (!queen || mode !== 'days') return;
+    if (!queen) return;
     save.reigns.unshift({ n: queen.n, days: Math.max(1, day - queen.since + 1), raised: queen.raised, how });
     save.reigns.length = Math.min(save.reigns.length, 12);
     const l = save.line.find((x) => x.id === queen.id);
@@ -2869,7 +2868,7 @@ export function createHiveGame(o: Opts) {
     while (swarm.length > n) {
       const b = swarm.pop()!;
       burst(b.x, FLY, b.z, 10, '#e9a21a');
-      if (how && mode === 'days') remember(b.w, how);
+      if (how) remember(b.w, how);
     }
     peak = Math.max(peak, swarm.length + 1);
   };
@@ -2894,7 +2893,7 @@ export function createHiveGame(o: Opts) {
     const b = swarm.splice(bi, 1)[0];
     reslot();
     today.lost++;
-    if (mode === 'days') remember(b.w, 'Lost defending the hive');
+    remember(b.w, 'Lost defending the hive');
     burst(b.x, FLY, b.z, 12, '#e9a21a');
     P.inv = 0.3;
     shake = Math.max(shake, 0.2);
@@ -2905,7 +2904,7 @@ export function createHiveGame(o: Opts) {
     lastFoe = e.kind === 'wasp' ? 'wasps' : 'hornets';
     today.inside++;
     // a wasp is after the honey: each one that gets in takes some, fewer past a narrow entrance
-    if (e.kind === 'wasp' && mode === 'days') {
+    if (e.kind === 'wasp') {
       const take = Math.min(reducer ? 1 : 3, Math.max(0, purse()));
       if (take > 0) {
         honey -= take;
@@ -2919,7 +2918,7 @@ export function createHiveGame(o: Opts) {
     burst(e.x, 0.9, e.z, 24, '#f0a92a', 3);
     e.alive = false;
     dropSprites(e);
-    if (hiveHp <= 0 && mode === 'days' && queens > 0 && phase === 'defend') {
+    if (hiveHp <= 0 && queens > 0 && phase === 'defend') {
       // the hive's lost, but there's a spare queen in the nuc: her bees carry on
       queens--;
       endReign(`The ${lastFoe} took the hive`);
@@ -3073,7 +3072,7 @@ export function createHiveGame(o: Opts) {
     swarm.forEach((b) => Object.assign(b, slotPos(b)));
     bee.place(v3.set(0, FLY, -ARC), s3.set(0, FLY, -20));
   };
-  // a fresh hive: for a new run of days, or for endless
+  // a fresh hive, for a new run of days
   const freshHive = () => {
     clearField();
     sparks.length = 0;
@@ -3115,7 +3114,6 @@ export function createHiveGame(o: Opts) {
   };
   const menu = () => {
     phase = 'menu';
-    mode = 'days';
     freshHive();
     const r0 = loadRun();
     setHiveLook(r0 ? hiveOf(r0) : 'skep'); // the hive you're on, behind the menu
@@ -3255,7 +3253,9 @@ export function createHiveGame(o: Opts) {
     elFoes.innerHTML = `<p class="hg-card-kick">${fresh.length ? 'New this afternoon' : 'Coming this afternoon'}</p>
       <ul>${ks.map((k) => `<li${fresh.includes(k) ? ' class="is-new"' : ''}>${photo(GUIDE.find((g) => g.key === k)!)}<div><b>${many(k)}</b><small>${AFTER[k]}</small></div></li>`).join('')}</ul>
       ${bossToday() ? '<p class="hg-foes-note">And a giant hornet with the last wave.</p>' : ''}
-      ${day === HORNET_DAY ? `<p class="hg-foes-note is-heat">Your bees can cook a hornet: they ball up round it and shiver. That's the <b>heat ball</b> (${coarse ? 'the button, bottom right' : '<kbd>Space</kbd>'}), and it's ready.</p>` : ''}`;
+      ${day === HORNET_DAY ? `<p class="hg-foes-note is-heat">Your bees can cook a hornet: they ball up round it and shiver. That's the <b>heat ball</b> (${coarse ? 'the button, bottom right' : '<kbd>Space</kbd>'}), and it's ready.</p>` : ''}
+      <button type="button" class="hg-dismiss" aria-label="Close">✕</button>`;
+    elFoes.querySelector('.hg-dismiss')!.addEventListener('click', (e) => { e.stopPropagation(); hideFoes(); });
     elFoes.hidden = false;
     requestAnimationFrame(() => elFoes.classList.add('is-on'));
     foesT = 0;
@@ -3298,7 +3298,8 @@ export function createHiveGame(o: Opts) {
     waves = 2 + day;
     wavesDone = 0;
     today.gift = 0;
-    foesT = 4;
+    hideFoes(); // the first wave of each kind says who they are and what they're after
+    tagged.clear();
     if (day === HORNET_DAY) heat = 1;
     // a spray at the hive most afternoons from day 2; the farmer's warning halves that, shutting the bees in stops it
     nextWave = 2; nextPrize = 9; nextBee = 3; nextCloud = day >= 2 && (save.up.farmer === 0 || (save.up.farmer === 1 && day % 2 === 0)) ? 18 : 999;
@@ -3471,47 +3472,30 @@ export function createHiveGame(o: Opts) {
     if (i >= st.length - 1) morning();
     else showStep(st[i + 1]);
   };
-  // ---- endless ----
-  const endless = () => {
-    mode = 'endless';
-    freshHive();
-    reducerMesh.visible = false;
-    phase = 'defend';
-    nextWave = 1.2; nextPrize = 8; nextCloud = save.up.farmer >= 2 ? 999 : 34 * (1 + save.up.farmer); nextBoss = 60; nextBee = 3;
-    tod = 0.85;
-    panels(null);
-    hud.classList.add('is-playing');
-  };
   const gameOver = () => {
     if (phase !== 'defend' && phase !== 'forage') return;
     phase = 'over';
     slow = 0.25;
     burst(0, 1, 0, 50, '#f0b02a', 4);
-    const wasBest = mode === 'endless' ? honey > save.best : false;
     save.best = Math.max(save.best, honey);
-    save.bank += mode === 'days' ? honey - today.honey0 : honey;
+    save.bank += honey - today.honey0;
     today.honey0 = honey;
-    if (mode === 'days') {
-      save.stats.down += today.down; save.stats.lost += today.lost;
-      endReign(`The ${lastFoe} took the hive`);
-    }
+    save.stats.down += today.down; save.stats.lost += today.lost;
+    endReign(`The ${lastFoe} took the hive`);
     store(save);
     hud.classList.remove('is-playing');
     setTimeout(() => {
       if (!active) return;
-      $('[data-over-title]').innerHTML = `${wasBest ? 'Best run yet' : `The ${lastFoe} got in`}<span class="dot">.</span>`;
-      $('[data-over-score]').innerHTML = mode === 'days'
-        ? `<span>Day <b>${day}</b></span><span><b>${honey}</b> honey</span><span>Most days held <b>${save.bestDay}</b></span>`
-        : `<span><b>${honey}</b> honey</span><span>Best <b>${save.best}</b></span>${o.beat ? `<span>${honey > o.beat ? 'Beat' : 'To beat'} <b>${o.beat}</b></span>` : ''}`;
-      $('[data-again]').textContent = mode === 'days' ? `Try day ${day} again` : 'Again';
-      $('[data-fresh2]').hidden = mode !== 'days';
-      $('[data-world-over]').hidden = mode !== 'days' || loadWorld().cols.length < 2;
+      $('[data-over-title]').innerHTML = `The ${lastFoe} got in<span class="dot">.</span>`;
+      $('[data-over-score]').innerHTML = `<span>Day <b>${day}</b></span><span><b>${honey}</b> honey</span><span>Most days held <b>${save.bestDay}</b></span>`;
+      $('[data-again]').textContent = `Try day ${day} again`;
+      $('[data-fresh2]').hidden = false;
+      $('[data-world-over]').hidden = loadWorld().cols.length < 2;
       drawUps($('[data-ups]'));
       panels(elOver);
     }, 900);
   };
   const again = () => {
-    if (mode === 'endless') return endless();
     const r = loadRun();
     // trying the day again: the queen and the bees lost in it never happened
     if (r) {
@@ -3532,7 +3516,6 @@ export function createHiveGame(o: Opts) {
     beginDays(false, false, null);
   };
   const beginDays = (fresh: boolean, keep: boolean, c: Choice | null) => {
-    mode = 'days';
     freshHive();
     const founded = () => {
       if (!c) return;
@@ -3844,6 +3827,7 @@ export function createHiveGame(o: Opts) {
     const p = project(s.x, 0.5, s.z);
     const r = o.root.getBoundingClientRect();
     elPop.hidden = false;
+    hideFoes(); // one card at a time
     const pw = elPop.offsetWidth, ph = elPop.offsetHeight;
     elPop.style.left = `${THREE.MathUtils.clamp(((p.x + 1) / 2) * r.width - pw / 2, 8, r.width - pw - 8)}px`;
     // below the clock, and above the shop
@@ -3866,7 +3850,7 @@ export function createHiveGame(o: Opts) {
   const ringOpen = (i: number) => !(i === WBC_NO_RING && trait('wbc'));
   const freeRing = () => RING_ORDER.find((i) => ringOpen(i) && !towers.some((t) => t.slot === i)) ?? -1;
   const shopCost = (k: ShopKey) => (k === 'reducer' ? REDUCER_COST : TOWERS[k].cost[0]);
-  const wantReducer = () => mode === 'days' && !reducer && foesToday().includes('wasp');
+  const wantReducer = () => !reducer && foesToday().includes('wasp');
   const nudgeOn = () => !elNudge.hidden;
   function drawShop() {
     if (!elShop) return;
@@ -4077,7 +4061,6 @@ export function createHiveGame(o: Opts) {
   on('[data-start]', () => startDays(false));
   on('[data-fresh]', () => startDays(true, true));
   on('[data-fresh2]', () => startDays(true));
-  on('[data-endless]', endless);
   on('[data-saves-open]', openSaves);
   on('[data-map]', () => elMap.classList.toggle('is-big'));
   on('[data-saves-back]', () => { savesAsk = 0; menu(); });
@@ -4278,7 +4261,7 @@ export function createHiveGame(o: Opts) {
     } else if (phase === 'build') {
       if (!nudgeOn()) stageT -= dtRaw;
       if (stageT <= 0) afternoon();
-    } else if (phase === 'defend' && mode === 'days') {
+    } else if (phase === 'defend') {
       if (wavesDone < waves && (nextWave -= dt) <= 0) {
         formation();
         wavesDone++;
@@ -4546,8 +4529,6 @@ export function createHiveGame(o: Opts) {
 
     // ---- what comes for the hive ----
     if (phase === 'defend') {
-      const endless_ = mode === 'endless';
-      if (endless_ && (nextWave -= dt) <= 0) { formation(); nextWave = Math.max(2.4, 5.5 - time * 0.02); }
       if ((nextPrize -= dt) <= 0) { spawn('prize', randA(0.85)); nextPrize = 10 + Math.random() * 5; }
       if ((nextBee -= dt) <= 0) {
         // the hive sends out a new bee now and then, up to the colony's size
@@ -4563,10 +4544,9 @@ export function createHiveGame(o: Opts) {
           if (gap > 0.75) break;
         }
         spray(Math.sin(a) * 22, -Math.cos(a) * 22, Math.sin(a) * (ARC + 0.2), -Math.cos(a) * (ARC + 0.2), 9);
-        nextCloud = endless_ && save.up.farmer < 2 ? (24 + Math.random() * 10) * (1 + save.up.farmer) : 999;
+        nextCloud = 999; // one spray an afternoon
         toast('Spray coming. Your bees won\'t fly through it, but anything that does slows down and gets weaker', true);
       }
-      if (endless_ && (nextBoss -= dt) <= 0) { spawn('giant', randA(0.5)); nextBoss = 70; toast('Giant hornet', false, true); }
     }
 
     // ---- stings: a volley at a time, out of the shared stock, when there's something to sting ----
@@ -4719,7 +4699,7 @@ export function createHiveGame(o: Opts) {
           if ((e.x - b.x) ** 2 + (e.z - b.z) ** 2 < (e.r + 0.18) ** 2) {
             swarm.splice(i, 1);
             today.lost++;
-            if (mode === 'days') remember(b.w, 'Lost defending the hive');
+            remember(b.w, 'Lost defending the hive');
             reslot();
             burst(b.x, FLY, b.z, 10, '#e9a21a');
             e.hp -= 2;
@@ -4834,7 +4814,9 @@ export function createHiveGame(o: Opts) {
       const i = used.get(set)!;
       used.set(set, i + 1);
       // nose down, swooping in: from above that shows the striped back as well as the face. Wasps' wings beat faster
-      putInsect(set, i, e.x, y, e.z, e.scale * 1.35, yawOf(e.hx, e.hz), Math.sin(e.t * 5) * 0.12, Math.sin(t * (set === waspMesh ? 60 : 46) + e.t * 3), -0.22);
+      // far off they'd be a few pixels against the hedge, so they're drawn bigger out there and true size by the time they're close
+      const far = THREE.MathUtils.clamp(camera.position.distanceTo(v3.set(e.x, y, e.z)) / 16, 1, 2.2);
+      putInsect(set, i, e.x, y, e.z, e.scale * 1.35 * far, yawOf(e.hx, e.hz), Math.sin(e.t * 5) * 0.12, Math.sin(t * (set === waspMesh ? 60 : 46) + e.t * 3), -0.22);
       col.set(e.kind === 'scout' ? '#ffd890' : '#ffffff');
       if (e.kind === 'prize') col.setScalar(1.5);
       if (e.sick) col.multiply(SICK); // sprayed: a sickly green, the spray's own colour
@@ -5009,7 +4991,7 @@ export function createHiveGame(o: Opts) {
     elHive.parentElement!.hidden = true;
     elBees.parentElement!.hidden = !(onStage && (phase === 'forage' || phase === 'home' || phase === 'defend'));
     // the top bar says what each number is on the first day, then it's icons
-    hud.classList.toggle('is-new', mode === 'days' && day <= 1);
+    hud.classList.toggle('is-new', day <= 1);
     if (!gathering || o.reduceMotion) { dotN = 0; dotP = 0; }
     const nr = elNecStat.getBoundingClientRect(), cr = elBroodCell.getBoundingClientRect();
     const goal = { n: { x: nr.left - rr.left + 16, y: nr.top - rr.top + nr.height / 2 }, p: { x: cr.left - rr.left + cr.width / 2, y: cr.top - rr.top + cr.height / 2 } };
@@ -5121,16 +5103,14 @@ export function createHiveGame(o: Opts) {
     // new guide finds wait for a lull: not while there's anything left to sting
     const lull = phase !== 'defend' || !enemies.some((e) => e.alive);
     if (cardT <= 0 && (cardGap -= dtRaw) <= 0 && cardQ.length && lull && hud.classList.contains('is-playing')) showCard(cardQ.shift()!);
-    elClock.textContent = mode === 'endless'
-      ? (phase === 'defend' ? `Wave ${wave}` : '')
-      : phase === 'forage' ? (stageT > 0 ? clock(`Day ${day}, morning`, stageT) : `Day ${day}, midday · last scouts`)
+    elClock.textContent = phase === 'forage' ? (stageT > 0 ? clock(`Day ${day}, morning`, stageT) : `Day ${day}, midday · last scouts`)
         : phase === 'home' ? `Day ${day}, midday`
           : phase === 'build' ? clock(`Day ${day}, midday`, stageT)
             : phase === 'defend' ? `Day ${day}, afternoon · ${waves - wavesDone ? `${waves - wavesDone} ${waves - wavesDone === 1 ? 'wave' : 'waves'} to sundown` : 'last of them'}`
               : '';
     // the time left, as a bar that drains: red for the last 10 seconds, and
     // the last 5 of midday counted down big in the middle
-    const timed = mode === 'days' && (phase === 'forage' || phase === 'build' || phase === 'defend');
+    const timed = phase === 'forage' || phase === 'build' || phase === 'defend';
     elTime.classList.toggle('is-on', timed || !!elClock.textContent);
     elTime.classList.toggle('is-timed', timed);
     if (timed) {
@@ -5195,14 +5175,25 @@ export function createHiveGame(o: Opts) {
     elArrow.classList.toggle('is-on', arrowOn && !elMap.classList.contains('is-big')); // the big map shows the way itself
     // incoming waves: over the front runner while it's far off, pinned to the edge if it's off screen
     for (let i = incoming.length - 1; i >= 0; i--) {
-      const { e, el } = incoming[i];
+      const { e, el, w, h } = incoming[i];
       if (!e.alive || phase !== 'defend' || Math.hypot(e.x, e.z) < ARC + 6) { dropIncoming(i); continue; }
       const p = project(e.x, FLY + 1.1, e.z), W = o.root.clientWidth, H = o.root.clientHeight;
-      const px = THREE.MathUtils.clamp(((p.x + 1) / 2) * W, 60, W - 60), py = THREE.MathUtils.clamp(((1 - p.y) / 2) * H, 170, H - 140); // below the clock and the wave's line
-      el.style.transform = `translate(${px.toFixed(0)}px, ${py.toFixed(0)}px)`;
-      el.classList.toggle('is-edge', p.z > 1 || Math.abs(p.x) > 1 || p.y > 1);
+      const behind = p.z > 1, sx = ((behind ? -p.x : p.x) + 1) / 2 * W, sy = (1 - (behind ? -p.y : p.y)) / 2 * H;
+      // the box the tag keeps to: below the clock and the wave's line, clear of the bottom bar
+      const x0 = 12 + w / 2, x1 = W - 12 - w / 2, y0 = 170, y1 = H - 140;
+      const edge = behind || sx < x0 || sx > x1 || sy < y0 || sy > y1;
+      el.classList.toggle('is-edge', edge);
+      if (!edge) { el.style.transform = `translate(${sx.toFixed(0)}px, ${sy.toFixed(0)}px)`; continue; }
+      // off screen: along the line from the middle towards them, to the box's edge, the arrow pointing their way
+      const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, dx = sx - cx, dy = sy - cy;
+      const k = Math.min(dx ? Math.abs((x1 - cx) / dx) : Infinity, dy ? Math.abs((y1 - cy) / dy) : Infinity);
+      el.style.transform = `translate(${(cx + dx * k).toFixed(0)}px, ${(cy + dy * k).toFixed(0)}px)`;
+      const a = Math.atan2(dy, dx), ux = Math.cos(a), uy = Math.sin(a);
+      const r = 1 / Math.hypot(ux / (w / 2 + 9), uy / (h / 2 + 9)); // just outside the tag, all the way round
+      el.style.setProperty('--a', `${(a - Math.PI / 2).toFixed(3)}rad`);
+      el.style.setProperty('--r', `${r.toFixed(1)}px`);
     }
-    elMap.classList.toggle('is-on', meadow && mode === 'days');
+    elMap.classList.toggle('is-on', meadow);
     elMap.classList.toggle('is-dance', dance.on || dance.beam >= 0);
     if (meadow) drawMap(t, aimAt);
   };

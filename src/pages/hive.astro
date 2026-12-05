@@ -1,7 +1,7 @@
 ---
 // Hold the hive: the game, on its own page so it can be linked to and shared.
 // The journey's hive has a Play cell that hands over to here; ?from=journey
-// sends "Back to the hive" there, and ?beat=N is a score someone shared.
+// sends "Back to the hive" there, and ?days=N is a score someone shared.
 import V2Layout from '../layouts/V2Layout.astro';
 ---
 
@@ -129,12 +129,20 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-arrow { position: absolute; left: 0; top: 0; display: none; flex-direction: column; align-items: center; gap: 0.2rem; margin: -1.1rem 0 0 -3rem; width: 6rem; }
   .hg-arrow.is-on { display: flex; }
   /* an incoming wave: a red chevron over its front runner, with what it is */
-  .hg-incoming { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 0.15rem; margin: -2.4rem 0 0 -4rem; width: 8rem; pointer-events: none; will-change: transform; animation: hg-in 0.3s ease-out; }
+  .hg-incoming { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 0.15rem; margin: 0 0 0 -4rem; translate: 0 -100%; width: 8rem; pointer-events: none; will-change: transform; animation: hg-in 0.3s ease-out; }
   .hg-incoming span { font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.14em; padding: 0.18rem 0.5rem; border-radius: 999px; background: rgba(7, 7, 11, 0.74); border: 1px solid rgba(255, 90, 60, 0.6); white-space: nowrap; }
   .hg-incoming i { width: 0; height: 0; border-left: 0.5rem solid transparent; border-right: 0.5rem solid transparent; border-top: 0.6rem solid #ff5a3c; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6)); animation: hg-nudge 0.9s ease-in-out infinite alternate; }
   .hg-incoming.is-wasp span { border-color: rgba(242, 194, 29, 0.75); }
   .hg-incoming.is-wasp i { border-top-color: #f2c21d; }
-  .hg-incoming.is-edge { opacity: 0.85; }
+  .hg-incoming span { display: flex; align-items: center; gap: 0.45rem; }
+  .hg-incoming b { font-weight: inherit; }
+  .hg-incoming small { display: block; margin-top: 0.1rem; font-size: 0.52rem; letter-spacing: 0.12em; color: #ff8a6a; }
+  .hg-incoming .hg-photo { width: 1.9rem; height: 1.9rem; flex: none; }
+  .hg-incoming.is-rich span { padding: 0.25rem 0.7rem 0.25rem 0.25rem; text-align: left; }
+  /* off screen: the tag sits at the edge with the arrow round the side, pointing at them */
+  .hg-incoming.is-edge { translate: none; opacity: 0.9; }
+  .hg-incoming.is-edge span { translate: 0 -50%; }
+  .hg-incoming.is-edge i { position: absolute; left: 50%; top: 0; margin: -0.3rem 0 0 -0.5rem; animation: none; transform: rotate(var(--a, 0rad)) translateY(var(--r, 1rem)); }
   @keyframes hg-nudge { to { translate: 0 0.25rem; } }
   @media (prefers-reduced-motion: reduce) { .hg-incoming, .hg-incoming i { animation: none; } }
   .hg-arrow i { width: 1.6rem; height: 1.6rem; display: grid; place-items: center; }
@@ -220,7 +228,14 @@ import V2Layout from '../layouts/V2Layout.astro';
     opacity: 0; transform: translateX(-1.2rem); transition: opacity 0.35s ease, transform 0.35s ease;
   }
   .hg-foes[hidden] { display: none; }
-  .hg-foes.is-on { opacity: 1; transform: none; }
+  .hg-foes.is-on { opacity: 1; transform: none; pointer-events: auto; }
+  .hg-foes:not(.is-on) { pointer-events: none; }
+  .hg-foes .hg-card-kick { padding-right: 2rem; }
+  /* a small ✕ in the corner of the cards that hang about */
+  .hg .hg-dismiss { position: absolute; top: 0.4rem; right: 0.4rem; width: 1.75rem; height: 1.75rem; display: grid; place-items: center; padding: 0; border-radius: 50%; border: 0; background: rgba(242, 239, 232, 0.1); color: #f2efe8; font-size: 0.7rem; line-height: 1; cursor: pointer; }
+  .hg .hg-dismiss:hover { background: rgba(245, 185, 66, 0.25); color: #f5b942; }
+  .hg-card { padding-right: 2.4rem !important; }
+  .hg-card.is-open { padding-right: 0.7rem !important; }
   .hg-foes ul { list-style: none; margin: 0.5rem 0 0; padding: 0; display: grid; gap: 0.5rem; }
   .hg-foes li { display: grid; grid-template-columns: 2.8rem minmax(0, 1fr); gap: 0.65rem; align-items: center; }
   .hg-foes li .hg-photo { width: 2.8rem; height: 2.8rem; }
@@ -957,11 +972,10 @@ import V2Layout from '../layouts/V2Layout.astro';
     const canvas = document.querySelector<HTMLCanvasElement>('.hv-gl')!;
     const params = new URLSearchParams(location.search);
     const fromJourney = params.get('from') === 'journey';
-    const beat = Math.min(99999, Math.max(0, parseInt(params.get('beat') || '', 10) || 0)) || undefined;
     const beatDays = Math.min(999, Math.max(0, parseInt(params.get('days') || '', 10) || 0)) || undefined;
     // who sent it; the game checks the queen's name against its own list
     const int = (k: string, max: number) => { const n = parseInt(params.get(k) || '', 10); return n >= 0 && n <= max ? n : undefined; };
-    const from = { q: (params.get('q') || '').slice(0, 20), p: int('p', 9), b: int('b', 9999) || undefined, w: int('w', 999) || undefined };
+    const from = { q: (params.get('q') || '').slice(0, 20), p: int('p', 9), b: int('b', 9999) || undefined };
     const glOK = (() => {
       try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; }
     })();
@@ -984,7 +998,7 @@ import V2Layout from '../layouts/V2Layout.astro';
         section.classList.add('is-out');
         setTimeout(() => { location.href = fromJourney ? '/?from=hive' : document.documentElement.dataset.view === 'classic' ? '/classic' : '/'; }, 380);
       };
-      const game = createHiveGame({ bee, env, texLoader, root: section, reduceMotion, exitLabel: fromJourney ? 'Back to the hive' : 'fkealy.com', onExit: leave, beat, beatDays, from });
+      const game = createHiveGame({ bee, env, texLoader, root: section, reduceMotion, exitLabel: fromJourney ? 'Back to the hive' : 'fkealy.com', onExit: leave, beatDays, from });
 
       const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
       const renderPass = new RenderPass(game.scene, game.camera);
