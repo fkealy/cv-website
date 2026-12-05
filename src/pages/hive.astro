@@ -5,7 +5,7 @@
 import V2Layout from '../layouts/V2Layout.astro';
 ---
 
-<V2Layout nav="none" title="Hold the hive — fkealy" description="Wasps, then hornets, are coming for the hive. Steer the swarm and it stings for you. A game, from fkealy in Bristol." ogImage="/og-hive.png?v=1" ogImageAlt="Hold the hive: a swarm of honeybees over a honeycomb, and a hornet coming in" favicon={{ href: '/hive-app/favicon-64.png', type: 'image/png' }}>
+<V2Layout nav="none" noZoom title="Hold the hive — fkealy" description="Wasps, then hornets, are coming for the hive. Steer the swarm and it stings for you. A game, from fkealy in Bristol." ogImage="/og-hive.png?v=1" ogImageAlt="Hold the hive: a swarm of honeybees over a honeycomb, and a hornet coming in" favicon={{ href: '/hive-app/favicon-64.png', type: 'image/png' }}>
   <Fragment slot="head">
     <!-- Installable as an app: Add to Home Screen / Install -->
     <link rel="manifest" href="/hive-app/manifest.webmanifest" />
@@ -49,10 +49,19 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-sheet-pic img:not([src]) { visibility: hidden; }
   .hg-sheet-pic { position: relative; transition: opacity 0.2s ease; }
   .hg-sheet-pic.is-loading { opacity: 0.45; }
-  .hg-covers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.35rem; margin-top: 0.7rem; }
-  .hg .hg-covers button { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; padding: 0.45rem 0.2rem; border-radius: 8px; border: 1px solid rgba(242, 239, 232, 0.15); background: transparent; color: #8d8a94; font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.1em; cursor: pointer; }
-  .hg .hg-covers button i { display: block; width: 1.1rem; height: 1.4rem; border-radius: 2px; border: 1px solid rgba(242, 239, 232, 0.3); }
-  .hg .hg-covers button[aria-pressed="true"] { border-color: #f5b942; color: #f2efe8; }
+  .hg-covers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; margin-top: 0.8rem; }
+  .hg .hg-covers button { display: flex; flex-direction: column; align-items: stretch; gap: 0.4rem; padding: 0; border: 0; background: transparent; color: #8d8a94; font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.12em; cursor: pointer; transition: color 0.2s ease; }
+  /* a small copy of the cover, at the cover's shape */
+  .hg-cover-pic { position: relative; display: block; aspect-ratio: 1080 / 1350; border-radius: 5px; overflow: hidden; box-shadow: 0 0 0 1px rgba(242, 239, 232, 0.12); transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.2s ease; }
+  .hg-cover-pic img { display: block; width: 100%; height: 100%; object-fit: contain; padding: 14% 8% 18%; opacity: 0.85; }
+  .hg-cover-pic.is-real img { object-fit: cover; padding: 0; opacity: 1; animation: hg-thumb-in 0.35s ease; }
+  .hg-cover-name { text-align: center; white-space: nowrap; overflow: hidden; text-overflow: clip; }
+  .hg .hg-covers button:hover { color: #f2efe8; }
+  .hg .hg-covers button:hover .hg-cover-pic { transform: translateY(-2px); }
+  .hg .hg-covers button[aria-pressed="true"] { color: #f2efe8; }
+  .hg .hg-covers button[aria-pressed="true"] .hg-cover-pic { box-shadow: 0 0 0 2px #0d0d12, 0 0 0 4px #f5b942; }
+  @keyframes hg-thumb-in { from { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .hg-cover-pic, .hg-cover-pic.is-real img { transition: none; animation: none; } }
   .hg-covers button:focus-visible { outline: 2px solid #f5b942; outline-offset: 2px; }
   .hg-sheet h2 { margin: 0 0 0.6rem; font-family: var(--font-display); font-weight: 800; font-size: 2.2rem; line-height: 0.95; text-transform: uppercase; color: #f2efe8; }
   .hg-sheet h2 .dot { color: #f5b942; }
@@ -67,10 +76,86 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-sheet-btns a:not([href]) { opacity: 0.35; pointer-events: none; }
   .hg-sheet .hg-small { margin: 1rem 0 0; font-size: 0.75rem; color: #8d8a94; }
   @keyframes hg-sheet-in { from { opacity: 0; } }
+  /* the wrap-up: a run in five slides, as a stack of cards in the covers' inks */
+  .hg-wrap { position: absolute; inset: 0; z-index: 31; display: grid; place-items: center; padding: 1.2rem; background: rgba(4, 4, 7, 0.82); backdrop-filter: blur(6px); pointer-events: auto; animation: hg-sheet-in 0.3s ease; }
+  .hg-wrap[hidden] { display: none; }
+  .hg-wrap-deck { position: relative; width: min(25rem, 100%); height: min(46rem, 100%); aspect-ratio: 9 / 16; max-height: 100%; border-radius: 18px; overflow: hidden; box-shadow: 0 40px 100px rgba(0, 0, 0, 0.6); background: #100e10; }
+  .hg-wrap-bars { position: absolute; z-index: 3; top: 0.8rem; left: 0.9rem; right: 3.2rem; display: flex; gap: 0.3rem; }
+  .hg-wrap-bars i { flex: 1; height: 3px; border-radius: 2px; background: color-mix(in srgb, var(--deck-ink, #f2efe8) 22%, transparent); overflow: hidden; position: relative; }
+  .hg-wrap-bars i::after { content: ''; position: absolute; inset: 0; background: currentColor; transform-origin: left; transform: scaleX(0); }
+  .hg-wrap-bars i.is-done::after { transform: none; }
+  .hg-wrap-bars i.is-on::after { animation: hg-wrap-fill var(--ms) linear forwards; }
+  .hg-wrap.is-held .hg-wrap-bars i.is-on::after { animation-play-state: paused; }
+  .hg-wrap.is-still .hg-wrap-bars i.is-on::after { animation: none; transform: none; }
+  @keyframes hg-wrap-fill { to { transform: none; } }
+  .hg-wrap-x { position: absolute; z-index: 4; top: 0.45rem; right: 0.55rem; }
+  .hg-wrap-stage { position: absolute; inset: 0; }
+  /* tap the left to go back, anywhere else to go on */
+  .hg .hg-wrap-tap { position: absolute; z-index: 2; top: 0; bottom: 0; padding: 0; border: 0; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .hg-wrap-prev { left: 0; width: 30%; cursor: w-resize !important; }
+  .hg-wrap-next { right: 0; width: 70%; cursor: e-resize !important; }
+  .hg-wrap-tap:focus-visible { outline: none; }
+  .hg-wrap-deck:has(.hg-wrap-tap:focus-visible) { outline: 2px solid #f5b942; outline-offset: 3px; }
+  .hg-wrap.is-end .hg-wrap-tap { display: none; }
+
+  .hg-ws { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 2.4rem 1.6rem 3rem; background: var(--paper); color: var(--ink); overflow: hidden; }
+  .hg-wrap-bars { color: var(--deck-ink, #f2efe8); }
+  .hg .hg-wrap-x { color: var(--deck-ink, #f2efe8); background: color-mix(in srgb, var(--deck-ink, #f2efe8) 12%, transparent); }
+  /* halftone dots, growing towards the bottom, in the second ink */
+  .hg-ws::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle, var(--under) 0 2.2px, transparent 2.6px) 0 0 / 11px 11px; -webkit-mask: linear-gradient(to bottom, transparent 40%, #000 105%); mask: linear-gradient(to bottom, transparent 40%, #000 105%); opacity: 0.55; pointer-events: none; }
+  .hg-ws > * { position: relative; }
+  /* the painting takes whatever room the words leave, so it never runs over them */
+  .hg-ws-art { order: 10; flex: 1 1 0; min-height: 0; width: calc(100% + 1.6rem); margin: 0.6rem -1.6rem -1.6rem 0; object-fit: contain; object-position: right bottom; pointer-events: none; }
+  .hg-ws-tag { display: flex; justify-content: space-between; margin: 0; font-size: 0.66rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.16em; }
+  .hg-ws-tag span { font-family: var(--font-mono); font-weight: 400; letter-spacing: 0.04em; color: var(--dim); }
+  .hg-ws-n { margin: 0.6rem 0 0; font-family: var(--font-display); font-weight: 800; font-size: clamp(7rem, 34vw, 10.5rem); line-height: 0.82; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+  /* printed twice, off register: the second ink a little up and to the left */
+  .hg-ws-n b { font-weight: 800; text-shadow: -0.035em -0.022em 0 var(--under); }
+  .hg-ws-label { margin: 0.5rem 0 0; font-size: 1.05rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; }
+  .hg-ws-line { max-width: 17rem; margin: 0.6rem 0 0; font-size: 0.92rem; line-height: 1.4; font-weight: 500; }
+  .hg-ws-mem { max-width: 12.5rem; margin: 1.1rem 0 0; padding: 0.6rem 0.7rem; border: 1.5px solid var(--ink); background: var(--paper); font-size: 0.76rem; line-height: 1.35; }
+  .hg-ws-mem span { display: block; font-size: 0.58rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.16em; color: var(--dim); }
+  .hg-ws-mem b { display: block; margin: 0.1rem 0 0.15rem; font-family: var(--font-display); font-size: 1.6rem; line-height: 1; text-transform: uppercase; }
+  .hg-ws-fact { position: absolute !important; z-index: 1; left: 1.6rem; bottom: 2.3rem; max-width: 13.5rem; margin: 0; padding: 0.55rem 0.65rem; background: var(--ink); color: var(--paper); font-size: 0.72rem; line-height: 1.4; }
+  .hg-ws-fact span { display: block; margin-bottom: 0.15rem; font-size: 0.56rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.16em; color: var(--under); }
+  .hg-ws-tape { position: absolute !important; left: 0; right: 0; bottom: 0; height: 1.4rem; background: repeating-linear-gradient(-55deg, #141013 0 0.7rem, #f7c21b 0.7rem 1.4rem); }
+  .hg-ws.is-end { justify-content: center; }
+  .hg-ws.is-end .hg-ws-tag { position: absolute; top: 2.4rem; left: 1.6rem; right: 1.6rem; }
+  .hg-ws-h { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: clamp(3.4rem, 15vw, 4.6rem); line-height: 0.88; text-transform: uppercase; text-shadow: -0.035em -0.022em 0 var(--under); }
+  .hg-ws-h .dot { color: #f5b942; }
+  .hg-ws-sum { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin: 1.4rem 0 0; background: rgba(242, 239, 232, 0.14); border: 1px solid rgba(242, 239, 232, 0.14); }
+  .hg-ws-sum div { padding: 0.7rem 0.8rem; background: var(--paper); }
+  .hg-ws-sum dt { font-size: 0.58rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.14em; color: var(--dim); }
+  .hg-ws-sum dd { margin: 0.1rem 0 0; font-family: var(--font-display); font-weight: 800; font-size: 2.4rem; line-height: 1; color: #f5b942; font-variant-numeric: tabular-nums; }
+  .hg-ws-btns { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 1.4rem; }
+  .hg .hg-ws-btns button { padding: 0.85rem 1.1rem; border-radius: 999px; border: 1px solid rgba(242, 239, 232, 0.25); background: transparent; color: #f2efe8; text-transform: uppercase; letter-spacing: 0.14em; font-size: 0.74rem; cursor: pointer; }
+  .hg .hg-ws-btns .hg-primary { background: #f5b942; border-color: #f5b942; color: #0a0a0e; }
+  .hg-ws-btns button:focus-visible { outline: 2px solid #f5b942; outline-offset: 3px; }
+  /* each slide comes in a line at a time, the picture last */
+  .hg-ws > [style*="--i"] { animation: hg-ws-up 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(var(--i) * 70ms + 60ms); }
+  .hg-ws-mem { animation: hg-ws-up 0.6s 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  .hg-ws-art { animation: hg-ws-art 0.9s 0.1s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  .hg-ws { animation: hg-ws-in 0.35s ease both; }
+  @keyframes hg-ws-up { from { opacity: 0; transform: translateY(14px); } }
+  @keyframes hg-ws-art { from { opacity: 0; transform: translate(8%, 4%) scale(0.96); } }
+  @keyframes hg-ws-in { from { opacity: 0.4; } }
+  @media (max-width: 640px) {
+    .hg-wrap { padding: 0; background: #100e10; }
+    .hg-wrap-deck { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
+    .hg-wrap-bars { top: max(0.8rem, env(safe-area-inset-top)); }
+    .hg-wrap-x { top: max(0.45rem, calc(env(safe-area-inset-top) - 0.35rem)); }
+    .hg-ws { padding-top: max(2.4rem, calc(env(safe-area-inset-top) + 1.6rem)); padding-bottom: max(3rem, calc(env(safe-area-inset-bottom) + 2.4rem)); }
+    .hg-ws-tape { height: max(1.4rem, env(safe-area-inset-bottom)); }
+    .hg-ws-fact { bottom: max(2.3rem, calc(env(safe-area-inset-bottom) + 0.9rem)); }
+  }
+  @media (prefers-reduced-motion: reduce) { .hg-wrap, .hg-ws, .hg-ws > *, .hg-ws-art { animation: none !important; } }
   @media (max-width: 640px) {
     .hg-sheet { align-items: end; padding: 0; }
     .hg-sheet-box { grid-template-columns: 1fr; gap: 1rem; width: 100%; padding: 1.2rem 1.2rem max(1.2rem, env(safe-area-inset-bottom)); border-radius: 18px 18px 0 0; max-height: 92%; overflow: auto; }
     .hg-sheet-left { width: min(15rem, 70%); margin: 0 auto; }
+    /* the picker is wider than the preview above it, so each cover is big enough to read */
+    .hg-covers { position: relative; left: 50%; width: min(21rem, calc(100vw - 2.4rem)); translate: -50% 0; gap: 0.6rem; }
+    .hg .hg-covers button { letter-spacing: 0.08em; }
     .hg-sheet h2 { font-size: 1.7rem; text-align: center; }
     .hg-sheet-msg, .hg-sheet-url, .hg-sheet .hg-small { text-align: center; }
     .hg-sheet-url { margin-bottom: 0.9rem; }
@@ -91,6 +176,17 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-hex { display: inline-block; width: 0.8rem; height: 0.92rem; background: #f0a92a; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
   .hg-x { margin-left: auto; pointer-events: auto; padding: 0.55rem 0.95rem; border-radius: 999px; border: 1px solid rgba(242, 239, 232, 0.25); background: rgba(7, 7, 11, 0.78); text-transform: uppercase; letter-spacing: 0.16em; font-size: 0.7rem; }
   .hg-x:hover { border-color: #f5b942; color: #f5b942; }
+  /* Menu: three short lines and the word; it pauses the day. Only while a day's on */
+  .hg-menub { display: inline-flex; align-items: center; gap: 0.55rem; }
+  .hg-menub i { width: 0.85rem; height: 0.6rem; background: linear-gradient(currentColor 0 0) top / 100% 1.5px no-repeat, linear-gradient(currentColor 0 0) center / 100% 1.5px no-repeat, linear-gradient(currentColor 0 0) bottom / 60% 1.5px no-repeat; background-position: 0 0, 0 50%, 0 100%; }
+  .hg:not(.is-playing) .hg-menub, .hg.is-paused .hg-menub { visibility: hidden; }
+  /* paused: the controls on the meadow go quiet under the menu */
+  .hg.is-paused :is(.hg-heat, .hg-heatbar, .hg-call, .hg-map, .hg-coach, .hg-stick, .hg-arrow, .hg-hint, .hg-card, .hg-foes, .hg-patchtag, .hg-toast) { visibility: hidden; }
+  .hg-pause { width: min(26rem, calc(100% - 2rem)); }
+  .hg-pause h2 { margin-bottom: 1.3rem; }
+  .hg .hg-resume { display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem; margin-bottom: 0.2rem; }
+  .hg .hg-resume kbd { font-size: 0.62rem; opacity: 0.6; border-color: currentColor; }
+  .hg-pause .hg-menu-more { margin-top: 1.1rem; }
   .hg-heat {
     position: absolute; right: clamp(1rem, 4vw, 3rem); bottom: max(1.2rem, env(safe-area-inset-bottom));
     width: 5.4rem; height: 6.2rem; border: 0; padding: 0; background: rgba(7, 7, 11, 0.7);
@@ -1228,8 +1324,8 @@ import V2Layout from '../layouts/V2Layout.astro';
     /* a small map in the corner; tap it for a big one */
     .hg-map { width: 6.6rem; padding: 0.35rem 0.4rem 0.3rem; left: 0.75rem; }
     .hg-map:not(.is-big) span { display: none; }
-    .hg .hg-x { font-size: 0; padding: 0.45rem 0.7rem; }
-    .hg .hg-x::after { content: '✕'; font-size: 0.8rem; }
+    .hg .hg-menub { padding: 0.6rem 0.7rem; }
+    .hg .hg-menub span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .hg-heat { width: 4.4rem; height: 5rem; }
     .hg-heat-label { font-size: 0.95rem; }
     /* clear of the heat ball, which sits bottom right */
@@ -1256,7 +1352,11 @@ import V2Layout from '../layouts/V2Layout.astro';
   <style is:global>
     html, body { overflow: hidden; overscroll-behavior: none; }
     #gl, .topbar { display: none !important; }
-    .hv { position: fixed; inset: 0; height: 100svh; background: #07070b; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+    .hv { position: fixed; inset: 0; height: 100svh; background: #07070b; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+    /* touch-action starts over inside each scrolling panel, so a pinch there
+       zoomed the page, and the none on .hv then stopped it zooming back out.
+       Panels may scroll, never zoom. (Rules that set none keep it: they're more specific.) */
+    .hv * { touch-action: pan-x pan-y; -webkit-touch-callout: none; }
     .hv-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
     .hv-fade { position: absolute; inset: 0; background: #07070b; pointer-events: none; transition: opacity 0.7s ease; z-index: 20; }
     .hv.is-in .hv-fade { opacity: 0; }
@@ -1276,6 +1376,15 @@ import V2Layout from '../layouts/V2Layout.astro';
     import { reduceMotion } from '../scripts/v2';
     import { createBee } from '../scripts/bee';
     import { createHiveGame } from '../scripts/hive-game';
+
+    // Belt and braces for iOS, which can still pinch or double-tap zoom and
+    // long-press select text past the CSS: stop the gesture, and any
+    // selection that isn't in a text field.
+    const notField = (t: EventTarget | null) => !(t instanceof HTMLElement && t.closest('input, textarea, [contenteditable]'));
+    for (const g of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(g, (e) => e.preventDefault(), { passive: false });
+    document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+    document.addEventListener('selectstart', (e) => { if (notField(e.target)) e.preventDefault(); });
+    document.addEventListener('contextmenu', (e) => { if (matchMedia('(pointer: coarse)').matches && notField(e.target)) e.preventDefault(); });
 
     const section = document.querySelector<HTMLElement>('.hv')!;
     const canvas = document.querySelector<HTMLCanvasElement>('.hv-gl')!;

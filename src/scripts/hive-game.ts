@@ -74,11 +74,14 @@ type Worker = { n: string; t: number; born: number; life: number; held: number; 
 type Queen = { n: string; born: number; since: number; raised: number; id?: string; mum?: string | null };
 // every queen there's been, so the colonies have a family tree
 type Royal = { id: string; n: string; mum: string | null; at: number; day: number; col: string; end?: string };
-type Fallen = { n: string; age: number; day: number; how: string; at?: number };
+type Fallen = { n: string; age: number; day: number; how: string; at?: number; col?: string };
 type Reign = { n: string; days: number; raised: number; how: string };
 type Stats = { honey: number; down: number; lost: number; raised: number; days: number };
 type Save = { best: number; bestDay: number; bank: number; up: { bees: number; stings: number; heat: number; floor: number; farmer: number }; guide: string[]; worked: Record<string, number>; read: string[]; fallen: Fallen[]; reigns: Reign[]; stats: Stats; places: number[]; line: Royal[]; bought: string[]; tips: string[]; hives: string[] };
 const STATS0: Stats = { honey: 0, down: 0, lost: 0, raised: 0, days: 0 };
+// one run's own numbers, for the wrap-up at the end of it: the stats, and who came
+type Tally = Stats & { came: Record<string, number> };
+const tally0 = (): Tally => ({ ...STATS0, came: {} });
 const load = (): Save => {
   try {
     const s = JSON.parse(localStorage.getItem(keyOf(SAVE)) || '');
@@ -91,7 +94,7 @@ const store = (s: Save) => { try { localStorage.setItem(keyOf(SAVE), JSON.string
 // a run of days, saved each morning so a lost day can be tried again
 const RUN = 'fk-hive-run';
 type TowerKind = 'guard' | 'patch' | 'trap';
-type Run = { day: number; base: number; honey: number; reducer: boolean; dmg: number; fireEvery: number; towers: { slot: number; kind: TowerKind; lvl: number }[]; place?: number; queens?: number; moves?: number; bees?: Worker[]; queen?: Queen; id?: string; mites?: number; venomBonus?: number; venomFill?: number; breed?: Breed; hiveKind?: HiveKind; keeper?: Keeper; waggles?: number };
+type Run = { day: number; base: number; honey: number; reducer: boolean; dmg: number; fireEvery: number; towers: { slot: number; kind: TowerKind; lvl: number }[]; place?: number; queens?: number; moves?: number; bees?: Worker[]; queen?: Queen; id?: string; mites?: number; venomBonus?: number; venomFill?: number; breed?: Breed; hiveKind?: HiveKind; keeper?: Keeper; waggles?: number; tally?: Tally };
 // Every colony you've founded, each with its own run. A swarm leaves the old
 // hive behind with a daughter queen, so the map fills up as you play
 const WORLD = 'fk-hive-world';
@@ -273,11 +276,12 @@ const escHTML = (x: string) => x.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<'
 const kindLine = (r: Run) => `${BREEDS[breedOf(r)].many} in a ${HIVES[hiveOf(r)].short}${cleanName(r.keeper?.name) ? `, kept by ${escHTML(cleanName(r.keeper?.name))}` : ''}`;
 const KEEPER0: Keeper = { hair: 0, face: 0, suit: 0, looks: 50, name: '' };
 // the share card's covers, as the server draws them (src/server/hive-card.ts), and the paper each is on
+// and its painting, shown in the picker until the real cover has been drawn
 const COVER_PICKS = [
-  { key: 'queen', label: 'Queen', paper: '#efeae0' },
-  { key: 'keeper', label: 'Keeper', paper: '#100e10' },
-  { key: 'comb', label: 'Comb', paper: '#f7c21b' },
-  { key: 'house', label: 'House', paper: '#efeae0' },
+  { key: 'queen', label: 'Queen', paper: '#efeae0', art: '/hive-app/card/queen-hero.webp' },
+  { key: 'keeper', label: 'Keeper', paper: '#100e10', art: '/hive-app/card/keeper-stand.webp' },
+  { key: 'comb', label: 'Comb', paper: '#f7c21b', art: '/hive-app/card/keeper-frame.webp' },
+  { key: 'house', label: 'House', paper: '#efeae0', art: '/hive-app/card/queen-crest.webp' },
 ] as const;
 type CoverKey = (typeof COVER_PICKS)[number]['key'];
 const COVER_KEY = 'fk-hive-cover';
@@ -1786,7 +1790,7 @@ export function createHiveGame(o: Opts) {
       <span class="hg-stat hg-beestat" title="Bees in the swarm"><i class="hg-beeic"></i><span class="hg-lbl">Bees</span> <b data-bees>1</b></span>
       <span class="hg-stat hg-brood" data-brood hidden title="Every 3 pollen raises a bee overnight"><i class="hg-broodcell" data-brood-cell><s data-brood-fill></s></i><span class="hg-lbl">Brood</span> <b data-brood-n>0</b></span>
       <span class="hg-stat hg-queens" data-queens hidden>Spare queens <b>0</b></span>
-      <button class="hg-x" type="button" data-exit>${o.exitLabel}</button>
+      <button class="hg-x hg-menub" type="button" data-pause-open aria-keyshortcuts="Escape"><i aria-hidden="true"></i><span>Menu</span></button>
     </div>
     <div class="hg-time" data-time><span aria-hidden="true"></span><p class="hg-clock" data-clock></p></div>
     <p class="hg-count" data-count aria-live="polite"></p>
@@ -1869,7 +1873,7 @@ export function createHiveGame(o: Opts) {
           <span class="hg-start-txt"><b data-start-t>${run0 && run0.day > 1 ? 'Carry on' : 'Start day 1'}</b><small data-start-s>${run0 && run0.day > 1 ? `Day ${run0.day}, morning` : 'The meadow first'}</small></span>
           ${coarse ? '' : '<kbd>Enter</kbd>'}
         </button>
-        <div class="hg-menu-more"><button type="button" data-fresh${run0 && run0.day > 1 ? '' : ' hidden'}>New colony</button><button type="button" data-saves-open>Saves</button></div>
+        <div class="hg-menu-more"><button type="button" data-fresh${run0 && run0.day > 1 ? '' : ' hidden'}>New colony</button><button type="button" data-saves-open>Saves</button><button type="button" data-exit>${o.exitLabel}</button></div>
       </div>
       <nav class="hg-dock" aria-label="Your colony">
         ${PLACES_OF_BOOK.map(([k, label, icon]) => `<button type="button" data-book="${k}">${icon}${label}${k === 'map' ? '<span data-world-n></span>' : k === 'guide' ? '<span data-guide-n></span>' : k === 'hive' ? '<span data-ups-n title="Upgrades you can afford"></span>' : ''}</button>`).join('')}
@@ -1888,6 +1892,15 @@ export function createHiveGame(o: Opts) {
       <p class="hg-small">${SAVE_SLOTS} games, kept apart. Each has its own colonies, honey, upgrades and field guide, and saves itself as you play.</p>
       <ul class="hg-cols" data-saves-list></ul>
       <div class="hg-actions"><button type="button" data-saves-back>Back</button></div>
+    </div>
+    <div class="hg-panel hg-pause" data-pause hidden role="dialog" aria-labelledby="hg-pause-h">
+      <p class="hg-menu-kick" data-pause-when></p>
+      <h2 id="hg-pause-h">Paused<span class="dot">.</span></h2>
+      <button type="button" class="hg-big hg-resume" data-resume>Carry on${coarse ? '' : ' <kbd>Esc</kbd>'}</button>
+      <nav class="hg-dock" aria-label="Your colony">
+        ${PLACES_OF_BOOK.map(([k, label, icon]) => `<button type="button" data-pbook="${k}">${icon}${label}</button>`).join('')}
+      </nav>
+      <div class="hg-menu-more"><button type="button" data-pause-saves>Saves</button><button type="button" data-pause-leave>${o.exitLabel}</button></div>
     </div>
     <div class="hg-panel hg-guide hg-colony" data-colony hidden>
       <h2 data-book-title>Your colony<span class="dot">.</span></h2>
@@ -1932,14 +1945,14 @@ export function createHiveGame(o: Opts) {
       <h2 data-over-title>The hornets got in<span class="dot">.</span></h2>
       <p class="hg-score" data-over-score></p>
       <div class="hg-ups" data-ups></div>
-      <div class="hg-actions"><button type="button" data-again>Again</button><button type="button" data-fresh2 hidden>Start over</button><button type="button" data-world-over hidden>Another colony</button><button type="button" data-share>Share</button><button type="button" data-leave>${o.exitLabel}</button></div>
+      <div class="hg-actions"><button type="button" data-again>Again</button><button type="button" data-fresh2 hidden>Start over</button><button type="button" data-world-over hidden>Another colony</button><button type="button" data-wrap-open hidden>Your run</button><button type="button" data-share>Share</button><button type="button" data-leave>${o.exitLabel}</button></div>
     </div>
     <div class="hg-sheet" data-sheet hidden role="dialog" aria-modal="true" aria-labelledby="hg-sheet-h">
       <div class="hg-sheet-box">
         <button type="button" class="hg-card-close hg-sheet-x" data-sheet-close aria-label="Close">✕</button>
         <div class="hg-sheet-left">
           <div class="hg-sheet-pic" data-sheet-pic><img data-sheet-img alt="" width="1080" height="1350"></div>
-          <div class="hg-covers" role="group" aria-label="Pick a cover">${COVER_PICKS.map((c) => `<button type="button" data-cover="${c.key}" aria-pressed="false"><i style="background:${c.paper}"></i>${c.label}</button>`).join('')}</div>
+          <div class="hg-covers" role="group" aria-label="Pick a cover">${COVER_PICKS.map((c) => `<button type="button" data-cover="${c.key}" aria-pressed="false"><span class="hg-cover-pic" style="background:${c.paper}"><img data-cover-thumb src="${c.art}" alt="" loading="lazy" decoding="async"></span><span class="hg-cover-name">${c.label}</span></button>`).join('')}</div>
         </div>
         <div class="hg-sheet-side">
           <h2 id="hg-sheet-h">Pass it on<span class="dot">.</span></h2>
@@ -1952,6 +1965,15 @@ export function createHiveGame(o: Opts) {
           </div>
           <p class="hg-small">The link opens the game with your score to beat.</p>
         </div>
+      </div>
+    </div>
+    <div class="hg-wrap" data-wrap hidden role="dialog" aria-modal="true" aria-label="Your run">
+      <div class="hg-wrap-deck" data-wrap-deck>
+        <div class="hg-wrap-bars" data-wrap-bars aria-hidden="true"></div>
+        <div class="hg-wrap-stage" data-wrap-stage aria-live="polite"></div>
+        <button type="button" class="hg-wrap-tap hg-wrap-prev" data-wrap-prev aria-label="Back"></button>
+        <button type="button" class="hg-wrap-tap hg-wrap-next" data-wrap-next aria-label="Next"></button>
+        <button type="button" class="hg-card-close hg-wrap-x" data-wrap-close aria-label="Close">✕</button>
       </div>
     </div>`;
   o.root.appendChild(hud);
@@ -2045,7 +2067,7 @@ export function createHiveGame(o: Opts) {
   let countShown = -1;
   const elHeat = $<HTMLElement>('[data-heat]'), elHeatFill = $('.hg-heat-fill'), elToast = $('[data-toast]');
   const elMenu = $('[data-menu]'), elOver = $('[data-over]'), elNight = $('[data-night]'), elBuild = $('[data-buildbar]'), elPop = $('[data-pop]');
-  const elSetup = $('[data-setup]'), elSaves = $('[data-saves]');
+  const elSetup = $('[data-setup]'), elSaves = $('[data-saves]'), elPause = $('[data-pause]');
   // A list that runs past the bottom of the screen says so: a "More" pill just
   // above the buttons (a tap scrolls on), and the list itself fades out at the
   // bottom edge. Both go once you've reached the end
@@ -2698,8 +2720,9 @@ export function createHiveGame(o: Opts) {
     $('[data-sheet-url]').textContent = sheetUrl.replace(/^https?:\/\//, '');
     elSheetCopy.disabled = elSheetShare.disabled = false;
     if (!id) return;
+    if (thumbsFor !== id) resetThumbs(id);
     sheetId = id;
-    showCover(cover);
+    showCover(cover).then(() => drawThumbs(id));
   };
   // ---- the covers: one picked, drawn here in the browser the first time, then kept ----
   let cover: CoverKey = (() => { try { const c = localStorage.getItem(COVER_KEY); return COVER_PICKS.some((p) => p.key === c) ? (c as CoverKey) : 'queen'; } catch { return 'queen'; } })();
@@ -2708,6 +2731,36 @@ export function createHiveGame(o: Opts) {
   const elSheetPic = $('[data-sheet-pic]');
   const markCover = () => elSheet.querySelectorAll<HTMLButtonElement>('[data-cover]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cover === cover)));
   markCover();
+  // each button shows its cover: the painting on its paper at first, then the
+  // real cover, drawn one after another once the picked one is up
+  const thumbUrls: string[] = [];
+  let thumbsFor = '';
+  const thumbOf = (c: CoverKey) => elSheet.querySelector<HTMLImageElement>(`[data-cover="${c}"] [data-cover-thumb]`)!;
+  const resetThumbs = (id: string) => {
+    thumbsFor = id;
+    thumbUrls.splice(0).forEach((u) => URL.revokeObjectURL(u));
+    COVER_PICKS.forEach((p) => { const t = thumbOf(p.key); t.src = p.art; t.parentElement!.classList.remove('is-real'); });
+  };
+  const setThumb = (c: CoverKey, pic: Blob) => {
+    const t = thumbOf(c);
+    if (t.parentElement!.classList.contains('is-real')) return;
+    const u = URL.createObjectURL(pic);
+    thumbUrls.push(u);
+    t.src = u;
+    t.parentElement!.classList.add('is-real');
+  };
+  const coverPic = (id: string, c: CoverKey) => {
+    const key = `${id}-${c}`;
+    if (!coverPics.has(key)) { const d = sheetDetails; coverPics.set(key, import('./hive-card-draw').then((m) => m.drawCover(id, d, c)).catch(() => null)); }
+    return coverPics.get(key)!;
+  };
+  const drawThumbs = async (id: string) => {
+    for (const p of COVER_PICKS) {
+      if (sheetId !== id || elSheet.hidden) return;
+      const pic = await coverPic(id, p.key);
+      if (pic && sheetId === id) setThumb(p.key, pic);
+    }
+  };
   const showCover = async (c: CoverKey) => {
     cover = c;
     try { localStorage.setItem(COVER_KEY, c); } catch { /* private mode */ }
@@ -2715,12 +2768,13 @@ export function createHiveGame(o: Opts) {
     const id = sheetId;
     if (!id) return;
     const key = `${id}-${c}`;
-    if (!coverPics.has(key)) { const d = sheetDetails; coverPics.set(key, import('./hive-card-draw').then((m) => m.drawCover(id, d, c)).catch(() => null)); }
+    const drawing = coverPic(id, c);
     elSheetPic.classList.add('is-loading');
     sheetFile = null;
     elSheetSave.hidden = true;
-    const pic = await coverPics.get(key)!;
+    const pic = await drawing;
     if (!pic) coverPics.delete(key); // try again next time
+    else if (sheetId === id) setThumb(c, pic);
     // they may have picked another, or closed it, while this one was drawn
     if (cover !== c || sheetId !== id || elSheet.hidden) return;
     elSheetPic.classList.remove('is-loading');
@@ -2767,6 +2821,130 @@ export function createHiveGame(o: Opts) {
     const i = f.indexOf(document.activeElement as HTMLElement);
     if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
   });
+
+  // ---------------- the wrap-up: a run in five slides, then the cover ----------------
+  // Each slide is one number, printed like the covers, with a true thing about bees
+  // under it. They move on by themselves (the bar along the top is the clock), a
+  // tap on the left goes back, and holding anywhere stops the clock
+  const elWrap = $('[data-wrap]'), elWrapStage = $('[data-wrap-stage]'), elWrapBars = $('[data-wrap-bars]');
+  const WRAP_MS = 5200;
+  type Slide = { paper: string; ink: string; under: string; dim: string; art?: string; tag: string; n?: number; label?: string; line: string; extra?: string; fact?: string; end?: boolean };
+  let slides: Slide[] = [], slideAt = 0, wrapFrom: HTMLElement | null = null;
+  const wrapSlides = (): Slide[] => {
+    const d = daysHeld(), keeperName = escHTML(cleanName(keeper.name));
+    const came = Object.entries(tally.came).filter(([k, n]) => k in WHO && n > 0).sort((x, y) => y[1] - x[1]);
+    const cameLine = came.length ? `${listOf(came.slice(0, 3).map(([k, n]) => `${n.toLocaleString('en-GB')} ${WHO[k as Enemy['kind']][n === 1 ? 0 : 1]}`))} came for the hive.` : 'Nothing much came for the hive.';
+    const mine = save.fallen.filter((f) => f.col === colId);
+    const fell = mine.find((f) => f.how === 'Lost defending the hive') ?? mine[0];
+    const lost = tally.lost;
+    return [
+      { paper: '#efeae0', ink: '#141013', under: '#f7c21b', dim: '#6f6a64', art: '/hive-app/card/queen-hero.webp', tag: 'Your run', n: d, label: d === 1 ? 'Day held' : 'Days held', line: `Queen ${escHTML(queen.n)}'s colony, ${place === 1 ? 'on' : place === 3 ? 'at' : 'in'} ${PLACES[place].name}. The ${lastFoe} got in on day ${day}.`, fact: 'In summer a worker bee lives about six weeks, and works for most of them.' },
+      { paper: '#100e10', ink: '#f2efe8', under: '#f0612a', dim: '#8f8a84', art: '/hive-app/card/keeper-stand.webp', tag: 'The afternoons', n: tally.down, label: 'Brought down', line: cameLine, fact: "A honeybee's sting is barbed. In your skin it stays put and she dies. In a wasp she can pull it out and go again." },
+      { paper: '#f7c21b', ink: '#141013', under: '#f0612a', dim: '#5a4310', art: '/hive-app/card/keeper-frame.webp', tag: 'The mornings', n: tally.honey, label: 'Honey made', line: `${BREEDS[breed].many} in a ${HIVES[hiveKind].short}${keeperName ? `, kept by ${keeperName}` : ''}.`, fact: 'One bee makes about a twelfth of a teaspoon of honey in her whole life.' },
+      { paper: '#f0612a', ink: '#141013', under: '#f7c21b', dim: '#4a1d0c', art: '/hive-app/card/queen-crest.webp', tag: 'The nights', n: tally.raised, label: tally.raised === 1 ? 'Bee raised' : 'Bees raised', line: `${lost ? `${plural(lost, 'bee')} lost` : 'Not one bee lost'}. ${plural(peak, 'bee')} at the biggest.`,
+        extra: fell ? `<p class="hg-ws-mem"><span>Remembered</span><b>${escHTML(fell.n)}</b>${plural(fell.age, 'day')} old. ${escHTML(fell.how)}${fell.at !== undefined ? `, ${PLACES[fell.at]?.short ?? ''}` : ''}, day ${fell.day}.</p>` : '', fact: 'In high summer a queen can lay 2,000 eggs a day.' },
+      { paper: '#100e10', ink: '#f2efe8', under: '#f0612a', dim: '#8f8a84', tag: 'Hold the hive', line: 'Pick a cover and send it to someone who thinks they would last longer.', end: true },
+    ];
+  };
+  const slideHTML = (sl: Slide, i: number) => {
+    const style = `--paper:${sl.paper};--ink:${sl.ink};--under:${sl.under};--dim:${sl.dim}`;
+    if (sl.end) {
+      const nums: [number, string][] = [[daysHeld(), 'days held'], [tally.down, 'brought down'], [tally.honey, 'honey made'], [tally.raised, 'bees raised']];
+      return `<section class="hg-ws is-end" style="${style}" aria-roledescription="slide" aria-label="${i + 1} of ${slides.length}">
+        <p class="hg-ws-tag" style="--i:0">${sl.tag}</p>
+        <h2 class="hg-ws-h" style="--i:1">Pass it on<span class="dot">.</span></h2>
+        <dl class="hg-ws-sum" style="--i:2">${nums.map(([n, l]) => `<div><dt>${l}</dt><dd>${n.toLocaleString('en-GB')}</dd></div>`).join('')}</dl>
+        <p class="hg-ws-line" style="--i:3">${sl.line}</p>
+        <div class="hg-ws-btns" style="--i:4"><button type="button" class="hg-primary" data-wrap-cover>Make your cover</button><button type="button" data-wrap-done>Done</button></div>
+        <i class="hg-ws-tape" aria-hidden="true"></i>
+      </section>`;
+    }
+    return `<section class="hg-ws" style="${style}" aria-roledescription="slide" aria-label="${i + 1} of ${slides.length}">
+      ${sl.art ? `<img class="hg-ws-art" src="${sl.art}" alt="" decoding="async">` : ''}
+      <p class="hg-ws-tag" style="--i:0">${sl.tag}<span>${String(i + 1).padStart(2, '0')} / ${String(slides.length).padStart(2, '0')}</span></p>
+      <p class="hg-ws-n" style="--i:1"><b data-n="${sl.n}">${(sl.n ?? 0).toLocaleString('en-GB')}</b></p>
+      <p class="hg-ws-label" style="--i:2">“${sl.label}”</p>
+      <p class="hg-ws-line" style="--i:3">${sl.line}</p>
+      ${sl.extra ?? ''}
+      ${sl.fact ? `<p class="hg-ws-fact" style="--i:5"><span>Bee fact</span>${sl.fact}</p>` : ''}
+      <i class="hg-ws-tape" aria-hidden="true"></i>
+    </section>`;
+  };
+  const countUp = (el: HTMLElement, to: number) => {
+    if (o.reduceMotion || to <= 0) { el.textContent = to.toLocaleString('en-GB'); return; }
+    const t0 = performance.now() + 250, dur = Math.min(1400, 600 + to * 8);
+    const step = (now: number) => {
+      if (!el.isConnected) return;
+      const k = Math.max(0, Math.min(1, (now - t0) / dur));
+      el.textContent = Math.round(to * (1 - (1 - k) ** 4)).toLocaleString('en-GB');
+      if (k < 1) requestAnimationFrame(step);
+    };
+    el.textContent = '0';
+    requestAnimationFrame(step);
+  };
+  const showSlide = (i: number) => {
+    slideAt = Math.max(0, Math.min(slides.length - 1, i));
+    const sl = slides[slideAt];
+    elWrapStage.innerHTML = slideHTML(sl, slideAt);
+    elWrap.classList.toggle('is-end', !!sl.end);
+    $('[data-wrap-deck]').style.setProperty('--deck-ink', sl.ink);
+    elWrapBars.querySelectorAll('i').forEach((b, j) => { b.className = j < slideAt || (sl.end && j === slideAt) ? 'is-done' : j === slideAt ? 'is-on' : ''; });
+    const n = elWrapStage.querySelector<HTMLElement>('[data-n]');
+    if (n) countUp(n, Number(n.dataset.n));
+    // the finale's buttons take the focus; on the others it stays on the deck
+    if (sl.end) elWrapStage.querySelector<HTMLElement>('[data-wrap-cover]')?.focus();
+    elWrapStage.querySelector('[data-wrap-cover]')?.addEventListener('click', (e) => { e.stopPropagation(); closeWrap(false); share(); });
+    elWrapStage.querySelector('[data-wrap-done]')?.addEventListener('click', (e) => { e.stopPropagation(); closeWrap(); });
+  };
+  const openWrap = () => {
+    if (daysHeld() < 1) return;
+    wrapFrom = document.activeElement as HTMLElement | null;
+    slides = wrapSlides();
+    elWrapBars.innerHTML = slides.map(() => `<i style="--ms:${WRAP_MS}ms"></i>`).join('');
+    elWrap.classList.toggle('is-still', o.reduceMotion);
+    elWrap.hidden = false;
+    showSlide(0);
+    $<HTMLButtonElement>('[data-wrap-next]').focus();
+  };
+  const closeWrap = (refocus = true) => {
+    if (elWrap.hidden) return;
+    elWrap.hidden = true;
+    elWrapStage.innerHTML = '';
+    if (refocus) (wrapFrom?.isConnected ? wrapFrom : elOver.querySelector<HTMLElement>('[data-share]'))?.focus();
+  };
+  const nextSlide = () => { if (slideAt < slides.length - 1) showSlide(slideAt + 1); };
+  const prevSlide = () => showSlide(slideAt - 1);
+  // the bar filling up is the clock: when it's full, on to the next
+  elWrapBars.addEventListener('animationend', (e) => { if ((e.target as HTMLElement).classList.contains('is-on')) nextSlide(); });
+  // holding stops the clock; a long hold isn't a tap
+  let heldAt = 0;
+  const hold = (on: boolean) => elWrap.classList.toggle('is-held', on);
+  elWrap.querySelectorAll<HTMLButtonElement>('.hg-wrap-tap').forEach((b) => {
+    b.addEventListener('pointerdown', () => { heldAt = performance.now(); hold(true); });
+    b.addEventListener('pointerup', () => hold(false));
+    b.addEventListener('pointerleave', () => hold(false));
+    b.addEventListener('pointercancel', () => hold(false));
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (heldAt && performance.now() - heldAt > 350) { heldAt = 0; return; }
+      heldAt = 0;
+      if (b.dataset.wrapPrev !== undefined) prevSlide(); else nextSlide();
+    });
+  });
+  $('[data-wrap-close]').addEventListener('click', (e) => { e.stopPropagation(); closeWrap(); });
+  elWrap.addEventListener('click', (e) => { e.stopPropagation(); if (e.target === elWrap) closeWrap(); });
+  elWrap.addEventListener('keydown', (e) => {
+    e.stopPropagation(); // none of it reaches the swarm
+    if (e.key === 'Escape') { e.preventDefault(); closeWrap(); return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); nextSlide(); return; }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); prevSlide(); return; }
+    if (e.key !== 'Tab') return;
+    const f = [...elWrap.querySelectorAll<HTMLElement>('button')].filter((b) => b.offsetParent);
+    const i = f.indexOf(document.activeElement as HTMLElement);
+    if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+  });
+  elWrap.addEventListener('keyup', (e) => e.stopPropagation());
+  $('[data-wrap-open]').addEventListener('click', (e) => { e.stopPropagation(); openWrap(); });
 
   // ---------------- prizes: what a glowing hornet carries ----------------
   const prizes = (): Prize[] => [
@@ -2990,10 +3168,16 @@ export function createHiveGame(o: Opts) {
     save.line.push({ id: q.id, n: q.n, mum: q.mum ?? null, at, day, col });
   };
   let colId = '', moveTo = 0;
+  let tally = tally0();
+  // a day's numbers into this run's tally
+  const addTally = (x: Partial<Stats>) => {
+    Object.entries(x).forEach(([k, v]) => { tally[k as keyof Stats] += v ?? 0; });
+    Object.entries(today.came).forEach(([k, n]) => { tally.came[k] = (tally.came[k] ?? 0) + n; });
+  };
   let queen: Queen = null as unknown as Queen;
   let reserve: Worker[] = []; // a saved roster, waiting to fly again
   const remember = (w: Worker, how: string) => {
-    save.fallen.unshift({ n: w.n, age: Math.max(0, day - w.born), day, how, at: place });
+    save.fallen.unshift({ n: w.n, age: Math.max(0, day - w.born), day, how, at: place, col: colId });
     save.fallen.length = Math.min(save.fallen.length, 500);
   };
   const endReign = (how: string) => {
@@ -3408,7 +3592,7 @@ export function createHiveGame(o: Opts) {
   elCoach.addEventListener('pointerdown', (e) => e.stopPropagation());
 
   // ---------------- runs ----------------
-  const snapshot = (): Run => ({ day, base, honey, reducer, dmg, fireEvery, towers: towers.map(({ slot, kind, lvl }) => ({ slot, kind, lvl })), place, queens, moves, bees: swarm.map((b) => b.w), queen, id: colId, mites: Math.round(mites * 10) / 10, venomBonus, venomFill, breed, hiveKind: hiveChosen ? hiveKind : undefined, keeper, waggles });
+  const snapshot = (): Run => ({ day, base, honey, reducer, dmg, fireEvery, towers: towers.map(({ slot, kind, lvl }) => ({ slot, kind, lvl })), place, queens, moves, bees: swarm.map((b) => b.w), queen, id: colId, mites: Math.round(mites * 10) / 10, venomBonus, venomFill, breed, hiveKind: hiveChosen ? hiveKind : undefined, keeper, waggles, tally });
   const restore = (r: Run) => {
     day = r.day; base = r.base; honey = r.honey; reducer = r.reducer; dmg = r.dmg; fireEvery = r.fireEvery; venomBonus = r.venomBonus ?? 0; venomFill = r.venomFill ?? VENOM_FILL;
     waggles = r.waggles ?? 1;
@@ -3420,6 +3604,7 @@ export function createHiveGame(o: Opts) {
     keeper = { ...KEEPER0, ...(r.keeper || {}) };
     setHiveLook(hiveKind);
     colId = r.id ?? newId();
+    tally = { ...tally0(), ...(r.tally || {}), came: { ...(r.tally?.came || {}) } };
     if (r.queen) { queen = r.queen; queen.id = queen.id ?? newId(); }
     if (r.bees?.length) { reserve = r.bees.slice(); swarm = []; setSwarm(r.bees.length); reserve = []; reslot(); }
     dressPlace();
@@ -3443,7 +3628,7 @@ export function createHiveGame(o: Opts) {
     clouds.length = 0;
   };
   const panels = (show: HTMLElement | null) => {
-    for (const p of [elMenu, elOver, elNight, elColony, elSetup, elSaves]) p.hidden = p !== show;
+    for (const p of [elMenu, elOver, elNight, elColony, elSetup, elSaves, elPause]) p.hidden = p !== show;
     if (show) { elCard.classList.remove('is-on'); cardT = 0; reading = false; }
     elBuild.hidden = true;
     elPop.hidden = true;
@@ -3473,6 +3658,7 @@ export function createHiveGame(o: Opts) {
     // a colony that's been going a while: workers of every age, and a queen of about a year
     reserve = [];
     colId = newId();
+    tally = tally0();
     queen = newQueen(1 - 240 - Math.floor(Math.random() * 200));
     setSwarm(base);
     swarm.forEach((b) => { b.w.born = 1 - 10 - Math.floor(Math.random() * 20); });
@@ -3496,6 +3682,7 @@ export function createHiveGame(o: Opts) {
     }
   };
   const menu = () => {
+    unpause();
     phase = 'menu';
     freshHive();
     const r0 = loadRun();
@@ -3531,7 +3718,7 @@ export function createHiveGame(o: Opts) {
       const k = Object.keys(b.dataset)[0];
       fn(Number(b.dataset[k]));
     }));
-    btn('[data-save-play]', (n) => { switchSlot(n); menu(); });
+    btn('[data-save-play]', (n) => { switchSlot(n); menu(); if (savesFrom === elPause) openSaves(); });
     btn('[data-save-new]', (n) => { switchSlot(n); menu(); startDays(true); });
     btn('[data-save-del]', (n) => { savesAsk = n; savesList(); list.querySelector<HTMLElement>('[data-save-no]')?.focus(); });
     list.querySelector('[data-save-no]')?.addEventListener('click', (e) => { e.stopPropagation(); savesAsk = 0; savesList(); });
@@ -3539,13 +3726,44 @@ export function createHiveGame(o: Opts) {
       savesAsk = 0;
       wipeSlot(n);
       // the save you're on, wiped: carry on in the same slot, from nothing
-      if (n === slot) { switchSlot(n); freshHive(); setHiveLook('skep'); menuCard(); }
+      if (n === slot) {
+        // mid-day, from the pause menu: that day's gone with it, so back to the title
+        if (paused) { menu(); savesFrom = elMenu; panels(elSaves); }
+        switchSlot(n); freshHive(); setHiveLook('skep'); menuCard();
+      }
       toast(`Save ${n} deleted`);
       savesList();
     });
   };
   const switchSlot = (n: number) => { useSlot(n); Object.assign(save, load()); };
-  const openSaves = () => { savesAsk = 0; savesList(); panels(elSaves); };
+  // the saves list opens from the title or from the pause menu, and Back goes back there
+  let savesFrom: HTMLElement = elMenu;
+  const openSaves = (from: HTMLElement = elMenu) => { savesFrom = from; savesAsk = 0; savesList(); panels(elSaves); };
+  const savesBack = () => { savesAsk = 0; if (savesFrom === elPause && paused) panels(elPause); else menu(); };
+  // ---- the pause menu ----
+  // Menu (or Esc) mid-day stops everything and opens the book, the saves and
+  // the way out; Carry on (or Esc again) puts the day back as it was
+  let paused = false;
+  const PAUSE_WHEN: Partial<Record<Phase, string>> = { forage: 'morning', home: 'morning', build: 'midday', defend: 'afternoon' };
+  const pause = () => {
+    if (paused || !hud.classList.contains('is-playing') || !PAUSE_WHEN[phase]) return;
+    paused = true;
+    keys.l = keys.r = keys.u = keys.d = false;
+    stickOff();
+    touch = null;
+    mouseAt.on = false;
+    $('[data-pause-when]').textContent = `Day ${day}, ${PAUSE_WHEN[phase]}`;
+    hud.classList.add('is-paused');
+    panels(elPause);
+    $<HTMLButtonElement>('[data-resume]').focus({ preventScroll: true });
+  };
+  const unpause = () => {
+    if (!paused) return;
+    paused = false;
+    hud.classList.remove('is-paused');
+    panels(null);
+    if (phase === 'build') { elBuild.hidden = false; drawShop(); }
+  };
   // ---- days ----
   const morning = () => {
     phase = 'forage';
@@ -3783,7 +4001,9 @@ export function createHiveGame(o: Opts) {
     mites = Math.min(100, mites * (1 + 0.16 * (1 - 0.3 * save.up.floor) * miteK) + 1.2 * miteK);
     if (mites >= 15) found('varroa');
     if (old.length) { swarm = swarm.filter((b) => !old.includes(b)); reslot(); }
-    Object.entries({ honey: honey - today.honey0 + today.spent, down: today.down, lost: today.lost, raised: 1 + born, days: 1 }).forEach(([k, v]) => { save.stats[k as keyof Stats] += v; });
+    const dayStats = { honey: honey - today.honey0 + today.spent, down: today.down, lost: today.lost, raised: 1 + born, days: 1 };
+    Object.entries(dayStats).forEach(([k, v]) => { save.stats[k as keyof Stats] += v; });
+    addTally(dayStats);
     today.honey0 = honey; // it's in the bank now
     store(save);
     $('[data-night-title]').innerHTML = `Day ${day} held<span class="dot">.</span>`;
@@ -3886,6 +4106,7 @@ export function createHiveGame(o: Opts) {
     slow = 0.25;
     burst(0, 1, 0, 50, '#f0b02a', 4);
     save.best = Math.max(save.best, honey);
+    addTally({ honey: Math.max(0, honey - today.honey0 + today.spent), down: today.down, lost: today.lost });
     save.bank += honey - today.honey0;
     today.honey0 = honey;
     save.stats.down += today.down; save.stats.lost += today.lost;
@@ -3901,6 +4122,8 @@ export function createHiveGame(o: Opts) {
       $('[data-world-over]').hidden = loadWorld().cols.length < 2;
       drawUps($('[data-ups]'));
       panels(elOver);
+      $('[data-wrap-open]').hidden = daysHeld() < 1;
+      if (daysHeld() >= 1) openWrap();
     }, 900);
   };
   const again = () => {
@@ -4404,7 +4627,7 @@ export function createHiveGame(o: Opts) {
   const STICK_R = 46; // px of push for full speed
   const stickOff = () => { stick = null; elStick.classList.remove('is-on'); };
   const onDown = (e: PointerEvent) => {
-    if (!active || (e.target as HTMLElement).closest('button, a, .hg-pop, .hg-panel, .hg-shop, .hg-card')) return;
+    if (!active || paused || (e.target as HTMLElement).closest('button, a, .hg-pop, .hg-panel, .hg-shop, .hg-card')) return;
     if (phase === 'build') {
       const g = onPlane(e.clientX, e.clientY, groundPlane);
       let best = -1, bd = 2.2 * 2.2;
@@ -4418,7 +4641,7 @@ export function createHiveGame(o: Opts) {
     if (e.pointerType === 'mouse') return;
     mouseAt.on = false;
     e.preventDefault();
-    if (phase === 'forage' && !reading) {
+    if (phase === 'forage' && !reading && !paused) {
       if (stick) return;
       const r = o.root.getBoundingClientRect();
       stick = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY };
@@ -4428,7 +4651,7 @@ export function createHiveGame(o: Opts) {
     } else touch = { id: e.pointerId, x: e.clientX, y: e.clientY };
   };
   const onMove = (e: PointerEvent) => {
-    if (!active || reading || (phase !== 'defend' && phase !== 'forage')) return;
+    if (!active || reading || paused || (phase !== 'defend' && phase !== 'forage')) return;
     if (e.pointerType === 'mouse') {
       const p = onPlane(e.clientX, e.clientY, flyPlane);
       if (!p) return;
@@ -4473,9 +4696,14 @@ export function createHiveGame(o: Opts) {
     }
     if (reading) return;
     if (!elSetup.hidden) { if (down) setupKey(e); return; }
+    // paused: Esc carries on, and nothing reaches the swarm
+    if (!elPause.hidden) {
+      if (down && k === 'Escape') { e.preventDefault(); unpause(); }
+      return;
+    }
     // the saves list: buttons work as buttons, Esc goes back (or backs out of a delete)
     if (!elSaves.hidden) {
-      if (down && k === 'Escape') { e.preventDefault(); if (savesAsk) { savesAsk = 0; savesList(); } else menu(); }
+      if (down && k === 'Escape') { e.preventDefault(); if (savesAsk) { savesAsk = 0; savesList(); } else savesBack(); }
       return;
     }
     // the book is open: Esc or Back closes it, numbers switch tabs
@@ -4509,7 +4737,8 @@ export function createHiveGame(o: Opts) {
       if (nudgeOn()) unnudge();
       else if (!elPop.hidden) elPop.hidden = true;
       else if (phase === 'build' && armed) { armed = null; drawShop(); }
-      else o.onExit();
+      else if (phase === 'menu') o.onExit();
+      else pause();
     }
   };
   const onKeyDown = (e: KeyboardEvent) => onKey(e, true);
@@ -4529,9 +4758,14 @@ export function createHiveGame(o: Opts) {
   on('[data-start]', () => startDays(false));
   on('[data-fresh]', () => startDays(true, true));
   on('[data-fresh2]', () => startDays(true));
-  on('[data-saves-open]', openSaves);
+  on('[data-saves-open]', () => openSaves());
+  on('[data-pause-open]', pause);
+  on('[data-resume]', unpause);
+  on('[data-pause-saves]', () => openSaves(elPause));
+  on('[data-pause-leave]', o.onExit);
+  hud.querySelectorAll<HTMLElement>('[data-pbook]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); openBook(b.dataset.pbook!, elPause); }));
   on('[data-map]', () => elMap.classList.toggle('is-big'));
-  on('[data-saves-back]', () => { savesAsk = 0; menu(); });
+  on('[data-saves-back]', savesBack);
   hud.querySelectorAll<HTMLElement>('[data-book]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); openBook(b.dataset.book!, elMenu); }));
   on('[data-world-over]', () => openBook('map', elOver));
   on('[data-colony-night]', () => openBook('comb', elNight));
@@ -4702,7 +4936,7 @@ export function createHiveGame(o: Opts) {
 
   const update = (dtRaw: number, t: number) => {
     if (!active) return;
-    const dt = reading ? 0 : Math.min(0.05, dtRaw) * slow;
+    const dt = reading || paused ? 0 : Math.min(0.05, dtRaw) * slow;
     if (phase === 'over') slow += (1 - slow) * 0.02;
     const fighting = phase === 'defend' || phase === 'forage';
     if (fighting) time += dt;
@@ -5732,7 +5966,7 @@ export function createHiveGame(o: Opts) {
     if (cardT > 0 && (cardT -= dtRaw) <= 0) { elCard.classList.remove('is-on'); cardGap = 2.5; }
     // new guide finds wait for a lull: not while there's anything left to sting
     const lull = phase !== 'defend' || !enemies.some((e) => e.alive);
-    if (cardT <= 0 && (cardGap -= dtRaw) <= 0 && cardQ.length && lull && hud.classList.contains('is-playing')) showCard(cardQ.shift()!);
+    if (cardT <= 0 && (cardGap -= dtRaw) <= 0 && cardQ.length && lull && !paused && hud.classList.contains('is-playing')) showCard(cardQ.shift()!);
     elClock.textContent = phase === 'forage' ? (stageT > 0 ? clock(`Day ${day}, morning`, stageT) : `Day ${day}, midday · last scouts`)
         : phase === 'home' ? `Day ${day}, midday`
           : phase === 'build' ? `Day ${day}, midday`

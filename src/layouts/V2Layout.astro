@@ -22,6 +22,8 @@ interface Props {
   noindex?: boolean;
   /** Swap the bee favicon for a page's own (the hive game has an app icon). */
   favicon?: { href: string; type: string };
+  /** Turn off pinch and double-tap zoom (the hive game, where a zoom can't be undone). */
+  noZoom?: boolean;
 }
 
 const {
@@ -35,6 +37,7 @@ const {
   part,
   noindex = false,
   favicon = { href: '/bee-favicon.svg', type: 'image/svg+xml' },
+  noZoom = false,
 } = Astro.props;
 
 // Absolute URLs for link previews (WhatsApp, iMessage, Slack, LinkedIn).
@@ -51,7 +54,7 @@ import ViewSwitch from '../components/ViewSwitch.astro';
 <head>
   <meta charset="utf-8" />
   <link rel="icon" type={favicon.type} href={favicon.href} />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content={noZoom ? 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no' : 'width=device-width, initial-scale=1.0'} />
   <meta name="description" content={description} />
   <meta name="theme-color" content="#0a0a0e" />
   <script is:inline>
