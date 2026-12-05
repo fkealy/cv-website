@@ -1,7 +1,8 @@
 ---
-// The home page: the bee's way in. One canvas from the first frame to the last, so
-// there is no loader to swap out: the page opens on Freddie's photo in the
-// dusk sky with the bee circling it while a ring fills as the rest loads.
+// The home page: the bee's way in. One canvas from the first frame to the last.
+// While it loads, a sheet of comb covers it and its middle cells fill with
+// honey; then the comb comes away and the page opens on Freddie's card (on a
+// phone, just his photo and the bee) in the dark.
 // Scrolling comes down into a real meadow (photographic layers at real
 // depths, so the parallax is true perspective), pans across it to a straw
 // hive, and follows the bee in through the entrance. In the dark inside, the
@@ -138,7 +139,7 @@ const data = featuredProjects
       <!-- the card itself is drawn in the scene; these are its words for everyone else -->
       <h1 class="jr-sr">Freddie Kealy</h1>
       <p class="jr-sr">Brands, websites and apps. Designed and built in Bristol.</p>
-      <p class="jr-hint"><span class="jr-load">Loading</span><span class="jr-scroll">Scroll</span></p>
+      <p class="jr-hint"><span class="jr-scroll">Scroll</span></p>
     </div>
 
 
@@ -189,6 +190,164 @@ const data = featuredProjects
     })();
   </script>
 
+  <!-- The loader: a sheet of dark comb over the scene. The cells in the middle
+       fill with honey as the meadow, the hive and the work come in, and when
+       it's all in, the comb comes away cell by cell from the middle out.
+       Nothing scrolls until then. Drawn here, inline, so it's up on the first
+       paint; the page script drives it through window.fkLoader. -->
+  <div class="jr-loader" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+    <canvas aria-hidden="true"></canvas>
+    <span class="jr-loader-n" aria-hidden="true">000</span>
+  </div>
+  <noscript><style>.jr-loader { display: none; }</style></noscript>
+  <script is:inline>
+    (function () {
+      var el = document.querySelector('.jr-loader');
+      var q = new URLSearchParams(location.search);
+      // coming back to a place in the hive: the cover or the jump handles it
+      var skip = !!q.get('from') || /^#(studio|services|process|about|writing|faq|contact|work)$/.test(location.hash);
+      try { if (sessionStorage.getItem('fk-rebuild')) skip = true; } catch (e) {}
+      if (skip) { el.remove(); return; }
+      document.body.appendChild(el); // out of main's stacking, over the nav and the cursor's layer
+      var cv = el.querySelector('canvas'), g = cv.getContext('2d'), num = el.querySelector('.jr-loader-n');
+      var still = matchMedia('(prefers-reduced-motion: reduce)').matches || q.has('static');
+      var W = 0, H = 0, dpr = 1, R = 24, maxD = 1, tiles = [], cells = [];
+      var target = 0, shown = 0, finishing = false, openAt = 0, onOpen = null, opened = false, t0 = performance.now();
+      var N = 19; // the middle cell and two rings round it
+      var hex = function (x, y, r) {
+        g.beginPath();
+        for (var i = 0; i < 6; i++) {
+          var a = (Math.PI / 3) * i + Math.PI / 6;
+          i ? g.lineTo(x + r * Math.cos(a), y + r * Math.sin(a)) : g.moveTo(x + r * Math.cos(a), y + r * Math.sin(a));
+        }
+        g.closePath();
+      };
+      var clamp = function (v) { return v < 0 ? 0 : v > 1 ? 1 : v; };
+      var layout = function () {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        W = window.innerWidth; H = window.innerHeight;
+        cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+        R = W < 760 ? 19 : 25;
+        var dx = Math.sqrt(3) * R, dy = 1.5 * R, cx = W / 2, cy = H / 2;
+        var rows = Math.ceil(cy / dy) + 1, cols = Math.ceil(cx / dx) + 1;
+        tiles = []; cells = [];
+        for (var r = -rows; r <= rows; r++) {
+          for (var c = -cols; c <= cols; c++) {
+            var x = cx + (c + (r & 1 ? 0.5 : 0)) * dx, y = cy + r * dy;
+            var aq = c - (r - (r & 1)) / 2, ring = (Math.abs(aq) + Math.abs(r) + Math.abs(aq + r)) / 2;
+            var tile = { x: x, y: y, d: Math.hypot(x - cx, y - cy), ring: ring, ang: Math.atan2(y - cy, x - cx) };
+            tiles.push(tile);
+            if (ring <= 2) cells.push(tile);
+          }
+        }
+        maxD = Math.hypot(cx, cy) + R;
+        // filled from the middle out, round each ring in turn
+        cells.sort(function (a, b) { return a.ring - b.ring || ((a.ang + 4.2) % 6.283) - ((b.ang + 4.2) % 6.283); });
+        cells.forEach(function (t, i) { t.i = i; });
+      };
+      var draw = function (now) {
+        var t = (now - t0) / 1000;
+        shown += (target - shown) * (still ? 1 : finishing ? 0.16 : 0.07);
+        if (finishing && !openAt && shown > 0.995) {
+          shown = 1;
+          openAt = now + (still ? 0 : 260); // a beat, full, before it opens
+        }
+        var open = openAt && now >= openAt ? (now - openAt) / 1000 : -1;
+        if (open >= 0 && !opened) { opened = true; el.classList.add('is-open'); if (onOpen) onOpen(); }
+        if (still && open >= 0) { el.classList.add('is-gone'); setTimeout(function () { el.remove(); }, 400); return; }
+        g.setTransform(dpr, 0, 0, dpr, 0, 0);
+        g.clearRect(0, 0, W, H);
+        var reach = Math.min(W, H) * 0.6, left = 0;
+        for (var k = 0; k < tiles.length; k++) {
+          var tl = tiles[k], s = 1;
+          if (open >= 0) {
+            // out from the middle: each cell shrinks to nothing, the scene behind showing through
+            var u = clamp((open - (tl.d / maxD) * 0.6) / 0.42);
+            s = 1 - u * u * (3 - 2 * u);
+            if (s <= 0.001) continue;
+          }
+          left++;
+          g.fillStyle = '#07070b';
+          hex(tl.x, tl.y, R * 1.03 * s);
+          g.fill();
+          var near = clamp(1 - tl.d / reach);
+          if (tl.ring > 2 && near > 0) {
+            // the wax of the comb, faint, and gone towards the edges
+            g.strokeStyle = 'rgba(245, 185, 66,' + (0.11 * near * near * s).toFixed(3) + ')';
+            g.lineWidth = 1;
+            hex(tl.x, tl.y, R * 0.88 * s);
+            g.stroke();
+          }
+        }
+        for (var j = 0; j < cells.length; j++) {
+          var cl = cells[j], cs = 1;
+          if (open >= 0) {
+            var v = clamp((open - (cl.d / maxD) * 0.6) / 0.42);
+            cs = 1 - v * v * (3 - 2 * v);
+            if (cs <= 0.001) continue;
+          }
+          var r = R * 0.88 * cs;
+          var lvl = clamp(shown * N - cl.i);
+          g.save();
+          hex(cl.x, cl.y, r);
+          g.clip();
+          if (lvl > 0) {
+            // honey rising in the cell, its top just moving
+            var top = cl.y + r - lvl * 2 * r;
+            var grad = g.createLinearGradient(0, cl.y - r, 0, cl.y + r);
+            grad.addColorStop(0, '#ffd27a');
+            grad.addColorStop(0.5, '#f5b942');
+            grad.addColorStop(1, '#b87812');
+            g.fillStyle = grad;
+            g.beginPath();
+            g.moveTo(cl.x - r, cl.y + r);
+            for (var xx = -r; xx <= r; xx += r / 6) {
+              var wob = lvl < 1 && !still ? Math.sin(xx / r * 3 + t * 3.2 + cl.i) * r * 0.06 : 0;
+              g.lineTo(cl.x + xx, top + wob);
+            }
+            g.lineTo(cl.x + r, cl.y + r);
+            g.closePath();
+            g.fill();
+          }
+          g.restore();
+          // the cell's wall; brighter once it's capped
+          g.strokeStyle = lvl >= 1 ? 'rgba(255, 214, 140, 0.9)' : 'rgba(245, 185, 66, 0.4)';
+          g.lineWidth = lvl >= 1 ? 1.5 : 1;
+          hex(cl.x, cl.y, r);
+          g.stroke();
+        }
+        var pc = Math.round(shown * 100);
+        num.textContent = ('00' + pc).slice(-3);
+        el.setAttribute('aria-valuenow', String(pc));
+        if (open >= 0 && left === 0) { el.remove(); return; }
+        requestAnimationFrame(draw);
+      };
+      layout();
+      window.addEventListener('resize', layout);
+      var place = function () { num.style.top = 'calc(50% + ' + (R * 5.6) + 'px)'; };
+      place();
+      window.addEventListener('resize', place);
+      requestAnimationFrame(draw);
+      window.fkLoader = {
+        progress: function (p) { if (!finishing) target = Math.max(target, Math.min(0.96, p)); },
+        // when it's all in: fill the rest, then open, calling back as it opens
+        done: function (cb) {
+          if (finishing) return;
+          finishing = true; target = 1; onOpen = cb || null;
+          // if frames stall, open anyway: the page is never left behind it
+          setTimeout(function () {
+            if (opened) return;
+            opened = true;
+            if (onOpen) onOpen();
+            el.remove();
+          }, 3000);
+        },
+      };
+      // never left over the page, whatever happens to the script behind it
+      setTimeout(function () { window.fkLoader.done(); }, 15000);
+    })();
+  </script>
+
   <script type="application/json" id="jr-data" set:html={JSON.stringify(data)} />
 
   <style is:global>
@@ -213,7 +372,6 @@ const data = featuredProjects
     .jr-name .jr-hint { position: relative; height: 1em; margin-top: 1.2rem; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.22em; color: #8d8a94; }
     .jr-hint span { position: absolute; left: 0; right: 0; transition: opacity 0.6s ease; }
     .jr-scroll { opacity: 0; }
-    .is-ready .jr-load { opacity: 0; }
     .is-ready .jr-scroll { opacity: 1; }
 
     .jr-title {
@@ -289,6 +447,18 @@ const data = featuredProjects
     .no-jr-gl .jr-sr { position: static; width: auto; height: auto; clip-path: none; white-space: normal; }
 
     .jr-label-exit .jr-label-index { font-family: var(--font-body); }
+
+    /* the loader: over everything but the hand-over cover */
+    .jr-loader { position: fixed; inset: 0; z-index: 2147482000; background: transparent; transition: opacity 0.4s ease; }
+    .jr-loader canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    .jr-loader-n {
+      position: absolute; left: 0; right: 0; top: 50%; text-align: center;
+      font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.24em; color: #8d8a94;
+      transition: opacity 0.25s ease;
+    }
+    .jr-loader.is-open { pointer-events: none; }
+    .jr-loader.is-open .jr-loader-n { opacity: 0; }
+    .jr-loader.is-gone { opacity: 0; }
 
     .jr-cover { position: fixed; inset: 0; z-index: 2147483000; display: none; pointer-events: none; }
     .jr-cover.is-on { display: block; }
@@ -470,7 +640,10 @@ const data = featuredProjects
       });
     }
 
+    type Loader = { progress: (p: number) => void; done: (cb?: () => void) => void };
+    const loader = (window as unknown as { fkLoader?: Loader }).fkLoader;
     if (!glOK) {
+      loader?.done();
       document.documentElement.classList.add('no-jr-gl');
       document.querySelector<HTMLElement>('.jr-studio-body')!.inert = false;
       cover.classList.remove('is-on');
@@ -1122,10 +1295,11 @@ const data = featuredProjects
       let skepX = PAN + 3;
 
       // Freddie's business card, on the dark to start with. Scrolling turns
-      // it over, and the bee was behind it. Landscape on a wide screen,
-      // portrait on a phone. Drawn to a canvas once the photo and fonts are in.
+      // it over, and the bee was behind it. A phone has no room for a card:
+      // there it's the photo on the dark with the bee beside it, and the photo
+      // turns over like a coin. Drawn to a canvas once the photo and fonts are in.
       const AV = new THREE.Vector3(-PAN, Y0, -7);
-      const CARD = narrow ? { w: 1000, h: 1500 } : { w: 1600, h: 1000 };
+      const CARD = narrow ? { w: 1000, h: 1000 } : { w: 1600, h: 1000 };
       const avatar = new THREE.Group();
       avatar.position.copy(AV);
       real.add(avatar);
@@ -1153,8 +1327,9 @@ const data = featuredProjects
       {
         const g = silC.getContext('2d')!;
         g.translate(128, 136);
-        g.fillStyle = '#0b0b10';
-        g.strokeStyle = '#0b0b10';
+        const silInk = narrow ? '#f5b942' : '#0b0b10'; // amber on the dark, ink on the card
+        g.fillStyle = silInk;
+        g.strokeStyle = silInk;
         g.lineWidth = 5;
         // wings, outlined
         [-1, 1].forEach((sd) => {
@@ -1175,10 +1350,10 @@ const data = featuredProjects
       }
       const silTex = cardTex(silC);
       const silMat = new THREE.MeshBasicMaterial({ map: silTex, transparent: true, opacity: 0, fog: false, depthWrite: false });
-      const SIL = narrow ? { x: 0.36, y: -0.62, s: 0.17 } : { x: 0.41, y: -0.26, s: 0.13 }; // in card widths, from the middle
+      const SIL = narrow ? { x: 0, y: -0.43, s: 0.13 } : { x: 0.41, y: -0.26, s: 0.13 }; // in card widths, from the middle
       const sil = new THREE.Mesh(new THREE.PlaneGeometry(SIL.s, SIL.s), silMat);
       sil.position.set(SIL.x, SIL.y, 0.004);
-      sil.rotation.z = -0.5;
+      sil.rotation.z = narrow ? 0 : -0.5;
       avatar.add(sil);
       const drawCard = async () => {
         const photo = new Image();
@@ -1226,18 +1401,50 @@ const data = featuredProjects
           x.fillText('.', px + x.measureText('FKEALY').width + 2, py);
         };
 
+        if (narrow) {
+          // the photo alone, a circle on the dark; the bee waits under it, by Scroll
+          const D = 640, c = w / 2;
+          const x = frontC.getContext('2d')!;
+          x.clearRect(0, 0, w, h);
+          if (photo.naturalWidth) {
+            x.save();
+            x.beginPath(); x.arc(c, c, D / 2, 0, Math.PI * 2); x.clip();
+            x.imageSmoothingEnabled = true;
+            x.imageSmoothingQuality = 'high';
+            x.filter = 'grayscale(1) contrast(1.05)';
+            x.drawImage(photo, c - D / 2, c - D / 2, D, D);
+            x.restore();
+          }
+          frontTex.needsUpdate = true;
+          // its other face: the comb, and the mark
+          const y = backC.getContext('2d')!;
+          y.clearRect(0, 0, w, h);
+          y.save();
+          y.beginPath(); y.arc(c, c, D / 2 + 10, 0, Math.PI * 2); y.clip();
+          y.fillStyle = '#14131a';
+          y.fillRect(0, 0, w, h);
+          comb(y, c, c, 60, D * 0.62, 'rgba(245, 185, 66, 0.3)', 'rgba(245, 185, 66, 0.1)');
+          y.restore();
+          y.textBaseline = 'alphabetic';
+          y.font = '800 110px "Big Shoulders Display"';
+          const mw = y.measureText('FKEALY.').width;
+          mark(y, c - mw / 2, c + 38, 110, paper);
+          backTex.needsUpdate = true;
+          gsap.to(avIn, { v: 1, duration: 0.8, ease: 'power2.out' });
+          return;
+        }
+
         // front
         const x = frontC.getContext('2d')!;
         x.fillStyle = paper;
         x.fillRect(0, 0, w, h);
-        if (narrow) comb(x, w * 0.85, h * 0.08, 70, w * 0.75, 'rgba(190, 125, 15, 0.6)', 'rgba(245, 185, 66, 0.45)');
-        else comb(x, w * 0.92, h * 0.1, 80, w * 0.55, 'rgba(190, 125, 15, 0.6)', 'rgba(245, 185, 66, 0.45)');
+        comb(x, w * 0.92, h * 0.1, 80, w * 0.55, 'rgba(190, 125, 15, 0.6)', 'rgba(245, 185, 66, 0.45)');
         x.textBaseline = 'alphabetic';
-        const pad = narrow ? 80 : 100;
+        const pad = 100;
         mark(x, pad, pad + 40, 56, ink);
         // the photo is small, so it stays small: a circle, near its own size
-        const D = narrow ? 300 : 260;
-        const av = narrow ? { x: pad, y: h * 0.36 } : { x: pad, y: h - pad - D };
+        const D = 260;
+        const av = { x: pad, y: h - pad - D };
         if (photo.naturalWidth) {
           x.save();
           x.beginPath(); x.arc(av.x + D / 2, av.y + D / 2, D / 2, 0, Math.PI * 2); x.clip();
@@ -1250,18 +1457,7 @@ const data = featuredProjects
         x.beginPath(); x.arc(av.x + D / 2, av.y + D / 2, D / 2 + 6, 0, Math.PI * 2);
         x.strokeStyle = amber; x.lineWidth = 4; x.stroke();
         x.fillStyle = ink;
-        if (narrow) {
-          const ty = av.y + D + 160;
-          x.font = '800 150px "Big Shoulders Display"';
-          x.fillText('FREDDIE', pad - 6, ty);
-          x.fillText('KEALY', pad - 6, ty + 140);
-          x.font = '400 42px "Archivo"';
-          x.fillText('Brands, websites and apps.', pad, ty + 230);
-          x.fillStyle = grey;
-          x.fillText('Designed and built in Bristol.', pad, ty + 286);
-          x.font = '400 28px "JetBrains Mono"';
-          x.fillText('BRISTOL · UK-WIDE', pad, h - pad);
-        } else {
+        {
           const tx = av.x + D + 70;
           x.font = '800 140px "Big Shoulders Display"';
           x.fillText('FREDDIE KEALY', tx - 6, av.y + 120);
@@ -1280,14 +1476,14 @@ const data = featuredProjects
         const y = backC.getContext('2d')!;
         y.fillStyle = '#14131a';
         y.fillRect(0, 0, w, h);
-        comb(y, w / 2, h / 2, narrow ? 70 : 80, Math.hypot(w, h) * 0.62, 'rgba(245, 185, 66, 0.22)', 'rgba(245, 185, 66, 0.08)');
+        comb(y, w / 2, h / 2, 80, Math.hypot(w, h) * 0.62, 'rgba(245, 185, 66, 0.22)', 'rgba(245, 185, 66, 0.08)');
         y.font = '800 96px "Big Shoulders Display"';
         const mw = y.measureText('FKEALY.').width;
         mark(y, w / 2 - mw / 2, h / 2 + 34, 96, paper);
         backTex.needsUpdate = true;
         gsap.to(avIn, { v: 1, duration: 0.8, ease: 'power2.out' });
       };
-      drawCard();
+      const cardIn = drawCard();
 
       // ================================================================
       // THE BEE: the same bee everywhere
@@ -1739,7 +1935,7 @@ const data = featuredProjects
         hole.position.copy(holeW);
         hole.scale.setScalar(HOLE.r * hs);
         const va = visAt(-AV.z, rcam);
-        cardW = narrow ? Math.min(va.w * 0.82, (va.h * 0.62 * CARD.w) / CARD.h) : Math.min(va.w * 0.7, (va.h * 0.56 * CARD.w) / CARD.h);
+        cardW = narrow ? Math.min(va.w * 0.86, va.h * 0.5) : Math.min(va.w * 0.7, (va.h * 0.56 * CARD.w) / CARD.h);
         const xMin = -PAN, xMax = holeW.x, xMid = (xMin + xMax) / 2;
         for (const L of layers) {
           const v = visAt(L.D, rcam);
@@ -1959,7 +2155,7 @@ const data = featuredProjects
           avatar.visible = S.flip < 0.999 && S.intro > 0.05;
           avMat.opacity = avIn.v;
           avBack.opacity = avIn.v * (1 - clamp01((S.flip - 0.55) / 0.45));
-          tmp.set(AV.x, AV.y - (cardW * CARD.h) / CARD.w / 2 - 0.2, AV.z).project(rcam);
+          tmp.set(AV.x, AV.y - (narrow ? cardW * 0.5 - 0.15 : (cardW * CARD.h) / CARD.w / 2 + 0.2), AV.z).project(rcam); // under the card, or on a phone under the bee
           nameEl.style.transform = `translate(-50%, ${((-tmp.y * 0.5 + 0.5) * vh).toFixed(1)}px)`;
         }
         if (!inHive) {
@@ -2331,20 +2527,34 @@ const data = featuredProjects
       };
 
       // ================= loading =================
-      // No loader to take away: the first frame is the page, Freddie's photo
-      // on the dark. The meadow, the hive and the screenshots load behind it;
-      // the hint under his name says Scroll once they are in.
+      // The comb loader (.jr-loader, up from the first paint) covers the page
+      // while the meadow, the hive and the screenshots load behind it. It
+      // opens once they're in, and only then does the page scroll.
       let st: ScrollTrigger | null = null;
       let started = false;
       const toStudio = /^#(studio|services|process|about|writing|faq|contact)$/.test(location.hash) ? location.hash : rebuilt?.studio ? '#studio' : '';
       const toWork = location.hash === '#work'; // from another page's Work: straight to the work
       const returning = fromIdx >= 0 || fromHive || !!toStudio || !!rebuilt || toWork;
       if (returning) history.scrollRestoration = 'manual';
-      if (!returning) document.documentElement.style.overflow = 'hidden';
+      // Held still until it's all in: overflow alone doesn't stop a phone's
+      // touch scroll, and a scroll that gets ahead of the load starts the
+      // journey part way, over textures that aren't there yet
+      const SCROLL_KEYS = new Set([' ', 'PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'End', 'Home']);
+      const hold = (e: Event) => { if (e.cancelable) e.preventDefault(); };
+      const holdKeys = (e: KeyboardEvent) => { if (SCROLL_KEYS.has(e.key)) e.preventDefault(); };
+      if (!returning) {
+        document.documentElement.style.overflow = 'hidden';
+        window.addEventListener('wheel', hold, { passive: false });
+        window.addEventListener('touchmove', hold, { passive: false });
+        window.addEventListener('keydown', holdKeys);
+      }
       const start = () => {
         if (started) return;
         started = true;
         document.documentElement.style.overflow = '';
+        window.removeEventListener('wheel', hold);
+        window.removeEventListener('touchmove', hold);
+        window.removeEventListener('keydown', holdKeys);
         section.classList.add('is-ready');
         if (reduceMotion) {
           tl.progress(1);
@@ -2405,11 +2615,42 @@ const data = featuredProjects
         bz.place(p3.set(c.x + CORNER.x, c.y + CORNER.y, CORNER.z), tmp.set(c.x, c.y, -3));
       }
       frame();
+      // what the loader waits for: the shaders, every texture (and each one
+      // sent to the GPU, so the first frame of the meadow or the hive doesn't
+      // stall on it), and the card drawn
+      let texP = 0, cardP = 0, gpuP = 0;
+      const report = () => loader?.progress(texP * 0.78 + cardP * 0.1 + gpuP * 0.12);
       const compiled = (renderer as any).compileAsync ? Promise.all([(renderer as any).compileAsync(hive, camera), (renderer as any).compileAsync(real, rcam)]) : Promise.resolve();
-      const texturesIn = new Promise<void>((res) => { loadMgr.onLoad = () => res(); });
-      const minTime = new Promise((res) => setTimeout(res, reduceMotion || returning ? 0 : 600));
-      Promise.all([compiled, texturesIn, minTime]).then(start, start);
-      setTimeout(start, 7000);
+      const texturesIn = new Promise<void>((res) => {
+        loadMgr.onProgress = (_url, n, total) => { texP = total ? n / total : 1; report(); };
+        loadMgr.onLoad = () => { texP = 1; report(); res(); };
+      });
+      cardIn.then(() => { cardP = 1; report(); });
+      const uploaded = Promise.all([compiled, texturesIn]).then(() => {
+        const seen = new Set<THREE.Texture>();
+        const take = (v: unknown) => { if (v instanceof THREE.Texture) seen.add(v); };
+        [real, hive].forEach((sc) => sc.traverse((o) => {
+          const m = (o as THREE.Mesh).material;
+          (Array.isArray(m) ? m : m ? [m] : []).forEach((mat: any) => {
+            Object.values(mat).forEach(take);
+            if (mat.uniforms) Object.values(mat.uniforms).forEach((u: any) => take(u?.value));
+          });
+        }));
+        fullTex.forEach(take);
+        seen.forEach((t) => { try { renderer.initTexture(t); } catch { /* drawn on first use instead */ } });
+        gpuP = 1;
+        report();
+      });
+      const minTime = new Promise((res) => setTimeout(res, reduceMotion || returning ? 0 : 900));
+      let readied = false;
+      const ready = () => {
+        if (readied) return;
+        readied = true;
+        if (loader) loader.done(start);
+        else start();
+      };
+      Promise.all([uploaded, cardIn, minTime]).then(ready, ready);
+      setTimeout(ready, 12000);
     }
   </script>
 </V2Layout>
