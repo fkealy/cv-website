@@ -6,8 +6,9 @@
 // bees with Asian hornets about:
 //   morning    the hornets aren't out yet. The swarm flies out over the meadow
 //              to the flower patches for nectar, and a forager's waggle dance
-//              shows where the next patch is (a couple of scouts and some
-//              spray to keep clear of)
+//              shows where the next patch is. It's the quiet part of the day:
+//              nothing hunts the swarm, there's just the odd drift of spray,
+//              and one rich patch that some wasps guard if you want it
 //   midday     back at the hive, the nectar's made into honey, and honey buys
 //              defences on the rings round it (today's honey plus a little
 //              from the bank, so savings can't buy the whole meadow on day 1)
@@ -618,28 +619,107 @@ export function createHiveGame(o: Opts) {
     return mergeGeometries([crown, trunk.toNonIndexed()])!;
   })();
   const leafMat = windy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), 0.12);
-  const HEDGE = 200;
   const HEDGE_R = FIELD + 4.5; // the hedge is the edge of the meadow: the swarm goes no further
+  // Each place has its own edge and its own things growing in and past it.
+  // These are the same few meshes moved about: the meadow's hedge and trees,
+  // a pale tree for orchard blossom, and low scrub (heather, gorse, bracken)
+  // in a near-white green that each bush gets its own colour over.
+  const paleGeo = (() => {
+    const crown = leafy(lumps(7, 0.8, 0.62, 1.55, 2), '#5a4a4e', '#fff7f4');
+    const trunk = new THREE.CylinderGeometry(0.08, 0.15, 1.3, 7);
+    trunk.translate(0, 0.65, 0);
+    trunk.deleteAttribute('uv');
+    paintGeo(trunk, '#4a3324');
+    return mergeGeometries([crown, trunk.toNonIndexed()])!;
+  })();
+  const scrubGeo = leafy(lumps(5, 0.5, 0.45, 0.28, 1), '#26261e', '#f4f1e4');
+  const HEDGE = 200, TREES = 120, PALE = 90, SCRUB = 260;
   const hedgeMesh = new THREE.InstancedMesh(bushGeo, leafMat, HEDGE);
-  for (let i = 0; i < HEDGE; i++) {
-    const a = -1.8 + (i / HEDGE) * 3.6, r = HEDGE_R + Math.sin(a * 3.1) * 1.2 + rand(-0.5, 0.5);
-    q.setFromAxisAngle(UP, rand(0, 6.3));
-    const w = rand(1.6, 2.4);
-    m4.compose(v3.set(Math.sin(a) * r, 0, -Math.cos(a) * r), q, s3.set(w, w * rand(0.75, 1.05), w));
-    hedgeMesh.setMatrixAt(i, m4);
-  }
-  scene.add(hedgeMesh);
-  const TREES = 34;
   const treeMesh = new THREE.InstancedMesh(treeGeo, leafMat, TREES);
-  for (let i = 0; i < TREES; i++) {
-    const inHedge = i < 9;
-    const a = inHedge ? -1.6 + (i / 8) * 3.2 + rand(-0.12, 0.12) : rand(-1.75, 1.75);
-    const r = inHedge ? HEDGE_R + 1 + Math.sin(a * 3.1) * 1.2 : rand(75, 135);
-    q.setFromAxisAngle(UP, rand(0, 6.3));
-    m4.compose(v3.set(Math.sin(a) * r, 0, -Math.cos(a) * r), q, s3.setScalar(inHedge ? rand(2.4, 3.6) : rand(3, 4.6)));
-    treeMesh.setMatrixAt(i, m4);
+  const paleMesh = new THREE.InstancedMesh(paleGeo, leafMat, PALE);
+  const scrubMesh = new THREE.InstancedMesh(scrubGeo, leafMat, SCRUB);
+  for (const m of [hedgeMesh, treeMesh, paleMesh, scrubMesh]) {
+    m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3).fill(1), 3);
+    m.frustumCulled = false;
+    scene.add(m);
   }
-  scene.add(treeMesh);
+  const at = (a: number, r: number) => [Math.sin(a) * r, -Math.cos(a) * r] as const;
+  const put = (m: THREE.InstancedMesh, x: number, z: number, sx: number, sy: number, c: string) => {
+    if (m.count >= m.instanceMatrix.count) return;
+    q.setFromAxisAngle(UP, rand(0, 6.3));
+    m4.compose(v3.set(x, 0, z), q, s3.set(sx, sy, sx));
+    m.setMatrixAt(m.count, m4);
+    m.setColorAt(m.count, col.set(c));
+    m.count++;
+  };
+  const pick = <T,>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
+  // the edge of the field: a hedge, with trees standing in it
+  const hedgeRing = (tint: string, tall: number) => {
+    for (let i = 0; i < HEDGE; i++) {
+      const a = -1.8 + (i / HEDGE) * 3.6, r = HEDGE_R + Math.sin(a * 3.1) * 1.2 + rand(-0.5, 0.5);
+      const w = rand(1.6, 2.4);
+      put(hedgeMesh, ...at(a, r), w, w * rand(0.75, 1.05) * tall, tint);
+    }
+    for (let i = 0; i < 9; i++) {
+      const a = -1.6 + (i / 8) * 3.2 + rand(-0.12, 0.12), s = rand(2.4, 3.6);
+      put(treeMesh, ...at(a, HEDGE_R + 1 + Math.sin(a * 3.1) * 1.2), s, s, tint);
+    }
+  };
+  const sceneryFor = (p: number) => {
+    for (const m of [hedgeMesh, treeMesh, paleMesh, scrubMesh]) m.count = 0;
+    if (p === 1) {
+      // the heath: open moor, no hedge. Heather and gorse everywhere, low,
+      // thicker at the edge, and a few wind-bent pines a long way off
+      for (let i = 0; i < 70; i++) {
+        const a = rand(-1.85, 1.85), r = HEDGE_R + rand(-2.5, 3), w = rand(1.1, 2);
+        put(scrubMesh, ...at(a, r), w, w * rand(0.6, 0.95), Math.random() < 0.4 ? '#f2c21d' : pick(['#b45ea8', '#9c4d93', '#c879b8']));
+      }
+      for (let i = 0; i < 110; i++) {
+        const a = rand(-1.6, 1.6), r = rand(ARC + 5, HEDGE_R - 2), w = rand(0.5, 1.05);
+        put(scrubMesh, ...at(a, r), w, w * rand(0.5, 0.8), Math.random() < 0.25 ? '#e8b81a' : pick(['#b45ea8', '#9c4d93', '#c879b8', '#a8628f']));
+      }
+      for (let i = 0; i < 70; i++) {
+        const a = rand(-1.8, 1.8), r = rand(HEDGE_R + 4, 110), w = rand(1.4, 3);
+        put(scrubMesh, ...at(a, r), w, w * 0.6, pick(['#9c4d93', '#7d4a74', '#b45ea8', '#c9a23a']));
+      }
+      for (let i = 0; i < 7; i++) {
+        const s = rand(2.6, 3.6);
+        put(treeMesh, ...at(rand(-1.5, 1.5), rand(70, 125)), s * 0.55, s * 1.5, '#7c8c6a');
+      }
+    } else if (p === 2) {
+      // the orchard: the hedge, and past it apple trees in rows, in blossom
+      hedgeRing('#e8f0d0', 0.85);
+      for (let x = -84; x <= 84; x += 8) {
+        for (let z = -112; z <= 30; z += 8) {
+          const r = Math.hypot(x, z), a = Math.atan2(x, -z);
+          if (r < HEDGE_R + 4 || r > 95 || Math.abs(a) > 1.75) continue;
+          const s = rand(1.7, 2.2);
+          put(paleMesh, x + rand(-0.4, 0.4), z + rand(-0.4, 0.4), s, s, pick(['#ffffff', '#fbe3ea', '#f6d0dc', '#fff4f6']));
+        }
+      }
+      for (let i = 0; i < 10; i++) { const s = rand(3, 4.4); put(treeMesh, ...at(rand(-1.75, 1.75), rand(100, 140)), s, s, '#ffffff'); }
+    } else if (p === 3) {
+      // the wood's edge: a tall dark hedge with the wood right behind it,
+      // close and thick, and bracken coming out into the field
+      hedgeRing('#9aa88a', 1.25);
+      for (let i = 0; i < TREES - 9; i++) {
+        // thickest on the far side, thinning towards the sides
+        const a = rand(-1.8, 1.8) * Math.sqrt(Math.random()), r = HEDGE_R + 2.5 + Math.pow(Math.random(), 1.6) * 55;
+        const s = rand(3.6, 5.8);
+        put(treeMesh, ...at(a, r), s * rand(0.85, 1.1), s, pick(['#6f8466', '#5d7258', '#82946e', '#58684f']));
+      }
+      for (let i = 0; i < 90; i++) {
+        const a = rand(-1.7, 1.7), r = HEDGE_R - Math.pow(Math.random(), 2) * 14, w = rand(0.7, 1.4);
+        put(scrubMesh, ...at(a, r), w, w * rand(0.55, 0.85), pick(['#6f8a3a', '#869b45', '#a0763a', '#7a8f3c']));
+      }
+    } else {
+      // the meadow: a hedge all round, trees in it, more trees far off
+      hedgeRing('#ffffff', 1);
+      for (let i = 0; i < 25; i++) { const s = rand(3, 4.6); put(treeMesh, ...at(rand(-1.75, 1.75), rand(75, 135)), s, s, '#ffffff'); }
+    }
+    for (const m of [hedgeMesh, treeMesh, paleMesh, scrubMesh]) { m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; }
+  };
+  sceneryFor(0);
 
   const puffTex = (() => {
     const c = document.createElement('canvas');
@@ -860,12 +940,13 @@ export function createHiveGame(o: Opts) {
   });
   // ---- places: where the hive is. A swarm moves it on to the next ----
   type Foe = 'hornet' | 'euro' | 'wasp';
-  type Place = { name: string; short: string; flowers: string[]; foes: Partial<Record<Foe, number>>; ground: string; grass: [number, number, number, number]; leaf: string; wild: string[] };
+  // grass: hue from, hue to, saturation from, to, then lightness from, to. air: a tint over the light and the haze
+  type Place = { name: string; short: string; flowers: string[]; foes: Partial<Record<Foe, number>>; ground: string; grass: [number, number, number, number, number, number]; leaf: string; wild: string[]; air: string };
   const PLACES: Place[] = [
-    { name: 'the meadow', short: 'Meadow', flowers: ['lavender', 'knapweed', 'daisies', 'poppies', 'clover', 'foxgloves'], foes: { hornet: 1 }, ground: '#ffffff', grass: [0.17, 0.25, 0.35, 0.6], leaf: '#ffffff', wild: ['#f4f0e6', '#f6d6e4', '#d9c4f0', '#f7e08a', '#f2a7b6', '#ffffff'] },
-    { name: 'the heath', short: 'Heath', flowers: ['heather', 'gorse', 'willowherb', 'foxgloves', 'clover'], foes: { hornet: 0.6, euro: 0.4 }, ground: '#d8b49a', grass: [0.09, 0.15, 0.25, 0.45], leaf: '#c9b28c', wild: ['#c879b8', '#b45ea8', '#f2c21d', '#e8e0d0', '#d35a9c', '#c879b8'] },
-    { name: 'the orchard', short: 'Orchard', flowers: ['apple', 'dandelions', 'borage', 'rape', 'clover'], foes: { hornet: 0.5, wasp: 0.5 }, ground: '#f2ffe0', grass: [0.2, 0.27, 0.4, 0.62], leaf: '#f0ffe6', wild: ['#f5c418', '#ffffff', '#5b7fe2', '#f5c418', '#f3e2e7', '#ffffff'] },
-    { name: "the wood's edge", short: "Wood's edge", flowers: ['bramble', 'ivy', 'willowherb', 'foxgloves', 'knapweed'], foes: { hornet: 0.4, euro: 0.3, wasp: 0.3 }, ground: '#aab59a', grass: [0.2, 0.3, 0.3, 0.5], leaf: '#a9b59a', wild: ['#f3dde6', '#e070ad', '#c3cc62', '#ffffff', '#d8679c', '#f3dde6'] },
+    { name: 'the meadow', short: 'Meadow', flowers: ['lavender', 'knapweed', 'daisies', 'poppies', 'clover', 'foxgloves'], foes: { hornet: 1 }, ground: '#ffffff', grass: [0.17, 0.25, 0.35, 0.6, 0.32, 0.55], leaf: '#ffffff', wild: ['#f4f0e6', '#f6d6e4', '#d9c4f0', '#f7e08a', '#f2a7b6', '#ffffff'], air: '#ffffff' },
+    { name: 'the heath', short: 'Heath', flowers: ['heather', 'gorse', 'willowherb', 'foxgloves', 'clover'], foes: { hornet: 0.6, euro: 0.4 }, ground: '#b98c86', grass: [0.07, 0.13, 0.25, 0.45, 0.28, 0.46], leaf: '#ffffff', wild: ['#c879b8', '#b45ea8', '#f2c21d', '#c879b8', '#d35a9c', '#b45ea8'], air: '#f2e6f4' },
+    { name: 'the orchard', short: 'Orchard', flowers: ['apple', 'dandelions', 'borage', 'rape', 'clover'], foes: { hornet: 0.5, wasp: 0.5 }, ground: '#f4ffd0', grass: [0.2, 0.27, 0.45, 0.7, 0.4, 0.6], leaf: '#ffffff', wild: ['#f5c418', '#ffffff', '#f5c418', '#f5c418', '#f3e2e7', '#ffffff'], air: '#fff6ee' },
+    { name: "the wood's edge", short: "Wood's edge", flowers: ['bramble', 'ivy', 'willowherb', 'foxgloves', 'knapweed'], foes: { hornet: 0.4, euro: 0.3, wasp: 0.3 }, ground: '#8a9478', grass: [0.22, 0.32, 0.3, 0.5, 0.24, 0.42], leaf: '#ffffff', wild: ['#f3dde6', '#e070ad', '#c3cc62', '#ffffff', '#d8679c', '#f3dde6'], air: '#dfe9d8' },
   ];
   // where the places sit on the map: next door to two, a long way from one
   const NEAR = [[1, 2], [0, 3], [0, 3], [1, 2]];
@@ -1023,10 +1104,13 @@ export function createHiveGame(o: Opts) {
     const pl = PLACES[place];
     (ground.material as THREE.MeshStandardMaterial).color.set(pl.ground);
     leafMat.color.set(pl.leaf);
-    for (let i = 0; i < TUFTS; i++) tuftMesh.setColorAt(i, col.setHSL(rand(pl.grass[0], pl.grass[1]), rand(pl.grass[2], pl.grass[3]), rand(0.32, 0.55)));
+    for (let i = 0; i < TUFTS; i++) tuftMesh.setColorAt(i, col.setHSL(rand(pl.grass[0], pl.grass[1]), rand(pl.grass[2], pl.grass[3]), rand(pl.grass[4], pl.grass[5])));
     tuftMesh.instanceColor!.needsUpdate = true;
     for (let i = 0; i < FLOWERS; i++) flowerMesh.setColorAt(i, col.set(pl.wild[i % pl.wild.length]));
     flowerMesh.instanceColor!.needsUpdate = true;
+    sceneryFor(place);
+    air.set(pl.air);
+    setTod(todShown);
     elMapLabel.textContent = pl.short;
   };
   // watch: how many wasps or hornets are guarding it. danced: you read a dance for it, so the bees know the way in and drink it faster
@@ -1074,11 +1158,12 @@ export function createHiveGame(o: Opts) {
       }
       patches.push(pt);
     }
-    // From day 2 the furthest patch or two are guarded, and worth it: more
-    // nectar than anywhere else, if the swarm can take it off them
+    // From day 2 the furthest patch is guarded, and worth it: more nectar
+    // than anywhere else, if the swarm wants to take it off them. Only the
+    // one: the morning's meant to be the calm part of the day
     const far = patches.filter((pt) => Math.hypot(pt.x, pt.z) > 24).sort((a, b) => Math.hypot(b.x, b.z) - Math.hypot(a.x, a.z));
-    far.slice(0, day >= 4 ? 2 : day >= 2 ? 1 : 0).forEach((pt) => {
-      pt.watch = Math.min(6, 2 + Math.floor(day / 3));
+    far.slice(0, day >= 2 ? 1 : 0).forEach((pt) => {
+      pt.watch = Math.min(4, 2 + Math.floor(day / 4));
       pt.max = pt.n = Math.round(pt.max * 1.6);
     });
     // the patch's nectar, shared out over its flowers
@@ -1628,6 +1713,7 @@ export function createHiveGame(o: Opts) {
     nt: { hemi: new THREE.Color('#7f90c8'), ground: new THREE.Color('#10121c'), hemiI: 0.55, sun: new THREE.Color('#a8b8ff'), sunI: 0.5, haze: new THREE.Color('#0c0f1a') },
   };
   let tod = 0.8, todShown = 0.8;
+  const air = new THREE.Color('#ffffff'); // the place's own light: the heath's a little purple, the wood a little green
   const setTod = (k: number) => {
     const am = THREE.MathUtils.clamp(1 - k / 0.6, 0, 1); // morning photo, gone by early afternoon
     const nt = THREE.MathUtils.clamp((k - 1.05) / 0.3, 0, 1); // night photo, after sundown
@@ -1639,7 +1725,8 @@ export function createHiveGame(o: Opts) {
     hemi.intensity = THREE.MathUtils.lerp(a.hemiI, b.hemiI, f);
     sun.color.copy(a.sun).lerp(b.sun, f);
     sun.intensity = THREE.MathUtils.lerp(a.sunI, b.sunI, f);
-    (scene.fog as THREE.Fog).color.copy(a.haze).lerp(b.haze, f);
+    (scene.fog as THREE.Fog).color.copy(a.haze).lerp(b.haze, f).multiply(air);
+    hemi.color.multiply(air);
     sun.position.set(-3, 8 - Math.min(1, k) * 4, -6);
   };
 
@@ -1663,7 +1750,7 @@ export function createHiveGame(o: Opts) {
   const sparks: Spark[] = [];
   const towers: Tower[] = [];
   let venom = VENOM0, venomBonus = 0, venomFill = VENOM_FILL, venomIdle = 0, dry = false, honey = 0, heat = 0, time = 0, volleyT = 0, fireEvery = 0.4, dmg = 1, wave = 0, peak = 1, hiveHp = HIVE_HP, base = 5;
-  let nextWave = 1.5, nextPrize = 9, nextCloud = 34, nextBoss = 60, nextBee = 3, nextScout = 6;
+  let nextWave = 1.5, nextPrize = 9, nextCloud = 34, nextBoss = 60, nextBee = 3;
   let shake = 0, heatT = -1, slow = 1, hiveHit = 0;
   // the last kill of the afternoon: a beat of slow motion to see it go, before the night
   let finale = -1, lastX = 0, lastZ = 0;
@@ -1789,8 +1876,8 @@ export function createHiveGame(o: Opts) {
       <span class="hg-stat hg-hive">Hive <b data-hive>${HIVE_HP}</b></span>
       <span class="hg-stat hg-beestat" title="Bees in the swarm"><i class="hg-beeic"></i><span class="hg-lbl">Bees</span> <b data-bees>1</b></span>
       <span class="hg-stat hg-brood" data-brood hidden title="Every 3 pollen raises a bee overnight"><i class="hg-broodcell" data-brood-cell><s data-brood-fill></s></i><span class="hg-lbl">Brood</span> <b data-brood-n>0</b></span>
-      <span class="hg-stat hg-queens" data-queens hidden>Spare queens <b>0</b></span>
-      <button class="hg-x hg-menub" type="button" data-pause-open aria-keyshortcuts="Escape"><i aria-hidden="true"></i><span>Menu</span></button>
+      <span class="hg-stat hg-queens" data-queens hidden title="Spare queens: each one can start a new colony"><svg class="hg-crown" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 15h14l1-9-4.5 3.5L10 4 6.5 9.5 2 6z"/></svg><span class="hg-lbl">Spare queens</span> <b>0</b></span>
+      <button class="hg-x hg-menub" type="button" data-pause-open aria-keyshortcuts="Escape" aria-label="Back to the hive: pause"><i aria-hidden="true"></i><span>Hive</span></button>
     </div>
     <div class="hg-time" data-time><span aria-hidden="true"></span><p class="hg-clock" data-clock></p></div>
     <p class="hg-count" data-count aria-live="polite"></p>
@@ -3521,7 +3608,7 @@ export function createHiveGame(o: Opts) {
     elCoach.classList.remove('is-on');
     setTimeout(() => { if (!coach) elCoach.hidden = true; }, 350);
   };
-  // the clock, the scouts and the spray all wait while there's something to learn
+  // the clock and the spray both wait while there's something to learn
   const coachHold = () => !!coach && (coach.wait > 0 || (coach.steps[coach.i]?.hold ?? false));
   const coachTick = (dt: number) => {
     if (!coach) return;
@@ -3810,14 +3897,14 @@ export function createHiveGame(o: Opts) {
     patches.forEach((pt, i) => {
       for (let k = 0; k < pt.watch; k++) {
         const a = (k / pt.watch) * Math.PI * 2;
-        makeEnemy(hornetsOut() && k % 2 ? 'hornet' : 'wasp', pt.x + Math.cos(a) * (pt.r + 1.3), pt.z + Math.sin(a) * (pt.r + 1.3), { guard: i, ga: a });
+        makeEnemy('wasp', pt.x + Math.cos(a) * (pt.r + 1.3), pt.z + Math.sin(a) * (pt.r + 1.3), { guard: i, ga: a });
       }
     });
     dance.on = false; dance.beam = -1; dance.read = -1; nextDance = 3.4; drinkK = 0; misread = 0;
     towers.forEach((t) => { t.caught = 0; if (t.fill) t.fill.scale.y = 0.02; });
     Object.assign(today, { down: 0, lost: 0, gathered: 0, honey0: honey, made: 0, spent: 0, stolen: 0, gift: 0, flowers: [], built: 0, cost: 0, came: {}, downPM: 0, inside: 0 });
     nectar = 0; time = 0; wave = 0; wavesDone = 0;
-    stageT = forageT(); nextScout = 7; nextCloud = 14 * (1 + Math.min(1, save.up.farmer));
+    stageT = forageT(); nextCloud = 14 * (1 + Math.min(1, save.up.farmer));
     tod = 0;
     panels(null);
     hud.classList.add('is-playing');
@@ -3871,11 +3958,11 @@ export function createHiveGame(o: Opts) {
     foesT = 0;
   };
   const hideFoes = () => { elFoes.classList.remove('is-on'); foesT = 0; };
-  const goHome = () => {
+  const goHome = (why = 'Midday. Back to the hive') => {
     phase = 'home'; stickOff();
-    enemies.forEach((e) => { if (e.alive) { e.alive = false; burst(e.x, FLY, e.z, 6, '#f1c040'); } }); // the scouts go back to their nest
+    enemies.forEach((e) => { if (e.alive) { e.alive = false; burst(e.x, FLY, e.z, 6, '#f1c040'); } }); // the patch's wasps go back to their nest
     clouds.forEach((c) => (c.fade = Math.min(c.fade, 0.5)));
-    toast('Midday. Back to the hive', false, true);
+    toast(why, false, true);
     store(save);
   };
   const midday = () => {
@@ -4956,20 +5043,11 @@ export function createHiveGame(o: Opts) {
     if (phase === 'forage') {
       if (!coachHold()) stageT -= dt;
       tod = 0.05 + (1 - Math.max(0, stageT) / forageT()) * 0.3;
-      // time's up, but the swarm finishes off any scouts still on it first
-      // (12 seconds at most, then the stragglers go home)
-      if (stageT <= 0) {
-        enemies.forEach((e) => { if (e.alive && e.guard !== undefined) e.alive = false; });
-        const left = enemies.some((e) => e.alive);
-        if (!left || stageT < -12) goHome();
-        else if (stageT + dt > 0) toast('Midday. Deal with the last scouts');
-      }
-      // scouts out looking, now and then, and the odd drift of spray
-      if (stageT > 0 && !coachHold() && (nextScout -= dt) <= 0) {
-        nextScout = Math.max(4, 9 - day * 0.5);
-        const a = Math.random() * Math.PI * 2;
-        for (let i = 0; i < 1 + Math.floor(day / 3); i++) makeEnemy(hornetsOut() ? 'scout' : 'wasp', P.x + Math.sin(a) * 15 + i, P.z - Math.cos(a) * 15, { weave: 0.5 });
-      }
+      // time's up: home for midday (the patch's wasps stay with their patch).
+      // No foragers left and there's no one to drink, so home early too
+      if (stageT <= 0) goHome();
+      else if (!swarm.length) goHome('No foragers left. Back to the hive');
+      // the odd drift of spray
       if (stageT > 0 && !coachHold() && (nextCloud -= dt) <= 0) {
         nextCloud = (16 + Math.random() * 8) * (1 + Math.min(1, save.up.farmer));
         const ux = Math.sin(P.a), uz = -Math.cos(P.a);
@@ -5181,8 +5259,8 @@ export function createHiveGame(o: Opts) {
         b.yaw += da * Math.min(1, dt * 10);
       } else if (!f) b.yaw = -P.a;
     });
-    // the lead bee drinks too, a little, so even on its own the swarm gets something
-    if (drinking) {
+    // the lead bee drinks too, a little, alongside the rest
+    if (drinking && swarm.length) {
       const f = drinking.at.find((x) => x.n > 0);
       if (f) { const take = Math.min(f.n, dt * 0.35); f.n -= take; sipped += take; }
     }
@@ -5967,7 +6045,7 @@ export function createHiveGame(o: Opts) {
     // new guide finds wait for a lull: not while there's anything left to sting
     const lull = phase !== 'defend' || !enemies.some((e) => e.alive);
     if (cardT <= 0 && (cardGap -= dtRaw) <= 0 && cardQ.length && lull && !paused && hud.classList.contains('is-playing')) showCard(cardQ.shift()!);
-    elClock.textContent = phase === 'forage' ? (stageT > 0 ? clock(`Day ${day}, morning`, stageT) : `Day ${day}, midday · last scouts`)
+    elClock.textContent = phase === 'forage' ? (stageT > 0 ? clock(`Day ${day}, morning`, stageT) : `Day ${day}, midday`)
         : phase === 'home' ? `Day ${day}, midday`
           : phase === 'build' ? `Day ${day}, midday`
             : phase === 'defend' ? `Day ${day}, afternoon · ${waves - wavesDone ? `${waves - wavesDone} ${waves - wavesDone === 1 ? 'wave' : 'waves'} to sundown` : 'last of them'}`

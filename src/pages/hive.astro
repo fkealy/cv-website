@@ -176,9 +176,12 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-hex { display: inline-block; width: 0.8rem; height: 0.92rem; background: #f0a92a; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
   .hg-x { margin-left: auto; pointer-events: auto; padding: 0.55rem 0.95rem; border-radius: 999px; border: 1px solid rgba(242, 239, 232, 0.25); background: rgba(7, 7, 11, 0.78); text-transform: uppercase; letter-spacing: 0.16em; font-size: 0.7rem; }
   .hg-x:hover { border-color: #f5b942; color: #f5b942; }
-  /* Menu: three short lines and the word; it pauses the day. Only while a day's on */
-  .hg-menub { display: inline-flex; align-items: center; gap: 0.55rem; }
-  .hg-menub i { width: 0.85rem; height: 0.6rem; background: linear-gradient(currentColor 0 0) top / 100% 1.5px no-repeat, linear-gradient(currentColor 0 0) center / 100% 1.5px no-repeat, linear-gradient(currentColor 0 0) bottom / 60% 1.5px no-repeat; background-position: 0 0, 0 50%, 0 100%; }
+  /* Hive: a comb cell and the word; it pauses the day. Only while a day's on.
+     It never shrinks, so it can't be pushed off a narrow screen */
+  .hg-menub { display: inline-flex; align-items: center; gap: 0.5rem; flex: none; }
+  .hg-menub i { width: 0.8rem; height: 0.92rem; background: currentColor; clip-path: polygon(evenodd, 50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%, 50% 0, 50% 20%, 18% 37%, 18% 63%, 50% 80%, 82% 63%, 82% 37%, 50% 20%); }
+  .hg-crown { width: 1rem; height: 1rem; fill: #f5b942; }
+  .hg-bar > .hg-stat { flex: none; }
   .hg:not(.is-playing) .hg-menub, .hg.is-paused .hg-menub { visibility: hidden; }
   /* paused: the controls on the meadow go quiet under the menu */
   .hg.is-paused :is(.hg-heat, .hg-heatbar, .hg-call, .hg-map, .hg-coach, .hg-stick, .hg-arrow, .hg-hint, .hg-card, .hg-foes, .hg-patchtag, .hg-toast) { visibility: hidden; }
@@ -1324,8 +1327,7 @@ import V2Layout from '../layouts/V2Layout.astro';
     /* a small map in the corner; tap it for a big one */
     .hg-map { width: 6.6rem; padding: 0.35rem 0.4rem 0.3rem; left: 0.75rem; }
     .hg-map:not(.is-big) span { display: none; }
-    .hg .hg-menub { padding: 0.6rem 0.7rem; }
-    .hg .hg-menub span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .hg .hg-menub { padding: 0.5rem 0.7rem; gap: 0.35rem; font-size: 0.6rem; letter-spacing: 0.1em; }
     .hg-heat { width: 4.4rem; height: 5rem; }
     .hg-heat-label { font-size: 0.95rem; }
     /* clear of the heat ball, which sits bottom right */
@@ -1352,7 +1354,7 @@ import V2Layout from '../layouts/V2Layout.astro';
   <style is:global>
     html, body { overflow: hidden; overscroll-behavior: none; }
     #gl, .topbar { display: none !important; }
-    .hv { position: fixed; inset: 0; height: 100svh; background: #07070b; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+    .hv { position: fixed; inset: 0; height: 100svh; background: #07070b; overflow: hidden; overflow: clip; /* clip: focus can't scroll it, and push the bar off screen */ touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
     /* touch-action starts over inside each scrolling panel, so a pinch there
        zoomed the page, and the none on .hv then stopped it zooming back out.
        Panels may scroll, never zoom. (Rules that set none keep it: they're more specific.) */
