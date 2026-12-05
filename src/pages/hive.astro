@@ -87,7 +87,7 @@ import V2Layout from '../layouts/V2Layout.astro';
   }
   .hg-stat { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.55rem 0.85rem; border-radius: 999px; background: rgba(7, 7, 11, 0.78); }
   .hg-stat b { font-family: var(--font-mono); font-weight: 500; letter-spacing: 0; font-size: 0.9rem; color: #f5b942; }
-  .hg-stings.is-out b, .hg-hive.is-out b { color: #ff7a64; }
+  .hg-hive.is-out b { color: #ff7a64; }
   .hg-hex { display: inline-block; width: 0.8rem; height: 0.92rem; background: #f0a92a; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
   .hg-x { margin-left: auto; pointer-events: auto; padding: 0.55rem 0.95rem; border-radius: 999px; border: 1px solid rgba(242, 239, 232, 0.25); background: rgba(7, 7, 11, 0.78); text-transform: uppercase; letter-spacing: 0.16em; font-size: 0.7rem; }
   .hg-x:hover { border-color: #f5b942; color: #f5b942; }
@@ -549,13 +549,6 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-cells em { background: linear-gradient(#ffd36b, #e8961d); }
   .hg-hivebar.is-low .hg-cells em { background: linear-gradient(#ff8a6e, #e0442f); }
   .hg-hivebar.is-low .hg-cells { animation: hg-pulse 0.8s ease-in-out infinite alternate; }
-  /* the stings left: big, beside the hive, warm when low and red when out */
-  .hg-ammo { display: grid; justify-items: center; padding-left: 1.1rem; border-left: 1px solid rgba(242, 239, 232, 0.14); }
-  .hg-ammo[hidden] { display: none; }
-  .hg-ammo b { font-family: var(--font-display); font-weight: 800; font-size: clamp(1.6rem, 3vw, 2.1rem); line-height: 0.9; color: #f2efe8; }
-  .hg-ammo span { font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.14em; color: #a9a5b0; white-space: nowrap; }
-  .hg-ammo.is-low b { color: #f5b942; animation: hg-pulse 0.7s ease-in-out infinite alternate; }
-  .hg-ammo.is-out b, .hg-ammo.is-out span { color: #ff7a64; }
   .hg-hivebar.is-low span b { color: #ff7a64; }
   .hg-badge { display: flex; align-items: baseline; gap: 0.25rem; padding: 0.2rem 0.55rem; border-radius: 999px; background: rgba(7, 7, 11, 0.72); opacity: 0; transition: opacity 0.3s ease; }
   .hg-badge.is-on { opacity: 1; }
@@ -625,7 +618,7 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-hivebar.is-down .hg-cells { animation: hg-shake 0.35s ease; }
   @keyframes hg-bump { 30% { transform: scale(1.25); } }
   @keyframes hg-shake { 20% { transform: translateX(-4px); } 40% { transform: translateX(4px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
-  @media (prefers-reduced-motion: reduce) { .hg-stat.is-up, .hg-stat.is-down, .hg-badge b, .hg-hivebar.is-down .hg-cells, .hg-hivebar.is-low .hg-cells, .hg-ammo.is-low b { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .hg-stat.is-up, .hg-stat.is-down, .hg-badge b, .hg-hivebar.is-down .hg-cells, .hg-hivebar.is-low .hg-cells { animation: none; } }
   .hg-toast {
     position: absolute; left: 50%; top: 22%; transform: translate(-50%, 0.6rem);
     font-family: var(--font-display); font-weight: 800; font-size: clamp(1.6rem, 4vw, 2.8rem); text-transform: uppercase; line-height: 1.05; text-align: center; text-wrap: balance;
@@ -1248,7 +1241,6 @@ import V2Layout from '../layouts/V2Layout.astro';
     .hg-nstat-l { font-size: 0.54rem; letter-spacing: 0.12em; }
     .hg-hivebar { gap: 0.75rem; padding: 0.5rem 0.7rem; }
     .hg-cells s { width: 0.9rem; }
-    .hg-ammo { padding-left: 0.75rem; }
     .hg-toast { font-size: 1.5rem; line-height: 1; }
     .hg-toast.is-long { font-size: 1.15rem; }
     .hg-steps { gap: 0.3rem; }

@@ -91,7 +91,7 @@ const store = (s: Save) => { try { localStorage.setItem(keyOf(SAVE), JSON.string
 // a run of days, saved each morning so a lost day can be tried again
 const RUN = 'fk-hive-run';
 type TowerKind = 'guard' | 'patch' | 'trap';
-type Run = { day: number; base: number; honey: number; reducer: boolean; dmg: number; fireEvery: number; towers: { slot: number; kind: TowerKind; lvl: number }[]; place?: number; queens?: number; moves?: number; bees?: Worker[]; queen?: Queen; id?: string; mites?: number; breed?: Breed; hiveKind?: HiveKind; keeper?: Keeper; waggles?: number };
+type Run = { day: number; base: number; honey: number; reducer: boolean; dmg: number; fireEvery: number; towers: { slot: number; kind: TowerKind; lvl: number }[]; place?: number; queens?: number; moves?: number; bees?: Worker[]; queen?: Queen; id?: string; mites?: number; venomBonus?: number; venomFill?: number; breed?: Breed; hiveKind?: HiveKind; keeper?: Keeper; waggles?: number };
 // Every colony you've founded, each with its own run. A swarm leaves the old
 // hive behind with a daughter queen, so the map fills up as you play
 const WORLD = 'fk-hive-world';
@@ -172,6 +172,7 @@ const GUIDE: Entry[] = [
   { key: 'wasp', kind: 'foe', name: 'Common wasp', col: '#f2c21d', fact: 'Late in summer, wasps raid hives for honey. A narrow entrance is easier for the guards to hold.', does: 'Goes for the honey: each one that reaches the hive takes some. The entrance reducer keeps most out.' },
   { key: 'dance', kind: 'bee', name: 'Waggle dance', col: '#f5b942', fact: 'A forager dances to show the others where the flowers are. The straight run points the way, and the longer it lasts, the further it is.', does: 'Follow the line.' },
   { key: 'heat', kind: 'bee', name: 'Heat ball', col: '#ff8a3c', fact: "Honeybees can cook a hornet. They ball up round it and shiver until it's about 46°C, which they can survive and it can't.", does: 'Clears everything near the swarm.' },
+  { key: 'venom', kind: 'bee', name: 'Venom', col: '#f5b942', fact: "A worker's sting is barbed. In a mammal's skin the barbs catch, the sting tears out when she pulls away, and she dies. In another insect it slides back out, so she can sting again.", does: 'Runs low while the swarm stings, and fills again when it stops.' },
   { key: 'swarm', kind: 'bee', name: 'Swarming', col: '#f5b942', fact: 'When a hive gets crowded, the workers raise a new queen. Then the old queen leaves with about half the bees to find a new home.', does: 'Roll 4 to 6 and you go with her.' },
   { key: 'queen', kind: 'bee', name: 'The queen', col: '#f5b942', fact: "A queen never forages. She stays in the hive and can lay up to 2,000 eggs a day in summer.", does: 'She waits at the hive while the swarm goes out.' },
   { key: 'nuc', kind: 'bee', name: 'Nuc', col: '#e0a24a', fact: 'A small box of bees with a spare queen, kept in case a hive loses its own.', does: 'If the hive falls, she takes over.' },
@@ -206,7 +207,8 @@ const CREDITS: Record<string, { by: string; licence: string; url: string }> = {
   queen: { by: "Scott Bauer, USDA Agricultural Research Service", licence: "Public domain", url: "https://commons.wikimedia.org/wiki/File:Apis_mellifera_scutellata_1355021.jpg" },
 };
 // CREDITS:END
-const photo = (g: Entry) => `<img class="hg-photo" src="/assets/hive/guide/${g.key}.webp" alt="${g.name}" width="240" height="240" loading="lazy" decoding="async">`;
+const STING_PIC = '<svg class="hg-photo" viewBox="0 0 40 40" aria-hidden="true"><path d="M8 20h18l8-0.6v1.2L26 20" fill="none" stroke="#f5b942" stroke-width="2.2" stroke-linecap="round"/><path d="M14 20l-2.4-2.2M18 20l-2.4-2.2M22 20l-2.4-2.2M14 20l-2.4 2.2M18 20l-2.4 2.2M22 20l-2.4 2.2" stroke="#f5b942" stroke-width="1.3" stroke-linecap="round"/></svg>';
+const photo = (g: Entry) => g.key === 'venom' ? STING_PIC : `<img class="hg-photo" src="/assets/hive/guide/${g.key}.webp" alt="${g.name}" width="240" height="240" loading="lazy" decoding="async">`;
 const glyph = (g: Entry | null) => {
   if (!g) return '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="14" fill="none" stroke="#6b6672" stroke-dasharray="2 3"/><text x="20" y="25" text-anchor="middle" fill="#8b8692" font-size="14">?</text></svg>';
   if (g.kind === 'flower') return `<svg viewBox="0 0 40 40" aria-hidden="true">${[0, 1, 2, 3, 4].map((i) => `<circle cx="${20 + Math.sin(i * 1.2566) * 8}" cy="${20 - Math.cos(i * 1.2566) * 8}" r="7" fill="${g.col}"/>`).join('')}<circle cx="20" cy="20" r="4.5" fill="#f5b942"/></svg>`;
@@ -217,7 +219,7 @@ const glyph = (g: Entry | null) => {
 // hive upgrades, bought with banked honey between runs (and at night)
 const UPGRADES = [
   { key: 'bees', name: 'Bigger colony', what: (l: number) => `Start with ${5 + (l + 1) * 2} bees`, cost: (l: number) => 40 + l * 40, max: 5 },
-  { key: 'stings', name: 'Deeper stores', what: (l: number) => `Start with ${80 + (l + 1) * 25} stings`, cost: (l: number) => 30 + l * 30, max: 5 },
+  { key: 'stings', name: 'Bigger venom sacs', what: (l: number) => `Venom for ${Math.round((VENOM0 + (l + 1) * VENOM_UP) * 0.4)} seconds of stinging`, cost: (l: number) => 30 + l * 30, max: 5 },
   { key: 'heat', name: 'Warmer hive', what: (l: number) => `Heat ball charges ${(l + 1) * 20}% faster`, cost: (l: number) => 50 + l * 50, max: 4 },
   // a beekeeper's fix: mites that fall off the bees drop through the mesh and can't climb back
   { key: 'floor', name: 'Mesh floor', what: (l: number) => `Mites build up ${(l + 1) * 30}% slower`, cost: (l: number) => 60 + l * 60, max: 2 },
@@ -327,6 +329,9 @@ const MAX_SHOT = 900;
 const MAX_DROP = 160;
 const MAX_SPARK = 1400;
 const FLY = 0.7; // how high everything flies
+// venom, counted in volleys: it runs down as the swarm stings and fills again
+// once it stops, so the swarm can't run out for the day, only for a moment
+const VENOM0 = 24, VENOM_UP = 6, VENOM_FILL = 0.3; // the store, each upgrade's extra, and the share of it back a second
 const ARC = 3.3; // the swarm's half circle round the hive
 const SWEEP = 1.05; // how far round it goes each way, in radians (about 60°)
 const COME = 0.85; // how far round the hornets come from, each way (about 50°): not from the sides, where there's no time to see them
@@ -1519,6 +1524,40 @@ export function createHiveGame(o: Opts) {
   heatGeo.rotateX(-Math.PI / 2);
   const heatMesh = new THREE.Mesh(heatGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.4, 0.3), transparent: true, opacity: 0, toneMapped: false, depthWrite: false, side: THREE.DoubleSide, fog: false }));
   scene.add(heatMesh);
+  // the venom ring: a faint full ring, and over it the venom left, drawn by segments from the front
+  const VENOM_SEG = 48, VENOM_ON = new THREE.Color(0.96, 0.66, 0.18), VENOM_DRY = new THREE.Color(1, 0.36, 0.28);
+  const venomGeo = new THREE.RingGeometry(0.86, 1, VENOM_SEG, 1, Math.PI / 2, Math.PI * 2);
+  venomGeo.rotateX(-Math.PI / 2);
+  const venomMat = new THREE.MeshBasicMaterial({ color: VENOM_ON.clone(), transparent: true, opacity: 0, toneMapped: false, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const venomRing = new THREE.Mesh(venomGeo, venomMat);
+  const venomBack = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, VENOM_SEG).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#f2efe8', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  venomRing.renderOrder = venomBack.renderOrder = 2;
+  venomRing.visible = venomBack.visible = false;
+  scene.add(venomBack, venomRing);
+  let venomShow = 0;
+  // the aim: a faint wedge on the grass the width of the cone, fading out
+  // with distance, and a ring under whatever it's locked on to
+  const fadeTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d')!, gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, '#fff'); gr.addColorStop(1, '#000');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(c);
+  })();
+  const AIM_HALF = THREE.MathUtils.degToRad(18);
+  const aimGeo = new THREE.CircleGeometry(1, 20, Math.PI / 2 - AIM_HALF, AIM_HALF * 2);
+  aimGeo.rotateX(-Math.PI / 2);
+  const aimMat = new THREE.MeshBasicMaterial({ color: '#f5b942', alphaMap: fadeTex, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const aimMesh = new THREE.Mesh(aimGeo, aimMat);
+  const lockGeo = new THREE.RingGeometry(0.42, 0.54, 32);
+  lockGeo.rotateX(-Math.PI / 2);
+  const lockMat = new THREE.MeshBasicMaterial({ color: '#f5b942', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const lockMesh = new THREE.Mesh(lockGeo, lockMat);
+  aimMesh.renderOrder = lockMesh.renderOrder = 2;
+  aimMesh.visible = lockMesh.visible = false;
+  scene.add(aimMesh, lockMesh);
+  let aimShow = 0, lockShow = 0;
 
   // ---------------- the view ----------------
   // Behind the hive and above it, looking out over the meadow: the hive near
@@ -1619,7 +1658,7 @@ export function createHiveGame(o: Opts) {
   const clouds: Cloud[] = [];
   const sparks: Spark[] = [];
   const towers: Tower[] = [];
-  let stings = 80, honey = 0, heat = 0, time = 0, volleyT = 0, fireEvery = 0.4, dmg = 1, wave = 0, peak = 1, hiveHp = HIVE_HP, base = 5;
+  let venom = VENOM0, venomBonus = 0, venomFill = VENOM_FILL, venomIdle = 0, dry = false, honey = 0, heat = 0, time = 0, volleyT = 0, fireEvery = 0.4, dmg = 1, wave = 0, peak = 1, hiveHp = HIVE_HP, base = 5;
   let nextWave = 1.5, nextPrize = 9, nextCloud = 34, nextBoss = 60, nextBee = 3, nextScout = 6;
   let shake = 0, heatT = -1, slow = 1, hiveHit = 0;
   // the last kill of the afternoon: a beat of slow motion to see it go, before the night
@@ -1653,6 +1692,11 @@ export function createHiveGame(o: Opts) {
   // who did it, if the hive falls
   let lastFoe = 'hornets';
   const keys = { l: false, r: false, u: false, d: false };
+  // Where the stings go. With a mouse, at the pointer; with a finger or the
+  // keys, the way the swarm faces (out from the hive in the afternoon, the way
+  // it's flying in the morning). Only something inside the cone gets stung
+  const AIM_COS = Math.cos(THREE.MathUtils.degToRad(18));
+  const mouseAt = { x: 0, z: -10, on: false };
   let drinkK = 0, edgeT = 0, focusY = 0.3;
 
   // each bee's slot round the swarm's centre: across, and back behind it
@@ -1666,6 +1710,29 @@ export function createHiveGame(o: Opts) {
   // it, by the hive. She never forages: the rest of the day she sits on the
   // hive, with the workers round her
   // and the workers go out without her. Either way the swarm is centred on
+  const venomCap = () => VENOM0 + save.up.stings * VENOM_UP + venomBonus;
+  const REACH = () => (phase === 'forage' ? 14 : 30);
+  // the way the stings go, as a unit vector: to the pointer, or the way the swarm faces
+  const aimV0 = { x: 0, z: -1 };
+  const aimDir = (ux: number, uz: number) => {
+    const dx = mouseAt.x - P.x, dz = mouseAt.z - P.z, d = Math.hypot(dx, dz);
+    if (mouseAt.on && d > 1.2) { aimV0.x = dx / d; aimV0.z = dz / d; } else { aimV0.x = ux; aimV0.z = uz; }
+    return aimV0;
+  };
+  let aimLock: Enemy | null = null;
+  const aimTarget = (): Enemy | null => {
+    let tgt: Enemy | null = null, score = -Infinity;
+    const reach = REACH();
+    for (const e of enemies) {
+      if (!e.alive) continue;
+      const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz) || 1;
+      const c = (dx * aimV0.x + dz * aimV0.z) / d;
+      if (d > reach || c < AIM_COS) continue;
+      const sc = c - d * 0.004; // nearest the line, and nearer breaks a tie
+      if (sc > score) { score = sc; tgt = e; }
+    }
+    return tgt;
+  };
   // where it's steered
   const QBACK = 1.5;
   const qBack = QBACK;
@@ -1709,7 +1776,6 @@ export function createHiveGame(o: Opts) {
     <div class="hg-world" aria-hidden="true">
       <div class="hg-hivebar" data-hivebar>
         <div class="hg-hp"><span>Hive <b data-hivebar-num>${HIVE_HP}</b>/${HIVE_HP}</span><i class="hg-cells">${'<s><u></u><em></em></s>'.repeat(HIVE_CELLS)}</i></div>
-        <div class="hg-ammo" data-ammo><b data-ammo-n>80</b><span data-ammo-l>stings</span></div>
       </div>
       <div class="hg-badge" data-badge><b>1</b><small>bees</small></div>
       <div class="hg-patchtag" data-patchtag><b data-pt-name></b><span data-pt-note></span><em data-pt-risk></em><i class="hg-pt-bar"><s data-pt-bar></s></i><p class="hg-pt-new" data-pt-new hidden><span data-pt-new-t></span><button type="button" data-pt-read>${coarse ? 'Read' : 'Read <kbd>L</kbd>'}</button></p></div>
@@ -1720,7 +1786,6 @@ export function createHiveGame(o: Opts) {
       <span class="hg-stat hg-beestat" title="Bees in the swarm"><i class="hg-beeic"></i><span class="hg-lbl">Bees</span> <b data-bees>1</b></span>
       <span class="hg-stat hg-brood" data-brood hidden title="Every 3 pollen raises a bee overnight"><i class="hg-broodcell" data-brood-cell><s data-brood-fill></s></i><span class="hg-lbl">Brood</span> <b data-brood-n>0</b></span>
       <span class="hg-stat hg-queens" data-queens hidden>Spare queens <b>0</b></span>
-      <span class="hg-stat hg-stings">Stings <b data-stings>80</b></span>
       <button class="hg-x" type="button" data-exit>${o.exitLabel}</button>
     </div>
     <div class="hg-time" data-time><span aria-hidden="true"></span><p class="hg-clock" data-clock></p></div>
@@ -1901,7 +1966,6 @@ export function createHiveGame(o: Opts) {
   let flyN = 0, flyP = 0, broodWas = 0, fedAt = { n: 0, p: 0 };
   const elHurt = $('[data-hurt]'), elWorld = $('.hg-world'), elHiveBar = $('[data-hivebar]'), elHiveNum = $('[data-hivebar-num]'), elBadge = $('[data-badge]');
   const elHiveCells = [...elHiveBar.querySelectorAll<HTMLElement>('.hg-cells s')].map((c) => ({ c, fill: c.querySelector('em')!, lag: c.querySelector('u')! }));
-  const elAmmo = $('[data-ammo]'), elAmmoN = $('[data-ammo-n]'), elAmmoL = $('[data-ammo-l]');
   // numbers that float up from where something happened: a hit on the hive,
   // a bee lost or gained. Anchored in the world, so they ride with the camera
   type Float = { el: HTMLElement; x: number; y: number; z: number; t: number; px?: { x: number; y: number } };
@@ -1975,8 +2039,8 @@ export function createHiveGame(o: Opts) {
     ], { duration: 820, easing: 'cubic-bezier(.45,0,.3,1)' }).onfinish = land;
   };
   const num = (n: number) => (Math.abs(n - Math.round(n)) < 0.05 ? String(Math.round(n)) : n.toFixed(1));
-  let lastHp = HIVE_HP, lagHp = HIVE_HP, lastBees = 1, lastStings = 80, hurtT = 0;
-  const elHoney = $('[data-honey]'), elBees = $('[data-bees]'), elStings = $('[data-stings]'), elHive = $('[data-hive]'), elClock = $('[data-clock]');
+  let lastHp = HIVE_HP, lagHp = HIVE_HP, lastBees = 1, hurtT = 0;
+  const elHoney = $('[data-honey]'), elBees = $('[data-bees]'), elHive = $('[data-hive]'), elClock = $('[data-clock]');
   const elTime = $('[data-time]'), elTimeFill = elTime.firstElementChild as HTMLElement, elCount = $('[data-count]');
   let countShown = -1;
   const elHeat = $<HTMLElement>('[data-heat]'), elHeatFill = $('.hg-heat-fill'), elToast = $('[data-toast]');
@@ -2073,7 +2137,8 @@ export function createHiveGame(o: Opts) {
     if (save.read.includes(key)) return null;
     switch (key) {
       case 'wasp': return reducer ? { label: '+20 honey', apply: () => { honey += 20; } } : { label: 'a free entrance reducer', apply: () => { reducer = true; reducerMesh.visible = true; drawShop(); } };
-      case 'hornet': return { label: '+40 stings', apply: () => { stings += 40; } };
+      case 'hornet': return { label: 'more venom', apply: () => { venomBonus += VENOM_UP; venom += VENOM_UP; } };
+      case 'venom': return { label: 'quicker venom', apply: () => { venomFill *= 1.3; } };
       case 'dance': return { label: '+3 bees', apply: () => setSwarm(swarm.length + 3) };
       case 'swarm': return { label: '+5 bees', apply: () => setSwarm(swarm.length + 5) };
       case 'heat': return { label: 'heat +50%', apply: () => { heat = Math.min(1, heat + 0.5); } };
@@ -2707,8 +2772,8 @@ export function createHiveGame(o: Opts) {
   const prizes = (): Prize[] => [
     { label: '+3 bees', apply: () => setSwarm(swarm.length + 3) },
     { label: '+5 bees', apply: () => setSwarm(swarm.length + 5) },
-    { label: '+40 stings', apply: () => { stings += 40; } },
-    { label: '+80 stings', apply: () => { stings += 80; } },
+    { label: 'More venom', apply: () => { venomBonus += VENOM_UP; venom = venomCap(); dry = false; } },
+    { label: 'Quicker venom', apply: () => { venomFill *= 1.3; } },
     { label: 'Faster stings', apply: () => { fireEvery = Math.max(0.15, fireEvery * 0.85); } },
     { label: 'Sharper stings', apply: () => { dmg *= 1.3; } },
     { label: 'Heat +50%', apply: () => { heat = Math.min(1, heat + 0.5); } },
@@ -2716,7 +2781,6 @@ export function createHiveGame(o: Opts) {
   ];
   const pickPrize = (): Prize => {
     const all = prizes();
-    if (stings < 25) return all[3]; // out of stings is no fun: the next one brings plenty
     if (hiveHp <= 6 && Math.random() < 0.4) return all[7];
     return all[Math.floor(Math.random() * (hornetsOut() ? 7 : 6))]; // heat is no use until the hornets come
   };
@@ -3233,7 +3297,7 @@ export function createHiveGame(o: Opts) {
     done: () => today.built > coachFrom,
   }];
   const paSteps = (): Step[] => [{
-    kick: 'Afternoon', t: 'Hold the hive', s: coarse ? 'Drag left and right to swing the swarm round the hive. It stings whatever is in front of it.' : 'Move the mouse left and right, or press A and D, to swing the swarm round the hive. It stings whatever is in front of it.',
+    kick: 'Afternoon', t: 'Hold the hive', s: coarse ? 'Drag left and right to swing the swarm round the hive. It stings anything in the pale wedge in front of it by itself. The ring under it is its venom: it runs down as it stings and comes back when it stops.' : 'Move the mouse to swing the swarm round the hive. It stings whatever you point at, in the pale wedge, by itself. The ring under it is its venom: it runs down as it stings and comes back when it stops.',
     do: keysDo(true),
     done: () => !!coach && ((today.down > 0 && coach.t > 5) || coach.t > 12),
   }];
@@ -3344,9 +3408,9 @@ export function createHiveGame(o: Opts) {
   elCoach.addEventListener('pointerdown', (e) => e.stopPropagation());
 
   // ---------------- runs ----------------
-  const snapshot = (): Run => ({ day, base, honey, reducer, dmg, fireEvery, towers: towers.map(({ slot, kind, lvl }) => ({ slot, kind, lvl })), place, queens, moves, bees: swarm.map((b) => b.w), queen, id: colId, mites: Math.round(mites * 10) / 10, breed, hiveKind: hiveChosen ? hiveKind : undefined, keeper, waggles });
+  const snapshot = (): Run => ({ day, base, honey, reducer, dmg, fireEvery, towers: towers.map(({ slot, kind, lvl }) => ({ slot, kind, lvl })), place, queens, moves, bees: swarm.map((b) => b.w), queen, id: colId, mites: Math.round(mites * 10) / 10, venomBonus, venomFill, breed, hiveKind: hiveChosen ? hiveKind : undefined, keeper, waggles });
   const restore = (r: Run) => {
-    day = r.day; base = r.base; honey = r.honey; reducer = r.reducer; dmg = r.dmg; fireEvery = r.fireEvery;
+    day = r.day; base = r.base; honey = r.honey; reducer = r.reducer; dmg = r.dmg; fireEvery = r.fireEvery; venomBonus = r.venomBonus ?? 0; venomFill = r.venomFill ?? VENOM_FILL;
     waggles = r.waggles ?? 1;
     place = r.place ?? 0; queens = r.queens ?? 0; moves = r.moves ?? 0; mites = r.mites ?? 4;
     breed = breedOf(r);
@@ -3396,7 +3460,7 @@ export function createHiveGame(o: Opts) {
     sparks.length = 0;
     clearTowers();
     swarm = [];
-    stings = 80 + save.up.stings * 25;
+    venomBonus = 0; venomFill = VENOM_FILL;
     base = 4 + save.up.bees * 2;
     honey = 0; today.honey0 = 0; heat = 0; time = 0; volleyT = 0; fireEvery = 0.4; dmg = 1; wave = 0; peak = 1; hiveHp = HIVE_HP;
     day = 1; nectar = 0; reducer = false; waggles = 1; // the first one's on the house
@@ -3518,7 +3582,7 @@ export function createHiveGame(o: Opts) {
     todayNew.length = 0;
     reducerMesh.visible = reducer;
     hiveHp = HIVE_HP;
-    stings = Math.max(stings, 80 + save.up.stings * 25);
+    venom = venomCap(); dry = false; venomIdle = 0; // a night's rest fills it
     setSwarm(Math.max(swarm.length, base));
     enrol(queen, colId);
     store(save);
@@ -4352,6 +4416,7 @@ export function createHiveGame(o: Opts) {
       return;
     }
     if (e.pointerType === 'mouse') return;
+    mouseAt.on = false;
     e.preventDefault();
     if (phase === 'forage' && !reading) {
       if (stick) return;
@@ -4367,6 +4432,7 @@ export function createHiveGame(o: Opts) {
     if (e.pointerType === 'mouse') {
       const p = onPlane(e.clientX, e.clientY, flyPlane);
       if (!p) return;
+      mouseAt.x = p.x; mouseAt.z = p.z; mouseAt.on = true;
       if (phase === 'defend') P.ta = Math.atan2(p.x, -Math.min(p.z, -0.6));
       else { P.tx = p.x; P.tz = p.z; }
     } else if (stick && e.pointerId === stick.id) {
@@ -4420,6 +4486,7 @@ export function createHiveGame(o: Opts) {
       else if (k === 'ArrowLeft' || k === 'ArrowRight') { const ts = bookTabs(), i = ts.findIndex((b) => b.dataset.tab === bookTab); const t = ts[(i + (k === 'ArrowLeft' ? ts.length - 1 : 1)) % ts.length]; e.preventDefault(); drawColony(t.dataset.tab!); }
       return;
     }
+    if (down && /^(Arrow(Left|Right|Up|Down)|Key[WASD])$/.test(k)) mouseAt.on = false;
     if (k === 'ArrowLeft' || k === 'KeyA') { keys.l = down; e.preventDefault(); }
     else if (k === 'ArrowRight' || k === 'KeyD') { keys.r = down; e.preventDefault(); }
     else if (k === 'ArrowUp' || k === 'KeyW') { keys.u = down; e.preventDefault(); }
@@ -5030,20 +5097,24 @@ export function createHiveGame(o: Opts) {
       }
     }
 
-    // ---- stings: a volley at a time, out of the shared stock, when there's something to sting ----
-    if (fighting && stings > 0) {
+    aimDir(ux, uz);
+    // ---- stings: a volley at a time, each one a drop of venom, when there's something to sting ----
+    // Venom comes back once the swarm has stopped stinging for a moment. Run it
+    // dry and it stops until a good part has come back, so it pauses rather than stutters
+    if (fighting) {
+      const cap = venomCap();
       volleyT -= dt;
-      if (volleyT <= 0) {
-        // the nearest hornet in front of the swarm (in the morning, any way round)
-        let tgt: Enemy | null = null, best = phase === 'forage' ? 14 : 30;
-        for (const e of enemies) {
-          if (!e.alive) continue;
-          const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz);
-          if (d < best && (phase === 'forage' || (dx * ux + dz * uz) / (d || 1) > 0.86)) { best = d; tgt = e; }
-        }
+      venomIdle += dt;
+      if (venomIdle > 0.5) venom = Math.min(cap, venom + cap * venomFill * dt);
+      if (dry && venom >= cap * 0.4) dry = false;
+      if (volleyT <= 0 && !dry) {
+        // whatever's nearest the line it's aimed along, inside the cone and in reach
+        const tgt = aimTarget(), best = tgt ? Math.hypot(tgt.x - P.x, tgt.z - P.z) : 0;
         if (tgt) {
           volleyT = fireEvery;
-          stings--;
+          venomIdle = 0;
+          venom = Math.max(0, venom - 1);
+          if (venom <= 0) { dry = true; found('venom'); }
           const n = swarm.length + 1;
           const shotsN = Math.min(n, 24);
           const each = (dmg * n) / shotsN;
@@ -5055,7 +5126,6 @@ export function createHiveGame(o: Opts) {
             sx /= d; sz /= d;
             shots.push({ x: from.x, z: from.z, vx: (sx - sz * sp) * 24, vz: (sz + sx * sp) * 24, dmg: each, life: 0 });
           }
-          if (stings === 0) toast('Out of stings');
         }
       }
     }
@@ -5462,8 +5532,6 @@ export function createHiveGame(o: Opts) {
     elHive.textContent = String(Math.ceil(hiveHp));
     elHive.parentElement!.classList.toggle('is-out', hiveHp <= 5);
     elBees.textContent = String(swarm.length + 1);
-    elStings.textContent = String(stings);
-    elStings.parentElement!.classList.toggle('is-out', stings === 0);
 
     // what's happening, shown where it happens
     const onStage = hud.classList.contains('is-playing') && phase !== 'over';
@@ -5518,9 +5586,8 @@ export function createHiveGame(o: Opts) {
     const gathering = onStage && (phase === 'forage' || phase === 'home');
     elNecStat.hidden = !(gathering || necPour > 0); // nectar is only nectar until it's home, then it pours into the honey
     elBrood.hidden = !gathering;
-    // the top bar only carries what matters now. Stings and the hive's health are by the
-    // hive in the afternoon, and the swarm's size floats over the swarm, so none of them go up here
-    elStings.parentElement!.hidden = true;
+    // the top bar only carries what matters now. The hive's health is by the hive in the
+    // afternoon, the venom's round the swarm and its size floats over it, so none of them go up here
     elHive.parentElement!.hidden = true;
     elBees.parentElement!.hidden = !(onStage && (phase === 'forage' || phase === 'home' || phase === 'defend'));
     // the top bar says what each number is on the first day, then it's icons
@@ -5579,8 +5646,7 @@ export function createHiveGame(o: Opts) {
       bump(elBees.parentElement!, d > 0);
       bump(elBadge, d > 0);
     }
-    if (onStage && stings > lastStings + 1) { float(`+${stings - lastStings} stings`, P.x, FLY + 0.5, P.z, 'is-good'); bump(elStings.parentElement!, true); }
-    lastHp = hiveHp; lastBees = bees; lastStings = stings;
+    lastHp = hiveHp; lastBees = bees;
     // the hive's health over the hive, with a pale trail that catches up so a hit reads as a chunk gone
     const showBar = onStage && (phase === 'defend' || (phase === 'home' && hiveHp < HIVE_HP)); // midday has the build bar there
     lagHp = lagHp < hiveHp ? hiveHp : lagHp + (hiveHp - lagHp) * Math.min(1, dtRaw * 2.5);
@@ -5598,14 +5664,45 @@ export function createHiveGame(o: Opts) {
       x.c.classList.toggle('is-empty', v <= 0);
     });
     elHiveNum.textContent = String(Math.ceil(hiveHp));
-    // the stings left, beside it in the afternoon: the swarm's ammunition
-    const ammoOn = phase === 'defend';
-    elAmmo.hidden = !ammoOn;
-    if (ammoOn) {
-      elAmmoN.textContent = stings > 0 ? String(stings) : '0';
-      elAmmoL.textContent = stings === 0 ? 'out of stings' : stings < 20 ? 'stings left' : 'stings';
-      elAmmo.classList.toggle('is-low', stings > 0 && stings < 20);
-      elAmmo.classList.toggle('is-out', stings === 0);
+    // the venom left, as a ring on the grass under the swarm: there all afternoon,
+    // and in the morning only while it's filling again
+    const vf = venom / venomCap();
+    const vOn = onStage && (phase === 'defend' || (phase === 'forage' && vf < 0.999));
+    venomShow += ((vOn ? 1 : 0) - venomShow) * Math.min(1, dtRaw * 6);
+    venomBack.visible = venomRing.visible = venomShow > 0.01;
+    if (venomBack.visible) {
+      const vs = 0.9 + 0.22 * Math.sqrt(swarm.length + 1);
+      venomBack.position.set(P.x, 0.04, P.z);
+      venomRing.position.set(P.x, 0.05, P.z);
+      venomBack.scale.setScalar(vs);
+      venomRing.scale.setScalar(vs);
+      venomGeo.setDrawRange(0, Math.round(vf * VENOM_SEG) * 6);
+      const pulse = o.reduceMotion ? 1 : 0.7 + Math.sin(t * 10) * 0.3;
+      venomMat.color.copy(dry ? VENOM_DRY : VENOM_ON);
+      venomMat.opacity = venomShow * (dry || vf < 0.25 ? pulse : 0.8);
+      (venomBack.material as THREE.MeshBasicMaterial).opacity = venomShow * (dry ? 0.28 : 0.14);
+    }
+    // the aim: all afternoon, and in the morning only when something's in reach
+    const fightingNow = onStage && (phase === 'defend' || phase === 'forage');
+    const near = fightingNow && enemies.some((e) => e.alive && Math.hypot(e.x - P.x, e.z - P.z) < REACH());
+    const aOn = fightingNow && (phase === 'defend' || near);
+    aimShow += ((aOn ? 1 : 0) - aimShow) * Math.min(1, dtRaw * 6);
+    aimMesh.visible = aimShow > 0.01;
+    aimLock = aOn && !dry ? aimTarget() : null;
+    if (aimMesh.visible) {
+      aimMesh.position.set(P.x, 0.03, P.z);
+      aimMesh.rotation.y = -Math.atan2(aimV0.x, -aimV0.z);
+      aimMesh.scale.setScalar(phase === 'forage' ? 9 : 12);
+      aimMat.opacity = aimShow * (dry ? 0.05 : aimLock ? 0.26 : 0.12);
+    }
+    lockShow += ((aimLock ? 1 : 0) - lockShow) * Math.min(1, dtRaw * 10);
+    lockMesh.visible = lockShow > 0.01;
+    if (aimLock) { lockMesh.position.set(aimLock.x, FLY - 0.35, aimLock.z); }
+    if (lockMesh.visible) {
+      // bigger further off, so it still reads down the meadow
+      const far = 1.3 + Math.hypot(lockMesh.position.x - P.x, lockMesh.position.z - P.z) * 0.06;
+      lockMesh.scale.setScalar(far * (o.reduceMotion ? 1 : 1 + Math.sin(t * 8) * 0.08));
+      lockMat.opacity = lockShow * 0.85;
     }
     // the swarm's size over the swarm
     const sb = at(P.x, FLY + 0.75, P.z);
