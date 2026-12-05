@@ -1611,6 +1611,8 @@ export function createHiveGame(o: Opts) {
   let stings = 80, honey = 0, heat = 0, time = 0, volleyT = 0, fireEvery = 0.4, dmg = 1, wave = 0, peak = 1, hiveHp = HIVE_HP, base = 5;
   let nextWave = 1.5, nextPrize = 9, nextCloud = 34, nextBoss = 60, nextBee = 3, nextScout = 6;
   let shake = 0, heatT = -1, slow = 1, hiveHit = 0;
+  // the last kill of the afternoon: a beat of slow motion to see it go, before the night
+  let finale = -1, lastX = 0, lastZ = 0;
   // days
   let day = 1, stageT = 0, nectar = 0, reducer = false, waggles = 1, waves = 0, wavesDone = 0;
   // spare queens (lives), swarms so far, pollen gathered today, and whether
@@ -1818,8 +1820,10 @@ export function createHiveGame(o: Opts) {
     </div>
     <div class="hg-panel hg-nightp" data-night hidden>
       <ol class="hg-stepdots" data-night-dots aria-hidden="true"></ol>
+      <p class="hg-menu-kick hg-night-kick" data-night-kick>Sundown</p>
       <h2 data-night-title>Day 1 held<span class="dot">.</span></h2>
       <section data-step="tally">
+        <div class="hg-nstats" data-night-stats></div>
         <div data-night-tally></div>
         <div data-night-mites></div>
         <p class="hg-small" data-night-more></p>
@@ -1843,7 +1847,7 @@ export function createHiveGame(o: Opts) {
         <div class="hg-ups hg-treat" data-night-treat hidden><button type="button" data-treat></button></div>
         <div class="hg-ups" data-night-ups></div>
       </section>
-      <div class="hg-actions hg-night-actions"><button type="button" class="hg-primary" data-morning>Next</button><button type="button" data-colony-night>Colony</button><button type="button" data-share2>Share</button><button type="button" data-leave2>${o.exitLabel}</button></div>
+      <div class="hg-actions hg-night-actions"><button type="button" class="hg-primary hg-night-go" data-morning><span data-morning-t>Next</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>${coarse ? '' : '<kbd>Enter</kbd>'}</button><button type="button" data-colony-night>Colony</button><button type="button" data-share2>Share</button><button type="button" data-leave2>${o.exitLabel}</button></div>
     </div>
     <div class="hg-panel" data-over hidden>
       <h2 data-over-title>The hornets got in<span class="dot">.</span></h2>
@@ -2922,6 +2926,7 @@ export function createHiveGame(o: Opts) {
   };
   const kill = (e: Enemy) => {
     e.alive = false;
+    lastX = e.x; lastZ = e.z;
     today.down++;
     if (phase === 'defend') today.downPM++;
     const big = e.kind === 'giant';
@@ -3369,6 +3374,7 @@ export function createHiveGame(o: Opts) {
     elPop.hidden = true;
     waves = 2 + day;
     wavesDone = 0;
+    finale = -1;
     today.gift = 0;
     hideFoes(); // the first wave of each kind says who they are and what they're after
     tagged.clear();
@@ -3425,7 +3431,16 @@ export function createHiveGame(o: Opts) {
     if (banked > 0) nightLine += ` ${b(banked)} honey went in the bank.`;
     if (wear >= 1.4) nightLine += " A long morning's flying wore their wings.";
     const beats: [string, string, string][] = [['Morning', art[0] ?? '', morning], ['Midday', art[1] ?? '', midday], ['Afternoon', art[2] ?? '', afternoon], ['Night', MOON, nightLine]];
-    return `<ol class="hg-story">${beats.map(([when, pic, text], i) => `<li style="--i:${i}">${pic}<div><span class="hg-story-when">${when}</span><p>${text}</p></div></li>`).join('')}</ol>`;
+    return `<ol class="hg-story">${beats.map(([when, pic, text], i) => `<li style="--i:${i}"><span class="hg-story-hex">${pic}</span><div><span class="hg-story-when">${when}</span><p>${text}</p></div></li>`).join('')}</ol>`;
+  };
+  // the day in three numbers, big, in cells of comb: what it made, what it stopped, who's up tomorrow
+  const nightStats = (born: number) => {
+    const came = Object.values(today.came).reduce((a, n) => a + n, 0), banked = today.made - today.spent;
+    const tomorrow = Math.max(swarm.length, base) + 1;
+    const cell = (n: number, label: string, sub: string, tone = '') => `<div class="hg-nstat${tone}"><span class="hg-nstat-hex"><b data-to="${n}">0</b></span><span class="hg-nstat-l">${label}</span><small>${sub || '&nbsp;'}</small></div>`;
+    return cell(today.made, 'Honey made', banked > 0 ? `${banked} banked` : '')
+      + cell(today.downPM, 'Brought down', !came ? 'Quiet day' : today.inside ? `${today.inside} got in` : 'None got in', came && !today.inside ? ' is-clean' : today.inside ? ' is-hurt' : '')
+      + cell(tomorrow, 'Bees tomorrow', `${1 + born} new`);
   };
   const night = () => {
     phase = 'night';
@@ -3456,6 +3471,7 @@ export function createHiveGame(o: Opts) {
     $('[data-night-title]').innerHTML = `Day ${day} held<span class="dot">.</span>`;
     $('[data-spend-intro]').innerHTML = `You're ${cleanName(keeper.name) ? `${who()}, the beekeeper` : 'the beekeeper'}. Banked honey pays for the hive's upkeep, and upgrades that last between runs.`;
     if (o.beatDays && day === o.beatDays + 1) toast(`Beaten: they held it for ${plural(o.beatDays, 'day')}`, true, true);
+    $('[data-night-stats]').innerHTML = nightStats(born);
     $('[data-night-tally]').innerHTML = story(born, old.map((b) => b.w), wear);
     $('[data-night-mites]').innerHTML = miteBar(mites0);
     $('[data-night-more]').textContent = '';
@@ -3489,13 +3505,15 @@ export function createHiveGame(o: Opts) {
   const drawDots = () => {
     const st = nightSteps(), i = st.indexOf(step);
     $('[data-night-dots]').innerHTML = st.map((_, n) => `<li${n === i ? ' class="is-on"' : n < i ? ' class="is-done"' : ''}></li>`).join('');
-    elMorningBtn.textContent = i === st.length - 1 ? 'Next morning' : 'Next';
+    $('[data-morning-t]').textContent = i === st.length - 1 ? 'Next morning' : 'Next';
     elMorningBtn.disabled = step === 'roll' && !rolled;
   };
   const showStep = (name: string) => {
     step = name;
     // the roll keeps its hidden flag (it says whether there's a queen to roll for), so it's shown by display
     elNight.querySelectorAll<HTMLElement>('[data-step]').forEach((s) => { if (s === elRoll) s.style.display = name === 'roll' ? '' : 'none'; else s.hidden = s.dataset.step !== name; });
+    $('[data-night-kick]').hidden = name !== 'tally';
+    elNight.classList.toggle('is-tally', name === 'tally');
     const title: Record<string, string> = { tally: `Day ${day - 1} held`, roll: 'A new queen', finds: 'Found today', spend: 'Spend honey', flight: save.places.includes(moveTo) ? 'Off they go' : 'Somewhere new' };
     $('[data-night-title]').innerHTML = `${title[name]}<span class="dot">.</span>`;
     if (name === 'finds') renderNew();
@@ -4426,7 +4444,17 @@ export function createHiveGame(o: Opts) {
       // the sun goes down as the waves go by
       const left = waves - wavesDone;
       tod = 0.55 + (wavesDone / waves) * 0.4 - (left === 0 ? 0 : Math.max(0, nextWave) * 0.004);
-      if (wavesDone >= waves && enemies.length === 0) { tod = 1; night(); }
+      if (wavesDone >= waves && enemies.length === 0) {
+        if (finale < 0) {
+          finale = 1.6;
+          slow = 0.3;
+          shake = Math.max(shake, 0.25);
+          burst(lastX, FLY, lastZ, 36, '#ffd27a', 4);
+        } else {
+          slow += (1 - slow) * Math.min(1, dtRaw * 1.2);
+          if ((finale -= dtRaw) <= 0) { finale = -1; slow = 1; tod = 1; night(); }
+        }
+      }
     }
 
     // ---- moving the swarm ----
