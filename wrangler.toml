@@ -2,3 +2,9 @@ name = "fkealy"
 compatibility_date = "2024-11-03"
 
 pages_build_output_dir = "dist"
+
+# Hold the hive's shared runs (runs/{id}.json) and the cards drawn from them
+# (cards/{id}-wide.png, -tall.png). Its own bucket, nothing else's
+[[r2_buckets]]
+binding = "HIVE_CARDS"
+bucket_name = "fkealy-hive-cards"

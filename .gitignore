@@ -32,3 +32,6 @@ bun.lockb
 # private files that never ship
 src/private/
 .wrangler/
+
+# design previews, not for the repo
+.preview/

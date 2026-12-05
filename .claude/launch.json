@@ -38,6 +38,19 @@
       ],
       "port": 4331,
       "autoPort": false
+    },
+    {
+      "name": "pages-functions",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "wrangler",
+        "pages",
+        "dev",
+        "dist",
+        "--port",
+        "8788"
+      ],
+      "port": 8788
     }
   ]
 }

@@ -24,6 +24,7 @@ import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Bee } from './bee';
 import { openBeeView, type Part, type Sheet } from './bee-view';
+import { KEEPER_ART } from './hive-keeper-art';
 
 type Opts = {
   bee: Bee;
@@ -36,7 +37,7 @@ type Opts = {
   /** someone else's score, from a shared link: days held */
   beatDays?: number;
   /** who sent it: their queen, the place they ended in, bees at the biggest */
-  from?: { q?: string; p?: number; b?: number };
+  from?: { q?: string; p?: number; b?: number; k?: string };
 };
 
 // ---------------- saved between visits ----------------
@@ -269,6 +270,15 @@ const cleanName = (x?: string) => (x ?? '').replace(/\s+/g, ' ').trim().slice(0,
 const escHTML = (x: string) => x.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const kindLine = (r: Run) => `${BREEDS[breedOf(r)].many} in a ${HIVES[hiveOf(r)].short}${cleanName(r.keeper?.name) ? `, kept by ${escHTML(cleanName(r.keeper?.name))}` : ''}`;
 const KEEPER0: Keeper = { hair: 0, face: 0, suit: 0, looks: 50, name: '' };
+// the share card's covers, as the server draws them (src/server/hive-card.ts), and the paper each is on
+const COVER_PICKS = [
+  { key: 'queen', label: 'Queen', paper: '#efeae0' },
+  { key: 'keeper', label: 'Keeper', paper: '#100e10' },
+  { key: 'comb', label: 'Comb', paper: '#f7c21b' },
+  { key: 'house', label: 'House', paper: '#efeae0' },
+] as const;
+type CoverKey = (typeof COVER_PICKS)[number]['key'];
+const COVER_KEY = 'fk-hive-cover';
 // for Randomise: names a beekeeper might have
 const KEEPER_NAMES = ['Sam', 'Robin', 'Jo', 'Frankie', 'Alex', 'Hazel', 'Rowan', 'Morgan', 'Ash', 'Charlie', 'Bramble', 'Kit', 'Ellis', 'Jules', 'Sky', 'Billie'];
 // the character creator. Every option is real, and every one of them is under the suit
@@ -1525,10 +1535,11 @@ export function createHiveGame(o: Opts) {
     camera.lookAt(0, 0, -tz);
     camera.updateMatrixWorld();
   };
+  let baseFov = 48; // the dance's trail widens it a little, for the rush
   const resize = (w: number, h: number) => {
     aspect = w / h;
     camera.aspect = aspect;
-    camera.fov = aspect < 0.8 ? 64 : 48;
+    camera.fov = baseFov = aspect < 0.8 ? 64 : 48;
     camera.updateProjectionMatrix();
     const pitch = THREE.MathUtils.degToRad(camera.fov / 2) * 0.82; // the horizon a little under the top edge
     // the nearest camera that keeps the arc's ends on screen, with the hive low
@@ -1678,15 +1689,17 @@ export function createHiveGame(o: Opts) {
   const hud = document.createElement('div');
   hud.className = 'hg';
   // a score someone sent: the menu leads with it
-  const fromQ = o.from?.q && QUEEN_NAMES.includes(o.from.q) ? o.from.q : '';
+  // a name off the list, maybe with a number after it: Cecily, or Cecily II
+  const fromQ = o.from?.q && /^[A-Za-z]+( [IVXLC]{1,6})?$/.test(o.from.q) && QUEEN_NAMES.includes(o.from.q.split(' ')[0]) ? o.from.q : '';
   const fromP = o.from?.p != null && PLACES[o.from.p] ? o.from.p : -1;
+  const fromK = escHTML(cleanName(o.from?.k));
   function challengeHTML() {
     const n = o.beatDays;
     if (!n) return '';
     const at = fromP >= 0 ? `${['In', 'On', 'In', 'At'][fromP]} ${PLACES[fromP].name}` : '';
     const sub = [at, o.from?.b ? `${o.from.b} bees at the biggest` : ''].filter(Boolean).join(', ');
     return `<div class="hg-challenge">
-      <p class="hg-challenge-from">${fromQ ? `From Queen ${fromQ}'s colony` : 'Someone sent you this'}</p>
+      <p class="hg-challenge-from">${fromQ ? `From Queen ${fromQ}'s colony` : 'Someone sent you this'}${fromK ? `, kept by ${fromK}` : ''}</p>
       <p class="hg-challenge-n"><b>${n.toLocaleString('en-GB')}</b><span>${n === 1 ? 'day with the hive held' : 'days with the hive held'}</span></p>
       <p class="hg-challenge-sub">${sub ? `${sub}. ` : ''}Beat it.</p>
     </div>`;
@@ -1713,6 +1726,8 @@ export function createHiveGame(o: Opts) {
     <div class="hg-time" data-time><span aria-hidden="true"></span><p class="hg-clock" data-clock></p></div>
     <p class="hg-count" data-count aria-live="polite"></p>
     <p class="hg-hint" data-hint></p>
+    <div class="hg-coach" data-coach hidden aria-live="polite"><ol class="hg-coach-pips" data-coach-pips aria-hidden="true"></ol><p class="hg-coach-kick" data-coach-kick></p><h3 class="hg-coach-t" data-coach-t></h3><p class="hg-coach-s" data-coach-s></p><div class="hg-coach-do" data-coach-do></div><button type="button" class="hg-coach-skip" data-coach-skip>Skip the tips</button></div>
+    <div class="hg-speed" data-speed aria-hidden="true"></div>
     <button type="button" class="hg-map" data-map aria-label="Map of the meadow: tap for a bigger one"><canvas></canvas><span>Meadow</span></button>
     <div class="hg-arrow" data-arrow aria-hidden="true"><i></i><span></span></div>
     <div class="hg-stick" data-stick aria-hidden="true"><i></i></div>
@@ -1857,7 +1872,10 @@ export function createHiveGame(o: Opts) {
     <div class="hg-sheet" data-sheet hidden role="dialog" aria-modal="true" aria-labelledby="hg-sheet-h">
       <div class="hg-sheet-box">
         <button type="button" class="hg-card-close hg-sheet-x" data-sheet-close aria-label="Close">✕</button>
-        <div class="hg-sheet-pic"><img data-sheet-img alt="" width="1080" height="1350"></div>
+        <div class="hg-sheet-left">
+          <div class="hg-sheet-pic" data-sheet-pic><img data-sheet-img alt="" width="1080" height="1350"></div>
+          <div class="hg-covers" role="group" aria-label="Pick a cover">${COVER_PICKS.map((c) => `<button type="button" data-cover="${c.key}" aria-pressed="false"><i style="background:${c.paper}"></i>${c.label}</button>`).join('')}</div>
+        </div>
         <div class="hg-sheet-side">
           <h2 id="hg-sheet-h">Pass it on<span class="dot">.</span></h2>
           <p class="hg-sheet-msg" data-sheet-msg></p>
@@ -1998,6 +2016,7 @@ export function createHiveGame(o: Opts) {
   const elHint = $('[data-hint]'), elMap = $('[data-map]'), elArrow = $('[data-arrow]'), elStick = $('[data-stick]');
   const mapCv = elMap.querySelector('canvas')!, mapCx = mapCv.getContext('2d')!;
   const elArrowName = elArrow.querySelector('span')!;
+  const elCoach = $('[data-coach]'), elCoachPips = $('[data-coach-pips]'), elCoachKick = $('[data-coach-kick]'), elCoachT = $('[data-coach-t]'), elCoachS = $('[data-coach-s]'), elCoachDo = $('[data-coach-do]'), elSpeed = $('[data-speed]');
   let toastT = 0;
   // Everything the game tells you goes in one slot under the clock, one at a time,
   // and fades on its own. Only the day's big moments get the big caption mid-screen
@@ -2552,61 +2571,19 @@ export function createHiveGame(o: Opts) {
   const closeBook = () => { if (colonyFrom === elMenu) menuCard(); panels(colonyFrom); };
 
   // ---------------- the share card ----------------
-  const card = async () => {
-    const c = document.createElement('canvas');
-    c.width = 1080;
-    c.height = 1350;
-    const g = c.getContext('2d')!;
-    g.fillStyle = '#0a0a0e';
-    g.fillRect(0, 0, 1080, 1350);
-    // comb, fading in from the top right
-    const R = 46;
-    for (let row = -1; row < 22; row++) {
-      for (let k = -1; k < 16; k++) {
-        const x = k * R * Math.sqrt(3) + (row % 2 ? (R * Math.sqrt(3)) / 2 : 0);
-        const y = row * R * 1.5;
-        const a = Math.max(0, 0.35 - Math.hypot(1080 - x, y) / 2600);
-        if (a <= 0.01) continue;
-        g.strokeStyle = `rgba(245, 185, 66, ${a})`;
-        g.lineWidth = 3;
-        g.beginPath();
-        for (let i = 0; i < 6; i++) {
-          const an = (Math.PI / 180) * (60 * i + 30);
-          g[i ? 'lineTo' : 'moveTo'](x + (R - 4) * Math.cos(an), y + (R - 4) * Math.sin(an));
-        }
-        g.closePath();
-        g.stroke();
-      }
-    }
-    await document.fonts.load('800 160px "Big Shoulders Display"').catch(() => {});
-    g.fillStyle = '#f2efe8';
-    g.font = '800 170px "Big Shoulders Display", "Arial Narrow", sans-serif';
-    g.textBaseline = 'alphabetic';
-    g.fillText('HOLD THE', 90, 330);
-    g.fillText('HIVE', 90, 490);
-    const w = g.measureText('HIVE').width;
-    g.fillStyle = '#f5b942';
-    g.fillText('.', 90 + w, 490);
-    const s = shareScore();
-    g.font = '800 380px "Big Shoulders Display", "Arial Narrow", sans-serif';
-    g.fillText(String(s.n), 82, 950);
-    g.fillStyle = '#f2efe8';
-    g.font = '500 54px Archivo, system-ui, sans-serif';
-    g.fillText(s.line, 92, 1040);
-    g.fillStyle = '#8d8a94';
-    // a long line shrinks to fit the card
-    let fs = 40;
-    do g.font = `500 ${fs}px Archivo, system-ui, sans-serif`; while (g.measureText(s.sub).width > 900 && (fs -= 2) > 26);
-    g.fillText(s.sub, 92, 1110);
-    g.fillStyle = '#f5b942';
-    g.font = '600 34px Archivo, system-ui, sans-serif';
-    g.fillText(s.who.toUpperCase(), 92, 600);
-    g.fillStyle = '#f5b942';
-    g.font = '500 40px "JetBrains Mono", ui-monospace, monospace';
-    g.fillText('fkealy.com/hive', 92, 1250);
-    return new Promise<Blob | null>((res) => c.toBlob(res, 'image/png'));
+  // The server draws it (src/server/hive-card.ts) from the run's details, saved
+  // under a random id; the link and the picture both use that id
+  // the whole family tree, mothers before daughters, as the card draws it
+  const familyTree = () => {
+    const line = save.line.length ? save.line : [{ id: queen.id ?? 'q', n: queen.n, mum: null, at: place, day: queen.since, col: '' } as Royal];
+    const at = new Map(line.map((l, i) => [l.id, i] as const));
+    const reigning = new Set(loadWorld().cols.map((c) => c.queen?.id));
+    if (queen?.id) reigning.add(queen.id);
+    return { tree: line.slice(-24).map((l) => ({ n: l.n, m: l.mum != null && at.has(l.mum) ? at.get(l.mum)! - Math.max(0, line.length - 24) : -1, at: l.at, day: l.day, live: reigning.has(l.id), end: l.end ?? '' })), me: queen?.id && at.has(queen.id) ? at.get(queen.id)! - Math.max(0, line.length - 24) : -1 };
   };
-  const daysHeld = () => (phase === 'night' ? day : day - 1);
+  const runDetails = () => ({ d: daysHeld(), q: queen.n, p: place, b: peak, k: cleanName(keeper.name), kh: keeper.hair, kf: keeper.face, ks: keeper.suit, kl: keeper.looks, br: breed, h: hiveKind, ...familyTree() });
+  // night has already moved the day on, and a lost day wasn't held: either way, the one before
+  const daysHeld = () => day - 1;
   // who they held it against, by how far they got
   const against = () => { const d = daysHeld(); return d >= EURO_DAY ? 'wasps and two kinds of hornet' : d >= HORNET_DAY ? 'wasps and Asian hornets' : 'wasps'; };
   const shareScore = () => ({ n: daysHeld(), line: `${daysHeld() === 1 ? 'day' : 'days'} with the hive held`, who: `Queen ${queen.n} · ${PLACES[place].short}`, sub: `Against ${against()}. ${peak} bees at the biggest.`, q: `days=${daysHeld()}&q=${encodeURIComponent(queen.n)}&p=${place}&b=${peak}`, text: `I held the hive for ${daysHeld()} ${daysHeld() === 1 ? 'day' : 'days'} against ${against()}. Beat it.` });
@@ -2621,27 +2598,79 @@ export function createHiveGame(o: Opts) {
     elSheetImg.removeAttribute('src');
     sheetFrom?.focus();
   };
+  // a run shared twice gets the same id, card and link
+  let lastShare: { key: string; id: Promise<string | null> } | null = null;
+  let sheetDetails: unknown = null;
+  const saveRun = async (body: string) => {
+    try {
+      const r = await fetch('/hive/api/share', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+      return r.ok ? ((await r.json()) as { id: string }).id : null;
+    } catch { return null; }
+  };
   const share = async () => {
     const s = shareScore();
     sheetFrom = document.activeElement as HTMLElement | null;
     sheetText = s.text;
-    sheetUrl = `${location.origin}/hive/?${s.q}`;
+    sheetFile = null;
+    const key = JSON.stringify(runDetails());
+    if (lastShare?.key !== key) lastShare = { key, id: saveRun(key) };
+    const mine = lastShare;
+    sheetDetails = JSON.parse(key);
     $('[data-sheet-msg]').textContent = s.text;
-    $('[data-sheet-url]').textContent = sheetUrl.replace(/^https?:\/\//, '');
+    $('[data-sheet-url]').textContent = 'Making your card…';
     elSheetCopy.textContent = 'Copy link';
     elSheetShare.hidden = !navigator.share;
+    elSheetSave.hidden = true;
+    // the link has to exist before it can be sent
+    elSheetCopy.disabled = elSheetShare.disabled = true;
     elSheet.hidden = false;
     $('[data-sheet-close]').focus();
-    const blob = await card().catch(() => null);
-    sheetFile = blob ? new File([blob], `hold-the-hive-${s.n}.png`, { type: 'image/png' }) : null;
-    if (blob && !elSheet.hidden) {
-      const url = URL.createObjectURL(blob);
-      elSheetImg.src = url;
-      elSheetImg.alt = `Hold the hive: ${s.n} ${s.line}. ${s.who}.`;
-      elSheetSave.href = url;
-      elSheetSave.download = sheetFile!.name;
-    }
+    sheetId = '';
+    const id = await mine.id;
+    if (lastShare !== mine || elSheet.hidden) return;
+    // no server to save it (offline, say): the plain link still works, without a card
+    sheetUrl = id ? `${location.origin}/hive/?s=${id}` : `${location.origin}/hive/?${s.q}`;
+    $('[data-sheet-url]').textContent = sheetUrl.replace(/^https?:\/\//, '');
+    elSheetCopy.disabled = elSheetShare.disabled = false;
+    if (!id) return;
+    sheetId = id;
+    showCover(cover);
   };
+  // ---- the covers: one picked, drawn here in the browser the first time, then kept ----
+  let cover: CoverKey = (() => { try { const c = localStorage.getItem(COVER_KEY); return COVER_PICKS.some((p) => p.key === c) ? (c as CoverKey) : 'queen'; } catch { return 'queen'; } })();
+  let sheetId = '';
+  const coverPics = new Map<string, Promise<Blob | null>>();
+  const elSheetPic = $('[data-sheet-pic]');
+  const markCover = () => elSheet.querySelectorAll<HTMLButtonElement>('[data-cover]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cover === cover)));
+  markCover();
+  const showCover = async (c: CoverKey) => {
+    cover = c;
+    try { localStorage.setItem(COVER_KEY, c); } catch { /* private mode */ }
+    markCover();
+    const id = sheetId;
+    if (!id) return;
+    const key = `${id}-${c}`;
+    if (!coverPics.has(key)) { const d = sheetDetails; coverPics.set(key, import('./hive-card-draw').then((m) => m.drawCover(id, d, c)).catch(() => null)); }
+    elSheetPic.classList.add('is-loading');
+    sheetFile = null;
+    elSheetSave.hidden = true;
+    const pic = await coverPics.get(key)!;
+    if (!pic) coverPics.delete(key); // try again next time
+    // they may have picked another, or closed it, while this one was drawn
+    if (cover !== c || sheetId !== id || elSheet.hidden) return;
+    elSheetPic.classList.remove('is-loading');
+    if (!pic) return;
+    const s = shareScore();
+    sheetFile = new File([pic], `hold-the-hive-${s.n}-${c}-${id}.jpg`, { type: 'image/jpeg' });
+    if (elSheetImg.src) URL.revokeObjectURL(elSheetImg.src);
+    const url = URL.createObjectURL(pic);
+    elSheetImg.src = url;
+    elSheetImg.alt = `Hold the hive, the ${c} cover: ${s.n} ${s.line}. ${s.who}. Card ${id}.`;
+    elSheetSave.href = url;
+    elSheetSave.download = sheetFile.name;
+    elSheetSave.hidden = false;
+  };
+  elSheet.querySelectorAll<HTMLButtonElement>('[data-cover]').forEach((b) => b.addEventListener('click', () => { if (b.dataset.cover !== cover) showCover(b.dataset.cover as CoverKey); }));
   elSheetShare.addEventListener('click', async () => {
     try {
       if (sheetFile && navigator.canShare?.({ files: [sheetFile] })) await navigator.share({ files: [sheetFile], text: `${sheetText} ${sheetUrl}` });
@@ -3063,7 +3092,8 @@ export function createHiveGame(o: Opts) {
     dance.wag = Math.round(THREE.MathUtils.clamp(d / 5, 2, 8));
     dance.bd = d;
     dance.lx = dance.x; dance.lz = dance.z;
-    if (dances++ === 0 && !learned('dance')) toast("A forager's dancing. The waggle run points the way to the flowers, and the longer it is, the further", true);
+    track.on = false; // a new dance, a new way
+    if (dances++ === 0 && !learned('dance') && !coach) toast("A forager's dancing. The waggle run points the way to the flowers, and the longer it is, the further", true);
     found('dance');
     return true;
   };
@@ -3092,6 +3122,226 @@ export function createHiveGame(o: Opts) {
     if (sparks.length >= MAX_SPARK) return;
     sparks.push({ x, y, z, vx: 0, vy: 0.05, vz: 0, life: 0, max: life, col: new THREE.Color(hex), g: 0 });
   };
+
+  // ---------------- the dance's trail ----------------
+  // A dance you've read leaves a lane of light from where she danced to the
+  // flowers. On it the bees know the way: they ride it, faster, with the
+  // chevrons running ahead of them
+  const LANE_W = 2.6, LANE_BOOST = 0.9;
+  const laneMat = new THREE.ShaderMaterial({
+    uniforms: { uT: { value: 0 }, uBoost: { value: 0 }, uFade: { value: 0 }, uLen: { value: 10 } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float uT, uBoost, uFade, uLen; varying vec2 vUv;
+      void main() {
+        float x = abs(vUv.x - 0.5) * 2.0;
+        float y = vUv.y * uLen;
+        float ch = fract((y + x * 1.1) / 1.7 - uT * (0.8 + uBoost * 2.6));
+        float chev = smoothstep(0.0, 0.06, ch) * (1.0 - smoothstep(0.2, 0.32, ch)) * (1.0 - smoothstep(0.55, 0.85, x));
+        float edge = smoothstep(0.8, 0.94, x) * (1.0 - smoothstep(0.94, 1.0, x));
+        float ends = smoothstep(0.0, 1.8, y) * (1.0 - smoothstep(uLen - 2.2, uLen, y));
+        float a = (chev * (0.5 + uBoost * 0.5) + edge * (0.45 + uBoost * 0.3) + (1.0 - x) * 0.1) * ends * uFade;
+        gl_FragColor = vec4(mix(vec3(1.0, 0.7, 0.22), vec3(1.0, 0.93, 0.62), chev * uBoost), a);
+      }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+  const laneGeo = new THREE.PlaneGeometry(1, 1);
+  laneGeo.rotateX(-Math.PI / 2);
+  laneGeo.translate(0, 0, -0.5); // from its start, out along -z
+  const lane = new THREE.Mesh(laneGeo, laneMat);
+  lane.visible = false;
+  lane.renderOrder = 3;
+  scene.add(lane);
+  const track = { on: false, x: 0, z: 0, ux: 0, uz: -1, len: 0, patch: -1, fade: 0 };
+  let boost = 0, boostShown = 0, boostWas = false, boostT = 0;
+  const startTrack = (pt: Patch) => {
+    const i = patches.indexOf(pt);
+    if (i < 0) return;
+    const x = dance.x, z = dance.z, dx = pt.x - x, dz = pt.z - z, d = Math.hypot(dx, dz) || 1;
+    Object.assign(track, { on: true, x, z, ux: dx / d, uz: dz / d, len: Math.max(2, d - pt.r * 0.5), patch: i });
+    lane.position.set(x, 0.09, z);
+    lane.rotation.y = Math.atan2(-track.ux, -track.uz);
+    lane.scale.set(LANE_W, 1, track.len);
+    laneMat.uniforms.uLen.value = track.len;
+  };
+  // how far onto the lane the swarm is: 1 in the middle of it, 0 off it
+  const onLane = () => {
+    if (!track.on || phase !== 'forage') return false;
+    const rx = P.x - track.x, rz = P.z - track.z, s = rx * track.ux + rz * track.uz;
+    return s > -1.2 && s < track.len - 0.3 && Math.abs(rx * track.uz - rz * track.ux) < LANE_W * 0.7;
+  };
+
+  // ---------------- the first day's coach ----------------
+  // A new player's first go, one thing at a time: a card says what to do and
+  // shows the keys (they light up as you press them), a beam of light stands
+  // over where to go, and the clock waits until it's done. Each day part is
+  // taught once per save, and "Skip the tips" drops the lot
+  type Step = { kick: string; t: string; s: string; off?: () => string | null; do?: string; done: () => boolean; enter?: () => boolean | void; hold?: boolean; glow?: () => HTMLElement | null; at?: () => Patch | null };
+  let coach: { key: string; phase: Phase; steps: Step[]; i: number; t: number; ok: number; wait: number } | null = null;
+  let coachFrom = 0, coachPatch: Patch | null = null, coachGlow: HTMLElement | null = null, drinkingNow: Patch | null = null;
+  const COACH_KEYS = ['coach-am', 'coach-pm', 'coach-pa'];
+  const keysDo = (row = false) => coarse
+    ? `<span class="hg-coach-thumb${row ? ' is-side' : ''}"></span>`
+    : `<span class="hg-coach-keys${row ? ' is-row' : ''}">${row ? '' : '<kbd class="is-up" data-k="u">W</kbd>'}<kbd class="is-l" data-k="l">A</kbd>${row ? '' : '<kbd class="is-d" data-k="d">S</kbd>'}<kbd class="is-r" data-k="r">D</kbd></span><span class="hg-coach-or">or</span><span class="hg-coach-mouse"></span>`;
+  const nearestLive = () => {
+    let best: Patch | null = null, bd = Infinity;
+    for (const pt of patches) { const d = Math.hypot(pt.x - P.x, pt.z - P.z); if (pt.n > 0 && d < bd) { bd = d; best = pt; } }
+    return best;
+  };
+  const NEC_GOAL = 4;
+  const amSteps = (): Step[] => [
+    {
+      kick: 'Your first morning', t: 'Fly the swarm',
+      s: coarse ? 'Put a thumb down anywhere and push the way you want to go.' : 'Point with the mouse, or use WASD or the arrow keys.',
+      do: keysDo(), hold: true,
+      enter: () => { coachFrom = flown; },
+      done: () => flown - coachFrom > 7,
+    },
+    {
+      kick: 'Nectar', t: 'Find some flowers', s: "Head for the beam of light. When the flowers are off screen, the arrow at the edge points to them.", hold: true,
+      enter: () => { coachPatch = nearestLive(); if (!coachPatch) return false; coachPatch.known = true; },
+      at: () => coachPatch,
+      done: () => !!drinkingNow,
+    },
+    {
+      kick: 'Nectar', t: 'Hover to drink', s: "Stay over the flowers. The bees land and drink, and the nectar adds up next to your honey.", hold: true,
+      do: `<span class="hg-coach-bar"><s data-coach-bar></s></span><b data-coach-n>0 / ${NEC_GOAL}</b>`,
+      glow: () => hud.querySelector<HTMLElement>('.hg-honeyp'),
+      off: () => (drinkingNow ? null : 'Back over the flowers. The bees only drink while the swarm stays on them.'),
+      done: () => nectar >= NEC_GOAL || !coachPatch || coachPatch.n <= 0,
+    },
+    {
+      kick: 'The waggle dance', t: 'Watch her dance', s: 'A forager has found more flowers. Her straight, waggling run points at them. The longer the run, the further away they are.', hold: true,
+      enter: () => { waggles = Math.max(waggles, 1); callDance(); if (!dance.on) return false; },
+      done: () => (track.on && !!coach && coach.t > 4) || (!dance.on && dance.read !== 0 && !track.on),
+    },
+    {
+      kick: 'The waggle dance', t: 'Ride her trail', s: 'Fly onto the golden trail. The bees know the way now, so they fly faster on it, and drink quicker when they get there.', hold: true,
+      enter: () => { if (!track.on) return false; boostT = 0; },
+      at: () => patches[track.patch] ?? null,
+      done: () => !track.on || boostT > 1.4,
+    },
+    {
+      kick: 'Until midday', t: 'Fill up on nectar', s: 'The bar at the top is your morning. When it runs out, the swarm flies home and the nectar is made into honey.',
+      glow: () => elTime,
+      done: () => !!coach && coach.t > 7,
+    },
+  ];
+  const pmSteps = (): Step[] => [{
+    kick: 'Midday', t: 'Spend your honey', s: coarse ? 'Pick a defence, then tap a glowing spot on the rings to build it. The wasps come when the Afternoon button fills.' : 'Pick a defence, then click a glowing spot on the rings to build it. The wasps come when the Afternoon button fills.',
+    glow: () => elShop, hold: true,
+    enter: () => { coachFrom = today.built; },
+    done: () => today.built > coachFrom,
+  }];
+  const paSteps = (): Step[] => [{
+    kick: 'Afternoon', t: 'Hold the hive', s: coarse ? 'Drag left and right to swing the swarm round the hive. It stings whatever is in front of it.' : 'Move the mouse left and right, or press A and D, to swing the swarm round the hive. It stings whatever is in front of it.',
+    do: keysDo(true),
+    done: () => !!coach && ((today.down > 0 && coach.t > 5) || coach.t > 12),
+  }];
+  const unglow = () => { coachGlow?.classList.remove('is-coached'); coachGlow = null; };
+  const showCoachStep = () => {
+    if (!coach) return;
+    // a step that can't happen just now (no flowers left, no dance) is passed over
+    while (coach.i < coach.steps.length && coach.steps[coach.i].enter?.() === false) coach.i++;
+    if (coach.i >= coach.steps.length) { endCoach(); return; }
+    const st = coach.steps[coach.i], n = coach.steps.length;
+    coach.t = 0; coach.ok = 0;
+    elCoachPips.innerHTML = n > 1 ? coach.steps.map((_, i) => `<li class="${i < coach!.i ? 'is-done' : i === coach!.i ? 'is-now' : ''}"></li>`).join('') : '';
+    elCoachKick.textContent = st.kick;
+    elCoachT.textContent = st.t;
+    elCoachS.textContent = st.s;
+    elCoachDo.innerHTML = st.do ?? '';
+    unglow();
+    coachGlow = st.glow?.() ?? null;
+    coachGlow?.classList.add('is-coached');
+    elCoach.classList.remove('is-done', 'is-on');
+    elCoach.classList.toggle('is-top', coach.phase === 'build');
+    elCoach.classList.toggle('is-high', coach.phase === 'defend'); // over the hive's bar
+    elCoach.hidden = false;
+    void elCoach.offsetWidth;
+    elCoach.classList.add('is-on');
+  };
+  const startCoach = (key: string, steps: Step[], wait = 0) => {
+    if (learned(key) || coach) return;
+    coach = { key, phase, steps, i: 0, t: 0, ok: 0, wait };
+    if (!wait) showCoachStep();
+  };
+  const endCoach = (all = false) => {
+    if (!coach) return;
+    (all ? COACH_KEYS : [coach.key]).forEach(learn);
+    coach = null; coachPatch = null;
+    unglow();
+    elCoach.classList.remove('is-on');
+    setTimeout(() => { if (!coach) elCoach.hidden = true; }, 350);
+  };
+  // the clock, the scouts and the spray all wait while there's something to learn
+  const coachHold = () => !!coach && (coach.wait > 0 || (coach.steps[coach.i]?.hold ?? false));
+  const coachTick = (dt: number) => {
+    if (!coach) return;
+    if (phase !== coach.phase) { endCoach(); return; }
+    if (coach.wait > 0) { if ((coach.wait -= dt) <= 0) showCoachStep(); return; }
+    const st = coach.steps[coach.i];
+    if (!st) return;
+    coach.t += dt;
+    if (coach.ok > 0) {
+      if ((coach.ok -= dt) <= 0) { coach.i++; showCoachStep(); }
+      return;
+    }
+    const say = st.off?.() ?? st.s;
+    if (elCoachS.textContent !== say) elCoachS.textContent = say;
+    // the keys you're pressing light up, and the nectar fills its bar
+    elCoachDo.querySelectorAll<HTMLElement>('kbd[data-k]').forEach((k) => k.classList.toggle('is-hit', keys[k.dataset.k as keyof typeof keys]));
+    const bar = elCoachDo.querySelector<HTMLElement>('[data-coach-bar]');
+    if (bar) {
+      const n = Math.min(NEC_GOAL, Math.floor(nectar));
+      bar.style.transform = `scaleX(${Math.min(1, nectar / NEC_GOAL).toFixed(3)})`;
+      const nb = elCoachDo.querySelector('[data-coach-n]')!;
+      if (nb.textContent !== `${n} / ${NEC_GOAL}`) nb.textContent = `${n} / ${NEC_GOAL}`;
+    }
+    if (coach.t > 0.6 && st.done()) {
+      coach.ok = 1.1;
+      elCoach.classList.add('is-done');
+      elCoachPips.children[coach.i]?.classList.replace('is-now', 'is-done');
+      if (phase === 'forage') burst(P.x, FLY + 0.3, P.z, 18, '#ffd27a', 2.4);
+    }
+  };
+  // the beam of light over where the coach wants you to go
+  const beamMat = new THREE.ShaderMaterial({
+    uniforms: { uT: { value: 0 }, uFade: { value: 0 } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float uT, uFade; varying vec2 vUv;
+      void main() {
+        float a = pow(1.0 - vUv.y, 1.8) * (0.4 + 0.15 * sin(uT * 4.0 + vUv.y * 9.0)) * uFade;
+        gl_FragColor = vec4(1.0, 0.8, 0.35, a);
+      }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  });
+  const beacon = new THREE.Group();
+  const beaconPillar = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 9, 32, 1, true), beamMat);
+  beaconPillar.position.y = 4.5;
+  const beaconRingGeo = new THREE.RingGeometry(0.92, 1, 48);
+  beaconRingGeo.rotateX(-Math.PI / 2);
+  const beaconRings = [0, 1].map(() => new THREE.Mesh(beaconRingGeo, new THREE.MeshBasicMaterial({ color: '#ffc865', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
+  beacon.add(beaconPillar, ...beaconRings);
+  beacon.visible = false;
+  scene.add(beacon);
+  let beaconFade = 0;
+  const beaconTick = (dt: number, t: number) => {
+    const at = coach && !coach.wait ? coach.steps[coach.i]?.at?.() ?? null : null;
+    if (at && at.n > 0) { beacon.position.set(at.x, 0.1, at.z); beaconPillar.scale.set(at.r * 0.85, 1, at.r * 0.85); }
+    beaconFade += ((at && at.n > 0 && coach && !coach.ok ? 1 : 0) - beaconFade) * Math.min(1, dt * 4);
+    beacon.visible = beaconFade > 0.01;
+    if (!beacon.visible) return;
+    beamMat.uniforms.uT.value = t;
+    beamMat.uniforms.uFade.value = beaconFade;
+    const r = at ? at.r : 2;
+    beaconRings.forEach((m, i) => {
+      const k = (t * 0.6 + i * 0.5) % 1;
+      m.scale.setScalar(r * (0.9 + k * 0.9));
+      (m.material as THREE.MeshBasicMaterial).opacity = (1 - k) * 0.8 * beaconFade;
+    });
+  };
+  elCoach.querySelector('[data-coach-skip]')!.addEventListener('click', (e) => { e.stopPropagation(); endCoach(true); });
+  elCoach.addEventListener('pointerdown', (e) => e.stopPropagation());
 
   // ---------------- runs ----------------
   const snapshot = (): Run => ({ day, base, honey, reducer, dmg, fireEvery, towers: towers.map(({ slot, kind, lvl }) => ({ slot, kind, lvl })), place, queens, moves, bees: swarm.map((b) => b.w), queen, id: colId, mites: Math.round(mites * 10) / 10, breed, hiveKind: hiveChosen ? hiveKind : undefined, keeper, waggles });
@@ -3291,6 +3541,9 @@ export function createHiveGame(o: Opts) {
     hud.classList.add('is-playing');
     toast(moved ? `Day ${day}. A new home: ${PLACES[place].name}` : `Day ${day}. Morning: out for nectar`, true, true);
     found('queen');
+    track.on = false; track.fade = 0; boost = 0;
+    // a first go: the coach takes them through the morning once the day's title has had its moment
+    if (!learned('fly')) startCoach('coach-am', amSteps(), 1.6);
   };
   // nectar into honey: drops pour out of the hive into the honey count, and it counts up as they land
   const HONEY_ROLL = 1.4;
@@ -3385,6 +3638,7 @@ export function createHiveGame(o: Opts) {
     stageT = 0;
     tod = 0.55;
     toast('Afternoon. Here they come', false, true);
+    startCoach('coach-pa', paSteps(), 1.2);
   };
   // the mite level, and which way it went overnight
   const miteBar = (was: number) => {
@@ -3644,22 +3898,6 @@ export function createHiveGame(o: Opts) {
     topbar: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 44l2-12M40 44l-2-12" stroke="#4b3320" stroke-width="2.4"/><path d="M5 22h38l-4 11H9z" fill="#a8743f"/><path d="M3 22L24 13l21 9z" fill="#6f7b5a"/><g fill="#120a05"><circle cx="18" cy="27" r="1.3"/><circle cx="24" cy="27" r="1.3"/><circle cx="30" cy="27" r="1.3"/></g></svg>',
     skep: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 40c0-16 7-28 16-28s16 12 16 28z" fill="#c79a52"/><g fill="none" stroke="#9c7536" stroke-width="1.3"><path d="M9 35h30M10.5 30h27M12.5 25h23M15.5 20h17M19.5 15.5h9"/></g><circle cx="24" cy="11" r="2.6" fill="#c79a52"/><rect x="5" y="40" width="38" height="3" rx="1" fill="#5a3c22"/><path d="M20 40a4 4 0 0 1 8 0z" fill="#120a05"/></svg>',
   };
-  // every beekeeper, whatever you pick: white suit, hat and veil, gloves, a smoker
-  const KEEPER_ART = `<svg viewBox="0 0 120 190" aria-hidden="true">
-    <ellipse cx="60" cy="183" rx="34" ry="5" fill="rgba(0,0,0,.35)"/>
-    <path d="M42 150h14v30H40zM64 150h14l2 30H64z" fill="#2a2a30"/>
-    <path d="M36 72c0-8 10-12 24-12s24 4 24 12l4 80H32z" fill="#f2efe8"/>
-    <path d="M36 76L18 118l9 4 15-30M84 76l18 42-9 4-15-30" fill="#e9e6dd"/>
-    <circle cx="22" cy="122" r="7" fill="#d9b27a"/><circle cx="98" cy="122" r="7" fill="#d9b27a"/>
-    <path d="M60 68v84" stroke="#c9c5bb" stroke-width="1.4"/><rect x="66" y="96" width="12" height="10" rx="1.5" fill="none" stroke="#c9c5bb" stroke-width="1.2"/>
-    <path d="M38 118h44" stroke="#dcd9d0" stroke-width="3"/>
-    <g transform="translate(96 124)"><rect x="-6" y="0" width="12" height="20" rx="2" fill="#9aa0a6"/><path d="M-6 0l6-7 6 7" fill="#7c8288"/><circle cx="0" cy="-10" r="4" fill="#cfcac2" opacity=".5"/><circle cx="4" cy="-17" r="5" fill="#cfcac2" opacity=".35"/></g>
-    <path d="M36 30h48l6 40c-8 6-52 6-60 0z" fill="#1d1d23"/>
-    <path d="M36 30h48l6 40c-8 6-52 6-60 0z" fill="url(#hgveil)"/>
-    <ellipse cx="60" cy="30" rx="34" ry="8" fill="#e9e6dd"/>
-    <path d="M44 30c0-14 32-14 32 0" fill="#f2efe8"/>
-    <defs><pattern id="hgveil" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 0h4v4" fill="none" stroke="#3a3a42" stroke-width=".8"/></pattern></defs>
-  </svg>`;
   const SAY: Record<string, string[]> = {
     hair: ["Very nice. It's under the hat.", 'Bold. Nobody will see it.', 'Suits you. Well, the hat does.'],
     face: ["Lovely face. It's behind the veil.", 'The bees will never know.', 'Great. Keep the veil on.'],
@@ -4348,6 +4586,15 @@ export function createHiveGame(o: Opts) {
         g.setLineDash([]);
       }
     }
+    // the trail of a dance you've read, to its flowers
+    if (track.on && patches[track.patch]) {
+      g.beginPath();
+      g.moveTo(X(track.x), Y(track.z));
+      g.lineTo(X(track.x + track.ux * track.len), Y(track.z + track.uz * track.len));
+      g.lineWidth = 3 * dpr;
+      g.strokeStyle = `rgba(255, 210, 122, ${0.55 + boost * 0.4})`;
+      g.stroke();
+    }
     // spray, and hornets
     for (const c of clouds) {
       g.beginPath();
@@ -4406,7 +4653,7 @@ export function createHiveGame(o: Opts) {
 
     // ---- stages ----
     if (phase === 'forage') {
-      stageT -= dt;
+      if (!coachHold()) stageT -= dt;
       tod = 0.05 + (1 - Math.max(0, stageT) / forageT()) * 0.3;
       // time's up, but the swarm finishes off any scouts still on it first
       // (12 seconds at most, then the stragglers go home)
@@ -4417,12 +4664,12 @@ export function createHiveGame(o: Opts) {
         else if (stageT + dt > 0) toast('Midday. Deal with the last scouts');
       }
       // scouts out looking, now and then, and the odd drift of spray
-      if (stageT > 0 && (nextScout -= dt) <= 0) {
+      if (stageT > 0 && !coachHold() && (nextScout -= dt) <= 0) {
         nextScout = Math.max(4, 9 - day * 0.5);
         const a = Math.random() * Math.PI * 2;
         for (let i = 0; i < 1 + Math.floor(day / 3); i++) makeEnemy(hornetsOut() ? 'scout' : 'wasp', P.x + Math.sin(a) * 15 + i, P.z - Math.cos(a) * 15, { weave: 0.5 });
       }
-      if (stageT > 0 && (nextCloud -= dt) <= 0) {
+      if (stageT > 0 && !coachHold() && (nextCloud -= dt) <= 0) {
         nextCloud = (16 + Math.random() * 8) * (1 + Math.min(1, save.up.farmer));
         const ux = Math.sin(P.a), uz = -Math.cos(P.a);
         spray(P.x + ux * 9, P.z + uz * 9, P.x + ux * 6, P.z + uz * 6, 8);
@@ -4432,7 +4679,12 @@ export function createHiveGame(o: Opts) {
       P.tx = 0; P.tz = -ARC;
       if (Math.hypot(P.x, P.z + ARC) < 0.6) midday();
     } else if (phase === 'build') {
-      if (!nudgeOn()) stageT -= dtRaw;
+      // the first midday: once the reducer's dealt with, the coach shows how to build, and the clock waits for a first defence
+      if (!coach && !nudgeOn() && !learned('coach-pm') && stageT > 6) {
+        const cheap = Math.min(...Object.values(TOWERS).map((tw) => tw.cost[0]));
+        if (canSpend() >= cheap) startCoach('coach-pm', pmSteps());
+      }
+      if (!nudgeOn() && !coachHold()) stageT -= dtRaw;
       if (stageT <= 0) afternoon();
     } else if (phase === 'defend') {
       if (wavesDone < waves && (nextWave -= dt) <= 0) {
@@ -4479,19 +4731,27 @@ export function createHiveGame(o: Opts) {
       P.x = Math.sin(P.a) * ARC;
       P.z = -Math.cos(P.a) * ARC;
     } else if (phase === 'forage' || phase === 'home') {
+      // on a dance's trail the bees fly faster, and it carries them on towards the flowers
+      const lan = onLane();
+      boost += ((lan ? 1 : 0) - boost) * Math.min(1, dt * (lan ? 5 : 2.5));
+      const fast = 1 + boost * LANE_BOOST;
+      if (lan) {
+        const tw = boost * 4.5 * dt;
+        P.x += track.ux * tw; P.z += track.uz * tw; P.tx += track.ux * tw; P.tz += track.uz * tw;
+      }
       if (phase === 'forage') {
-        P.tx += ((keys.r ? 1 : 0) - (keys.l ? 1 : 0)) * 9 * dt;
+        P.tx += ((keys.r ? 1 : 0) - (keys.l ? 1 : 0)) * 9 * fast * dt;
         if (stick) {
           // the thumbstick: past a small dead zone, the further it's pushed the faster.
           // The target stays just ahead of the swarm, so letting go stops it on the spot
           const dx = stick.x - stick.ox, dy = stick.y - stick.oy, d = Math.hypot(dx, dy);
           const push = THREE.MathUtils.clamp((d - 6) / (STICK_R - 6), 0, 1);
           if (push > 0) {
-            P.tx = P.x + (dx / d) * push * 2.4;
-            P.tz = P.z + (dy / d) * push * 2.4;
+            P.tx = P.x + (dx / d) * push * 2.4 * fast;
+            P.tz = P.z + (dy / d) * push * 2.4 * fast;
           } else { P.tx = P.x; P.tz = P.z; }
         }
-        P.tz += ((keys.d ? 1 : 0) - (keys.u ? 1 : 0)) * 9 * dt;
+        P.tz += ((keys.d ? 1 : 0) - (keys.u ? 1 : 0)) * 9 * fast * dt;
         const d = Math.hypot(P.tx, P.tz);
         if (d > FIELD) { P.tx *= FIELD / d; P.tz *= FIELD / d; }
         if (d > FIELD - 0.5 || P.tz > 3.9) edgeT = 1.8;
@@ -4499,7 +4759,7 @@ export function createHiveGame(o: Opts) {
       }
       // fly at it, up to a top speed
       const dx = P.tx - P.x, dz = P.tz - P.z, d = Math.hypot(dx, dz);
-      const top = phase === 'home' ? 12 : 7.5;
+      const top = phase === 'home' ? 12 : 7.5 * fast;
       const sp = Math.min(top, d * 3);
       const wx = d > 0.01 ? (dx / d) * sp : 0, wz = d > 0.01 ? (dz / d) * sp : 0;
       P.vx += (wx - P.vx) * Math.min(1, dt * 5);
@@ -4540,6 +4800,8 @@ export function createHiveGame(o: Opts) {
     if (phase === 'forage') {
       for (const pt of patches) if (pt.n > 0 && (pt.x - P.x) ** 2 + (pt.z - P.z) ** 2 < (pt.r + 0.4) ** 2) { drinking = pt; pt.known = true; found(SPECIES[pt.sp].key); if (!today.flowers.includes(SPECIES[pt.sp].name)) today.flowers.push(SPECIES[pt.sp].name); }
     }
+    drinkingNow = drinking;
+    if (track.on && (phase !== 'forage' || !(patches[track.patch]?.n > 0))) track.on = false;
     let sipped = 0, pollenIn = 0;
     workedIn.fill(0);
     // ---- the swarm ----
@@ -4634,7 +4896,8 @@ export function createHiveGame(o: Opts) {
     pollen += pollenIn;
     if (drinking) {
       tagPatch = drinking; tagT = 1.4;
-      if (!drank++ && !learned('fly')) toast('Stay over the flowers. The bees drink while you wait', true);
+      if (!drank++ && !learned('fly') && !coach) toast('Stay over the flowers. The bees drink while you wait', true);
+      if (track.on && drinking === patches[track.patch]) track.on = false; // there: the trail's done its job
       learn('fly');
       dotN += sipped; dotP += pollenIn;
     } else {
@@ -4681,7 +4944,7 @@ export function createHiveGame(o: Opts) {
     // ---- the dance: when the swarm's not drinking, a forager shows it where to go next ----
     if (phase === 'forage') {
       // the free one on the first morning comes by itself, once, so you see what it is
-      if (!dance.on && !drinking && !learned('dance') && waggles > 0 && (nextDance -= dt) <= 0) callDance();
+      if (!dance.on && !drinking && !learned('dance') && !coach && waggles > 0 && (nextDance -= dt) <= 0) callDance();
     } else dance.on = false;
     let dancer: ReturnType<typeof dancePose> | null = null;
     if (dance.on) {
@@ -4700,7 +4963,11 @@ export function createHiveGame(o: Opts) {
         // once the first waggle run's done, it's yours to read. The very
         // first dance ever shows the way itself, so you know what to look for
         if (dance.read < 0 && dance.t > fly + DANCE_LAP * 0.45) {
-          if (!learned('dance')) { learn('dance'); dance.beam = 0; dance.read = 1; }
+          if (!learned('dance')) {
+            learn('dance'); dance.beam = 0; dance.read = 1;
+            const pt = patches[dance.patch];
+            if (pt) { pt.danced = true; startTrack(pt); }
+          }
           else { dance.read = 0; dance.ox = P.x; dance.oz = P.z; }
         }
       } else {
@@ -4719,8 +4986,9 @@ export function createHiveGame(o: Opts) {
         if (right && pt) {
           dance.read = 1; dance.beam = 0; misread = 0;
           pt.danced = true;
+          startTrack(pt);
           burst(P.x, FLY + 0.4, P.z, 22, '#ffd27a', 2);
-          toast(`Read it. ${SPECIES[pt.sp].name.charAt(0).toUpperCase()}${SPECIES[pt.sp].name.slice(1)}, ${far}${pt.watch ? `, and it's guarded` : ''}. The bees know the way in: they'll drink it faster`, true);
+          toast(`Read it. ${SPECIES[pt.sp].name.charAt(0).toUpperCase()}${SPECIES[pt.sp].name.slice(1)}, ${far}${pt.watch ? `, and it's guarded` : ''}. Get on her trail and the bees fly faster, and drink quicker when they get there`, true);
           learn('read');
         } else {
           dance.read = -1;
@@ -5137,6 +5405,34 @@ export function createHiveGame(o: Opts) {
       (r.material as THREE.MeshBasicMaterial).opacity = !ringOpen(i) ? 0 : phase === 'build' ? (built ? 0.35 : armed ? 0.8 + Math.sin(t * 8 + i) * 0.2 : 0.55 + Math.sin(t * 4 + i) * 0.25) : 0;
     });
 
+    // the first day's coach, its beam of light, and the dance's trail
+    coachTick(dt);
+    beaconTick(dtRaw, t);
+    track.fade += ((track.on ? 1 : 0) - track.fade) * Math.min(1, dtRaw * (track.on ? 3 : 1.6));
+    lane.visible = track.fade > 0.01;
+    if (lane.visible) {
+      laneMat.uniforms.uT.value = t;
+      laneMat.uniforms.uBoost.value = boost;
+      laneMat.uniforms.uFade.value = track.fade;
+    }
+    if (boost > 0.6) boostT += dt;
+    boostShown += (boost - boostShown) * Math.min(1, dtRaw * 6);
+    if (boost > 0.5 && !boostWas) {
+      // onto the trail: a rush of gold, and the swarm picks up
+      boostWas = true;
+      burst(P.x, FLY, P.z, 24, '#ffe08a', 3.2);
+      if (!o.reduceMotion) shake = Math.max(shake, 0.18);
+      learn('lane');
+    } else if (boost < 0.2) boostWas = false;
+    if (boostShown > 0.3 && !o.reduceMotion) {
+      // gold left hanging in the air behind every few bees, so the swarm streaks
+      for (let k = 0; k < 4; k++) { const b = swarm[Math.floor(Math.random() * swarm.length)]; if (b) trail(b.x, b.z, '#ffd27a', 0.5, b.y); }
+      trail(P.x, P.z, '#fff1c4', 0.6, FLY);
+    }
+    elSpeed.style.opacity = o.reduceMotion ? '0' : (boostShown * 0.9).toFixed(3);
+    const fov = baseFov + (o.reduceMotion ? 0 : boostShown * 7);
+    if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
+
     // the view: out over the meadow with the swarm in the morning, back at the hive after
     const followMeadow = phase === 'forage' || phase === 'home';
     const ox = followMeadow ? P.x : 0, oz = followMeadow ? P.z + ARC : 0;
@@ -5350,7 +5646,7 @@ export function createHiveGame(o: Opts) {
     const timed = phase === 'forage' || phase === 'defend';
     // midday's clock is the Afternoon button: it fills as midday runs out, and goes when it's full
     if (phase === 'build') {
-      const waiting = nudgeOn(), left = Math.max(0, Math.ceil(stageT));
+      const waiting = nudgeOn() || coachHold(), left = Math.max(0, Math.ceil(stageT));
       elGoFill.style.transform = `scaleX(${THREE.MathUtils.clamp(1 - stageT / BUILD_T, 0, 1).toFixed(4)})`;
       const say = waiting ? 'Waiting for you' : `Starts in 0:${String(left).padStart(2, '0')}`;
       if (elGoT.textContent !== say) elGoT.textContent = say;
@@ -5387,10 +5683,13 @@ export function createHiveGame(o: Opts) {
       else for (const pt of live) if (!aimAt || (pt.x - P.x) ** 2 + (pt.z - P.z) ** 2 < (aimAt.x - P.x) ** 2 + (aimAt.z - P.z) ** 2) aimAt = pt;
     }
     waveMsgT = Math.max(0, waveMsgT - dtRaw);
-    const hint = phase === 'home' ? 'Back to the hive for midday'
+    const hint = coach ? ''
+      : phase === 'home' ? 'Back to the hive for midday'
       : phase === 'defend' ? (waveMsgT > 0 ? waveMsg : '')
       : phase !== 'forage' ? ''
         : edgeT > 0 ? "That's the hedge. The meadow stops here"
+          : boost > 0.5 ? 'On her trail. The bees fly faster here'
+          : track.on && !learned('lane') ? 'Get on the golden trail. The bees fly faster on it'
           : dance.read === 0 && patches[dance.patch] ? (learned('read') ? `A dance. It smells of ${SPECIES[patches[dance.patch].sp].name}` : `A dance. Fly the way its waggle run points`)
             : dance.on && patches[dance.patch] ? `A dance. It smells of ${SPECIES[patches[dance.patch].sp].name}`
             : drinking ? (learned('drink') ? '' : 'Stay here. The bees are drinking')
@@ -5412,7 +5711,8 @@ export function createHiveGame(o: Opts) {
         let dx = (behind ? -pp.x : pp.x) - sx, dy = (behind ? -pp.y : pp.y) - sy;
         const m = Math.max(Math.abs(dx) / 0.82, Math.abs(dy) / 0.62) || 1;
         dx /= m; dy /= m;
-        const px = ((sx + dx) * 0.5 + 0.5) * W, py = (1 - ((THREE.MathUtils.clamp(sy + dy, -0.62, 0.62)) * 0.5 + 0.5)) * H;
+        const low = coach && !elCoach.hidden && !elCoach.classList.contains('is-top') ? -0.2 : -0.62; // clear of the coach's card
+        const px = ((sx + dx) * 0.5 + 0.5) * W, py = (1 - ((THREE.MathUtils.clamp(sy + dy, low, 0.62)) * 0.5 + 0.5)) * H;
         const ax = THREE.MathUtils.clamp(px, 56, W - 56);
         elArrow.style.transform = `translate(${ax.toFixed(0)}px, ${py.toFixed(0)}px)`;
         (elArrow.firstElementChild as HTMLElement).style.transform = `rotate(${Math.atan2(-dy * H, dx * W).toFixed(3)}rad)`;
