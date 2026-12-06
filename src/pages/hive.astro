@@ -1046,6 +1046,16 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-ap-mites i { width: 0.42rem; height: 0.48rem; clip-path: var(--hexp); background: rgba(242, 239, 232, 0.14); }
   .hg-ap-mites i.on { background: #ff6a4a; }
   .hg-ap-watch { font-style: normal; font-size: 0.6rem; font-weight: 600; line-height: 1.2; color: #f5b942; max-width: 7rem; }
+  /* last night's news from the hives the keeper wasn't at */
+  .hg-ap-away { margin: 0.2rem 0 0.6rem; padding: 0.7rem 0.85rem; border-radius: 12px; text-align: left; background: rgba(242, 239, 232, 0.05); border: 1px solid rgba(242, 239, 232, 0.1); }
+  .hg-ap-away .hg-card-kick { margin: 0 0 0.4rem; }
+  .hg-ap-away ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
+  .hg-ap-away li { position: relative; padding-left: 0.9rem; font-size: 0.78rem; line-height: 1.4; color: #d9d5de; }
+  .hg-ap-away li::before { content: ''; position: absolute; left: 0; top: 0.42rem; width: 0.42rem; height: 0.48rem; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); background: #a7d28a; }
+  .hg-ap-away li.is-1::before { background: #ff9a3c; }
+  .hg-ap-away li.is-2::before, .hg-ap-away li.is-3::before { background: #ff5a3c; }
+  .hg-ap-away li.is-3 { color: #ff9a7a; }
+  .hg-ap-ask { margin: 0 0 0.3rem; }
   /* the forecast: how today goes without the keeper */
   .hg-ap-fc { padding: 0.08rem 0.45rem; border-radius: 999px; font-size: 0.52rem; letter-spacing: 0.04em; color: #0a0a0e; background: #a7d28a; white-space: nowrap; }
   .hg-ap-fc b { font-weight: 700; }

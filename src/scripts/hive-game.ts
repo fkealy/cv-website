@@ -95,11 +95,13 @@ const store = (s: Save) => { try { localStorage.setItem(keyOf(SAVE), JSON.string
 // a run of days, saved each morning so a lost day can be tried again
 const RUN = 'fk-hive-run';
 type TowerKind = 'guard' | 'patch' | 'trap';
-type Run = { day: number; base: number; honey: number; reducer: boolean; dmg: number; fireEvery: number; towers: { slot: number; kind: TowerKind; lvl: number }[]; place?: number; queens?: number; moves?: number; bees?: Worker[]; queen?: Queen; id?: string; mites?: number; venomBonus?: number; venomFill?: number; breed?: Breed; hiveKind?: HiveKind; keeper?: Keeper; waggles?: number; tally?: Tally };
+type Run = { day: number; base: number; honey: number; reducer: boolean; dmg: number; fireEvery: number; towers: { slot: number; kind: TowerKind; lvl: number }[]; place?: number; queens?: number; moves?: number; bees?: Worker[]; queen?: Queen; id?: string; mites?: number; venomBonus?: number; venomFill?: number; breed?: Breed; hiveKind?: HiveKind; keeper?: Keeper; waggles?: number; tally?: Tally; weak?: boolean };
 // Every colony you've founded, each with its own run. A swarm leaves the old
 // hive behind with a daughter queen, so the map fills up as you play
 const WORLD = 'fk-hive-world';
-type World = { active: string; cols: Run[] };
+// away: what happened at the colonies the keeper didn't visit, for the board next morning
+type Away = { id: string; q: string; lvl: 0 | 1 | 2 | 3; say: string };
+type World = { active: string; cols: Run[]; away?: Away[] };
 const newId = () => Math.random().toString(36).slice(2, 8);
 const storeWorld = (w: World) => { try { localStorage.setItem(keyOf(WORLD), JSON.stringify(w)); localStorage.removeItem(keyOf(RUN)); markPlayed(); } catch { /* private mode */ } };
 // An old single-run save gets moved into the world once and stored straight
@@ -2585,6 +2587,7 @@ export function createHiveGame(o: Opts) {
   const watchOf = (r: Run): Watch => {
     const d = r.day, mt = r.mites ?? 4;
     const inDays = (n: number) => (n === 1 ? 'tomorrow' : `in ${n} days`);
+    if (r.weak) return { lvl: 2, say: 'Weakened. Another bad day and it falls' };
     if (d >= HORNET_DAY && !r.towers.length) return { lvl: 2, say: 'Hornets about, nothing built' };
     if (d >= HORNET_DAY && (d % 3 === 0 || d >= 7)) return { lvl: 2, say: 'A giant hornet today' };
     if (mt >= 40) return { lvl: 2, say: 'Bad with mites' };
@@ -2656,7 +2659,102 @@ export function createHiveGame(o: Opts) {
   };
   const FC_SAY = ['Holds', 'Close call', 'At risk'];
   // how the colony's doing on the board: the forecast, made worse by bad mites
-  const levelOf = (r: Run) => Math.max(forecastOf(r).lvl, (r.mites ?? 4) >= 40 ? 2 : 0) as 0 | 1 | 2;
+  const levelOf = (r: Run) => Math.max(forecastOf(r).lvl, (r.mites ?? 4) >= 40 || r.weak ? 2 : 0) as 0 | 1 | 2;
+  // ---- one visit a day: the colonies the keeper didn't go to have their day without them ----
+  // The morning brings in about half what you'd bring home yourself (your own
+  // average, so it keeps up as you get better). The afternoon goes as the
+  // forecast says. A hive that's overrun isn't lost straight away: it's
+  // weakened, loses bees, and only falls if it's overrun again while it's
+  // weak. Then the night, as at home: the queen lays, old bees go, mites grow
+  const AWAY_HONEY = 0.5;
+  const awayDay = (c: Run): Away & { gone: boolean } => {
+    const fc = forecastOf(c), d = c.day, qn = `Queen ${c.queen?.n ?? 'unknown'}`;
+    const bees = [...(c.bees ?? [])];
+    const avg = save.stats.days ? save.stats.honey / save.stats.days : 20;
+    const made = Math.max(0, Math.round(avg * AWAY_HONEY * (breedOf(c) === 'ligustica' ? 1.1 : 1)));
+    const stolen = Math.min(Math.round(fc.stolen), save.bank + made);
+    save.bank = Math.max(0, save.bank + made - stolen);
+    const harm = Math.round(fc.harm), overrun = harm >= HIVE_HP;
+    const fall = (n: number, how: string) => {
+      for (let i = 0; i < n && bees.length; i++) {
+        const w = bees.splice(Math.floor(Math.random() * bees.length), 1)[0];
+        save.fallen.unshift({ n: w.n, age: Math.max(0, d - w.born), day: d, how, at: c.place ?? 0, col: c.id });
+      }
+      save.fallen.length = Math.min(save.fallen.length, 500);
+    };
+    const honeyBit = `${made > 0 ? ` ${plural(made, 'honey', 'honey')} banked` : ''}${stolen > 0 ? `${made > 0 ? ',' : ''} ${stolen} taken by wasps` : ''}`;
+    if (overrun && c.weak) {
+      // overrun twice: a spare queen takes the hive on, or it's lost
+      if ((c.queens ?? 0) > 0 && c.queen) {
+        const l = save.line.find((x) => x.id === c.queen!.id);
+        if (l) l.end = 'Her hive fell while the keeper was away';
+        const q = newQueen(d, c.queen.id ?? null);
+        q.since = d;
+        enrol(q, c.id!, c.place ?? 0);
+        c.queen = q; c.queens = (c.queens ?? 1) - 1;
+        fall(Math.ceil(bees.length * 0.5), 'Lost defending the hive');
+        c.weak = false;
+        c.bees = bees; c.day = d + 1;
+        return { id: c.id!, q: `Queen ${q.n}`, lvl: 2, say: `${qn}'s hive fell. Queen ${q.n}, a spare, has taken it on with the bees that were left.`, gone: false };
+      }
+      const l = save.line.find((x) => x.id === c.queen?.id);
+      if (l) l.end = 'Her hive fell while the keeper was away';
+      if (c.queen) save.reigns.unshift({ n: c.queen.n, days: Math.max(1, d - c.queen.since + 1), raised: c.queen.raised, how: 'Fell while the keeper was away' });
+      save.reigns.length = Math.min(save.reigns.length, 12);
+      fall(bees.length, 'Lost when the hive fell');
+      return { id: c.id!, q: qn, lvl: 3, say: `${qn}'s hive fell while you were away.`, gone: true };
+    }
+    let lvl: 0 | 1 | 2 = 0, say: string;
+    if (overrun) {
+      const n = Math.ceil(bees.length * 0.4);
+      fall(n, 'Lost defending the hive');
+      c.weak = true; lvl = 2;
+      say = `${qn}'s hive was overrun. ${plural(n, 'bee')} lost. Another day like that and it falls.${honeyBit ? `${honeyBit}.` : ''}`;
+    } else {
+      const n = Math.min(bees.length, Math.round(harm / 4));
+      fall(n, 'Lost defending the hive');
+      if (harm < FC.holds) c.weak = false;
+      lvl = harm < FC.holds ? 0 : 1;
+      say = `${qn}'s hive held${lvl ? ', just' : ''}.${n ? ` ${plural(n, 'bee')} lost.` : ''}${honeyBit ? `${honeyBit}.` : ''}`;
+    }
+    // the night: one more bee (two in a top bar), the old ones go, mites grow
+    const taken = new Set(bees.map((b) => b.n));
+    const mt = c.mites ?? 4;
+    const born = 1 + (hiveOf(c) === 'topbar' ? 1 : 0);
+    for (let i = 0; i < born; i++) {
+      const free = NAMES.filter((x) => !taken.has(x));
+      const nm = free.length ? pick(free) : `${pick(NAMES)} ${['II', 'III', 'IV'][Math.floor(Math.random() * 3)]}`;
+      taken.add(nm);
+      bees.push({ n: nm, t: Math.floor(Math.random() * TRAITS.length), born: d + 1, life: Math.round((32 + Math.random() * 14) * (1 - mt / 250)), held: 0 });
+    }
+    bees.forEach((b) => { b.worn = (b.worn ?? 0) + mt / 100; });
+    const old = bees.filter((b) => d - b.born + (b.worn ?? 0) >= b.life);
+    if (old.length) {
+      old.forEach((b) => save.fallen.unshift({ n: b.n, age: Math.max(0, d - b.born), day: d, how: mt >= 40 ? 'Mites and worn wings' : 'Old age', at: c.place ?? 0, col: c.id }));
+      save.fallen.length = Math.min(save.fallen.length, 500);
+    }
+    const miteK = breedOf(c) === 'buckfast' ? 0.75 : 1;
+    c.mites = Math.round(Math.min(100, mt * (1 + 0.16 * (1 - 0.3 * save.up.floor) * miteK) + 1.2 * miteK) * 10) / 10;
+    c.bees = bees.filter((b) => !old.includes(b));
+    c.base = Math.max(c.base, c.bees.length);
+    if (c.queen) c.queen.raised += born;
+    c.day = d + 1;
+    return { id: c.id!, q: qn, lvl, say, gone: false };
+  };
+  // every colony but the one you were at has its day
+  const awayDays = () => {
+    const w = loadWorld();
+    const away: Away[] = [];
+    w.cols = w.cols.filter((c) => {
+      if (c.id === w.active) return true;
+      const r = awayDay(c);
+      away.push(r);
+      return !r.gone;
+    });
+    w.away = away.sort((a, b) => b.lvl - a.lvl);
+    storeWorld(w);
+    store(save);
+  };
   let apiarySel = '';
   // mites as a row of 10 cells, one per 10%
   const miteCells = (mt: number) => `<span class="hg-ap-mites" aria-label="Mites ${Math.round(mt)}%">${Array.from({ length: 10 }, (_, i) => `<i${i < Math.round(mt / 10) ? ' class="on"' : ''}></i>`).join('')}</span>`;
@@ -2694,7 +2792,9 @@ export function createHiveGame(o: Opts) {
         <em>${wt.say}.</em></div>
         ${canPlay ? `<button type="button" data-play="${sel.id}">${sel.id === w.active ? 'Carry on' : 'Play this one'}</button>` : sel.id === w.active ? '<em class="hg-ap-now">Playing</em>' : ''}
       </div>`;
-    return `<div class="hg-apiary" role="group" aria-label="Your colonies">${cells}${next}</div>${detail}${canPlay ? '' : '<p class="hg-small">You can switch colonies from the menu.</p>'}`;
+    const away = w.away?.length ? `<div class="hg-ap-away"><p class="hg-card-kick">While you were away</p><ul>${w.away.map((a) => `<li class="is-${a.lvl}">${a.say}</li>`).join('')}</ul></div>` : '';
+    const ask = w.cols.length > 1 && canPlay ? `<p class="hg-small hg-ap-ask">The keeper can be at one hive a day. The others have their day without you, as the forecast says.</p>` : '';
+    return `${away}${ask}<div class="hg-apiary" role="group" aria-label="Your colonies">${cells}${next}</div>${detail}${canPlay ? '' : '<p class="hg-small">You can switch colonies from the menu.</p>'}`;
   };
   const drawColony = (tab: string) => {
     bookTab = tab;
@@ -4290,7 +4390,8 @@ export function createHiveGame(o: Opts) {
   const drawDots = () => {
     const st = nightSteps(), i = st.indexOf(step);
     $('[data-night-dots]').innerHTML = st.map((_, n) => `<li${n === i ? ' class="is-on"' : n < i ? ' class="is-done"' : ''}></li>`).join('');
-    $('[data-morning-t]').textContent = i === st.length - 1 ? 'Next morning' : 'Next';
+    // with other colonies, the night ends at the board, to pick where to go
+    $('[data-morning-t]').textContent = i < st.length - 1 ? 'Next' : !moveNext && loadWorld().cols.some((c) => c.id !== colId) ? 'To the apiary' : 'Next morning';
     elMorningBtn.disabled = step === 'roll' && !rolled;
   };
   const showStep = (name: string) => {
@@ -4344,8 +4445,19 @@ export function createHiveGame(o: Opts) {
   const nightNext = () => {
     const st = nightSteps(), i = st.indexOf(step);
     if (step === 'roll' && !rolled) return;
-    if (i >= st.length - 1) morning();
+    if (i >= st.length - 1) endNight();
     else showStep(st[i + 1]);
+  };
+  // The night's over. With other colonies, they have their day now, and the
+  // keeper picks where to go tomorrow from the board. A swarm takes the keeper
+  // with it, so that one goes straight on to its new home
+  const endNight = () => {
+    if (!loadWorld().cols.some((c) => c.id !== colId)) { morning(); return; }
+    awayDays();
+    if (moveNext) { morning(); return; }
+    storeRun(snapshot());
+    menu();
+    openBook('map', elMenu);
   };
   const gameOver = () => {
     if (phase !== 'defend' && phase !== 'forage') return;
@@ -4394,6 +4506,9 @@ export function createHiveGame(o: Opts) {
     beginDays(false, false, null);
   };
   const beginDays = (fresh: boolean, keep: boolean, c: Choice | null) => {
+    // off to a hive: last night's news from the others has been read
+    const w0 = loadWorld();
+    if (w0.away) { delete w0.away; storeWorld(w0); }
     freshHive();
     const founded = () => {
       if (!c) return;
