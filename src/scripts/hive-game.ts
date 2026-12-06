@@ -1330,6 +1330,39 @@ export function createHiveGame(o: Opts) {
     scene.add(m);
     return m;
   });
+  // at midday an empty ring is a socket of comb with a + in it, so it reads as
+  // somewhere to build before you've touched anything
+  const socketGeo = new THREE.CircleGeometry(0.85, 6);
+  socketGeo.rotateX(-Math.PI / 2);
+  const plusTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d')!;
+    g.fillStyle = '#fff';
+    g.fillRect(28, 12, 8, 40);
+    g.fillRect(12, 28, 40, 8);
+    return new THREE.CanvasTexture(c);
+  })();
+  const plusGeo = new THREE.PlaneGeometry(0.9, 0.9);
+  plusGeo.rotateX(-Math.PI / 2);
+  const sockets = SLOTS.map((s) => {
+    const fill = new THREE.Mesh(socketGeo, new THREE.MeshBasicMaterial({ color: '#f5b942', transparent: true, opacity: 0, depthWrite: false, toneMapped: false, fog: false }));
+    fill.position.set(s.x, 0.035, s.z);
+    fill.rotation.y = Math.PI / 6;
+    const plus = new THREE.Mesh(plusGeo, new THREE.MeshBasicMaterial({ map: plusTex, color: new THREE.Color(2, 1.5, 0.6), transparent: true, opacity: 0, depthWrite: false, toneMapped: false, fog: false }));
+    plus.position.set(s.x, 0.05, s.z);
+    scene.add(fill, plus);
+    return { fill, plus };
+  });
+  // how far the defence you're looking at reaches, drawn round its ring
+  const reach = new THREE.Group();
+  const reachLine = new THREE.Mesh(new THREE.RingGeometry(0.985, 1, 96), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.15, 0.45), transparent: true, opacity: 0.75, depthWrite: false, toneMapped: false, fog: false }));
+  const reachFill = new THREE.Mesh(new THREE.CircleGeometry(1, 72), new THREE.MeshBasicMaterial({ color: '#f5b942', transparent: true, opacity: 0.07, depthWrite: false, toneMapped: false, fog: false }));
+  reachLine.rotation.x = reachFill.rotation.x = -Math.PI / 2;
+  reachLine.position.y = 0.07; reachFill.position.y = 0.06;
+  reach.add(reachFill, reachLine);
+  reach.visible = false;
+  scene.add(reach);
 
   // ---------------- insects, instanced ----------------
   const stripes = (bands: string[]) => {
@@ -1685,10 +1718,13 @@ export function createHiveGame(o: Opts) {
     camBase.copy(camera.position);
     const back = camera.getWorldDirection(new THREE.Vector3()).negate();
     let pull = 0;
+    // every ring above the strip along the bottom (and a build menu's height
+    // clear of it), and under the clock along the top
+    const yLo = Math.min(0.2, -1 + (2 * ((w < 520 ? 92 : 100) + 64)) / h), yHi = Math.max(yLo + 0.4, 1 - (2 * 96) / h);
     for (; pull < 30; pull += 0.25) {
       camera.position.copy(camBase).addScaledVector(back, pull);
       camera.updateMatrixWorld();
-      if (SLOTS.every((sl) => { const q = project(sl.x, 0, sl.z); return Math.abs(q.x) < 0.9 && q.y > -0.6 && q.y < 0.7; })) break;
+      if (SLOTS.every((sl) => { const q = project(sl.x, 0, sl.z); return Math.abs(q.x) < 0.9 && q.y > yLo && q.y < yHi; })) break;
     }
     buildPull.copy(back).multiplyScalar(pull);
     camera.position.copy(camBase);
@@ -1901,6 +1937,7 @@ export function createHiveGame(o: Opts) {
           <p class="hg-purse-say" data-allow></p>
           <span class="hg-purse-bar" aria-hidden="true"><s data-purse-fill></s><u data-purse-cost></u></span>
         </div>
+        <div class="hg-shop-items" data-shop role="group" aria-label="For the hive"></div>
         <button type="button" class="hg-ready" data-done>
           <span class="hg-ready-fill" data-go-fill aria-hidden="true"></span>
           <svg class="hg-ready-sun" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="19" r="6.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M16 5.5v3.2M6.5 9.5l2.2 2.2M25.5 9.5l-2.2 2.2M3 19h3.2M25.8 19H29"/></g><path d="M2 27h28" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
@@ -1908,11 +1945,11 @@ export function createHiveGame(o: Opts) {
           ${coarse ? '' : '<kbd>Enter</kbd>'}
         </button>
       </div>
-      <div class="hg-shop-items" data-shop role="group" aria-label="Defences"></div>
-      <p class="hg-shop-tip" data-shop-tip aria-live="polite"></p>
+      <p class="hg-shop-tip" data-shop-tip aria-live="polite" hidden></p>
       <div class="hg-nudge" data-nudge hidden role="note"><p data-nudge-text></p><button type="button" data-nudge-ok>Got it</button></div>
     </div>
     <div class="hg-pop" data-pop hidden></div>
+    <div class="hg-radial" data-radial role="group" aria-label="Build on this ring" hidden></div>
     <div class="hg-panel hg-menu" data-menu>
       <p class="hg-menu-kick">A game about keeping bees</p>
       <h1>Hold the hive<span class="dot">.</span></h1>
@@ -2153,7 +2190,12 @@ export function createHiveGame(o: Opts) {
   const elTime = $('[data-time]'), elTimeFill = elTime.firstElementChild as HTMLElement, elCount = $('[data-count]');
   let countShown = -1;
   const elHeat = $<HTMLElement>('[data-heat]'), elHeatFill = $('.hg-heat-fill'), elToast = $('[data-toast]');
-  const elMenu = $('[data-menu]'), elOver = $('[data-over]'), elNight = $('[data-night]'), elBuild = $('[data-buildbar]'), elPop = $('[data-pop]');
+  const elMenu = $('[data-menu]'), elOver = $('[data-over]'), elNight = $('[data-night]'), elBuild = $('[data-buildbar]'), elPop = $('[data-pop]'), elRadial = $('[data-radial]');
+  // the ring the build menu is open on, and (on a touch screen) the option tapped once to see it
+  let radialSlot = -1, radialPick: TowerKind | null = null;
+  // the reach of the defence being looked at, drawn on the ground round its ring
+  let reachOf: { slot: number; r: number } | null = null;
+  function closeRadial() { elRadial.hidden = true; radialSlot = -1; radialPick = null; reachOf = null; }
   const elSetup = $('[data-setup]'), elSaves = $('[data-saves]'), elPause = $('[data-pause]');
   // A list that runs past the bottom of the screen says so: a "More" pill just
   // above the buttons (a tap scrolls on), and the list itself fades out at the
@@ -3562,8 +3604,8 @@ export function createHiveGame(o: Opts) {
     },
   ];
   const pmSteps = (): Step[] => [{
-    kick: 'Midday', t: 'Spend your honey', s: coarse ? 'Pick a defence, then tap a glowing spot on the rings to build it. The wasps come when the Afternoon button fills.' : 'Pick a defence, then click a glowing spot on the rings to build it. The wasps come when the Afternoon button fills.',
-    glow: () => elShop, hold: true,
+    kick: 'Midday', t: 'Spend your honey', s: `${coarse ? 'Tap' : 'Click'} a glowing ring to build on it. The wasps come when the Afternoon button fills.`,
+    hold: true,
     enter: () => { coachFrom = today.built; },
     done: () => today.built > coachFrom,
   }];
@@ -3719,6 +3761,7 @@ export function createHiveGame(o: Opts) {
     if (show) { elCard.classList.remove('is-on'); cardT = 0; reading = false; }
     elBuild.hidden = true;
     elPop.hidden = true;
+    closeRadial();
     hideFoes();
   };
   const putSwarmHome = () => {
@@ -3973,7 +4016,7 @@ export function createHiveGame(o: Opts) {
     tod = 0.45;
     panels(null);
     elBuild.hidden = false;
-    armed = null; peek = null;
+    closeRadial(); peek = null;
     // home: the nectar's made into honey, and that's what defences cost
     today.made = Math.floor(nectar * (trait('topbar') ? 0.9 : 1) + 1e-6); // a top bar's bees spend more on building comb
     today.gathered = Math.max(today.gathered, today.made); // per-frame rounding can slip past the running count
@@ -3994,6 +4037,7 @@ export function createHiveGame(o: Opts) {
     qEase = 0;
     elBuild.hidden = true;
     elPop.hidden = true;
+    closeRadial();
     waves = 2 + day;
     wavesDone = 0;
     finale = -1;
@@ -4507,9 +4551,14 @@ export function createHiveGame(o: Opts) {
     : k === 'patch' ? [['Width', Math.round((1.4 + (l - 1) * 0.5) * 20) / 10, 'm']]
       : [['Holds', 3 + (l - 1) * 2, '']];
   const pipsOf = (l: number, max: number) => `<span class="hg-lvl" aria-label="Level ${l} of ${max}">${Array.from({ length: max }, (_, i) => `<i${i < l ? ' class="on"' : ''}></i>`).join('')}</span>`;
-  // the card beside a ring: build on it, or upgrade what's there
+  // how far a defence reaches at a level, for the ring drawn round it
+  const reachR = (k: TowerKind, l: number) => (k === 'guard' ? 5 + l * 1.2 : k === 'patch' ? 1.4 + (l - 1) * 0.5 : 0.9);
+  // the card beside a built ring: what it does now, and what an upgrade gets
+  // (an empty ring opens the build menu round it instead)
   const openSlot = (slot: number) => {
     const t = towers.find((x) => x.slot === slot);
+    if (!t) { openRadial(slot); return; }
+    closeRadial();
     const s = SLOTS[slot];
     const n = canSpend();
     const opts: { kind: TowerKind; cost: number; act: () => void }[] = [];
@@ -4530,6 +4579,7 @@ export function createHiveGame(o: Opts) {
           : '<p class="hg-pop-max">Fully upgraded</p>'}`;
     }
     elPop.innerHTML = `${body}<button type="button" class="hg-dismiss" aria-label="Close">✕</button>`;
+    reachOf = { slot, r: reachR(t.kind, Math.min(t.lvl + 1, TOWERS[t.kind].cost.length)) };
     elPop.querySelector('.hg-dismiss')!.addEventListener('click', (e) => { e.stopPropagation(); elPop.hidden = true; });
     elPop.querySelectorAll<HTMLButtonElement>('button[data-i]').forEach((b) => b.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -4571,7 +4621,12 @@ export function createHiveGame(o: Opts) {
     { key: 'dance', name: 'Dances', does: `A forager who knows where the best flowers are. Call her in the morning and she dances the way. Bees that follow it drink half as fast again. Comes in threes`, icon: '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M7 29c4-10 9 10 13 0s9 10 13 0" fill="none" stroke="#f5b942" stroke-width="2" stroke-linecap="round" opacity=".7"/><g transform="translate(20 15) rotate(90)"><ellipse rx="5.4" ry="3.6" fill="#f5b942"/><path d="M-1-3.4v6.8M2-3.1v6.2" stroke="#0a0a0e" stroke-width="1.4"/></g></svg>' },
   ];
   const iconOf = (k: ShopKey) => SHOP.find((x) => x.key === k)!.icon;
-  let armed: TowerKind | null = null;
+  // the strip holds what isn't put on a ring; the defences are built from the rings themselves
+  const STRIP = SHOP.filter((x) => x.key === 'reducer' || x.key === 'dance');
+  const STRIP_KEY: Partial<Record<ShopKey, string>> = { reducer: '4', dance: '5' };
+  const BUILDS: TowerKind[] = ['guard', 'patch', 'trap'];
+  // the build option the pointer or the keyboard is on, for the honey meter and the reach ring
+  let radialPeek: TowerKind | null = null;
   // the rings, front and middle first, for "the next free one"
   const RING_ORDER = [1, 2, 0, 3, 5, 4, 6, 7, 8];
   const ringOpen = (i: number) => !(i === WBC_NO_RING && trait('wbc'));
@@ -4585,34 +4640,34 @@ export function createHiveGame(o: Opts) {
   function drawShop() {
     if (!elShop) return;
     const n = canSpend();
-    elShop.innerHTML = SHOP.map((it, i) => {
+    elShop.innerHTML = STRIP.map((it) => {
       const done = (it.key === 'reducer' && reducer) || (it.key === 'dance' && waggles >= DANCE_MAX);
       const cost = shopCost(it.key), short = cost - n;
-      const built = it.key === 'dance' ? waggles : isTower(it.key) ? towers.filter((t) => t.kind === it.key).length : 0;
+      const built = it.key === 'dance' ? waggles : 0;
       const flag = done ? '' : it.key === 'reducer' && wantReducer() ? '<em class="is-warn">Wasps today</em>' : !save.bought.includes(it.key) && short <= 0 ? '<em>New</em>' : '';
-      const cls = ['hg-buy', done ? 'is-done' : short <= 0 ? 'is-can' : 'is-short', armed === it.key ? 'is-armed' : '', it.key === 'reducer' && nudgeOn() ? 'is-nudged' : ''].filter(Boolean).join(' ');
-      return `<button type="button" class="${cls}" data-buy="${it.key}" aria-pressed="${armed === it.key}"${done ? ' aria-disabled="true"' : ''}${coarse ? '' : ` aria-keyshortcuts="${i + 1}"`}>
+      const cls = ['hg-buy', done ? 'is-done' : short <= 0 ? 'is-can' : 'is-short', it.key === 'reducer' && nudgeOn() ? 'is-nudged' : ''].filter(Boolean).join(' ');
+      const kb = STRIP_KEY[it.key]!;
+      return `<button type="button" class="${cls}" data-buy="${it.key}"${done ? ' aria-disabled="true"' : ''}${coarse ? '' : ` aria-keyshortcuts="${kb}"`}>
         ${flag}
-        <span class="hg-buy-hex">${it.icon}${built ? `<i class="hg-buy-n">×${built}</i>` : ''}${done ? '<i class="hg-buy-tick" aria-hidden="true"></i>' : ''}${coarse ? '' : `<kbd>${i + 1}</kbd>`}</span>
+        <span class="hg-buy-hex">${it.icon}${built ? `<i class="hg-buy-n">×${built}</i>` : ''}${done ? '<i class="hg-buy-tick" aria-hidden="true"></i>' : ''}${coarse ? '' : `<kbd>${kb}</kbd>`}</span>
         <span class="hg-buy-name">${it.name}</span>
         <span class="hg-buy-cost">${done ? (it.key === 'dance' ? 'Full' : 'Fitted') : `<i class="hg-hex"></i>${cost}`}</span>
       </button>`;
     }).join('');
     drawTip();
   }
-  // the line under the row, and the honey meter's preview of what it'd cost
+  // the line over the strip, and the honey meter's preview of what a pick would cost
   function drawTip() {
-    const k = peek ?? armed;
+    const k = peek;
     const it = k ? SHOP.find((x) => x.key === k)! : null;
     const n = canSpend();
     const done = (k === 'reducer' && reducer) || (k === 'dance' && waggles >= DANCE_MAX);
-    const cost = it && !done ? shopCost(it.key) : 0;
-    const how = !it ? '' : done ? (k === 'dance' ? ` You've ${waggles} saved, which is plenty.` : ' Fitted.') : cost > n ? ` ${cost - n} more honey for this one.` : it.key === 'dance' ? (waggles ? ` You've ${waggles} saved.` : '') : it.key === 'reducer' ? '' : armed === it.key
-      ? (freeRing() < 0 ? ' Every ring is taken. Tap one to upgrade it.' : ` Now ${coarse ? 'tap' : 'click'} a glowing ring, or pick it again for the next free one.`)
-      : '';
-    elShopTip.innerHTML = it
-      ? `<b>${it.key === 'reducer' ? 'Entrance reducer' : it.name}</b> ${it.does}.${how}`
-      : `Pick a defence, then a ring to put it on. ${coarse ? 'Tap' : 'Click'} one that's built to upgrade it.`;
+    const how = !it ? '' : done ? (k === 'dance' ? ` You've ${waggles} saved, which is plenty.` : ' Fitted.') : shopCost(it.key) > n ? ` ${shopCost(it.key) - n} more honey for this one.` : it.key === 'dance' && waggles ? ` You've ${waggles} saved.` : '';
+    // until the first thing's built, the line says where building happens
+    const hint = !it && !towers.length && radialSlot < 0 && !coach ? `${coarse ? 'Tap' : 'Click'} a glowing ring to build on it.` : '';
+    elShopTip.innerHTML = it ? `<b>${it.key === 'reducer' ? 'Entrance reducer' : it.name}</b> ${it.does}.${how}` : hint;
+    elShopTip.hidden = !elShopTip.innerHTML;
+    const cost = it && !done ? shopCost(it.key) : radialPeek ? TOWERS[radialPeek].cost[0] : 0;
     const full = Math.max(allow0, n, 1);
     const fill = hud.querySelector<HTMLElement>('[data-purse-fill]'), ghost = hud.querySelector<HTMLElement>('[data-purse-cost]'), after = hud.querySelector<HTMLElement>('[data-purse-after]');
     if (!fill || !ghost || !after) return;
@@ -4623,6 +4678,86 @@ export function createHiveGame(o: Opts) {
     ghost.classList.toggle('is-short', cost > n);
     after.innerHTML = cost ? (cost > n ? `<small>${cost - n} short</small>` : `<i aria-hidden="true">→</i>${n - cost}`) : '';
   }
+  // ---- the build menu: tap an empty ring and its three defences fan out round it ----
+  // With a mouse, pointing at one shows its reach and price and a click builds
+  // it. On a touch screen the first tap shows it and a second tap builds it,
+  // so a thumb never buys something it hasn't seen
+  const RADIAL_R = 68; // px from the ring to each option
+  let radialUp = true; // the fan opens above the ring, or below it when the ring's near the top
+  const radialPreview = (k: TowerKind | null) => {
+    radialPeek = k;
+    reachOf = k && radialSlot >= 0 ? { slot: radialSlot, r: reachR(k, 1) } : null;
+    const n = canSpend();
+    const say = elRadial.querySelector<HTMLElement>('.hg-radial-say');
+    if (say) {
+      const short = k ? TOWERS[k].cost[0] - n : 0;
+      say.innerHTML = k
+        ? `<b>${TOWERS[k].name}</b><span>${TOWERS[k].what}.</span>${short > 0 ? `<em>${short} more honey</em>` : coarse && radialPick === k ? `<strong>Tap again to build</strong>` : ''}`
+        : `<b>Build here</b><span>${coarse ? 'Tap a defence to see what it does' : 'Point at a defence to see its reach'}</span>`;
+    }
+    elRadial.querySelectorAll<HTMLElement>('[data-build]').forEach((b) => b.classList.toggle('is-picked', b.dataset.build === k));
+    drawTip();
+  };
+  function openRadial(slot: number) {
+    if (phase !== 'build' || !ringOpen(slot) || towers.some((t) => t.slot === slot)) return;
+    unnudge();
+    elPop.hidden = true;
+    hideFoes(); // one card at a time
+    radialSlot = slot; radialPick = null;
+    const n = canSpend();
+    // the fan's three spokes: up-left, up and up-right (or the same, down)
+    const angs = [-150, -90, -30];
+    elRadial.innerHTML = BUILDS.map((k, i) => {
+      const short = TOWERS[k].cost[0] - n;
+      return `<button type="button" class="hg-rad-opt${short > 0 ? ' is-short' : ''}" data-build="${k}" data-ang="${angs[i]}" aria-label="${TOWERS[k].name}, ${TOWERS[k].cost[0]} honey"${coarse ? '' : ` aria-keyshortcuts="${i + 1}"`}>
+        <span class="hg-rad-hex">${iconOf(k)}${coarse ? '' : `<kbd>${i + 1}</kbd>`}</span>
+        <span class="hg-rad-cost"><i class="hg-hex"></i>${TOWERS[k].cost[0]}</span>
+      </button>`;
+    }).join('') + '<p class="hg-radial-say" aria-live="polite"></p>';
+    elRadial.hidden = false;
+    placeRadial(true);
+    radialPreview(null);
+  }
+  // keep the fan on its ring (the camera eases back at midday), and on screen
+  const placeRadial = (fresh = false) => {
+    if (radialSlot < 0) return;
+    const s = SLOTS[radialSlot];
+    const p = project(s.x, 0, s.z);
+    const r = o.root.getBoundingClientRect();
+    const rx = ((p.x + 1) / 2) * r.width, ry = ((1 - p.y) / 2) * r.height;
+    if (fresh) radialUp = ry - RADIAL_R - 44 > 90; // room above, under the clock?
+    const cx = THREE.MathUtils.clamp(rx, RADIAL_R + 36, r.width - RADIAL_R - 36);
+    elRadial.style.left = `${cx}px`;
+    elRadial.style.top = `${ry}px`;
+    elRadial.classList.toggle('is-down', !radialUp);
+    if (fresh) elRadial.querySelectorAll<HTMLElement>('[data-ang]').forEach((b) => {
+      const a = THREE.MathUtils.degToRad(Number(b.dataset.ang) * (radialUp ? 1 : -1));
+      b.style.setProperty('--x', `${(Math.cos(a) * RADIAL_R + (rx - cx)).toFixed(1)}px`);
+      b.style.setProperty('--y', `${(Math.sin(a) * RADIAL_R).toFixed(1)}px`);
+    });
+  };
+  const buildFromRadial = (k: TowerKind) => {
+    if (radialSlot < 0) return;
+    const c = TOWERS[k].cost[0];
+    if (canSpend() < c) { radialPick = k; radialPreview(k); toast(`${c - canSpend()} more honey for that`); return; }
+    buyTower(radialSlot, k);
+  };
+  elRadial.addEventListener('pointerover', (e) => {
+    if ((e as PointerEvent).pointerType !== 'mouse') return;
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-build]');
+    radialPreview((b?.dataset.build as TowerKind) ?? null);
+  });
+  elRadial.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') radialPreview(radialPick); });
+  elRadial.addEventListener('focusin', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-build]'); if (b && !coarse) radialPreview(b.dataset.build as TowerKind); });
+  elRadial.addEventListener('pointerdown', (e) => e.stopPropagation());
+  elRadial.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-build]');
+    if (!b) return;
+    const k = b.dataset.build as TowerKind;
+    if (coarse && radialPick !== k) { radialPick = k; radialPreview(k); return; }
+    buildFromRadial(k);
+  });
   // the first midday with wasps coming: a pointer at the reducer, and the clock waits
   const nudge = () => {
     if (save.tips.includes('reducer') || !wantReducer()) return;
@@ -4632,6 +4767,13 @@ export function createHiveGame(o: Opts) {
     elNudge.dataset.can = short <= 0 ? '1' : '';
     elNudge.hidden = false;
     drawShop();
+    // the pointer's tail over the reducer's cell
+    requestAnimationFrame(() => {
+      const b = elShop.querySelector<HTMLElement>('[data-buy="reducer"]');
+      if (!b || elNudge.hidden) return;
+      const x = b.getBoundingClientRect(), nb = elNudge.getBoundingClientRect();
+      elNudge.style.setProperty('--tip', `${THREE.MathUtils.clamp(x.left + x.width / 2 - nb.left, 18, nb.width - 18)}px`);
+    });
   };
   const unnudge = () => {
     if (elNudge.hidden) return;
@@ -4649,8 +4791,7 @@ export function createHiveGame(o: Opts) {
     const s = SLOTS[slot];
     burst(s.x, 0.6, s.z, 20, '#f0b02a', 2);
     elPop.hidden = true;
-    // keep it picked while there's honey and room for another
-    if (canSpend() < c || freeRing() < 0) armed = null;
+    closeRadial();
     drawShop();
   };
   const buy = (k: ShopKey) => {
@@ -4679,12 +4820,15 @@ export function createHiveGame(o: Opts) {
       toast(`${waggles} dances for tomorrow morning. Call one when you want to know where to go`, true);
       return;
     }
-    if (canSpend() < TOWERS[k].cost[0]) { toast(`${TOWERS[k].cost[0] - canSpend()} more honey for that`); return; }
-    // picked twice: straight onto the next free ring
-    if (armed === k) { const f = freeRing(); if (f >= 0) buyTower(f, k); else toast('No free rings left'); return; }
-    armed = k;
-    elPop.hidden = true;
-    drawShop();
+  };
+  // 1 to 3: the build menu's options, or with it shut, open it on the next free ring
+  const buildKey = (i: number) => {
+    if (radialSlot >= 0) { buildFromRadial(BUILDS[i]); return; }
+    const f = freeRing();
+    if (f < 0) { toast('Every ring is taken. Click one to upgrade it'); return; }
+    openRadial(f);
+    radialPreview(BUILDS[i]);
+    elRadial.querySelector<HTMLElement>(`[data-build="${BUILDS[i]}"]`)?.focus();
   };
   const peekAt = (e: Event) => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('[data-buy]');
@@ -4714,15 +4858,16 @@ export function createHiveGame(o: Opts) {
   const STICK_R = 46; // px of push for full speed
   const stickOff = () => { stick = null; elStick.classList.remove('is-on'); };
   const onDown = (e: PointerEvent) => {
-    if (!active || paused || (e.target as HTMLElement).closest('button, a, .hg-pop, .hg-panel, .hg-shop, .hg-card')) return;
+    if (!active || paused || (e.target as HTMLElement).closest('button, a, .hg-pop, .hg-radial, .hg-panel, .hg-shop, .hg-card')) return;
     if (phase === 'build') {
       const g = onPlane(e.clientX, e.clientY, groundPlane);
       let best = -1, bd = 2.2 * 2.2;
       if (g) SLOTS.forEach((s, i) => { if (!ringOpen(i)) return; const d = (s.x - g.x) ** 2 + (s.z - g.z) ** 2; if (d < bd) { bd = d; best = i; } });
       unnudge();
-      if (best >= 0 && armed && !towers.some((t) => t.slot === best)) buyTower(best, armed);
+      // the same ring again shuts its menu; anywhere else on the grass shuts both
+      if (best >= 0 && best === radialSlot) closeRadial();
       else if (best >= 0) openSlot(best);
-      else elPop.hidden = true;
+      else { elPop.hidden = true; closeRadial(); drawTip(); }
       return;
     }
     if (e.pointerType === 'mouse') return;
@@ -4819,11 +4964,12 @@ export function createHiveGame(o: Opts) {
       callDance();
     } else if (phase === 'build' && /^(Digit|Numpad)[1-5]$/.test(k)) {
       e.preventDefault();
-      buy(SHOP[Number(k.slice(-1)) - 1].key);
+      const d = Number(k.slice(-1));
+      if (d <= 3) buildKey(d - 1); else buy(d === 4 ? 'reducer' : 'dance');
     } else if (k === 'Escape') {
       if (nudgeOn()) unnudge();
       else if (!elPop.hidden) elPop.hidden = true;
-      else if (phase === 'build' && armed) { armed = null; drawShop(); }
+      else if (radialSlot >= 0) { closeRadial(); drawTip(); }
       else if (phase === 'menu') o.onExit();
       else pause();
     }
@@ -5784,8 +5930,22 @@ export function createHiveGame(o: Opts) {
     // the rings glow at midday, and show where something's built the rest of the time
     rings.forEach((r, i) => {
       const built = towers.some((tw) => tw.slot === i);
-      (r.material as THREE.MeshBasicMaterial).opacity = !ringOpen(i) ? 0 : phase === 'build' ? (built ? 0.35 : armed ? 0.8 + Math.sin(t * 8 + i) * 0.2 : 0.55 + Math.sin(t * 4 + i) * 0.25) : 0;
+      const on = i === radialSlot;
+      const pulse = o.reduceMotion ? 0.7 : 0.55 + Math.sin(t * 4 + i) * 0.25;
+      (r.material as THREE.MeshBasicMaterial).opacity = !ringOpen(i) ? 0 : phase === 'build' ? (on ? 1 : built ? 0.35 : pulse) : 0;
+      const empty = phase === 'build' && ringOpen(i) && !built;
+      (sockets[i].fill.material as THREE.MeshBasicMaterial).opacity = empty ? (on ? 0.32 : 0.12) : 0;
+      (sockets[i].plus.material as THREE.MeshBasicMaterial).opacity = empty && !on ? pulse : 0;
     });
+    // the reach of what's being looked at
+    reach.visible = phase === 'build' && !!reachOf && (!elRadial.hidden || !elPop.hidden);
+    if (reach.visible && reachOf) {
+      const s = SLOTS[reachOf.slot];
+      reach.position.set(s.x, 0, s.z);
+      const k = reach.scale.x + (reachOf.r - reach.scale.x) * Math.min(1, dtRaw * 14);
+      reach.scale.set(k, 1, k);
+    } else reach.scale.set(0.5, 1, 0.5);
+    if (!elRadial.hidden) placeRadial();
 
     // the first day's coach, its beam of light, and the dance's trail
     coachTick(dt);
