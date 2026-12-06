@@ -2594,6 +2594,69 @@ export function createHiveGame(o: Opts) {
     return { lvl: 0, say: 'Holding' };
   };
   const WATCH_CLS = ['is-calm', 'is-watch', 'is-danger'];
+  // ---- the forecast: how a colony's afternoon goes if the keeper isn't there ----
+  // The afternoon itself is worked out the way the game works it out (how many
+  // waves, how big, how tough on this day, this place's mix, the giant, what
+  // each kind does to the hive). What stops them is an estimate: guard posts
+  // and the swarm sting a share of the time they could, traps fill up, and
+  // bees on the hive trade themselves for what they hit. FC holds the shares,
+  // to be tuned by playing
+  const FC = { guard: 0.35, swarm: 0.08, contact: 0.5, trapShare: 0.3, patch: 0.15, holds: 7, close: 15 };
+  type FKind = Foe | 'scout' | 'giant';
+  const FC_HP: Record<FKind, number> = { wasp: 1.5, hornet: 3, euro: 7, scout: 1, giant: 90 };
+  const FC_HARM: Record<FKind, number> = { wasp: 0.6, hornet: 1, euro: 1.5, scout: 1, giant: 4 };
+  type Forecast = { lvl: 0 | 1 | 2; harm: number; stolen: number; foes: number; giant: boolean; waves: number };
+  // foeMix() for any day and place
+  const mixOn = (d: number, pl: number): Partial<Record<Foe, number>> => {
+    if (d < HORNET_DAY) return { wasp: 1 };
+    const m: Partial<Record<Foe, number>> = { ...PLACES[pl].foes };
+    if (d < EURO_DAY) delete m.euro;
+    else m.euro = Math.max(m.euro ?? 0, 0.25);
+    m.wasp = Math.max(m.wasp ?? 0, 0.3);
+    const sum = Object.values(m).reduce((a, b) => a + (b ?? 0), 0);
+    for (const k of Object.keys(m) as Foe[]) m[k] = m[k]! / sum;
+    return m;
+  };
+  const forecastOf = (r: Run): Forecast => {
+    const d = r.day, dd = Math.max(1, d - (r.moves ?? 0) * 2), late = Math.max(0, dd - 4), out = d >= HORNET_DAY;
+    const waves = 2 + d, T = waves * Math.max(3, 8 - d * 0.45) + 8;
+    const tg = 1 + (dd - 1) * 0.25 + late ** 2 * 0.08 + T / 2 / 240; // as tough() is halfway through
+    const hp = (k: FKind) => (k === 'wasp' || k === 'scout' ? Math.max(1, Math.round(FC_HP[k] * tg)) : Math.round(FC_HP[k] * tg));
+    const mix = mixOn(d, r.place ?? 0);
+    const n: Record<FKind, number> = { wasp: 0, hornet: 0, euro: 0, scout: 0, giant: 0 };
+    const small: FKind = out ? 'scout' : 'wasp';
+    for (let w = 0; w < waves; w++) {
+      const k = Math.min(30, 1 + d + Math.floor(late * 1.5) + w * 2);
+      // after the first, about one wave in four is scouts, three more of them
+      const sc = w === 0 ? 0 : 0.26;
+      for (const f of Object.keys(mix) as Foe[]) n[f] += k * (1 - sc) * mix[f]!;
+      n[small] += sc * (k + 3);
+      if (d >= 5) n[small] += d - 3; // the ones that slip in round the edges
+    }
+    const giant = out && (d % 3 === 0 || d >= 7);
+    if (giant) n.giant = 1;
+    const kinds = Object.keys(n) as FKind[];
+    const foes = kinds.reduce((a, k) => a + n[k], 0);
+    // what stops them
+    const bees = r.bees?.length ?? r.base;
+    const patch = 1 + FC.patch * r.towers.filter((t) => t.kind === 'patch').reduce((a, t) => a + t.lvl, 0);
+    let budget = r.towers.filter((t) => t.kind === 'guard').reduce((a, t) => a + (((1 + t.lvl) * (1 + 0.35 * (t.lvl - 1))) / 0.7) * (0.8 + 0.4 * (t.lvl - 1)), 0) * T * FC.guard;
+    budget += (((bees + 1) * (r.dmg ?? 1)) / (r.fireEvery || 0.4)) * T * FC.swarm;
+    budget *= patch;
+    // traps and bees on the hive take out whole ones, not hit points
+    const caught = Math.min(r.towers.filter((t) => t.kind === 'trap').reduce((a, t) => a + 3 + (t.lvl - 1) * 2, 0), (foes - n.giant) * FC.trapShare) + bees * FC.contact;
+    const left = Math.max(0, 1 - caught / Math.max(1, foes - n.giant));
+    const totalHp = kinds.reduce((a, k) => a + n[k] * (k === 'giant' ? 1 : left) * hp(k), 0);
+    const through = 1 - Math.min(1, budget / Math.max(1, totalHp));
+    const shell = hiveOf(r) === 'wbc' ? 0.85 : 1;
+    const red = (k: FKind) => (r.reducer ? (k === 'wasp' ? 0.2 : 0.5) : 1);
+    const harm = kinds.reduce((a, k) => a + n[k] * (k === 'giant' ? 1 : left) * through * FC_HARM[k] * red(k) * shell, 0);
+    const stolen = n.wasp * left * through * (r.reducer ? 1 : 3);
+    return { lvl: harm < FC.holds ? 0 : harm < FC.close ? 1 : 2, harm, stolen, foes, giant, waves };
+  };
+  const FC_SAY = ['Holds', 'Close call', 'At risk'];
+  // how the colony's doing on the board: the forecast, made worse by bad mites
+  const levelOf = (r: Run) => Math.max(forecastOf(r).lvl, (r.mites ?? 4) >= 40 ? 2 : 0) as 0 | 1 | 2;
   let apiarySel = '';
   // mites as a row of 10 cells, one per 10%
   const miteCells = (mt: number) => `<span class="hg-ap-mites" aria-label="Mites ${Math.round(mt)}%">${Array.from({ length: 10 }, (_, i) => `<i${i < Math.round(mt / 10) ? ' class="on"' : ''}></i>`).join('')}</span>`;
@@ -2601,28 +2664,33 @@ export function createHiveGame(o: Opts) {
     const w = loadWorld();
     if (!w.cols.length) return '<p class="hg-small">No colonies yet. Start day 1.</p>';
     // the colonies in danger first, then the one you're playing
-    const cols = [...w.cols].sort((a, b) => watchOf(b).lvl - watchOf(a).lvl || Number(b.id === w.active) - Number(a.id === w.active));
+    const cols = [...w.cols].sort((a, b) => levelOf(b) - levelOf(a) || Number(b.id === w.active) - Number(a.id === w.active));
     if (!cols.some((c) => c.id === apiarySel)) apiarySel = (cols.find((c) => c.id === w.active) ?? cols[0]).id!;
     const cells = cols.map((c) => {
-      const wt = watchOf(c), bees = (c.bees?.length ?? c.base) + 1;
+      const wt = watchOf(c), fc = forecastOf(c), bees = (c.bees?.length ?? c.base) + 1;
       const defs = c.towers.length + (c.reducer ? 1 : 0);
-      return `<button type="button" class="hg-ap-cell ${WATCH_CLS[wt.lvl]}${c.id === w.active ? ' is-active' : ''}${c.id === apiarySel ? ' is-sel' : ''}" data-ap="${c.id}" aria-pressed="${c.id === apiarySel}">
+      return `<button type="button" class="hg-ap-cell ${WATCH_CLS[levelOf(c)]}${c.id === w.active ? ' is-active' : ''}${c.id === apiarySel ? ' is-sel' : ''}" data-ap="${c.id}" aria-pressed="${c.id === apiarySel}">
         <span class="hg-ap-in">
-          <small class="hg-ap-place">${PLACES[c.place ?? 0].short} · day ${c.day}</small>
+          <small class="hg-ap-place">${c.id === w.active ? '<b>Playing</b>' : PLACES[c.place ?? 0].short} · day ${c.day}</small>
           <b class="hg-ap-queen">Queen ${c.queen?.n ?? 'unknown'}</b>
           <span class="hg-ap-nums"><span><i>${bees}</i>bees</span><span><i>${defs}</i>${defs === 1 ? 'defence' : 'defences'}</span></span>
           ${miteCells(c.mites ?? 4)}
           <em class="hg-ap-watch">${wt.say}</em>
+          <span class="hg-ap-fc is-${fc.lvl}">Without you: <b>${FC_SAY[fc.lvl].toLowerCase()}</b></span>
         </span>
       </button>`;
     }).join('');
     // one more cell, waiting: where the next swarm's colony will go
     const next = '<div class="hg-ap-cell is-empty" aria-hidden="true"><span class="hg-ap-in"><b>+</b><small>A swarm founds the next one</small></span></div>';
     const sel = w.cols.find((c) => c.id === apiarySel)!;
-    const wt = watchOf(sel);
-    const detail = `<div class="hg-ap-detail ${WATCH_CLS[wt.lvl]}">
+    const wt = watchOf(sel), fc = forecastOf(sel);
+    // wasps can only take what there is: the bank, and the colony's own unspent honey
+    const harmN = Math.min(HIVE_HP, Math.round(fc.harm)), stolenN = Math.round(Math.min(fc.stolen, save.bank + (sel.honey ?? 0)));
+    const fcLine = `Today: ${plural(fc.waves, 'wave')}, about ${Math.round(fc.foes / 5) * 5 || Math.round(fc.foes)} ${fc.foes >= 1.5 ? 'raiders' : 'raider'}${fc.giant ? ' and a giant hornet' : ''}. Without you, the hive ${harmN >= HIVE_HP ? 'probably falls' : harmN < 1 ? 'should come through untouched' : `takes about ${harmN} of ${HIVE_HP} damage`}${stolenN > 0 && harmN < HIVE_HP ? ` and wasps take about ${plural(stolenN, 'honey', 'honey')}` : ''}.`;
+    const detail = `<div class="hg-ap-detail ${WATCH_CLS[levelOf(sel)]}">
         <div><b>Queen ${sel.queen?.n ?? 'unknown'}</b><span>${PLACES[sel.place ?? 0].name[0].toUpperCase()}${PLACES[sel.place ?? 0].name.slice(1)}, day ${sel.day}. ${kindLine(sel)}.</span>
         <span>${plural((sel.bees?.length ?? sel.base) + 1, 'bee')}, ${sel.towers.length ? plural(sel.towers.length, 'defence') + ' on the rings' : 'nothing on the rings'}${sel.reducer ? ', reducer fitted' : ''}. Mites at ${Math.round(sel.mites ?? 4)}%.</span>
+        <span class="hg-ap-fcline">${fcLine}</span>
         <em>${wt.say}.</em></div>
         ${canPlay ? `<button type="button" data-play="${sel.id}">${sel.id === w.active ? 'Carry on' : 'Play this one'}</button>` : sel.id === w.active ? '<em class="hg-ap-now">Playing</em>' : ''}
       </div>`;
