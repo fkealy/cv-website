@@ -1046,6 +1046,27 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-ap-mites i { width: 0.42rem; height: 0.48rem; clip-path: var(--hexp); background: rgba(242, 239, 232, 0.14); }
   .hg-ap-mites i.on { background: #ff6a4a; }
   .hg-ap-watch { font-style: normal; font-size: 0.6rem; font-weight: 600; line-height: 1.2; color: #f5b942; max-width: 7rem; }
+  /* sending defences to a hive you're not at: its rings from above, then what to build */
+  .hg-stock { margin: 0.2rem 0 0.8rem; padding: 0.75rem 0.85rem 0.85rem; border-radius: 12px; text-align: left; background: rgba(242, 239, 232, 0.04); border: 1px solid rgba(242, 239, 232, 0.1); display: grid; gap: 0.5rem; }
+  .hg-stock .hg-card-kick, .hg-stock .hg-small { margin: 0; }
+  .hg-st-map { width: 100%; max-width: 22rem; justify-self: center; overflow: visible; }
+  .hg-st-hive { fill: #c79a52; opacity: 0.8; }
+  .hg-st-ring { cursor: pointer; outline: none; }
+  .hg-st-ring polygon { fill: rgba(245, 185, 66, 0.08); stroke: rgba(245, 185, 66, 0.55); stroke-width: 1.2; transition: fill 0.15s, stroke 0.15s; }
+  .hg-st-plus { stroke: #f5b942; stroke-width: 1.6; stroke-linecap: round; opacity: 0.7; }
+  .hg-st-ring.is-built polygon { fill: rgba(52, 38, 14, 0.95); stroke: #f5b942; }
+  .hg-st-ring circle { fill: rgba(242, 239, 232, 0.2); }
+  .hg-st-ring circle.on { fill: #f5b942; }
+  .hg-st-ring.is-sel polygon, .hg-st-ring:focus-visible polygon { fill: rgba(245, 185, 66, 0.3); stroke: #fff2cf; stroke-width: 2; }
+  @media (hover: hover) { .hg-st-ring:hover polygon { stroke: #fff2cf; } }
+  .hg-st-opts { display: grid; gap: 0.35rem; }
+  .hg .hg-st-buy { display: grid; grid-template-columns: 2rem 1fr auto; align-items: center; gap: 0.6rem; width: 100%; padding: 0.45rem 0.7rem; border-radius: 10px; border: 1px solid rgba(245, 185, 66, 0.3); background: rgba(245, 185, 66, 0.06); color: #f2efe8; text-align: left; font-size: 0.8rem; cursor: pointer; }
+  .hg-st-buy svg { width: 2rem; height: 2rem; }
+  .hg-st-buy small { display: block; font-size: 0.68rem; color: rgba(242, 239, 232, 0.55); }
+  .hg-st-buy b { display: inline-flex; align-items: center; gap: 0.25rem; font-family: var(--font-mono); font-weight: 500; color: #f5b942; }
+  .hg-st-buy .hg-hex { width: 0.6rem; height: 0.7rem; }
+  @media (hover: hover) { .hg .hg-st-buy:not(:disabled):hover { border-color: #f5b942; background: rgba(245, 185, 66, 0.14); } }
+  .hg .hg-st-buy:disabled { opacity: 0.45; cursor: default; }
   /* last night's news from the hives the keeper wasn't at */
   .hg-ap-away { margin: 0.2rem 0 0.6rem; padding: 0.7rem 0.85rem; border-radius: 12px; text-align: left; background: rgba(242, 239, 232, 0.05); border: 1px solid rgba(242, 239, 232, 0.1); }
   .hg-ap-away .hg-card-kick { margin: 0 0 0.4rem; }

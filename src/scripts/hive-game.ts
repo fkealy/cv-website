@@ -95,7 +95,7 @@ const store = (s: Save) => { try { localStorage.setItem(keyOf(SAVE), JSON.string
 // a run of days, saved each morning so a lost day can be tried again
 const RUN = 'fk-hive-run';
 type TowerKind = 'guard' | 'patch' | 'trap';
-type Run = { day: number; base: number; honey: number; reducer: boolean; dmg: number; fireEvery: number; towers: { slot: number; kind: TowerKind; lvl: number }[]; place?: number; queens?: number; moves?: number; bees?: Worker[]; queen?: Queen; id?: string; mites?: number; venomBonus?: number; venomFill?: number; breed?: Breed; hiveKind?: HiveKind; keeper?: Keeper; waggles?: number; tally?: Tally; weak?: boolean };
+type Run = { day: number; base: number; honey: number; reducer: boolean; dmg: number; fireEvery: number; towers: { slot: number; kind: TowerKind; lvl: number }[]; place?: number; queens?: number; moves?: number; bees?: Worker[]; queen?: Queen; id?: string; mites?: number; venomBonus?: number; venomFill?: number; breed?: Breed; hiveKind?: HiveKind; keeper?: Keeper; waggles?: number; tally?: Tally; weak?: boolean; stock?: { day: number; spent: number } };
 // Every colony you've founded, each with its own run. A swarm leaves the old
 // hive behind with a daughter queen, so the map fills up as you play
 const WORLD = 'fk-hive-world';
@@ -2758,6 +2758,61 @@ export function createHiveGame(o: Opts) {
   let apiarySel = '';
   // mites as a row of 10 cells, one per 10%
   const miteCells = (mt: number) => `<span class="hg-ap-mites" aria-label="Mites ${Math.round(mt)}%">${Array.from({ length: 10 }, (_, i) => `<i${i < Math.round(mt / 10) ? ' class="on"' : ''}></i>`).join('')}</span>`;
+  // ---- stocking a colony's rings from the board ----
+  // A hive you're not visiting can still have defences sent over, paid from
+  // the bank. Like a midday at the hive, each one can take only so much from
+  // the bank in a day (FROM_BANK), so savings can't build everything at once
+  let stockRing = -1;
+  const stockLeft = (c: Run) => Math.max(0, FROM_BANK - (c.stock?.day === c.day ? c.stock.spent : 0));
+  const stockHTML = (c: Run) => {
+    const left = Math.min(stockLeft(c), save.bank);
+    const wbc = hiveOf(c) === 'wbc';
+    // the rings, seen from above: the hive at the bottom, the meadow up the top
+    const H = 10.5, hexAt = (x: number, y: number, r: number) => Array.from({ length: 6 }, (_, k) => { const a = (Math.PI / 3) * k + Math.PI / 6; return `${(x + Math.cos(a) * r).toFixed(1)},${(y + Math.sin(a) * r).toFixed(1)}`; }).join(' ');
+    const rings = SLOTS.map((sl, i) => {
+      if (wbc && i === WBC_NO_RING) return '';
+      const x = sl.x * 9, y = sl.z * 9, t = c.towers.find((tw) => tw.slot === i);
+      const pips = t ? Array.from({ length: TOWERS[t.kind].cost.length }, (_, k) => `<circle cx="${(x - 5 + k * 5).toFixed(1)}" cy="${(y + H + 4).toFixed(1)}" r="1.5" class="${k < t.lvl ? 'on' : ''}"/>`).join('') : '';
+      return `<g class="hg-st-ring${t ? ' is-built' : ''}${stockRing === i ? ' is-sel' : ''}" data-ring="${i}" role="button" tabindex="0" aria-label="${t ? `${TOWERS[t.kind].name}, level ${t.lvl}` : 'Empty ring'}">
+        <polygon points="${hexAt(x, y, H)}"/>${t ? `<g transform="translate(${x - 7} ${y - 7}) scale(.35)">${iconOf(t.kind).replace('<svg', '<svg width="40" height="40"')}</g>${pips}` : `<path d="M${x - 3.5} ${y}h7M${x} ${y - 3.5}v7" class="hg-st-plus"/>`}
+      </g>`;
+    }).join('');
+    const map = `<svg class="hg-st-map" viewBox="-84 -104 168 86" aria-label="Its rings">
+      <path d="M-14 -20a14 12 0 0 1 28 0z" class="hg-st-hive"/>${rings}</svg>`;
+    let pickHTML = `<p class="hg-small">Pick a ring to build on it or upgrade it.</p>`;
+    if (stockRing >= 0) {
+      const t = c.towers.find((tw) => tw.slot === stockRing);
+      const btn = (k: TowerKind, cost: number, label: string, act: string) => `<button type="button" class="hg-st-buy" data-stock="${act}" data-kind="${k}"${cost > left ? ' disabled' : ''}>${iconOf(k)}<span>${label}</span><b><i class="hg-hex"></i>${cost}</b></button>`;
+      if (!t) pickHTML = `<div class="hg-st-opts">${(['guard', 'patch', 'trap'] as TowerKind[]).map((k) => btn(k, TOWERS[k].cost[0], TOWERS[k].name, 'build')).join('')}</div>`;
+      else if (t.lvl < TOWERS[t.kind].cost.length) pickHTML = `<div class="hg-st-opts">${btn(t.kind, TOWERS[t.kind].cost[t.lvl], `${TOWERS[t.kind].name} to level ${t.lvl + 1}`, 'up')}</div>`;
+      else pickHTML = `<p class="hg-small">That ${TOWERS[t.kind].name.toLowerCase()} is fully upgraded.</p>`;
+    }
+    const reducerHTML = c.reducer ? '' : `<button type="button" class="hg-st-buy is-reducer" data-stock="reducer"${REDUCER_COST > save.bank ? ' disabled' : ''}>${iconOf('reducer')}<span>Entrance reducer<small>Fitted once, outside the daily limit</small></span><b><i class="hg-hex"></i>${REDUCER_COST}</b></button>`;
+    return `<div class="hg-stock">
+      <p class="hg-card-kick">Send defences over</p>
+      <p class="hg-small">Paid from the bank: up to ${plural(left, 'honey', 'honey')} for this hive today${save.bank < stockLeft(c) ? ` (that's all that's in the bank)` : ''}.</p>
+      ${map}${pickHTML}${reducerHTML}
+    </div>`;
+  };
+  // buy for colony `id`: build on the picked ring, upgrade it, or fit the reducer
+  const stockBuy = (id: string, act: string, kind: TowerKind) => {
+    const w = loadWorld();
+    const c = w.cols.find((x) => x.id === id);
+    if (!c) return;
+    const t = c.towers.find((tw) => tw.slot === stockRing);
+    const cost = act === 'reducer' ? REDUCER_COST : act === 'up' && t ? TOWERS[t.kind].cost[t.lvl] : TOWERS[kind].cost[0];
+    // the reducer is fitted once, so it sits outside the day's allowance
+    if (cost > (act === 'reducer' ? save.bank : Math.min(stockLeft(c), save.bank))) return;
+    if (act === 'reducer') { if (c.reducer) return; c.reducer = true; }
+    else if (act === 'up' && t) t.lvl++;
+    else if (stockRing >= 0 && !t) c.towers.push({ slot: stockRing, kind, lvl: 1 });
+    else return;
+    save.bank -= cost;
+    if (act !== 'reducer') c.stock = { day: c.day, spent: (c.stock?.day === c.day ? c.stock.spent : 0) + cost };
+    storeWorld(w);
+    store(save);
+    toast(act === 'reducer' ? 'Reducer sent over' : act === 'up' ? `${TOWERS[kind].name} upgraded` : `${TOWERS[kind].name} sent over`);
+  };
   const apiaryHTML = (canPlay: boolean) => {
     const w = loadWorld();
     if (!w.cols.length) return '<p class="hg-small">No colonies yet. Start day 1.</p>';
@@ -2794,7 +2849,8 @@ export function createHiveGame(o: Opts) {
       </div>`;
     const away = w.away?.length ? `<div class="hg-ap-away"><p class="hg-card-kick">While you were away</p><ul>${w.away.map((a) => `<li class="is-${a.lvl}">${a.say}</li>`).join('')}</ul></div>` : '';
     const ask = w.cols.length > 1 && canPlay ? `<p class="hg-small hg-ap-ask">The keeper can be at one hive a day. The others have their day without you, as the forecast says.</p>` : '';
-    return `${away}${ask}<div class="hg-apiary" role="group" aria-label="Your colonies">${cells}${next}</div>${detail}${canPlay ? '' : '<p class="hg-small">You can switch colonies from the menu.</p>'}`;
+    const stock = canPlay && sel.id !== w.active ? stockHTML(sel) : '';
+    return `${away}${ask}<div class="hg-apiary" role="group" aria-label="Your colonies">${cells}${next}</div>${detail}${stock}${canPlay ? '' : '<p class="hg-small">You can switch colonies from the menu.</p>'}`;
   };
   const drawColony = (tab: string) => {
     bookTab = tab;
@@ -2816,7 +2872,18 @@ export function createHiveGame(o: Opts) {
       body.innerHTML = `${apiaryHTML(canPlay)}
         <h3>Where they are</h3><p class="hg-small">Every swarm leaves a colony behind with a daughter queen. ${plural(save.places.length, 'place')} reached so far. A swarm takes you next door; high winds take you further, into the fog.</p>${mapSVG()}
         ${queensHTML()}`;
-      body.querySelectorAll<HTMLElement>('[data-ap]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); apiarySel = b.dataset.ap!; const top = body.scrollTop; drawColony('map'); body.scrollTop = top; body.querySelector('.hg-ap-detail')?.scrollIntoView({ block: 'nearest', behavior: o.reduceMotion ? 'auto' : 'smooth' }); }));
+      const redraw = (focus = '') => { const top = body.scrollTop; drawColony('map'); body.scrollTop = top; if (focus) body.querySelector<HTMLElement>(focus)?.focus({ preventScroll: true }); };
+      body.querySelectorAll<HTMLElement>('[data-ring]').forEach((g) => {
+        const go = (e: Event) => { e.stopPropagation(); const i = Number(g.dataset.ring); stockRing = stockRing === i ? -1 : i; redraw(`[data-ring="${i}"]`); };
+        g.addEventListener('click', go);
+        g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(e); } });
+      });
+      body.querySelectorAll<HTMLElement>('[data-stock]').forEach((b) => b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        stockBuy(apiarySel, b.dataset.stock!, (b.dataset.kind ?? 'guard') as TowerKind);
+        redraw(stockRing >= 0 ? `[data-ring="${stockRing}"]` : '');
+      }));
+      body.querySelectorAll<HTMLElement>('[data-ap]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); stockRing = -1; apiarySel = b.dataset.ap!; const top = body.scrollTop; drawColony('map'); body.scrollTop = top; body.querySelector('.hg-ap-detail')?.scrollIntoView({ block: 'nearest', behavior: o.reduceMotion ? 'auto' : 'smooth' }); }));
       body.querySelectorAll<HTMLElement>('[data-play]').forEach((b) => b.addEventListener('click', (e) => {
         e.stopPropagation();
         const ww = loadWorld();
