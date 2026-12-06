@@ -1874,7 +1874,7 @@ export function createHiveGame(o: Opts) {
   // the colony book's four places: the same buttons on the menu and along the top of the book
   const PLACES_OF_BOOK: [string, string, string][] = [
     ['comb', 'Colony', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3.5l4 2.3v4.6l-4 2.3-4-2.3V5.8zM16 3.5l4 2.3v4.6l-4 2.3-4-2.3V5.8zM12 10.5l4 2.3v4.6l-4 2.3-4-2.3v-4.6z"/></svg>'],
-    ['map', 'Map', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></svg>'],
+    ['map', 'Apiary', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 20h19M4.5 20a4 4.5 0 0 1 8 0M11.5 20a4 4.5 0 0 1 8 0M8 9.5a4 4.5 0 0 1 8 0v1.5H8z"/></svg>'],
     ['guide', 'Guide', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4zM20 4h-6a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h6z"/></svg>'],
     ['hive', 'Records', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>'],
   ];
@@ -2537,7 +2537,7 @@ export function createHiveGame(o: Opts) {
 
   // ---------------- the colony ----------------
   let colonyFrom: HTMLElement = elMenu, bookTab = 'comb';
-  const BOOK: Record<string, string> = { comb: 'Your colony', map: 'The map', guide: 'Field guide', hive: 'Records' };
+  const BOOK: Record<string, string> = { comb: 'Your colony', map: 'The apiary', guide: 'Field guide', hive: 'Records' };
   const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`;
   // from the menu it's the saved run; during one, the bees flying now
   // how long she's got: her life, less what flying and mites have used up
@@ -2577,6 +2577,57 @@ export function createHiveGame(o: Opts) {
       <div class="hg-names${roll ? ' is-rolling' : ''}"><div class="hg-names-track" style="--dur:${Math.max(18, fl.length * 2.4)}s">${names}${roll ? names : ''}</div></div>
       <p class="hg-small hg-fact">In a real hive, undertaker bees carry the dead out and drop them well away from home.</p></div>`;
   };
+  // ---- the apiary: every colony at a glance, as cells of comb ----
+  // Each colony is at its own day, so what's coming is that colony's own:
+  // the hornets turn up on HORNET_DAY, the European ones on EURO_DAY, a giant
+  // on the days bossToday() says. Mites and an empty set of rings make it worse
+  type Watch = { lvl: 0 | 1 | 2; say: string };
+  const watchOf = (r: Run): Watch => {
+    const d = r.day, mt = r.mites ?? 4;
+    const inDays = (n: number) => (n === 1 ? 'tomorrow' : `in ${n} days`);
+    if (d >= HORNET_DAY && !r.towers.length) return { lvl: 2, say: 'Hornets about, nothing built' };
+    if (d >= HORNET_DAY && (d % 3 === 0 || d >= 7)) return { lvl: 2, say: 'A giant hornet today' };
+    if (mt >= 40) return { lvl: 2, say: 'Bad with mites' };
+    if (d < HORNET_DAY) return { lvl: HORNET_DAY - d <= 1 ? 1 : 0, say: `Hornets ${inDays(HORNET_DAY - d)}` };
+    if (d < EURO_DAY && (PLACES[r.place ?? 0].foes.euro ?? 0) > 0) return { lvl: EURO_DAY - d <= 1 ? 1 : 0, say: `European hornets ${inDays(EURO_DAY - d)}` };
+    if (mt >= 15) return { lvl: 1, say: 'Mites building up' };
+    return { lvl: 0, say: 'Holding' };
+  };
+  const WATCH_CLS = ['is-calm', 'is-watch', 'is-danger'];
+  let apiarySel = '';
+  // mites as a row of 10 cells, one per 10%
+  const miteCells = (mt: number) => `<span class="hg-ap-mites" aria-label="Mites ${Math.round(mt)}%">${Array.from({ length: 10 }, (_, i) => `<i${i < Math.round(mt / 10) ? ' class="on"' : ''}></i>`).join('')}</span>`;
+  const apiaryHTML = (canPlay: boolean) => {
+    const w = loadWorld();
+    if (!w.cols.length) return '<p class="hg-small">No colonies yet. Start day 1.</p>';
+    // the colonies in danger first, then the one you're playing
+    const cols = [...w.cols].sort((a, b) => watchOf(b).lvl - watchOf(a).lvl || Number(b.id === w.active) - Number(a.id === w.active));
+    if (!cols.some((c) => c.id === apiarySel)) apiarySel = (cols.find((c) => c.id === w.active) ?? cols[0]).id!;
+    const cells = cols.map((c) => {
+      const wt = watchOf(c), bees = (c.bees?.length ?? c.base) + 1;
+      const defs = c.towers.length + (c.reducer ? 1 : 0);
+      return `<button type="button" class="hg-ap-cell ${WATCH_CLS[wt.lvl]}${c.id === w.active ? ' is-active' : ''}${c.id === apiarySel ? ' is-sel' : ''}" data-ap="${c.id}" aria-pressed="${c.id === apiarySel}">
+        <span class="hg-ap-in">
+          <small class="hg-ap-place">${PLACES[c.place ?? 0].short} · day ${c.day}</small>
+          <b class="hg-ap-queen">Queen ${c.queen?.n ?? 'unknown'}</b>
+          <span class="hg-ap-nums"><span><i>${bees}</i>bees</span><span><i>${defs}</i>${defs === 1 ? 'defence' : 'defences'}</span></span>
+          ${miteCells(c.mites ?? 4)}
+          <em class="hg-ap-watch">${wt.say}</em>
+        </span>
+      </button>`;
+    }).join('');
+    // one more cell, waiting: where the next swarm's colony will go
+    const next = '<div class="hg-ap-cell is-empty" aria-hidden="true"><span class="hg-ap-in"><b>+</b><small>A swarm founds the next one</small></span></div>';
+    const sel = w.cols.find((c) => c.id === apiarySel)!;
+    const wt = watchOf(sel);
+    const detail = `<div class="hg-ap-detail ${WATCH_CLS[wt.lvl]}">
+        <div><b>Queen ${sel.queen?.n ?? 'unknown'}</b><span>${PLACES[sel.place ?? 0].name[0].toUpperCase()}${PLACES[sel.place ?? 0].name.slice(1)}, day ${sel.day}. ${kindLine(sel)}.</span>
+        <span>${plural((sel.bees?.length ?? sel.base) + 1, 'bee')}, ${sel.towers.length ? plural(sel.towers.length, 'defence') + ' on the rings' : 'nothing on the rings'}${sel.reducer ? ', reducer fitted' : ''}. Mites at ${Math.round(sel.mites ?? 4)}%.</span>
+        <em>${wt.say}.</em></div>
+        ${canPlay ? `<button type="button" data-play="${sel.id}">${sel.id === w.active ? 'Carry on' : 'Play this one'}</button>` : sel.id === w.active ? '<em class="hg-ap-now">Playing</em>' : ''}
+      </div>`;
+    return `<div class="hg-apiary" role="group" aria-label="Your colonies">${cells}${next}</div>${detail}${canPlay ? '' : '<p class="hg-small">You can switch colonies from the menu.</p>'}`;
+  };
   const drawColony = (tab: string) => {
     bookTab = tab;
     elColony.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => { b.setAttribute('aria-selected', String(b.dataset.tab === tab)); if (b.dataset.tab === tab) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
@@ -2592,15 +2643,12 @@ export function createHiveGame(o: Opts) {
       return;
     }
     if (tab === 'map') {
-      const w = loadWorld();
       // you can only change colonies between days, not in the middle of one
       const canPlay = phase === 'menu' || phase === 'over';
-      body.innerHTML = `<p class="hg-small">Every swarm leaves a colony behind with a daughter queen. ${plural(save.places.length, 'place')} reached so far. A swarm takes you next door; high winds take you further, into the fog.</p>${mapSVG()}
-        <ul class="hg-cols">${w.cols.length
-          ? w.cols.map((c) => `<li${c.id === w.active ? ' class="is-active"' : ''}><div><b>Queen ${c.queen?.n ?? 'unknown'}</b><span>${PLACES[c.place ?? 0].short} · day ${c.day} · ${plural((c.bees?.length ?? c.base) + 1, 'bee')}${c.towers.length ? ` · ${plural(c.towers.length, 'defence')}` : ''}</span><span>${kindLine(c)}</span></div>${canPlay ? `<button type="button" data-play="${c.id}">${c.id === w.active ? 'Carry on' : 'Play'}</button>` : c.id === w.active ? '<em>Playing</em>' : ''}</li>`).join('')
-          : '<li><div><span>No colonies yet. Start day 1.</span></div></li>'}</ul>
-        ${canPlay ? '' : '<p class="hg-small">You can switch colonies from the menu.</p>'}
+      body.innerHTML = `${apiaryHTML(canPlay)}
+        <h3>Where they are</h3><p class="hg-small">Every swarm leaves a colony behind with a daughter queen. ${plural(save.places.length, 'place')} reached so far. A swarm takes you next door; high winds take you further, into the fog.</p>${mapSVG()}
         ${queensHTML()}`;
+      body.querySelectorAll<HTMLElement>('[data-ap]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); apiarySel = b.dataset.ap!; const top = body.scrollTop; drawColony('map'); body.scrollTop = top; body.querySelector('.hg-ap-detail')?.scrollIntoView({ block: 'nearest', behavior: o.reduceMotion ? 'auto' : 'smooth' }); }));
       body.querySelectorAll<HTMLElement>('[data-play]').forEach((b) => b.addEventListener('click', (e) => {
         e.stopPropagation();
         const ww = loadWorld();

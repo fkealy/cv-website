@@ -1021,6 +1021,56 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-cols span { font-size: 0.72rem; color: #a9a5b0; }
   .hg .hg-cols button { padding: 0.5rem 0.9rem; border-radius: 999px; border: 1px solid #f5b942; background: transparent; color: #f5b942; font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.12em; white-space: nowrap; }
   .hg-worldp { width: min(40rem, calc(100% - 2rem)); }
+  /* the apiary: each colony a big cell of comb, in danger first. Its edge
+     says how it's doing: amber holding, orange watch, red in trouble */
+  .hg-apiary {
+    --hexp: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+    --cw: 9.6rem;
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 0 0.35rem; margin: 0.4rem 0 0.2rem; padding-bottom: calc(var(--cw) * 0.29);
+  }
+  /* every other cell sits half a cell down, so the row reads as comb */
+  .hg-apiary > :nth-child(even) { translate: 0 calc(var(--cw) * 0.29); }
+  .hg .hg-ap-cell {
+    --edge: rgba(245, 185, 66, 0.55); --fill: rgba(30, 24, 14, 0.96);
+    position: relative; width: var(--cw); aspect-ratio: 0.866; flex: none; padding: 0; border: 0; background: var(--edge); clip-path: var(--hexp);
+    color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform 0.2s cubic-bezier(0.3, 1.4, 0.5, 1), background 0.2s;
+  }
+  .hg-ap-cell::before { content: ''; position: absolute; inset: 2.5px; clip-path: var(--hexp); background: radial-gradient(110% 70% at 50% 15%, rgba(255, 220, 150, 0.09), transparent 60%), var(--fill); }
+  .hg-ap-in { position: relative; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.28rem; padding: 0 0.9rem; text-align: center; }
+  .hg-ap-place { font-size: 0.56rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: #8d8a94; }
+  .hg-ap-queen { font-family: var(--font-display); font-weight: 800; font-size: 1.02rem; line-height: 1; text-transform: uppercase; letter-spacing: 0.02em; color: #f2efe8; }
+  .hg-ap-nums { display: flex; gap: 0.7rem; font-size: 0.56rem; color: #a9a5b0; }
+  .hg-ap-nums > span { display: grid; justify-items: center; line-height: 1.1; }
+  .hg-ap-nums i { font-style: normal; font-family: var(--font-mono); font-size: 0.95rem; color: #f5b942; }
+  .hg-ap-mites { display: flex; gap: 2px; }
+  .hg-ap-mites i { width: 0.42rem; height: 0.48rem; clip-path: var(--hexp); background: rgba(242, 239, 232, 0.14); }
+  .hg-ap-mites i.on { background: #ff6a4a; }
+  .hg-ap-watch { font-style: normal; font-size: 0.6rem; font-weight: 600; line-height: 1.2; color: #f5b942; max-width: 7rem; }
+  .hg .hg-ap-cell.is-watch { --edge: #ff9a3c; }
+  .hg .hg-ap-cell.is-watch .hg-ap-watch { color: #ff9a3c; }
+  .hg .hg-ap-cell.is-danger { --edge: #ff5a3c; --fill: rgba(42, 18, 12, 0.96); animation: hg-ap-alarm 1.1s ease-in-out infinite alternate; }
+  .hg .hg-ap-cell.is-danger .hg-ap-watch { color: #ff7a5a; }
+  @keyframes hg-ap-alarm { to { background: #ffb39c; } }
+  .hg .hg-ap-cell.is-sel { transform: scale(1.05); --fill: rgba(56, 40, 14, 0.98); }
+  .hg .hg-ap-cell.is-active::after { content: 'Playing'; position: absolute; left: 50%; bottom: 0.7rem; transform: translateX(-50%); padding: 0.06rem 0.4rem; border-radius: 999px; background: #f5b942; color: #0a0a0e; font-size: 0.48rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+  @media (hover: hover) { .hg .hg-ap-cell:not(.is-empty):hover { transform: scale(1.05); } }
+  .hg .hg-ap-cell:focus-visible { outline: none; --edge: #f2efe8; }
+  .hg-ap-cell.is-empty { --edge: rgba(242, 239, 232, 0.12); --fill: rgba(16, 14, 18, 0.9); cursor: default; }
+  .hg-ap-cell.is-empty b { font-family: var(--font-display); font-size: 1.8rem; color: rgba(242, 239, 232, 0.25); }
+  .hg-ap-cell.is-empty small { font-size: 0.6rem; color: #6f6c76; max-width: 6rem; }
+  .hg-ap-detail { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; margin: 0.9rem 0 0.4rem; padding: 0.75rem 0.85rem; border-radius: 12px; text-align: left; background: rgba(242, 239, 232, 0.05); border: 1px solid rgba(245, 185, 66, 0.35); }
+  .hg-ap-detail.is-watch { border-color: rgba(255, 154, 60, 0.55); }
+  .hg-ap-detail.is-danger { border-color: rgba(255, 90, 60, 0.65); }
+  .hg-ap-detail > div { display: grid; gap: 0.2rem; }
+  .hg-ap-detail b { font-size: 0.95rem; font-weight: 600; }
+  .hg-ap-detail span { font-size: 0.72rem; line-height: 1.4; color: #a9a5b0; }
+  .hg-ap-detail > div > em { font-style: normal; font-size: 0.72rem; font-weight: 600; color: #f5b942; }
+  .hg-ap-detail.is-watch > div > em { color: #ff9a3c; }
+  .hg-ap-detail.is-danger > div > em { color: #ff7a5a; }
+  .hg .hg-ap-detail button { flex: none; padding: 0.55rem 1rem; border-radius: 999px; border: 0; background: #f5b942; color: #0a0a0e; font-size: 0.66rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; white-space: nowrap; cursor: pointer; }
+  .hg-ap-now { flex: none; font-style: normal; font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.12em; color: #f5b942; }
+  @media (max-width: 30rem) { .hg-apiary { --cw: 8.4rem; } .hg-ap-detail { flex-wrap: wrap; } .hg .hg-ap-detail button { margin-left: auto; } }
+  @media (prefers-reduced-motion: reduce) { .hg .hg-ap-cell.is-danger { animation: none; } .hg .hg-ap-cell { transition: none; } }
   /* the family tree */
   .hg-tree, .hg-tree ul { list-style: none; margin: 0; padding: 0; }
   .hg-tree ul { margin-left: 0.9rem; padding-left: 1rem; border-left: 1px solid rgba(245, 185, 66, 0.3); }
