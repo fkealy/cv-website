@@ -1,0 +1,218 @@
+---
+// Hold the hive v2: the first five minutes, as a vertical slice. Not linked
+// from anywhere yet, and kept out of search. The game is src/scripts/hive2/.
+import V2Layout from '../layouts/V2Layout.astro';
+---
+
+<V2Layout nav="none" noZoom noindex title="Hold the hive v2 — fkealy" description="The first five minutes of Hold the hive v2: a beekeeper, a nuc of bees, and one meadow seen from three heights.">
+  <section class="hv" aria-label="Hold the hive v2, a game">
+    <canvas class="hv-gl" aria-hidden="true"></canvas>
+    <p class="hv-nogl" hidden>This game needs WebGL, and this browser hasn't got it switched on. <a href="/hive/">Back to Hold the hive</a>.</p>
+    <div class="hv-fade" aria-hidden="true"></div>
+  </section>
+
+  <style is:global>
+    html, body { overflow: hidden; overscroll-behavior: none; }
+    #gl, .topbar { display: none !important; }
+    .hv { position: fixed; inset: 0; height: 100svh; background: #07070b; overflow: clip; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+    .hv-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    .hv-fade { position: absolute; inset: 0; background: #07070b; pointer-events: none; transition: opacity 1.2s ease; z-index: 20; }
+    .hv.is-in .hv-fade { opacity: 0; }
+    .hv-nogl { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(26rem, 88vw); text-align: center; color: #f2efe8; z-index: 30; }
+    .hv-nogl a { color: #f5b942; }
+
+    /* ---- the HUD: as little as possible, and most of it pinned to the world ---- */
+    .h2 { position: absolute; inset: 0; pointer-events: none; color: #f2efe8; font-family: var(--font-body, 'Archivo', sans-serif); z-index: 10; }
+    .h2 button, .h2 a { pointer-events: auto; font: inherit; }
+    .h2-top { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 0.9rem; padding: max(0.9rem, env(safe-area-inset-top)) 1rem 0; }
+    .h2-back { color: #f2efe8; text-decoration: none; font-size: 0.78rem; letter-spacing: 0.04em; padding: 0.45rem 0.8rem; border-radius: 999px; background: rgba(10, 10, 14, 0.55); backdrop-filter: blur(6px); }
+    .h2-back:hover { color: #f5b942; }
+    .h2-tag { font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.2em; color: rgba(242, 239, 232, 0.75); text-shadow: 0 1px 8px rgba(0, 0, 0, 0.5); }
+    .h2-mute { margin-left: auto; width: 2.4rem; height: 2.4rem; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(10, 10, 14, 0.55); backdrop-filter: blur(6px); color: #f2efe8; cursor: pointer; }
+    .h2-mute svg { width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .h2-mute[aria-pressed="true"] { color: rgba(242, 239, 232, 0.5); }
+
+    /* the caption: one line of what's happening, and what you can do */
+    .h2-cap { position: absolute; left: 50%; bottom: max(1.2rem, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(34rem, calc(100% - 2rem)); padding: 1rem 1.2rem 1.1rem; border-radius: 16px; background: rgba(10, 10, 14, 0.72); backdrop-filter: blur(10px); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35); }
+    .h2-cap[hidden] { display: none; }
+    .h2-cap.is-in { animation: h2-up 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
+    .h2-eye { margin: 0 0 0.3rem; font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.2em; color: #f5b942; }
+    .h2-eye:empty { display: none; }
+    .h2-line { margin: 0; font-size: 0.98rem; line-height: 1.45; }
+    .h2-acts { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.85rem; }
+    .h2-acts:empty { display: none; }
+    .h2-btn { display: inline-flex; align-items: center; justify-content: center; padding: 0.75rem 1.15rem; border-radius: 999px; border: 1px solid rgba(242, 239, 232, 0.28); background: transparent; color: #f2efe8; text-decoration: none; text-transform: uppercase; letter-spacing: 0.14em; font-size: 0.72rem !important; cursor: pointer; transition: transform 0.15s ease, opacity 0.2s ease; }
+    .h2-btn.is-go { background: #f5b942; border-color: #f5b942; color: #0a0a0e; font-weight: 600; }
+    .h2-btn:hover:not(:disabled) { transform: translateY(-1px); }
+    .h2-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .h2-btn:focus-visible { outline: 2px solid #f5b942; outline-offset: 3px; }
+    @keyframes h2-up { from { opacity: 0; transform: translate(-50%, 12px); } }
+
+    /* reading a spot: three rows of hexagon pips. Filled is good, in any colour */
+    .h2-read { position: absolute; left: 0; top: 0; margin: -0.6rem 0 0 1.4rem; padding: 0.7rem 0.85rem; border-radius: 12px; background: rgba(10, 10, 14, 0.72); backdrop-filter: blur(8px); font-size: 0.78rem; white-space: nowrap; transform-origin: 0 0; }
+    .h2-read[hidden] { display: none; }
+    .h2-read p { display: grid; grid-template-columns: 1fr auto 2.6rem; align-items: center; gap: 0.7rem; margin: 0.1rem 0; }
+    .h2-read em { font-style: normal; color: rgba(242, 239, 232, 0.6); font-size: 0.7rem; text-align: right; }
+    .h2-read .is-no { display: block; color: rgba(242, 239, 232, 0.7); }
+    .h2-read .h2-dir { margin-top: 0.35rem; padding-top: 0.35rem; border-top: 1px solid rgba(242, 239, 232, 0.12); grid-template-columns: 1fr auto; }
+    .h2-read .h2-dir em { color: #f2efe8; text-transform: capitalize; }
+    .h2-pips { display: inline-flex; gap: 0.22rem; }
+    .h2-pips i { width: 0.7rem; height: 0.8rem; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); background: rgba(242, 239, 232, 0.22); }
+    .h2-pips i.is-on { background: #f5b942; }
+
+    /* labels pinned to things in the world */
+    .h2-pins { position: absolute; inset: 0; }
+    .h2-pin { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity 0.5s ease; }
+    .h2-pin.is-in { opacity: 1; }
+    .h2-pin > * { display: block; }
+    .h2-pin.is-sun, .h2-pin.is-run { margin: -0.9rem 0 0 0.6rem; padding: 0.35rem 0.6rem; border-radius: 8px; background: rgba(10, 10, 14, 0.7); font-size: 0.78rem; white-space: nowrap; }
+    .h2-pin.is-run b { color: #f5b942; }
+    .h2-pin.is-patch { translate: -50% -100%; padding: 0.55rem 0.8rem; border-radius: 10px; background: rgba(10, 10, 14, 0.72); text-align: center; white-space: nowrap; }
+    .h2-pin.is-patch b { font-family: var(--font-display); font-weight: 800; font-size: 1.4rem; line-height: 1; text-transform: uppercase; }
+    .h2-pin.is-patch i { font-size: 0.75rem; color: rgba(242, 239, 232, 0.7); }
+    .h2-pin.is-night { translate: -50% -100%; width: min(22rem, calc(100vw - 2rem)); padding: 1rem 1.1rem; border-radius: 14px; background: rgba(10, 10, 14, 0.78); backdrop-filter: blur(8px); }
+    .h2-pin.is-night b { margin-bottom: 0.4rem; font-family: var(--font-display); font-weight: 800; font-size: 2rem; line-height: 0.95; text-transform: uppercase; color: #f5b942; }
+    .h2-pin.is-night span { margin-top: 0.35rem; font-size: 0.85rem; line-height: 1.4; color: rgba(242, 239, 232, 0.88); }
+
+    /* the wasps in the fight, as shapes: a cross for one stung, a dot for one that got in */
+    .h2-foes { position: absolute; top: max(4rem, calc(env(safe-area-inset-top) + 3.4rem)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 0.3rem; padding: 0.5rem 0.8rem; border-radius: 999px; background: rgba(10, 10, 14, 0.6); backdrop-filter: blur(6px); }
+    .h2-foes[hidden] { display: none; }
+    .h2-foes span { margin-right: 0.4rem; font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.18em; }
+    .h2-foes i { position: relative; width: 0.75rem; height: 0.75rem; border-radius: 50%; background: #f5d000; box-shadow: inset 0 0 0 2px #120c04; transition: opacity 0.3s ease; }
+    .h2-foes i.is-down { opacity: 0.3; background: transparent; box-shadow: inset 0 0 0 1px rgba(242, 239, 232, 0.6); }
+    .h2-foes i.is-down::before, .h2-foes i.is-down::after { content: ''; position: absolute; left: 50%; top: 10%; width: 1.5px; height: 80%; background: #f2efe8; transform: rotate(45deg); }
+    .h2-foes i.is-down::after { transform: rotate(-45deg); }
+    .h2-foes i.is-in { background: #e2463a; box-shadow: inset 0 0 0 2px #120c04; border-radius: 2px; }
+
+    /* the queen's card, and the end */
+    .h2-queen, .h2-end { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: min(24rem, calc(100% - 2rem)); padding: 1.6rem 1.5rem 1.4rem; border-radius: 18px; background: rgba(10, 10, 14, 0.86); backdrop-filter: blur(12px); box-shadow: 0 30px 90px rgba(0, 0, 0, 0.5); text-align: center; pointer-events: auto; opacity: 0; transform: translateY(14px) scale(0.98); transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
+    .h2-queen[hidden], .h2-end[hidden] { display: none; }
+    .h2-queen.is-in, .h2-end.is-in { opacity: 1; transform: none; }
+    .h2-q-face { width: 9rem; height: 9rem; margin: -4.6rem auto 0.6rem; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); background: radial-gradient(circle at 50% 40%, #3a2a14, #120c07); box-shadow: 0 0 0 3px #f4f1ea; }
+    .h2-q-face img { width: 100%; height: 100%; display: block; }
+    .h2-q-eye { margin: 0 0 0.3rem; font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.2em; color: #f5b942; }
+    .h2-queen h2, .h2-end h2 { margin: 0 0 0.4rem; font-family: var(--font-display); font-weight: 800; font-size: 2.3rem; line-height: 0.95; text-transform: uppercase; }
+    .h2-q-sp { font-size: 0.9rem; }
+    .h2-q-sp i { color: rgba(242, 239, 232, 0.65); }
+    .h2-queen p, .h2-end p { margin: 0.5rem 0; font-size: 0.9rem; line-height: 1.45; }
+    .h2-q-note { font-size: 0.78rem !important; color: rgba(242, 239, 232, 0.6); }
+    .h2-queen .h2-btn { margin-top: 0.8rem; }
+    .h2-end .h2-acts { justify-content: center; }
+    .h2-end { top: auto; bottom: max(1.2rem, env(safe-area-inset-bottom)); translate: -50% 0; }
+
+    @media (max-width: 560px) {
+      .h2-tag { display: none; }
+      .h2-line { font-size: 0.92rem; }
+      .h2-read { font-size: 0.72rem; margin-left: 0; translate: -50% -120%; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .h2-cap.is-in { animation: none; }
+      .h2-queen, .h2-end, .h2-pin { transition: none; }
+    }
+  </style>
+
+  <script>
+    import * as THREE from 'three';
+    import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+    import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+    import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+    import { reduceMotion } from '../scripts/v2';
+    import { createHive2 } from '../scripts/hive2/game';
+
+    for (const g of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(g, (e) => e.preventDefault(), { passive: false });
+    document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+
+    const section = document.querySelector<HTMLElement>('.hv')!;
+    const canvas = document.querySelector<HTMLCanvasElement>('.hv-gl')!;
+    const glOK = (() => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; } })();
+
+    if (!glOK) {
+      document.querySelector<HTMLElement>('.hv-nogl')!.hidden = false;
+      section.classList.add('is-in');
+    } else {
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.toneMapping = THREE.NeutralToneMapping;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+      const game = createHive2({ root: section, env, reduceMotion });
+
+      const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
+      composer.addPass(new RenderPass(game.scene, game.camera));
+      const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.2, 0.4, 2.2);
+      composer.addPass(bloom);
+      composer.addPass(new OutputPass());
+      // the same look as v1: a tilt-shift so it reads as a model meadow, then a warm grade
+      const tilt = (dir: [number, number]) => new ShaderPass({
+        uniforms: { tDiffuse: { value: null }, uDir: { value: new THREE.Vector2(...dir) }, uRes: { value: new THREE.Vector2(1, 1) }, uFocus: { value: 0.5 }, uAmount: { value: 1 } },
+        vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: `
+          uniform sampler2D tDiffuse; uniform vec2 uDir; uniform vec2 uRes; uniform float uFocus; uniform float uAmount; varying vec2 vUv;
+          void main() {
+            float d = vUv.y - uFocus;
+            float b = smoothstep(0.08, 0.5, abs(d) * (d < 0.0 ? 1.4 : 1.0)) * uAmount;
+            vec2 st = uDir / uRes * b * 3.2;
+            vec4 c = texture2D(tDiffuse, vUv) * 0.227;
+            c += (texture2D(tDiffuse, vUv + st * 1.38) + texture2D(tDiffuse, vUv - st * 1.38)) * 0.316;
+            c += (texture2D(tDiffuse, vUv + st * 3.23) + texture2D(tDiffuse, vUv - st * 3.23)) * 0.07;
+            gl_FragColor = c;
+          }`,
+      });
+      const tiltH = tilt([1, 0]), tiltV = tilt([0, 1]);
+      const grade = new ShaderPass({
+        uniforms: { tDiffuse: { value: null }, uAspect: { value: 1 } },
+        vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: `
+          uniform sampler2D tDiffuse; uniform float uAspect; varying vec2 vUv;
+          void main() {
+            vec3 c = texture2D(tDiffuse, vUv).rgb;
+            float l = dot(c, vec3(0.299, 0.587, 0.114));
+            c = mix(vec3(l), c, 1.1);
+            c += vec3(0.03, 0.0, 0.025) * (1.0 - l) * (1.0 - l);
+            c *= mix(vec3(1.0), vec3(1.05, 1.01, 0.93), smoothstep(0.35, 1.0, l));
+            vec2 v = (vUv - 0.5) * vec2(uAspect, 1.0);
+            c *= mix(1.0, 0.74, smoothstep(0.35, 0.95, length(v) / max(uAspect, 1.0) * 1.25));
+            gl_FragColor = vec4(c, 1.0);
+          }`,
+      });
+      if (!reduceMotion) { composer.addPass(tiltH); composer.addPass(tiltV); }
+      composer.addPass(grade);
+
+      const resize = () => {
+        const w = section.clientWidth, h = section.clientHeight;
+        renderer.setSize(w, h, false);
+        composer.setPixelRatio(renderer.getPixelRatio());
+        composer.setSize(w, h);
+        bloom.resolution.set(w / 2, h / 2);
+        const pr = renderer.getPixelRatio();
+        for (const p of [tiltH, tiltV]) p.uniforms.uRes.value.set(w * pr, h * pr);
+        grade.uniforms.uAspect.value = w / h;
+        game.resize(w, h);
+      };
+      new ResizeObserver(resize).observe(section);
+      resize();
+
+      const clock = new THREE.Clock();
+      let first = true;
+      const frame = () => {
+        requestAnimationFrame(frame);
+        const dt = Math.min(0.1, clock.getDelta());
+        game.update(dt, clock.elapsedTime);
+        const t = game.tilt();
+        for (const p of [tiltH, tiltV]) {
+          p.uniforms.uFocus.value += (t.focus - p.uniforms.uFocus.value) * 0.1;
+          p.uniforms.uAmount.value = t.amount;
+        }
+        composer.render();
+        if (first) { first = false; requestAnimationFrame(() => section.classList.add('is-in')); }
+      };
+      frame();
+    }
+  </script>
+</V2Layout>
