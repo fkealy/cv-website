@@ -53,9 +53,13 @@ import V2Layout from '../layouts/V2Layout.astro';
     /* reading a spot: three rows of big hexagon pips, inside the caption. Filled is good, in any colour */
     .h2-read { margin-top: 0.75rem; display: grid; gap: 0.35rem; }
     /* while you drag the hive: only the readings, in one slim row, so more of the meadow shows */
+    .h2-read .h2-trade { display: block; margin-top: 0.25rem; padding-top: 0.45rem; border-top: 1px solid rgba(242, 239, 232, 0.12); font-size: 0.8rem; text-transform: none; letter-spacing: 0; color: #f5b942; }
+    .h2-read p em { font-style: normal; font-family: var(--font-display); font-weight: 800; font-size: 1.05rem; letter-spacing: 0.04em; color: #f2efe8; }
+    .h2-e-nums b small { font-size: 0.45em; margin-left: 0.05em; }
     .h2-cap.is-slim { padding: 0.6rem 0.9rem; }
     .h2-cap.is-slim .h2-eye, .h2-cap.is-slim .h2-line, .h2-cap.is-slim .h2-acts { display: none; }
-    .h2-cap.is-slim .h2-read { margin: 0; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; }
+    .h2-cap.is-slim .h2-read { margin: 0; grid-template-columns: repeat(3, 1fr); gap: 0.4rem 0.6rem; }
+    .h2-cap.is-slim .h2-trade { grid-column: 1 / -1; margin: 0; padding-top: 0.35rem; font-size: 0.74rem; }
     .h2-cap.is-slim .h2-read p { flex-direction: column; align-items: flex-start; gap: 0.3rem; font-size: 0.6rem; }
     .h2-cap.is-slim .h2-pips i { width: 0.85rem; height: 1rem; }
     .h2-read[hidden] { display: none; }
@@ -93,6 +97,30 @@ import V2Layout from '../layouts/V2Layout.astro';
     .h2-foes i.is-in { background: #e2463a; box-shadow: inset 0 0 0 2px #120c04; border-radius: 2px; }
 
     /* the print layer: the share card's stock, ink and type, for the three moments that matter */
+    @media (max-width: 480px) {
+      .h2-foes { gap: 0.18rem; padding: 0.45rem 0.65rem; max-width: calc(100% - 1.6rem); }
+      .h2-foes span { display: none; }
+      .h2-foes i { width: 0.5rem; height: 0.5rem; }
+      .h2-foes i.is-hornet { width: 0.75rem !important; height: 0.75rem !important; }
+    }
+    .h2-foes i.is-hornet { width: 1.05rem; height: 1.05rem; margin-left: 0.25rem; background: #e8902c; }
+    .h2-count { font-size: 0.9rem; font-weight: 700; }
+    .h2-count small { opacity: 0.55; font-weight: 400; }
+    .h2-count.is-in { margin-left: 0.5rem; color: #e2463a; }
+    .h2-pool { margin-left: 0.7rem; padding-left: 0.7rem; border-left: 1px solid rgba(242, 239, 232, 0.25); font-size: 0.72rem; font-weight: 600; white-space: nowrap; }
+    .h2-pool small { opacity: 0.55; font-weight: 400; }
+    /* the heat ball: a round button low on the right that fills as wasps drop */
+    .h2-heatbtn { --k: 0; position: absolute; right: 1rem; bottom: max(1.2rem, calc(env(safe-area-inset-bottom) + 0.8rem)); width: 5.2rem; height: 5.2rem; border: 0; border-radius: 50%; padding: 0; pointer-events: auto; cursor: pointer; color: #f2efe8; background: conic-gradient(#f0612a calc(var(--k) * 360deg), rgba(10, 10, 14, 0.6) 0); display: grid; place-items: center; font: inherit; }
+    .h2-heatbtn[hidden] { display: none; }
+    .h2-heatbtn i { position: absolute; inset: 5px; border-radius: 50%; background: rgba(10, 10, 14, 0.78); }
+    .h2-heatbtn span { position: relative; width: 3.6rem; font-size: 0.66rem; font-weight: 700; line-height: 1.1; text-transform: uppercase; letter-spacing: 0.1em; text-align: center; opacity: 0.6; }
+    .h2-heatbtn:disabled { cursor: default; }
+    .h2-heatbtn.is-ready i { background: #f0612a; }
+    .h2-heatbtn.is-ready span { opacity: 1; color: #141013; }
+    .h2-heatbtn.is-ready { animation: h2-heat 0.5s ease-in-out infinite alternate; }
+    @keyframes h2-heat { to { scale: 1.08; } }
+    .h2-gate { position: absolute; left: 0; top: 0; margin: -0.7rem 0 0 -1rem; width: 2rem; text-align: center; font-family: var(--font-display); font-style: normal; font-weight: 800; font-size: 1.15rem; color: #f7c21b; text-shadow: 0 1px 5px rgba(0, 0, 0, 0.75); pointer-events: none; }
+    .h2-gate[hidden] { display: none; }
     .h2-title, .h2-queen, .h2-end { --ink: #141013; position: absolute; left: 50%; pointer-events: auto; color: var(--ink); opacity: 0; transition: opacity 0.5s ease, transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
     .h2-title[hidden], .h2-queen[hidden], .h2-end[hidden] { display: none; }
     .h2-title h1, .h2-queen h2, .h2-end h2 { margin: 0; font-family: var(--font-display); font-weight: 800; text-transform: uppercase; line-height: 0.86; letter-spacing: -0.01em; }
@@ -133,9 +161,9 @@ import V2Layout from '../layouts/V2Layout.astro';
     .h2-end.is-in { opacity: 1; transform: translate(-50%, 0); }
     .h2-e-top { display: flex; justify-content: space-between; margin: 0 -1.3rem 1rem; padding: 0.55rem 1.3rem; background: var(--ink); color: #f7c21b; font-size: 0.66rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.18em; }
     .h2-end h2 { font-size: 3.4rem; }
-    .h2-e-nums { display: flex; gap: 1.6rem; margin: 0.6rem 0 0.4rem; }
-    .h2-e-nums p { margin: 0; display: flex; align-items: baseline; gap: 0.45rem; }
-    .h2-e-nums b { font-family: var(--font-display); font-weight: 800; font-size: 3rem; line-height: 1; }
+    .h2-e-nums { display: flex; flex-wrap: wrap; gap: 0.4rem 1.3rem; margin: 0.6rem 0 0.4rem; }
+    .h2-e-nums p { margin: 0; display: flex; flex-direction: column; gap: 0.2rem; }
+    .h2-e-nums b { font-family: var(--font-display); font-weight: 800; font-size: 2.6rem; line-height: 1; }
     .h2-e-nums span { font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; }
     .h2-e-why { list-style: none; margin: 0.5rem 0 0; padding: 0.6rem 0 0; border-top: 2px solid var(--ink); display: grid; gap: 0.3rem; font-size: 0.84rem; }
     .h2-e-why li { display: flex; gap: 0.5rem; align-items: baseline; }
@@ -150,6 +178,7 @@ import V2Layout from '../layouts/V2Layout.astro';
       .h2-t-art { width: 9.5rem; right: -1.8rem; }
     }
     @media (prefers-reduced-motion: reduce) {
+      .h2-heatbtn.is-ready { animation: none; }
       .h2-cap.is-in { animation: none; }
       .h2-title, .h2-queen, .h2-end, .h2-pin { transition: none; }
     }
@@ -180,6 +209,7 @@ import V2Layout from '../layouts/V2Layout.astro';
       const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       renderer.toneMapping = THREE.NeutralToneMapping;
+      renderer.toneMappingExposure = 1.25;
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       const pmrem = new THREE.PMREMGenerator(renderer);
@@ -217,9 +247,10 @@ import V2Layout from '../layouts/V2Layout.astro';
           void main() {
             vec3 c = texture2D(tDiffuse, vUv).rgb;
             float l = dot(c, vec3(0.299, 0.587, 0.114));
-            c = mix(vec3(l), c, 1.1);
-            c += vec3(0.03, 0.0, 0.025) * (1.0 - l) * (1.0 - l);
-            c *= mix(vec3(1.0), vec3(1.05, 1.01, 0.93), smoothstep(0.35, 1.0, l));
+            c = mix(vec3(l), c, 1.12);
+            // a gentle S-curve, then split-toned: ink-violet in the shade, gold in the light
+            c += vec3(0.012, -0.006, 0.04) * (1.0 - smoothstep(0.05, 0.5, l));
+            c *= mix(vec3(1.0), vec3(1.07, 1.02, 0.9), smoothstep(0.4, 1.0, l));
             vec2 v = (vUv - 0.5) * vec2(uAspect, 1.0);
             c *= mix(1.0, 0.74, smoothstep(0.35, 0.95, length(v) / max(uAspect, 1.0) * 1.25));
             gl_FragColor = vec4(c, 1.0);

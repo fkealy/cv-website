@@ -28,7 +28,7 @@ export function createWorld(scene: THREE.Scene, env: THREE.Texture) {
   const windDir = new THREE.Vector2(Math.cos(WIND_FROM + Math.PI), Math.sin(WIND_FROM + Math.PI)); // the way it blows, in x/z
 
   // ---- light: a low sun that throws real shadows, and the sky ----
-  const hemi = new THREE.HemisphereLight('#eef2ff', '#3a3420', 1.5);
+  const hemi = new THREE.HemisphereLight('#8f88c8', '#6b5a26', 1.2);
   const sun = new THREE.DirectionalLight('#fff1da', 2.6);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -37,15 +37,23 @@ export function createWorld(scene: THREE.Scene, env: THREE.Texture) {
   sun.shadow.bias = -0.0008;
   sun.shadow.normalBias = 0.04;
   scene.add(hemi, sun, sun.target);
-  const skyU = { uTop: { value: new THREE.Color('#5d86c4') }, uHorizon: { value: new THREE.Color('#f3d9b0') }, uGround: { value: new THREE.Color('#2a2a1a') } };
+  const skyU = { uTop: { value: new THREE.Color('#5d86c4') }, uHorizon: { value: new THREE.Color('#f3d9b0') }, uGround: { value: new THREE.Color('#2a2a1a') }, uSun: { value: new THREE.Vector3(1, 0.3, 0) }, uGlow: { value: new THREE.Color('#ffc46a') } };
   const sky = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 16), new THREE.ShaderMaterial({
     uniforms: skyU, side: THREE.BackSide, depthWrite: false, fog: false,
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: `uniform vec3 uTop; uniform vec3 uHorizon; uniform vec3 uGround; varying vec3 vP;
-      void main(){ float h = vP.y; vec3 c = h > 0.0 ? mix(uHorizon, uTop, pow(clamp(h * 2.2, 0.0, 1.0), 0.7)) : mix(uHorizon, uGround, clamp(-h * 6.0, 0.0, 1.0)); gl_FragColor = vec4(c, 1.0); }`,
+    fragmentShader: `uniform vec3 uTop; uniform vec3 uHorizon; uniform vec3 uGround; uniform vec3 uSun; uniform vec3 uGlow; varying vec3 vP;
+      void main(){
+        float h = vP.y;
+        vec3 c = h > 0.0 ? mix(uHorizon, uTop, pow(clamp(h * 2.2, 0.0, 1.0), 0.7)) : mix(uHorizon, uGround, clamp(-h * 6.0, 0.0, 1.0));
+        // the sun's glow: a wide warm wash low on its side of the sky, and a tight bright halo
+        float d = max(dot(normalize(vP), normalize(uSun)), 0.0);
+        c += uGlow * (pow(d, 6.0) * 0.45 + pow(d, 60.0) * 0.9) * (1.0 - smoothstep(0.0, 0.6, h) * 0.5);
+        c += uGlow * pow(d, 900.0) * 3.0;
+        gl_FragColor = vec4(c, 1.0);
+      }`,
   }));
   scene.add(sky);
-  scene.fog = new THREE.Fog('#cfc3a4', 60, 190);
+  scene.fog = new THREE.Fog('#cfc3a4', 42, 170); // a warm haze, so the far woods go soft and gold
 
   // the breeze, in the shader: taller things sway more, from the ground up
   const windy = <M extends THREE.Material>(mat: M, k: number) => {
@@ -71,11 +79,11 @@ export function createWorld(scene: THREE.Scene, env: THREE.Texture) {
     const c = document.createElement('canvas');
     c.width = c.height = 1024;
     const g = c.getContext('2d')!;
-    g.fillStyle = '#3d4a1f';
+    g.fillStyle = '#5e7a2e';
     g.fillRect(0, 0, 1024, 1024);
     for (let i = 0; i < 9000; i++) {
       const x = rnd() * 1024, y = rnd() * 1024;
-      g.strokeStyle = `hsl(${70 + rnd() * 35}, ${30 + rnd() * 25}%, ${16 + rnd() * 22}%)`;
+      g.strokeStyle = `hsl(${72 + rnd() * 30}, ${40 + rnd() * 20}%, ${28 + rnd() * 14}%)`;
       g.lineWidth = 1 + rnd() * 2;
       g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd() - 0.5) * 6, y - 6 - rnd() * 14); g.stroke();
     }
@@ -95,7 +103,7 @@ export function createWorld(scene: THREE.Scene, env: THREE.Texture) {
       const x = p.getX(i), z = -p.getY(i);
       const n = 0.5 + 0.22 * Math.sin(x * 0.085 + Math.sin(z * 0.05) * 2) + 0.18 * Math.sin(z * 0.11 + x * 0.03) + 0.1 * Math.sin((x + z) * 0.23);
       const out = THREE.MathUtils.smoothstep(Math.hypot(x, z), HEDGE_R, HEDGE_R + 6);
-      c.set([(0.78 + n * 0.45) * (1 - out * 0.25), (0.8 + n * 0.38) * (1 - out * 0.32), (0.72 + n * 0.25) * (1 - out * 0.4)], i * 3);
+      c.set([(0.8 + n * 0.55) * (1 - out * 0.2), (0.8 + n * 0.4) * (1 - out * 0.3), (0.66 + n * 0.18) * (1 - out * 0.4)], i * 3);
     }
     groundGeo.setAttribute('color', new THREE.BufferAttribute(c, 3));
   }
@@ -112,7 +120,7 @@ export function createWorld(scene: THREE.Scene, env: THREE.Texture) {
       const a = (k / 6) * Math.PI * 2 + rand(-0.4, 0.4);
       const lean = rand(0.15, 0.4), w = 0.03, cx = Math.cos(a), cz = Math.sin(a), h = rand(0.6, 1);
       pos.push(-cz * w, 0, cx * w, cz * w, 0, -cx * w, cx * lean, h, cz * lean);
-      cols.push(0.16, 0.2, 0.07, 0.16, 0.2, 0.07, 0.55, 0.62, 0.26);
+      cols.push(0.14, 0.17, 0.06, 0.14, 0.17, 0.06, 0.86, 0.78, 0.36);
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -127,7 +135,7 @@ export function createWorld(scene: THREE.Scene, env: THREE.Texture) {
     q.setFromAxisAngle(UP, rand(0, 6.3));
     m4.compose(v3.set(Math.cos(a) * r, 0, Math.sin(a) * r), q, s3.set(w, rand(0.14, 0.4), w));
     tufts.setMatrixAt(i, m4);
-    tufts.setColorAt(i, col.setHSL(rand(0.17, 0.25), rand(0.35, 0.6), rand(0.32, 0.55)));
+    tufts.setColorAt(i, col.setHSL(rand(0.14, 0.24), rand(0.4, 0.62), rand(0.36, 0.56)));
   }
   tufts.frustumCulled = false;
   scene.add(tufts);
@@ -200,9 +208,9 @@ export function createWorld(scene: THREE.Scene, env: THREE.Texture) {
     g.setAttribute('color', new THREE.BufferAttribute(c, 3));
     return g.toNonIndexed();
   };
-  const bushGeo = leafy(lumps(5, 0.55, 0.55, 0.42, 1), '#16260d', '#8aa046');
+  const bushGeo = leafy(lumps(5, 0.55, 0.55, 0.42, 1), '#1a2a10', '#b8b452');
   const treeGeo = (() => {
-    const crown = leafy(lumps(7, 0.75, 0.7, 1.95, 2), '#142209', '#9db054');
+    const crown = leafy(lumps(7, 0.75, 0.7, 1.95, 2), '#172610', '#c9c25c');
     const trunk = paintGeo(new THREE.CylinderGeometry(0.09, 0.17, 1.6, 7).translate(0, 0.8, 0), '#3b2a1c');
     return mergeGeometries([crown, trunk.toNonIndexed()])!;
   })();
@@ -318,7 +326,7 @@ export function createWorld(scene: THREE.Scene, env: THREE.Texture) {
         vec2 p = vXZ * 0.08 + vec2(uT * 0.02 * uK, uT * 0.011);
         float cl = n(p) * 0.55 + n(p * 2.3 + 4.0) * 0.3 + n(p * 5.1 - 2.0) * 0.15;
         float edge = smoothstep(${(HEDGE_R + 6).toFixed(1)}, ${(HEDGE_R + 1).toFixed(1)}, length(vXZ)); // the mist is over the meadow, not the whole county
-        float a = (1.0 - open) * mix(0.1, 0.42, cl) * edge * (0.6 + uK * 0.4); // thin enough to make out shapes under it
+        float a = (1.0 - open) * mix(0.06, 0.32, cl) * edge * (0.6 + uK * 0.4); // thin enough to make out shapes under it
         gl_FragColor = vec4(uCol * mix(0.92, 1.05, cl), a);
         #include <fog_fragment>
       }`,
@@ -355,7 +363,9 @@ export function createWorld(scene: THREE.Scene, env: THREE.Texture) {
   /** out of the south-west wind: behind the thick hedge, or in the lee of the copse */
   const shelterAt = (x: number, z: number) => {
     const r = Math.hypot(x, z), a = Math.atan2(z, x);
-    const byHedge = swAt(a) * THREE.MathUtils.smoothstep(r, FIELD_R - 14, FIELD_R - 3);
+    // the gate's a gap, so the wind comes straight through it: no shelter in front of it
+    const gap = THREE.MathUtils.smoothstep(Math.abs(Math.atan2(Math.sin(a - GATE), Math.cos(a - GATE))), 0.25, 0.7);
+    const byHedge = swAt(a) * THREE.MathUtils.smoothstep(r, FIELD_R - 18, FIELD_R - 5) * gap;
     let byCopse = 0;
     for (const t of copse) { const d = Math.hypot(x - t.x, z - t.z); if (x > t.x - 2 && z < t.z + 2) byCopse = Math.max(byCopse, 1 - THREE.MathUtils.smoothstep(d, 4, 10)); }
     return THREE.MathUtils.clamp(Math.max(byHedge, byCopse * 0.7), 0, 1);
@@ -370,12 +380,13 @@ export function createWorld(scene: THREE.Scene, env: THREE.Texture) {
 
   // ---- the time of day: 0 dawn, 0.25 breakfast, 0.5 noon, 0.75 late afternoon, 0.92 dusk, 1 night ----
   const LIGHTS = [
-    { t: 0, sky: '#6f8fc4', hor: '#f7c48c', hemi: 1.7, sun: '#ffcf9a', sunI: 2, fog: '#d8c2a0', mist: '#f1e6d8' },
-    { t: 0.25, sky: '#5d86c4', hor: '#f3e1c0', hemi: 2.3, sun: '#fff1da', sunI: 3, fog: '#cfc8ad', mist: '#ece9e0' },
-    { t: 0.5, sky: '#4c7cc0', hor: '#dfe6e0', hemi: 2.5, sun: '#ffffff', sunI: 3.1, fog: '#c4cbc0', mist: '#eef0ec' },
-    { t: 0.75, sky: '#5a78b0', hor: '#f4c98e', hemi: 2.1, sun: '#ffc48a', sunI: 2.8, fog: '#cdb592', mist: '#efdcc4' },
-    { t: 0.92, sky: '#2a2f5a', hor: '#e08a5a', hemi: 1.2, sun: '#ff9a5a', sunI: 1.4, fog: '#5c4a50', mist: '#8a7a84' },
-    { t: 1, sky: '#0b1024', hor: '#25284a', hemi: 0.7, sun: '#a8b8ff', sunI: 0.45, fog: '#141628', mist: '#3a3f5a' },
+    { t: 0, sky: '#7a8fc8', hor: '#ffc48a', hemi: 2.17, sun: '#ffb877', sunI: 2.6, fog: '#e7bf90', mist: '#f3dcc0', glow: '#ff9d4a', hs: '#8a7ec4', hg: '#6b5524' },
+    { t: 0.14, sky: '#6f8fca', hor: '#ffd9a6', hemi: 2.5, sun: '#ffd29a', sunI: 3.0, fog: '#e6cfa6', mist: '#f2e4cc', glow: '#ffb860', hs: '#8f88c8', hg: '#6b5a26' },
+    { t: 0.3, sky: '#5d86c4', hor: '#f6e4c4', hemi: 3.04, sun: '#fff0d4', sunI: 3.4, fog: '#d9d2b4', mist: '#efe8da', glow: '#ffd890', hs: '#9aa0d0', hg: '#5e5a2c' },
+    { t: 0.5, sky: '#4c7cc0', hor: '#e8ead8', hemi: 3.38, sun: '#fff8ea', sunI: 3.4, fog: '#cdd0bd', mist: '#eef0ec', glow: '#fff0c0', hs: '#a4acd8', hg: '#56582c' },
+    { t: 0.75, sky: '#5a78b0', hor: '#f8c48a', hemi: 2.71, sun: '#ffbe7e', sunI: 3.1, fog: '#dcb68c', mist: '#f0d8bc', glow: '#ffa856', hs: '#8a80c0', hg: '#6a5224' },
+    { t: 0.92, sky: '#2c2f5e', hor: '#ec8a58', hemi: 1.95, sun: '#ff9258', sunI: 1.6, fog: '#6a4a52', mist: '#8a7a84', glow: '#ff7a3a', hs: '#5a4c8a', hg: '#4a3020' },
+    { t: 1, sky: '#0b1024', hor: '#25284a', hemi: 1.3, sun: '#a8b8ff', sunI: 0.45, fog: '#141628', mist: '#3a3f5a', glow: '#3a4a8a', hs: '#3a4070', hg: '#1a1a20' },
   ];
   const ca = new THREE.Color(), cb = new THREE.Color();
   const mixc = (a: string, b: string, k: number, out: THREE.Color) => out.copy(ca.set(a)).lerp(cb.set(b), k);
@@ -390,14 +401,21 @@ export function createWorld(scene: THREE.Scene, env: THREE.Texture) {
     mixc(A.sun, B.sun, k, sun.color);
     mixc(A.fog, B.fog, k, (scene.fog as THREE.Fog).color);
     mixc(A.mist, B.mist, k, mistCol.value);
+    mixc(A.glow, B.glow, k, skyU.uGlow.value);
+    mixc(A.hs, B.hs, k, hemi.color);
+    mixc(A.hg, B.hg, k, hemi.groundColor);
     sun.intensity = THREE.MathUtils.lerp(A.sunI, B.sunI, k);
     hemi.intensity = THREE.MathUtils.lerp(A.hemi, B.hemi, k);
     // the sun's path: up in the east, round through the south, down in the west; the moon after
     const az = Math.PI * (0.05 + Math.min(tod, 0.92) * 0.95); // 0 = east (+x), π/2 = south (+z)
-    const el = Math.sin(Math.min(tod / 0.92, 1) * Math.PI) * 0.95 + 0.12;
+    const el = Math.sin(Math.min(tod / 0.92, 1) * Math.PI) * 0.9 + 0.08;
     sunDir.set(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el)).normalize();
-    sun.position.copy(sunDir).multiplyScalar(80);
-    sun.target.position.set(0, 0, 0);
+    // the sun's shadow box and the sky go wherever you are, so flying away from the meadow keeps both
+    const sx = Math.round(focus.x / 8) * 8, sz = Math.round(focus.y / 8) * 8; // in steps, so shadows don't shimmer
+    sun.position.set(sx, 0, sz).addScaledVector(sunDir, 80);
+    sun.target.position.set(sx, 0, sz);
+    sky.position.set(focus.x, 0, focus.y);
+    skyU.uSun.value.copy(sunDir);
   };
   setTime(tod);
 
@@ -430,7 +448,7 @@ export function createWorld(scene: THREE.Scene, env: THREE.Texture) {
     ground, patches, sunDir, open, isOpen, update, setTime, get time() { return tod; },
     shadedAt, shelterAt, flowersAt, canStand, mists,
     /** where the camera's looking: the fluff drifts round there */
-    setFocus: (x: number, z: number) => focus.set(x, z),
+    setFocus: (x: number, z: number) => focus.set(x, z), // the sun and sky catch up on the next setTime
     windsock: sock.position,
   };
 }

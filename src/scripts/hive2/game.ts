@@ -8,19 +8,18 @@
 // No cuts and no menus: every move is the same camera easing somewhere new.
 import * as THREE from 'three';
 import { createWorld, FIELD_R, WIND_FROM } from './world';
-import { createHive, HIVE_TOP } from './hive';
+import { createHive, HIVE_TOP, ENTRANCE_Y } from './hive';
 import { createInsects } from './insects';
 import { createSound } from './sound';
+import { createParishData, M_PER_U, DATE, type Forage, type Route } from './parish-data';
+import { createParishMap } from './parish-map';
+import { createFight, LANE, CLOUD_V, KB, widthAt, type Fight, type FightEvent } from './fight';
 import { queenStill } from '../hive-queen-still';
 
 type Opts = { root: HTMLElement; env: THREE.Texture; reduceMotion: boolean };
 type Beat = 'arrive' | 'place' | 'face' | 'queen' | 'card' | 'dance' | 'reveal' | 'day' | 'ready' | 'fight' | 'dusk' | 'end';
 type Act = { label: string; fn: () => void; primary?: boolean };
-type Wasp = { x: number; y: number; z: number; hp: number; v: number; ph: number; dead: number; inside: boolean };
 
-const ARC = 3.3; // the guards' arc, out from the entrance
-const REACH = 1.4; // how far round the arc the guards go each way (about 80°)
-const CAM_TURN = 0.5; // how much of that the view follows
 const QUEENS = ['Agnes', 'Maud', 'Edith', 'Hilda', 'Ivy', 'Mabel', 'Winifred', 'Elsie', 'Ada', 'Nell'];
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
@@ -30,8 +29,11 @@ const compass = (f: number) => COMPASS[((Math.round(f / (Math.PI / 4)) % 8) + 8)
 
 export function createHive2(o: Opts) {
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(45, 1, 0.05, 700);
+  const camera = new THREE.PerspectiveCamera(45, 1, 0.05, 3000);
   const world = createWorld(scene, o.env);
+  // the parish past the hedge: the land as data, drawn as the printed map you rise into
+  const parishData = createParishData();
+  const parish = createParishMap(scene, parishData);
   const hive = createHive(scene);
   const ins = createInsects(scene, { bees: 160, hornets: 1, wasps: 16 });
   const sound = createSound();
@@ -159,6 +161,50 @@ export function createHive2(o: Opts) {
   marker.position.y = 0.04;
   marker.visible = false;
   scene.add(marker);
+  // the compass, printed on a card on the grass round the hive while you place and turn it:
+  // north, the morning sun's side and the way the wind comes from, so the reasons are in front of you
+  const compassTex = new THREE.CanvasTexture(document.createElement('canvas'));
+  compassTex.colorSpace = THREE.SRGBColorSpace;
+  const drawCompass = () => {
+    const c = compassTex.image as HTMLCanvasElement, S = 512, C = S / 2, R = 196;
+    c.width = c.height = S;
+    const g = c.getContext('2d')!;
+    const INK = '#141013', CREAM = 'rgba(239, 234, 224, 0.92)', AMBER = '#f7c21b', ORANGE = '#f0612a';
+    g.clearRect(0, 0, S, S);
+    // the card: a cream ring, ink ticks every 15°, a heavier one at each quarter
+    g.beginPath(); g.arc(C, C, R + 34, 0, Math.PI * 2); g.arc(C, C, R - 30, 0, Math.PI * 2, true); g.fillStyle = CREAM; g.fill();
+    g.lineWidth = 3; g.strokeStyle = INK;
+    g.beginPath(); g.arc(C, C, R + 34, 0, Math.PI * 2); g.stroke();
+    g.beginPath(); g.arc(C, C, R - 30, 0, Math.PI * 2); g.stroke();
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2, big = i % 6 === 0, r0 = R - 30, r1 = r0 + (big ? 22 : 11);
+      g.lineWidth = big ? 4 : 2;
+      g.beginPath(); g.moveTo(C + Math.cos(a) * r0, C + Math.sin(a) * r0); g.lineTo(C + Math.cos(a) * r1, C + Math.sin(a) * r1); g.stroke();
+    }
+    g.fillStyle = INK; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '800 46px "Big Shoulders Display", "Arial Narrow", sans-serif';
+    // the canvas lies on the ground with its top to the north
+    for (const [t, a] of [['N', -Math.PI / 2], ['E', 0], ['S', Math.PI / 2], ['W', Math.PI]] as const) g.fillText(t, C + Math.cos(a) * (R + 10), C + Math.sin(a) * (R + 12));
+    // the morning sun: an amber disc with rays, on its side of the ring
+    const sa = Math.atan2(world.sunDir.z, world.sunDir.x), sx = C + Math.cos(sa) * (R + 4), sy = C + Math.sin(sa) * (R + 4);
+    g.fillStyle = AMBER; g.strokeStyle = INK; g.lineWidth = 3;
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; g.beginPath(); g.moveTo(sx + Math.cos(a) * 26, sy + Math.sin(a) * 26); g.lineTo(sx + Math.cos(a) * 38, sy + Math.sin(a) * 38); g.stroke(); }
+    g.beginPath(); g.arc(sx, sy, 22, 0, Math.PI * 2); g.fill(); g.stroke();
+    // the wind: an orange arrow in from the side it blows from, through the middle
+    const wx = Math.cos(WIND_FROM), wz = Math.sin(WIND_FROM);
+    g.strokeStyle = ORANGE; g.fillStyle = ORANGE; g.lineWidth = 9; g.setLineDash([22, 14]);
+    g.beginPath(); g.moveTo(C + wx * (R - 44), C + wz * (R - 44)); g.lineTo(C - wx * (R - 84), C - wz * (R - 84)); g.stroke();
+    g.setLineDash([]);
+    const hx = C - wx * (R - 50), hz = C - wz * (R - 50), px = -wz, pz = wx;
+    g.beginPath(); g.moveTo(hx, hz); g.lineTo(hx + wx * 40 + px * 24, hz + wz * 40 + pz * 24); g.lineTo(hx + wx * 40 - px * 24, hz + wz * 40 - pz * 24); g.closePath(); g.fill();
+    g.save(); g.translate(C + wx * (R - 4), C + wz * (R - 4)); g.fillStyle = INK; g.font = '800 26px "Big Shoulders Display", "Arial Narrow", sans-serif'; g.fillText('WIND', 0, 0); g.restore();
+    compassTex.needsUpdate = true;
+  };
+  const compassCard = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: compassTex, transparent: true, depthWrite: false, toneMapped: false }));
+  compassCard.renderOrder = 9;
+  compassCard.visible = false;
+  scene.add(compassCard);
+  const COMPASS_R = 2.8;
   // the entrance's arrow, while you turn it
   const arrow = new THREE.Mesh(new THREE.ShapeGeometry((() => { const s = new THREE.Shape(); s.moveTo(-0.35, 0); s.lineTo(0.35, 0); s.lineTo(0.35, -0.9); s.lineTo(0.75, -0.9); s.lineTo(0, -1.7); s.lineTo(-0.75, -0.9); s.lineTo(-0.35, -0.9); s.closePath(); return s; })()).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffd27a', transparent: true, opacity: 0.9, depthWrite: false }));
   arrow.visible = false;
@@ -191,12 +237,35 @@ export function createHive2(o: Opts) {
   let found: (typeof world.patches)[number] | null = null;
   let danceAngle = 0; // the run's angle from straight up, clockwise
   // the fight
-  let guards = 10, hiveHp = 10, swarmN = 12, waspArc = 0.8;
-  let s = 0, sTo = 0, camS = 0; // the guards' place round the arc, relative to the entrance
-  const wasps: Wasp[] = [];
-  let waves: { at: number; n: number }[] = [], fightT = 0, stung = 0, gotIn = 0, lastSting = 0;
+  // the rules live in fight.ts; these are what the rest of the game reads off it
+  let guards = 10, hiveHp = 10;
+  let F: Fight | null = null, stung = 0, gotIn = 0, lastSting = 0, shake = 0;
+  /** where you're steering the guard cloud, across the lane, and a heat ball waiting to go */
+  let steer: number | undefined, heatNow = false;
   const keys = { l: false, r: false };
 
+  /** what the spot and the facing are worth, beat by beat. No spot wins on everything:
+   *  flowers bring nectar and wasps, sun makes a bigger colony, shelter keeps the fight calm */
+  const outcome = () => {
+    const nectar = Math.round(40 + spot.flowers * 240 + spot.sun * 50); // grams in by evening
+    const swarm = 7 + Math.round(spot.sun * 7); // the guard cloud on the arc
+    const bees = 7000 + Math.round(spot.sun * 50) * 100; // the colony, for the ledger
+    const waspN = 7 + Math.round(spot.flowers * 7); // wasps hunt the same flowers
+    const gust = 1 - spot.shelter; // how hard the wind pushes the guards about
+    const doorWind = 1 - windOK; // wasps fly down the wind line at a door that faces into it
+    return { nectar, swarm, bees, waspN, gust, doorWind };
+  };
+  /** the trade, in words: what this spot gives and what it costs */
+  const trade = () => {
+    const f = spot.flowers, u = spot.sun, h = spot.shelter;
+    return [
+      f > 0.6 ? 'Lots of nectar, more wasps' : f < 0.34 ? 'Little nectar, few wasps' : 'Some nectar, some wasps',
+      u > 0.6 ? 'big colony' : u < 0.34 ? 'small colony' : 'fair colony',
+      h > 0.6 ? 'calm fight' : h < 0.34 ? 'windy fight' : 'some wind',
+    ];
+  };
+  const pipsOf = (v: number) => Math.round(THREE.MathUtils.clamp(v, 0, 1) * 3);
+  let lastPips = [0, 0, 0];
   const readSpot = (x: number, z: number) => {
     spot.x = x; spot.z = z;
     spot.ok = world.canStand(x, z);
@@ -223,7 +292,7 @@ export function createHive2(o: Opts) {
   let carried = true; // the nuc's in your hands
   const arrive = () => {
     go('arrive');
-    world.open(2, 9, 31, true); // the south of the meadow: the gate, the clover, the copse's shade and the sheltered corner
+    world.open(0, 10, 36, true); // the south of the meadow: the gate, the clover, the copse's shade and lee, and the sheltered corner
     tod = todTo = 0.06; // first light
     // standing in the lane, looking north through the gap in the hedge
     Object.assign(cur, { x: 0, y: 1.55, z: START_Z, ld: Math.log(0.6), pitch: 0.04, yaw: 0, tilt: 0 });
@@ -279,7 +348,6 @@ export function createHive2(o: Opts) {
   const last = { x: 2, z: 12 };
   let marks: Pin[] = [];
   const buzz = (ms: number) => { try { navigator.vibrate?.(ms); } catch { /* not allowed */ } };
-  const good = () => spot.ok && spot.sun > 0.6 && spot.shelter > 0.6 && spot.flowers > 0.6;
   const toPlace = () => {
     go('place');
     shot({ x: 4, y: 0, z: 9, dist: fit(46), pitch: 1.0, yaw: 0, rate: 1.0, tilt: 1 });
@@ -288,8 +356,11 @@ export function createHive2(o: Opts) {
     hive.setFace(face);
     liftTo = 1;
     marker.visible = true;
+    compassCard.visible = true;
+    drawCompass();
+    void document.fonts?.load('800 46px "Big Shoulders Display"').then(drawCompass);
     elRead.hidden = false;
-    say('Pick a spot', 'Drag the hive somewhere sunny, sheltered and near flowers.');
+    say('Pick a spot', 'Nowhere has everything. Drag the hive and see what each spot trades.');
     drawRead();
     // the three things to look for, named where they are
     marks = [
@@ -301,7 +372,7 @@ export function createHive2(o: Opts) {
   const drawRead = () => {
     const row = (lab: string, v: number) => `<p><span>${lab}</span>${pips(v)}</p>`;
     elRead.innerHTML = spot.ok
-      ? row('Morning sun', spot.sun) + row('Shelter', spot.shelter) + row('Flowers', spot.flowers)
+      ? row('Flowers near', spot.flowers) + row('Morning sun', spot.sun) + row('Shelter', spot.shelter) + `<p class="h2-trade">${trade().join(' &middot; ')}</p>`
       : '<p class="is-no">Too close to the hedge or the trees</p>';
   };
   /** let go: down it goes, if it can stand there */
@@ -335,6 +406,7 @@ export function createHive2(o: Opts) {
     go('queen');
     sound.thunk();
     arrow.visible = false;
+    compassCard.visible = false;
     elRead.hidden = true;
     nuc.visible = false;
     todTo = 0.18;
@@ -437,40 +509,95 @@ export function createHive2(o: Opts) {
     go('day');
     unpin(foundPin); unpin(sunPin); foundPin = sunPin = null;
     bearMat.opacity = foundMat.opacity = 0;
-    todTo = 0.72; todRate = 0.09;
-    shot({ x: spot.x * 0.6, y: 0, z: spot.z * 0.6 - 4, dist: fit(48), pitch: 0.95, yaw: 0.15, rate: 0.5, tilt: 1 });
-    say('Midday', 'The foragers are out on the clover and the new patch.');
+    todTo = 0.72; todRate = 0.05;
+    dayShot();
+    planRoutes();
+    sayDay();
+  };
+  const sayDay = () => {
+    const top = routes[0];
+    const km = top ? top.len * M_PER_U / 1000 : 0;
+    say('Midday', 'The foragers are out. Watch which way they go.', [{ label: 'Follow them up', fn: goUp, primary: true }]);
+    elRead.hidden = false;
+    elRead.innerHTML = `<p><span>Nectar in</span><em data-nectar>0 g</em></p>${top ? `<p><span>Most go to</span><em>${top.f.name}, ${km < 1 ? `${Math.round(km * 100) * 10} m` : `${km.toFixed(1)} km`}</em></p>` : ''}<p><span>Foragers out</span><em>${outcome().bees > 10000 ? 'lots' : outcome().bees > 8500 ? 'a fair few' : 'a few'}</em></p>`;
+  };
+  // ---------------- up to the parish, and back down ----------------
+  // the flowers in the meadow that the hive knows about count too, as tiny patches on the map
+  let routes: Route[] = [];
+  let up = false, liftK = 0;
+  const planRoutes = () => {
+    const home: Forage[] = world.patches.filter((p) => p.found).map((p) => ({ name: p.name, latin: p.latin, x: p.x, z: p.z, r: p.r, from: 1, to: 52, months: '', rich: 1.4, shape: 'blob', bloom: p.col }));
+    routes = parishData.routes(spot.x, spot.z, home);
+    // each forager in the meadow takes a line, in proportion to the traffic on it
+    let acc = 0;
+    const cut = routes.map((r) => (acc += r.share));
+    air.forEach((b, i) => { b.ri = Math.max(0, cut.findIndex((c) => (i + 0.5) / air.length <= c + 1e-6)); });
+    parish.print(spot.x, spot.z, routes);
+  };
+  const dayShot = () => shot({ x: spot.x * 0.7, y: 0, z: spot.z * 0.7 - 3, dist: fit(36), pitch: 0.9, yaw: 0.15, rate: 0.5, tilt: 1 });
+  const goUp = () => {
+    if (up || beat !== 'day') return;
+    up = true;
+    todTo = tod; // the day waits while you look
+    if (!routes.length) planRoutes();
+    pins.forEach((p) => { p.el.style.opacity = '0'; });
+    shot({ x: spot.x, y: 0, z: spot.z + 10, dist: fit(aspect < 1 ? 470 : 560), pitch: 1.32, yaw: 0, rate: 0.7, tilt: 0 });
+    const top = routes[0];
+    say(`The parish \u00b7 ${DATE}`, `Each orange line is a flight path from your hive. The thicker the line, the more bees on it.${top ? ` Today it's ${top.f.name.toLowerCase()}.` : ''} Dashed outlines are flowers that are over or not out yet.`, [{ label: 'Back down', fn: goDown, primary: true }]);
+    elRead.hidden = true;
+  };
+  const goDown = () => {
+    if (!up) return;
+    up = false;
+    todTo = 0.72;
+    pins.forEach((p) => { p.el.style.opacity = ''; });
+    dayShot();
+    sayDay();
   };
   const toReady = () => {
     go('ready');
+    liftTo = 0; lifted = 0; // on its stand, whichever way we got here
     // what the spot and the facing are worth now
-    guards = 8 + Math.round(spot.sun * 2) + Math.round(faceScore * 2);
+    elRead.hidden = true;
+    const oc = outcome();
+    guards = 7 + Math.round(spot.sun * 2) + Math.round(faceScore * 2);
     hiveHp = guards;
-    swarmN = 10 + Math.round(spot.flowers * 3) + Math.round(spot.sun);
-    waspArc = 0.87 - spot.shelter * 0.3;
-    s = sTo = camS = 0;
+    F = null; steer = undefined;
     fightShot();
     const touch = matchMedia('(pointer: coarse)').matches;
-    say('Afternoon', `Wasps. Keep the guards between them and the door: ${touch ? 'drag left and right' : 'move the mouse, or use A and D'}.`, [{ label: 'Guard the door', fn: toFight, primary: true }]);
+    const oc2 = outcome();
+    const warn = [`${oc2.waspN} wasps`, oc2.gust > 0.6 ? 'gusty' : oc2.gust > 0.3 ? 'a breeze' : 'still air', `${oc2.swarm} guards`].join(' &middot; ');
+    say('Afternoon', `Wasps, heading for your door. ${touch ? 'Drag' : 'Move the mouse'} to slide the guards across in front of it. They sting whatever comes at them on their own. Foragers are coming home too: catch them and they join the guard. Every wasp you drop fills the heat ball, and when it's full you can roll it out at them. Nothing else really stops a hornet.`, [{ label: 'Guard the door', fn: toFight, primary: true }]);
+    elRead.hidden = false;
+    elRead.innerHTML = `<p class="h2-trade">${warn}</p>`;
   };
+  // over the hive's shoulder: just above the front of the roof, looking out over the meadow the wasps come in
+  // from. The guards hang at the bottom of the screen, fed by a stream from the door under the roof's edge
   const fightShot = () => {
-    const E = hive.front(0, 0.5);
-    const a = face + camS;
-    shot({ x: E.x + Math.sin(a) * 3, y: 0.5, z: E.z - Math.cos(a) * 3, dist: fit(8), pitch: 0.5, yaw: a, rate: 3, tilt: 0.8 });
+    const fx = Math.sin(face), fz = -Math.cos(face), E = hive.front(0, 0);
+    // the camera sits just over the front edge of the roof, so the roof drops out of shot; the guards hang past it
+    const d = 2, p = 0.72, back = 0.3, h = 2.15;
+    shot({ x: E.x + fx * (Math.cos(p) * d - back), y: h - Math.sin(p) * d, z: E.z + fz * (Math.cos(p) * d - back), dist: d, pitch: p, yaw: face, rate: 1.6, tilt: 0.35 });
   };
   const toFight = () => {
     go('fight');
     quiet();
-    fightT = 0; stung = 0; gotIn = 0;
-    waves = [{ at: 1, n: 3 }, { at: 9, n: 4 }, { at: 18, n: 5 }];
+    stung = 0; gotIn = 0;
+    elRead.hidden = true;
+    const oc = outcome(), E = hive.front(0, 0);
+    F = createFight({ ex: E.x, ez: E.z, ey: ENTRANCE_Y, face, windFace: WIND_FROM + Math.PI / 2, guards, pool: oc.swarm, waspN: oc.waspN, gust: oc.gust, doorWind: oc.doorWind, hornet: true });
+    fightShot();
     elFoes.hidden = false;
     drawFoes();
   };
   const drawFoes = () => {
-    const total = waves.reduce((a, w) => a + w.n, 0) + wasps.filter((w) => !w.inside && w.dead <= 0).length + stung + gotIn;
-    const html: string[] = [];
-    for (let i = 0; i < total; i++) html.push(`<i class="${i < stung ? 'is-down' : i < stung + gotIn ? 'is-in' : ''}"></i>`);
-    elFoes.innerHTML = `<span>Wasps</span>${html.join('')}`;
+    if (!F) return;
+    const html: string[] = [], total = F.setup.waspN * F.tune.horde;
+    if (total > 16) html.push(`<b class="h2-count">${stung}<small>/${total}</small></b>${gotIn ? `<b class="h2-count is-in">${gotIn}/${guards} in</b>` : ''}`);
+    else for (let i = 0; i < total; i++) html.push(`<i class="${i < stung ? 'is-down' : i < stung + gotIn ? 'is-in' : ''}"></i>`);
+    const h = F.wasps.find((w) => w.kind === 'hornet');
+    if (F.setup.hornet) html.push(`<i class="is-hornet${F.st.hornetDown ? ' is-down' : h?.left ? ' is-in' : ''}"></i>`);
+    elFoes.innerHTML = `<span>Wasps</span>${html.join('')}<b class="h2-pool">Guards ${F.st.swarm}</b>`;
   };
   const toDusk = () => {
     go('dusk');
@@ -483,15 +610,23 @@ export function createHive2(o: Opts) {
     go('end');
     sound.chime();
     const held = hiveHp > 0, close = held && gotIn >= guards / 2;
+    const oc = outcome();
+    const spent = F ? Math.round(F.st.nectar) : 0, lost = F ? F.st.lost : 0, snatched = F ? F.st.snatched : 0;
+    const net = Math.max(0, oc.nectar - spent - snatched * 6);
+    // each choice, and what it did: cause, then effect
     const why = [
-      [spot.sun > 0.6, spot.sun > 0.6 ? 'Morning sun got the foragers out early' : 'Shade kept the foragers in till late'],
-      [spot.shelter > 0.5, spot.shelter > 0.5 ? 'Out of the wind, it kept warm' : 'In the wind, bees stayed in to keep warm'],
-      [faceScore > 0.6, `The door faced ${compass(face)}${faceScore > 0.6 ? ', which suited it' : ', into wind or shade'}`],
+      [spot.flowers > 0.5, spot.flowers > 0.5 ? `Close to the clover: ${oc.nectar} g of nectar, and ${oc.waspN} wasps found you` : `Far from the clover: ${oc.nectar} g of nectar, but only ${oc.waspN} wasps came`],
+      [spot.sun > 0.5, spot.sun > 0.5 ? `Morning sun got them out early: ${oc.swarm} on guard` : `Shade kept them in till late: only ${oc.swarm} on guard`],
+      [spot.shelter > 0.5, spot.shelter > 0.5 ? 'Sheltered, so the guards held their line' : 'Exposed, so the gusts pushed the guards about'],
+      [faceScore > 0.6, `The door faced ${compass(face)}${windOK > 0.5 ? ', back to the wind' : ', into the wind, so they came in fast'}`],
+      [F?.st.hornetDown ?? false, F?.st.hornetDown ? `You cooked the hornet. ${lost} guards didn't come home` : snatched ? `The hornet took ${snatched} foragers before it gave up` : 'No hornet today'],
+      [spent < oc.nectar * 0.3, `Stinging burns nectar: ${spent} g of it today`],
+      [(F?.st.joined ?? 0) > 4, (F?.st.joined ?? 0) ? `${F!.st.joined} foragers you caught on the way in joined the guard` : 'You let the foragers go by'],
     ] as const;
     elEnd.innerHTML = `
       <div class="h2-e-top"><span>&ldquo;Day one&rdquo;</span><span>Queen ${queenName}</span></div>
       <h2>${held ? (close ? 'Held, just' : 'Held') : 'They got in'}</h2>
-      <div class="h2-e-nums"><p><b>${stung}</b><span>&ldquo;Stung&rdquo;</span></p><p><b>${gotIn}</b><span>&ldquo;Got in&rdquo;</span></p></div>
+      <div class="h2-e-nums"><p><b>${net}<small>g</small></b><span>&ldquo;Nectar&rdquo;</span></p><p><b>${(oc.bees / 1000).toFixed(1)}<small>k</small></b><span>&ldquo;Bees&rdquo;</span></p><p><b>${stung}/${stung + gotIn}</b><span>&ldquo;Wasps held&rdquo;</span></p></div>
       <ul class="h2-e-why">${why.map(([ok, l]) => `<li class="${ok ? 'is-ok' : ''}">${l}</li>`).join('')}</ul>
       <p class="h2-e-next">In the full game tomorrow starts here: one visit a day, and the meadow opens up as the scouts find more.</p>
       <div class="h2-acts"><button type="button" class="h2-btn is-go is-ink" data-again>Play it again</button><a class="h2-btn is-line" href="/hive/">Back to Hold the hive</a></div>`;
@@ -521,7 +656,7 @@ export function createHive2(o: Opts) {
       drag.moved += Math.abs(dx);
       drag.x = e.clientX;
       drag.y = e.clientY;
-      if (beat === 'fight' && drag.touch) sTo = THREE.MathUtils.clamp(sTo + (dx / viewW) * 3.2, -REACH, REACH);
+      if (beat === 'fight' && drag.touch && F) steer = THREE.MathUtils.clamp((steer ?? F.st.uTo) + (dx / viewW) * LANE * 2.4, -LANE, LANE);
       if (beat === 'place') aimAt(e.clientX, e.clientY - (drag.touch ? THUMB : 0));
       if (beat === 'face') aimAt(e.clientX, e.clientY);
       return;
@@ -529,10 +664,7 @@ export function createHive2(o: Opts) {
     if (e.pointerType === 'mouse') {
       // a mouse can hover: the hive follows it, and a click puts it down
       if (beat === 'place' && liftTo === 1) aimAt(e.clientX, e.clientY);
-      if (beat === 'fight') {
-        const r = o.root.getBoundingClientRect();
-        sTo = THREE.MathUtils.clamp((((e.clientX - r.left) / r.width) * 2 - 1) * 1.7, -REACH, REACH);
-      }
+      if (beat === 'fight' && F) { const p = groundAt(e.clientX, e.clientY); if (p) steer = THREE.MathUtils.clamp(F.uOf(p.x, p.z), -LANE, LANE); }
     }
   });
   const endDrag = (e: PointerEvent) => {
@@ -569,9 +701,9 @@ export function createHive2(o: Opts) {
       readSpot(p.x, p.z);
       hive.place(p.x, p.z);
       drawRead();
-      const g = good();
-      if (g && !wasGood) { buzz(12); sound.tick(); }
-      wasGood = g;
+      const now = spot.ok ? [pipsOf(spot.flowers), pipsOf(spot.sun), pipsOf(spot.shelter)] : [0, 0, 0];
+      if (now.some((n, i) => n > lastPips[i])) { buzz(10); sound.tick(); }
+      lastPips = now;
     } else if (beat === 'face') {
       const dx = p.x - spot.x, dz = p.z - spot.z;
       if (Math.hypot(dx, dz) < 0.4) return;
@@ -588,10 +720,20 @@ export function createHive2(o: Opts) {
     const k = e.key.toLowerCase();
     if (k === 'a' || k === 'arrowleft') keys.l = down;
     else if (k === 'd' || k === 'arrowright') keys.r = down;
+    else if (down && k === ' ' && beat === 'fight') { e.preventDefault(); heatNow = true; }
     else if (down && (k === 'enter' || k === ' ')) { const b = hud.querySelector<HTMLButtonElement>('.h2-title:not([hidden]) .is-go, .h2-queen:not([hidden]) .is-go, .h2-end:not([hidden]) .is-go') ?? elActs.querySelector<HTMLButtonElement>('.is-go'); if (b && !b.disabled) { e.preventDefault(); b.click(); } }
     if (down) sound.start();
   };
   window.addEventListener('keydown', key(true));
+  // the wheel (or a trackpad pinch) takes you up to the parish and back, in the day
+  let wheelAcc = 0;
+  o.root.addEventListener('wheel', (e) => {
+    if (beat !== 'day') return;
+    e.preventDefault();
+    wheelAcc = THREE.MathUtils.clamp(wheelAcc + e.deltaY, -240, 240);
+    if (wheelAcc > 160 && !up) { wheelAcc = 0; goUp(); }
+    if (wheelAcc < -160 && up) { wheelAcc = 0; goDown(); }
+  }, { passive: false });
   window.addEventListener('keyup', key(false));
 
   // ---------------- the bees ----------------
@@ -599,7 +741,7 @@ export function createHive2(o: Opts) {
   // into the same instanced set every frame
   const crawl = Array.from({ length: 34 }, () => ({ x: rand(-0.5, 0.5), y: rand(-0.3, 0.3), h: rand(0, 6.3), t: rand(0, 5) }));
   const topBees = Array.from({ length: 18 }, () => ({ x: rand(-0.42, 0.42), z: rand(-0.4, 0.4), h: rand(0, 6.3), t: rand(0, 5) }));
-  const air = Array.from({ length: 40 }, (_, i) => ({ ph: Math.random(), sp: rand(0.07, 0.12), side: (i % 2 ? 1 : -1) * rand(0.5, 2.5), toFound: i % 3 === 0, y: rand(1.2, 3) }));
+  const air = Array.from({ length: 80 }, (_, i) => ({ ph: Math.random(), sp: rand(0.07, 0.12), side: (i % 2 ? 1 : -1) * rand(0.5, 2.5), toFound: i % 3 === 0, y: rand(1.2, 3), ri: 0, v: rand(2.6, 3.6) }));
   const swarm = Array.from({ length: 16 }, () => ({ ox: rand(-0.8, 0.8), oz: rand(-0.6, 0.6), oy: rand(-0.25, 0.35), ph: rand(0, 6.3) }));
   const flatQ = new THREE.Quaternion(), basis = new THREE.Matrix4(), frameQ = new THREE.Quaternion(), frameP = new THREE.Vector3();
   let nb = 0;
@@ -613,7 +755,7 @@ export function createHive2(o: Opts) {
     m4.compose(p, flatQ, new THREE.Vector3().setScalar(scale));
     ins.putMatrix(ins.bees, nb++, m4, flap);
   };
-  const putBee = (x: number, y: number, z: number, scale: number, yaw: number, flap: number, bank = 0, pitch = 0) => { ins.put(ins.bees, nb++, x, y, z, scale, yaw, bank, flap, pitch); };
+  const putBee = (x: number, y: number, z: number, scale: number, yaw: number, flap: number, bank = 0, pitch = 0) => { if (nb >= 160) return; ins.put(ins.bees, nb++, x, y, z, scale, yaw, bank, flap, pitch); };
 
   const drawBees = (t: number, dt: number) => {
     nb = 0;
@@ -683,7 +825,7 @@ export function createHive2(o: Opts) {
     }
     // the guards at the door, hovering in a cloud over the landing board, one for each point
     // the hive can take: as wasps get in, the cloud thins. It reads above the roof from behind
-    const shownGuards = beat === 'fight' || beat === 'dusk' || beat === 'ready' ? hiveHp : 0;
+    const shownGuards = 0; // the hive's lives live in the bar at the top now: over the roof they're in the camera's face
     for (let i = 0; i < shownGuards; i++) {
       const a = i * 2.39996 + t * (0.5 + (i % 3) * 0.15), r = 0.25 + (i % 4) * 0.12;
       const p = hive.toWorld(v3.set(Math.cos(a) * r * 1.3, HIVE_TOP + 0.25 + (i % 5) * 0.09 + Math.sin(t * 2 + i) * 0.05, -0.75 + Math.sin(a) * r * 0.6));
@@ -692,8 +834,24 @@ export function createHive2(o: Opts) {
     // foragers coming and going over the meadow
     if (beat === 'day' || beat === 'reveal' || beat === 'ready' || beat === 'dusk') {
       const clover = world.patches[0];
-      const n = beat === 'day' ? air.length : 12;
-      for (let i = 0; i < n; i++) {
+      const n = (beat as Beat) === 'fight' || beat === 'ready' || beat === 'dusk' ? 0 : Math.round((beat === 'day' ? air.length : 12) * (0.35 + spot.sun * 0.65)); // the foragers stay out of the way of the fight
+      // with the day's routes: out along each one's true bearing. The far ones climb over the
+      // hedge and are gone; you only see the meadow end of a trip of a kilometre or two
+      if (routes.length) for (let i = 0; i < n; i++) {
+        const b = air[(i * 7) % air.length], r = routes[b.ri];
+        if (!r) continue;
+        b.ph = (b.ph + (dt * b.v) / (2 * r.len)) % 1;
+        const out = b.ph < 0.5, s = (out ? b.ph * 2 : (1 - b.ph) * 2) * r.len;
+        // you only see the meadow end of each trip
+        const CUT = FIELD_R + 26;
+        if (s > CUT) continue;
+        const dx = Math.cos(r.az), dz = Math.sin(r.az), far = r.len > FIELD_R;
+        const bow = (far ? Math.min(1, s / 6) * 0.6 : Math.sin((s / r.len) * Math.PI)) * b.side * (out ? 1 : -1);
+        const x = base.x + dx * s - dz * bow, z = base.z + dz * s + dx * bow;
+        const y = far ? 0.7 + THREE.MathUtils.smoothstep(s, 2, FIELD_R + 26) * (5 + b.y * 2) - THREE.MathUtils.smoothstep(s, r.len - 20, r.len) * (4 + b.y * 2) : 0.7 + Math.sin((s / r.len) * Math.PI) * b.y;
+        putBee(x, y, z, 0.8, ins.yawOf(dx * (out ? 1 : -1), dz * (out ? 1 : -1)), Math.sin(t * 50 + i));
+      }
+      else for (let i = 0; i < n; i++) {
         const b = air[i];
         b.ph = (b.ph + dt * b.sp) % 1;
         const to = b.toFound && found ? found : clover;
@@ -704,78 +862,133 @@ export function createHive2(o: Opts) {
         putBee(x, y, z, 0.4, ins.yawOf(dx * (out ? 1 : -1), dz * (out ? 1 : -1)), Math.sin(t * 50 + i));
       }
     }
-    // the guards out on the arc, in the fight
-    if (beat === 'fight' || beat === 'ready') {
-      const E = hive.front(0, 0);
-      const a = face + s, cx = E.x + Math.sin(a) * ARC, cz = E.z - Math.cos(a) * ARC;
-      for (let i = 0; i < swarmN; i++) {
-        const b = swarm[i % swarm.length];
-        const ox = Math.cos(a) * b.ox + Math.sin(a) * b.oz * 0.5, oz = Math.sin(a) * b.ox - Math.cos(a) * b.oz * 0.5;
-        const wob = Math.sin(t * 3 + b.ph);
-        putBee(cx + ox + Math.sin(t * 2.1 + b.ph) * 0.15, 0.75 + b.oy + wob * 0.08, cz + oz + Math.cos(t * 1.7 + b.ph) * 0.15, 0.55, face + s, wob * 0.1, Math.sin(t * 50 + b.ph * 7));
+    // the guards: the cloud across the lane, its stings flying up it, a heat ball, and foragers coming home
+    if (F && (beat === 'fight' || beat === 'dusk')) {
+      const up = ins.yawOf(Math.sin(face), -Math.cos(face)), P = (u: number, v: number) => F!.toWorld(u, v); // heading out from the door
+      const c = P(F.st.u, CLOUD_V);
+      for (let i = 0; i < Math.min(F.st.swarm, 40); i++) {
+        const b = swarm[i % swarm.length], ring = 1 + Math.floor(i / swarm.length) * 0.35;
+        const a = b.ph + t * (0.8 + (i % 3) * 0.3);
+        // most of them on the board, a few hovering over it
+        // out past the board now, so they're all on the wing, in a loose cloud
+        const fly = true, lift = 0.05 + b.oy * 0.12 + Math.sin(t * 3 + b.ph) * 0.02;
+        putBee(c.x + (b.ox * 0.5 + (fly ? Math.cos(a) * 0.12 : 0)) * ring * KB * 1.2, (ENTRANCE_Y - 0.07) + 0.02 + lift, c.z + (b.oz * 0.25 + (fly ? Math.sin(a) * 0.06 : 0)) * ring * KB, 0.075, up + (fly ? Math.sin(a) * 0.4 : b.ox * 2 + Math.sin(t * 0.7 + b.ph) * 0.4), fly ? Math.sin(t * 50 + b.ph * 7) : -0.6);
+      }
+      // guards pouring out of the door to the cloud: each one the rules count is drawn as a little clump
+      for (const r of F.recruits) for (let i = 0; i < 3; i++) {
+        const b = swarm[(i * 7 + r.id) % swarm.length], p = P(r.u + b.ox * 0.25, Math.max(0.05, r.v - i * 0.18)), q = P(F.st.u, CLOUD_V);
+        putBee(p.x, (ENTRANCE_Y - 0.07) + 0.025 + r.y * 0.5 + b.oy * 0.03, p.z, 0.075, ins.yawOf(q.x - p.x, q.z - p.z), Math.sin(t * 50 + b.ph * 7));
+      }
+      for (const d of F.darts) { const p = P(d.u, d.v), q = P(d.u + d.du * 0.05, d.v + 0.3); putBee(p.x, (ENTRANCE_Y - 0.07) + 0.06 + Math.min(0.35, (d.v - CLOUD_V) * 0.06), p.z, 0.075, ins.yawOf(q.x - p.x, q.z - p.z), Math.sin(t * 60 + d.v), 0, -0.1); }
+      for (const g of F.gates) for (let i = 0; i < g.n; i++) {
+        const b = swarm[(i * 5 + g.id) % swarm.length], p = P(g.u + b.ox * 0.35, g.v + b.oz * 0.35);
+        putBee(p.x, (ENTRANCE_Y - 0.07) + 0.1 + Math.min(0.4, (g.v - CLOUD_V) * 0.07) + b.oy * 0.1, p.z, 0.085, up + Math.PI, Math.sin(t * 50 + b.ph * 7));
+      }
+      for (const bl of F.balls) for (let i = 0; i < 12; i++) {
+        const b = swarm[i], p = P(bl.u, bl.v), a1 = b.ph + t * 2.5, a2 = b.oy * 4 + i;
+        putBee(p.x + Math.cos(a1) * Math.cos(a2) * 0.13, (ENTRANCE_Y - 0.07) + 0.25 + Math.sin(a2) * 0.11, p.z + Math.sin(a1) * Math.cos(a2) * 0.13, 0.07, a1 + Math.PI, Math.sin(t * 50 + i));
       }
     }
     ins.commit(ins.bees, nb);
   };
 
-  // ---------------- wasps ----------------
-  const spawnWasp = () => {
-    const E = hive.front(0, 0);
-    const a = face + rand(-waspArc, waspArc), d = rand(20, 24);
-    wasps.push({ x: E.x + Math.sin(a) * d, y: rand(0.9, 1.6), z: E.z - Math.cos(a) * d, hp: 2.2, v: rand(2.3, 2.9), ph: rand(0, 6.3), dead: 0, inside: false });
+  // ---------------- the fight: fight.ts plays it, this draws it and makes it sound ----------------
+  let lastPuff = 0;
+  const onFight = (e: FightEvent, t: number) => {
+    switch (e.e) {
+      case 'wave': drawFoes(); break;
+      case 'hornet': sound.hornet(); buzz(40); drawFoes(); break;
+      case 'volley': if (t - lastPuff > 0.2) { sound.puff(); lastPuff = t; } break;
+      case 'hit': if (t - lastSting > 0.07) { sound.sting(); lastSting = t; } break;
+      case 'down': sound.down(); drawFoes(); if (e.kind === 'hornet') buzz(80); break;
+      case 'clash': buzz(20); drawFoes(); break;
+      case 'gate': sound.tick(); buzz(10); drawFoes(); break;
+      case 'charged': sound.chime(); break;
+      case 'heat': sound.heat(); buzz(30); drawFoes(); break;
+      case 'snatch': sound.snatch(); break;
+      case 'inside': sound.inside(); buzz(60); shake = 1; drawFoes(); break;
+      case 'gone': drawFoes(); break;
+      case 'done': sound.setDrone(0, 0); toDusk(); break;
+    }
   };
+  const fightEvents: FightEvent[] = [];
   const fight = (dt: number, t: number) => {
-    fightT += dt;
-    while (waves.length && fightT >= waves[0].at) { const w = waves.shift()!; for (let i = 0; i < w.n; i++) spawnWasp(); drawFoes(); }
-    // the guards follow the keys, or the mouse, or the drag
-    if (keys.l) sTo -= 2.4 * dt;
-    if (keys.r) sTo += 2.4 * dt;
-    sTo = THREE.MathUtils.clamp(sTo, -REACH, REACH);
-    s += (sTo - s) * (1 - Math.pow(0.0008, dt));
-    camS += (s * (o.reduceMotion ? 0 : CAM_TURN) - camS) * (1 - Math.pow(0.08, dt));
+    if (!F) return;
+    fightEvents.length = 0;
+    F.step(dt, { to: steer, push: (keys.r ? 1 : 0) - (keys.l ? 1 : 0), heat: heatNow }, fightEvents);
+    steer = undefined; heatNow = false;
+    stung = F.st.stung; gotIn = F.st.gotIn; hiveHp = F.st.hp;
     fightShot();
-    const E = hive.front(0, 0.6);
-    const a = face + s, cx = E.x + Math.sin(a) * ARC, cz = E.z - Math.cos(a) * ARC;
-    const dps = 1.7 + swarmN * 0.08;
-    let nearest = Infinity, nearPan = 0, upset = 0;
-    for (const w of wasps) {
-      if (w.inside) continue;
-      if (w.dead > 0) { w.dead += dt; w.y = Math.max(0.05, w.y - dt * 2.5); continue; }
-      const dx = E.x - w.x, dz = E.z - w.z, d = Math.hypot(dx, dz);
-      const engaged = Math.hypot(cx - w.x, cz - w.z) < 1.5;
-      const sp = w.v * (engaged ? 0.3 : 1) * Math.min(1, 0.4 + d / 6);
-      // weave in, slowing near the door
-      w.ph += dt * 3;
-      const nx = -dz / (d || 1), nz = dx / (d || 1), weave = Math.sin(w.ph) * 0.8;
-      w.x += (dx / (d || 1) * sp + nx * weave) * dt;
-      w.z += (dz / (d || 1) * sp + nz * weave) * dt;
-      w.y += (0.6 + Math.sin(w.ph * 0.7) * 0.2 - w.y) * dt;
-      if (engaged) {
-        w.hp -= dps * dt;
-        if (t - lastSting > 0.09) { sound.sting(); lastSting = t; }
-        if (w.hp <= 0) { w.dead = 0.001; stung++; sound.down(); drawFoes(); }
-      }
-      if (d < 0.5 && w.dead <= 0) {
-        w.inside = true; gotIn++; hiveHp = Math.max(0, hiveHp - 1);
-        sound.inside(); drawFoes();
-      }
-      upset = Math.max(upset, 1 - THREE.MathUtils.smoothstep(d, 2, 14));
-      const camD = camera.position.distanceTo(v3.set(w.x, w.y, w.z));
-      if (camD < nearest) { nearest = camD; const sp2 = toScreen(v3); nearPan = (sp2.x / viewW) * 2 - 1; }
+    // a wasp at the door knocks the view
+    if (shake > 0 && !o.reduceMotion) { shake = Math.max(0, shake - dt * 3); goal.x += (Math.random() - 0.5) * shake * 0.12; goal.z += (Math.random() - 0.5) * shake * 0.12; }
+    let nearest = Infinity, upset = 0;
+    for (const w of F.wasps) {
+      if (!F.alive(w)) continue;
+      nearest = Math.min(nearest, w.v);
+      upset = Math.max(upset, 1 - THREE.MathUtils.smoothstep(w.v, 2, 14));
     }
-    sound.setDrone(nearest < Infinity ? 1 - THREE.MathUtils.smoothstep(nearest, 3, 22) : 0, nearPan);
+    sound.setDrone(nearest < Infinity ? 1 - THREE.MathUtils.smoothstep(nearest, 2, 20) : 0, F.st.u / LANE * 0.5);
     sound.setHum(1, Math.max(upset, gotIn / Math.max(1, guards)));
-    if (!waves.length && wasps.every((w) => w.inside || w.dead > 0.8)) { sound.setDrone(0, 0); toDusk(); }
+    for (const e of fightEvents) onFight(e, t);
   };
-  const drawWasps = (t: number) => {
+  // the heat ball's button: it fills as wasps drop, and lights up when it's ready
+  const elHeat = document.createElement('button');
+  elHeat.type = 'button'; elHeat.className = 'h2-heatbtn'; elHeat.hidden = true;
+  elHeat.innerHTML = '<i></i><span>Heat ball</span>';
+  elHeat.addEventListener('click', () => { heatNow = true; });
+  hud.appendChild(elHeat);
+  // foragers coming home: a +n over each bunch
+  const gateEls = Array.from({ length: 4 }, () => { const el = document.createElement('i'); el.className = 'h2-gate'; el.hidden = true; hud.appendChild(el); return el; });
+  const drawFightHud = () => {
+    const on = !!F && beat === 'fight';
+    elHeat.hidden = !on;
     let n = 0;
-    for (const w of wasps) {
-      if (w.inside || w.dead > 2) continue;
-      const E = hive.front(0, 0);
-      const yaw = w.dead > 0 ? w.ph : ins.yawOf(E.x - w.x, E.z - w.z);
-      ins.put(ins.wasps, n++, w.x, w.y, w.z, 0.85, yaw, w.dead > 0 ? 1.2 : Math.sin(w.ph) * 0.25, w.dead > 0 ? -0.6 : Math.sin(t * 60 + w.ph), -0.15);
+    if (F && on) {
+      const k = F.st.heat, ready = k >= 1 && F.st.swarm > F.tune.heatCost;
+      elHeat.style.setProperty('--k', k.toFixed(3));
+      elHeat.classList.toggle('is-ready', ready);
+      elHeat.disabled = !ready;
+      for (const g of F.gates) {
+        if (n >= gateEls.length) break;
+        const p = F.toWorld(g.u, g.v), sp = toScreen(v3.set(p.x, (ENTRANCE_Y - 0.07) + 0.45 + Math.min(0.4, (g.v - CLOUD_V) * 0.07), p.z));
+        const el = gateEls[n++];
+        el.hidden = !sp.on || sp.y < 120; // not under the bar at the top
+        el.textContent = `+${g.n}`;
+        el.style.transform = `translate(${sp.x.toFixed(0)}px, ${sp.y.toFixed(0)}px)`;
+      }
     }
+    for (let i = n; i < gateEls.length; i++) gateEls[i].hidden = true;
+  };
+  const heatMat = new THREE.MeshBasicMaterial({ color: '#ff7a2a', transparent: true, opacity: 0, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending });
+  const heatGlow = Array.from({ length: 3 }, () => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.4, 16, 12), heatMat.clone()); m.visible = false; m.renderOrder = 4; scene.add(m); return m; });
+  const cloudMark = new THREE.Mesh(new THREE.RingGeometry(0.75, 0.95, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#f7c21b', transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false }));
+  cloudMark.renderOrder = 3; cloudMark.visible = false; scene.add(cloudMark);
+  const drawWasps = (t: number) => {
+    cloudMark.visible = !!F && beat === 'fight';
+    if (F && cloudMark.visible) { const c = F.toWorld(F.st.u, CLOUD_V); cloudMark.position.set(c.x, (ENTRANCE_Y - 0.07) + 0.005, c.z); cloudMark.scale.setScalar(0.12 + Math.min(1, F.st.swarm / 20) * 0.04); }
+    let n = 0, h = 0, g = 0;
+    const down = ins.yawOf(-Math.sin(face), Math.cos(face)); // heading down the lane, at the door
+    for (const w of F?.wasps ?? []) {
+      if (w.inside || w.left || w.dead > 2) continue;
+      const p = F!.toWorld(w.u, w.v);
+      // a hit makes her flinch: a jolt sideways and a swell
+      const j = w.hit > 0 ? Math.sin(t * 90) * w.hit * 0.8 : 0;
+      const yaw = w.dead > 0 ? w.ph : down + Math.cos(w.ph) * 0.3;
+      if (w.kind === 'hornet') ins.put(ins.hornets, h++, p.x + j * 0.1, w.y, p.z, 0.32, yaw, w.dead > 0 ? 1.2 : Math.sin(w.ph) * 0.15, w.dead > 0 ? -0.6 : Math.sin(t * 40 + w.ph), -0.1);
+      // a little bigger out in the meadow so they read from up here, life size at the board
+      else ins.put(ins.wasps, n++, p.x + j * 0.1, w.y, p.z - j * 0.1, (0.13 + 0.07 * (widthAt(w.v) - KB) / 0.45) * (1 + w.hit * 1.5), yaw, w.dead > 0 ? 1.2 : Math.sin(w.ph) * 0.25, w.dead > 0 ? -0.6 : Math.sin(t * 60 + w.ph), -0.15);
+    }
+    // a heat ball glows
+    for (const b of F?.balls ?? []) {
+      if (g >= heatGlow.length) break;
+      const m = heatGlow[g++], p = F!.toWorld(b.u, b.v);
+      m.visible = true; m.position.set(p.x, (ENTRANCE_Y - 0.07) + 0.25, p.z);
+      m.scale.setScalar(0.38 + Math.sin(t * 9) * 0.03);
+      (m.material as THREE.MeshBasicMaterial).opacity = 0.4 + Math.sin(t * 13) * 0.1;
+    }
+    for (let i = g; i < heatGlow.length; i++) heatGlow[i].visible = false;
     ins.commit(ins.wasps, n);
+    ins.commit(ins.hornets, h);
   };
 
   // ---------------- the loop ----------------
@@ -803,10 +1016,14 @@ export function createHive2(o: Opts) {
     hiveScale += ((beat === 'place' ? PLACE_SCALE : 1) - hiveScale) * (1 - Math.exp(-dt * 3));
     hive.root.scale.setScalar(hiveScale);
     hive.root.position.y = lifted * PLACE_LIFT * hiveScale + (lifted > 0.5 ? Math.sin(t * 3) * 0.08 : 0);
+    if (compassCard.visible) {
+      compassCard.position.set(hive.root.position.x, 0.035, hive.root.position.z);
+      compassCard.scale.setScalar(COMPASS_R * 2 * hiveScale);
+    }
     if (beat === 'place') {
       marker.position.set(spot.x, 0.05, spot.z);
-      marker.scale.setScalar(hiveScale * (spot.ok && good() ? 1.15 : 1));
-      (marker.material as THREE.MeshBasicMaterial).color.set(spot.ok ? (good() ? '#ffd27a' : '#f2efe8') : '#e2463a');
+      marker.scale.setScalar(hiveScale);
+      (marker.material as THREE.MeshBasicMaterial).color.set(spot.ok ? '#ffd27a' : '#e2463a');
       (marker.material as THREE.MeshBasicMaterial).opacity = 0.55 + lifted * 0.35;
       marker.rotation.y = t * 0.3;
     }
@@ -822,17 +1039,28 @@ export function createHive2(o: Opts) {
       sunBear.scale.z = Math.max(0.001, g * (sunBear.userData.len as number));
       foundBear.scale.z = Math.max(0.001, Math.min(1, Math.max(0, beatT - 0.5) / 1.6) * (foundBear.userData.len as number));
     }
-    if (beat === 'day' && tod > 0.7) toReady();
+    if (beat === 'day') {
+      const el = elRead.querySelector('[data-nectar]');
+      if (el) el.textContent = `${Math.round(outcome().nectar * THREE.MathUtils.clamp((tod - 0.27) / (0.7 - 0.27), 0, 1))} g`;
+    }
+    if (beat === 'day' && tod > 0.7 && !up && liftK < 0.02) toReady();
     if (beat === 'fight') fight(dt, t);
     else {
       const d = camera.position.distanceTo(hive.root.visible ? hive.root.position : nuc.position);
       sound.setHum(1 - THREE.MathUtils.smoothstep(d, 2, 40), 0);
     }
     if (beat === 'place' && drag) edgePan(dt);
+    { const fv = fovFor(); if (Math.abs(camera.fov - fv) > 0.05) { camera.fov += (fv - camera.fov) * (1 - Math.exp(-dt * 3)); camera.updateProjectionMatrix(); } }
     moveCamera(dt);
     world.setFocus(cur.x, cur.z);
+    // how far up you are: past the meadow's own height the land turns into the printed parish
+    const camD = Math.exp(cur.ld);
+    liftK = THREE.MathUtils.smoothstep(camD, 55, 330);
+    parish.update(dt, liftK);
+    { const f = scene.fog as THREE.Fog, extra = Math.max(0, camD - 50); f.near = 42 + extra; f.far = 170 + extra * 1.4; }
     drawBees(t, dt);
     drawWasps(t);
+    drawFightHud();
     for (const p of pins) {
       const sp = toScreen(p.at);
       // the landmark names stay on screen, at the edge nearest the thing, clear of the caption
@@ -843,10 +1071,11 @@ export function createHive2(o: Opts) {
     }
   };
 
+  const fovFor = () => (aspect < 0.8 ? 58 : 45);
   const resize = (w: number, h: number) => {
     viewW = w; viewH = h; aspect = w / h;
     camera.aspect = aspect;
-    camera.fov = aspect < 0.8 ? 58 : 45;
+    camera.fov = fovFor();
     camera.updateProjectionMatrix();
   };
   /** the tilt-shift's sharp band (0 bottom, 1 top) and how strong the blur is */
@@ -860,7 +1089,7 @@ export function createHive2(o: Opts) {
   // for testing: ?at=queen, dance, day or fight jumps there with the default choices
   const at = new URLSearchParams(location.search).get('at');
   if (at) {
-    (window as unknown as { __h2: unknown }).__h2 = { wasps, get s() { return s; }, get hp() { return hiveHp; }, get beat() { return beat; }, get E() { return hive.front(0, 0.6); }, get face() { return face; } };
+    (window as unknown as { __h2: unknown }).__h2 = { get F() { return F; }, get hp() { return hiveHp; }, get beat() { return beat; }, get E() { return hive.front(0, 0.6); }, get face() { return face; }, get cam() { return camera; } };
     elTitle.hidden = true; carried = false; nuc.position.set(0.15, 0, SET_Z - 0.4); tod = todTo = 0.12;
     toPlace();
     if (at !== 'place') toFace();
@@ -869,10 +1098,10 @@ export function createHive2(o: Opts) {
       if (at !== 'queen') {
         hive.queen.bee.visible = false;
         toDance();
-        if (at === 'day' || at === 'fight') {
+        if (at === 'day' || at === 'fight' || at === 'parish') {
           const f = found as (typeof world.patches)[number] | null; // toDance set it
           if (f) world.open(f.x, f.z, f.r + 7);
-          if (at === 'day') toDay(); else { tod = todTo = 0.72; toReady(); }
+          if (at === 'day' || at === 'parish') { toDay(); if (at === 'parish') goUp(); } else { tod = todTo = 0.72; toReady(); }
         }
       }
     }

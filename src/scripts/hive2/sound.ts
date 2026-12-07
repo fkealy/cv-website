@@ -88,6 +88,12 @@ export function createSound() {
     down: () => { blip(320, 0.3, 'sawtooth', 0.06, -220); }, // a wasp down
     inside: () => { blip(140, 0.4, 'square', 0.08, 40); }, // one got in
     tick: () => blip(1320, 0.08, 'sine', 0.08), // a good spot, found
+    /** a squad leaving the board: more bees, a fuller whoosh */
+    send: (n: number, heat: boolean) => { noise(0.12 + n * 0.03, 0.06 + n * 0.02, heat ? 700 : 2200); blip(heat ? 300 : 700 + n * 60, 0.12, 'triangle', 0.05, heat ? -80 : 400); },
+    heat: () => { noise(0.9, 0.18, 260); blip(90, 0.9, 'sawtooth', 0.05, 30); }, // a heat ball closing round its target
+    puff: () => noise(0.04, 0.04, 3600), // a volley of stings leaving the cloud
+    snatch: () => blip(520, 0.25, 'sine', 0.08, -300), // the hornet takes a forager
+    hornet: () => { blip(80, 1.2, 'sawtooth', 0.07, 20); noise(0.8, 0.08, 180); }, // the hornet arrives
     chime: () => { blip(660, 0.5, 'sine', 0.12); setTimeout(() => blip(990, 0.7, 'sine', 0.1), 120); },
     get muted() { return muted; },
     toggle: () => {
