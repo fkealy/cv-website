@@ -343,7 +343,7 @@ const FLY = 0.7; // how high everything flies
 const VENOM0 = 24, VENOM_UP = 6, VENOM_FILL = 0.3; // the store, each upgrade's extra, and the share of it back a second
 const ARC = 3.3; // the swarm's half circle round the hive
 const SWEEP = 1.4; // how far round it goes each way, in radians (about 80°): well past where anything comes from, so you can meet the edge of an attack head on
-const CAM_TURN = 0.35; // how much of the swarm's turn the view follows, round the hive
+const CAM_TURN = 0.5; // how much of the swarm's turn the view follows, round the hive
 const COME = 0.85; // how far round the hornets come from, each way (about 50°): not from the sides, where there's no time to see them
 const HIVE_HP = 20;
 const HIVE_CELLS = 10; // the hive's health shown as comb cells, 2 each
@@ -1722,8 +1722,9 @@ export function createHiveGame(o: Opts) {
         if (project(0, 0, 0).y > -0.8) lo = tz; else hi = tz;
       }
       aim(dist, (lo + hi) / 2, pitch);
-      // the arc's ends, as far from the middle of the view as they ever get once it has turned to follow
-      const ea = SWEEP * (1 - camTurn()), ex = Math.sin(ea) * (ARC + 0.5), ez = -Math.cos(ea) * (ARC + 0.5);
+      // framed as it always was, for the old 60° each way, and no closer: the
+      // view turns to follow the swarm past that, so the ends stay well inside
+      const ea = Math.max(1.05, SWEEP * (1 - camTurn())), ex = Math.sin(ea) * (ARC + 0.5), ez = -Math.cos(ea) * (ARC + 0.5);
       if (Math.abs(project(ex, FLY, ez).x) < 0.94 && Math.abs(project(-ex, FLY, ez).x) < 0.94) break;
     }
     camBase.copy(camera.position);
