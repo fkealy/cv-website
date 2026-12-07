@@ -341,12 +341,15 @@ function buildWorld(scene: THREE.Object3D) {
   scene.add(hedge);
 
   const props = new THREE.Group();
+  // each tree has its own material, so one standing in the way of the camera can fade out of it
+  const trees: { x: number; z: number; h: number; k: number; mat: THREE.MeshToonMaterial; o: number }[] = [];
   const tree = (x: number, z: number, k: number) => {
-    const h = 2.2 * k;
-    props.add(new THREE.Mesh(paint(new THREE.CylinderGeometry(0.16 * k, 0.24 * k, h, 7).translate(x, h / 2, z), P.trunk), toon()));
+    const h = 2.2 * k, mat = toon();
+    trees.push({ x, z, h, k, mat, o: 1 });
+    props.add(new THREE.Mesh(paint(new THREE.CylinderGeometry(0.16 * k, 0.24 * k, h, 7).translate(x, h / 2, z), P.trunk), mat));
     for (let c = 0; c < 5; c++) {
       const r = rr(0.9, 1.3) * k;
-      props.add(new THREE.Mesh(paint(at(new THREE.IcosahedronGeometry(1, 1), x + rr(-0.7, 0.7) * k, h + rr(-0.1, 0.7) * k, z + rr(-0.6, 0.6) * k, r), P.tree[c % 2]), toon()));
+      props.add(new THREE.Mesh(paint(at(new THREE.IcosahedronGeometry(1, 1), x + rr(-0.7, 0.7) * k, h + rr(-0.1, 0.7) * k, z + rr(-0.6, 0.6) * k, r), P.tree[c % 2]), mat));
     }
     // a pool of shade under it
     const sh = new THREE.Mesh(new THREE.CircleGeometry(1.6 * k, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#3d5a26', transparent: true, opacity: 0.22, depthWrite: false }));
@@ -381,11 +384,33 @@ function buildWorld(scene: THREE.Object3D) {
     for (let j = 0; j < FLOWERS; j++) flowers.setMatrixAt(j, underHive(fx[j], fz[j], 0.25) ? zero : fm[j]);
     flowers.instanceMatrix.needsUpdate = true;
   };
-  return { update: (t: number) => { water.offset.x = -t * 0.25; }, clearFor, height };
+  /**
+   * Trees between the camera and what you're watching fade to a ghost of themselves: a tree that sits
+   * over the middle of the screen and nearer the camera than the thing it's looking at.
+   */
+  const tv = new THREE.Vector3();
+  const fadeTrees = (cam: THREE.Camera, look: THREE.Vector3, dt: number) => {
+    const far = cam.position.distanceTo(look);
+    for (const t of trees) {
+      tv.set(t.x, t.h, t.z); scene.localToWorld(tv);
+      const d = cam.position.distanceTo(tv);
+      tv.project(cam);
+      // how big its crown is on the screen; if any of it is on the screen and it's nearer than what
+      // we're looking at, it's in the way
+      const r = (1.9 * t.k) / Math.max(0.5, d) / Math.tan(((cam as THREE.PerspectiveCamera).fov * Math.PI) / 360);
+      const inWay = d < far + t.k && tv.z < 1 && Math.abs(tv.x) - r * 0.8 < 1 && Math.abs(tv.y) - r < 1;
+      const want = inWay ? 0.22 : 1;
+      t.o += (want - t.o) * Math.min(1, dt * 5);
+      const see = t.o < 0.99;
+      if (t.mat.transparent !== see) { t.mat.transparent = see; t.mat.depthWrite = !see; t.mat.needsUpdate = true; }
+      t.mat.opacity = t.o;
+    }
+  };
+  return { update: (t: number) => { water.offset.x = -t * 0.25; }, clearFor, height, fadeTrees };
 }
 
 export type Part = 'brood' | 'reducer' | 'super' | 'trap1' | 'trap2' | 'trap3';
-export type PartState = 'off' | 'ghost' | 'on';
+export type PartState = 'off' | 'ghost' | 'short' | 'on';
 
 /** the comb on a frame, drawn on a canvas: cells of nectar going to honey, then capped with wax */
 function combTex() {
@@ -476,7 +501,9 @@ function buildHive(scene: THREE.Scene) {
   scene.add(rig);
 
   // what's on and what's offered: an offered part shows as a pale ghost of itself
-  const ghost = new THREE.MeshBasicMaterial({ color: '#fff6dc', transparent: true, opacity: 0.38, depthWrite: false });
+  // one you can afford glows warm and breathes; one you can't is a faint grey outline of itself
+  const ghost = new THREE.MeshBasicMaterial({ color: '#ffd27a', transparent: true, opacity: 0.5, depthWrite: false });
+  const short = new THREE.MeshBasicMaterial({ color: '#d8d4c8', transparent: true, opacity: 0.2, depthWrite: false });
   const groups: Record<Part, THREE.Group> = { brood: lifts[3], reducer, super: lifts[4], trap1: traps[0], trap2: traps[1], trap3: traps[2] };
   const own = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
   for (const g of Object.values(groups)) g.traverse((o) => { if (o instanceof THREE.Mesh) own.set(o, o.material); });
@@ -491,11 +518,11 @@ function buildHive(scene: THREE.Scene) {
       if (!(o instanceof THREE.Mesh)) return;
       const isLine = (o.material as THREE.Material).side === THREE.BackSide || own.get(o) && (own.get(o) as THREE.Material).side === THREE.BackSide;
       if (isLine) o.visible = st === 'on';
-      else { o.material = st === 'ghost' ? ghost : own.get(o)!; o.castShadow = st === 'on'; }
+      else { o.material = st === 'ghost' ? ghost : st === 'short' ? short : own.get(o)!; o.castShadow = st === 'on'; }
     });
   };
   (Object.keys(groups) as Part[]).forEach((p) => setPart(p, 'off'));
-  let lid = 0, lidTo = 0, combUp = 0, combTo = 0;
+  let breathe = 0, lid = 0, lidTo = 0, combUp = 0, combTo = 0;
   /** where each part sits, for the tag that offers it (hive frame metres) */
   const anchor = (p: Part | 'book' | 'hive' | 'comb') => {
     const v = new THREE.Vector3();
@@ -518,6 +545,7 @@ function buildHive(scene: THREE.Scene) {
       groups[p].scale.setScalar(b);
       if (k >= 1) { groups[p].scale.setScalar(1); delete pop[p]; }
     }
+    breathe += dt; ghost.opacity = 0.42 + Math.sin(breathe * 3.2) * 0.16;
     lid += (lidTo - lid) * Math.min(1, dt * 4);
     combUp += (combTo - combUp) * Math.min(1, dt * 3);
     roof.position.set(lid * 0.9, y + lid * 0.25, lid * 0.2); roof.rotation.z = -lid * 0.5;
@@ -881,6 +909,7 @@ export function createDoorView(canvas: HTMLCanvasElement, F: Fight) {
         curLook.copy(midLook);
       } else curLook.copy(dayLook);
       curPos.copy(cam.position);
+      world.fadeTrees(cam, curLook, fdt);
       renderer.render(scene, cam);
       return;
     }
@@ -901,6 +930,7 @@ export function createDoorView(canvas: HTMLCanvasElement, F: Fight) {
       bees.end(); wasps.end(); hornets.end();
       blobs.count = nb; blobs.instanceMatrix.needsUpdate = true;
       camTo(fdt);
+      world.fadeTrees(cam, curLook, fdt);
       renderer.render(scene, cam);
       return;
     }
@@ -994,6 +1024,8 @@ export function createDoorView(canvas: HTMLCanvasElement, F: Fight) {
     // the camera: a shake when one gets in, a lean in for the heat ball
     flash = Math.max(0, flash - 1 / 60 * 0.5);
     camTo(fdt, b ? ball.position : null, b ? 0.12 * Math.min(1, b.t * 2) : 0);
+    // in the fight, what you're watching is the whole lane up from the door, not just the middle of the screen
+    world.fadeTrees(cam, curLook, fdt);
     renderer.render(scene, cam);
   };
 

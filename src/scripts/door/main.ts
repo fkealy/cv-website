@@ -62,7 +62,7 @@ export function startDoor(root: HTMLElement) {
   };
   const say = (text: string) => { hud.say.textContent = text; hud.say.classList.toggle('is-on', !!text); };
   const buzz = (ms: number) => { try { navigator.vibrate?.(ms); } catch { /* not allowed yet */ } };
-  const showHoney = () => { hud.honey.textContent = String(save.honey); };
+  const showHoney = () => { hud.honey.textContent = String(save.honey); afford(); };
   const bumpHoney = () => { showHoney(); hud.honey.classList.remove('is-bump'); void hud.honey.offsetWidth; hud.honey.classList.add('is-bump'); };
 
   // ---------- tags: labels that sit on things in the world, and buttons that are those things ----------
@@ -103,15 +103,31 @@ export function startDoor(root: HTMLElement) {
   const bookTag = () => tag('<b>Notebook</b>', () => V.hive.anchor('book'), () => book(), 'is-book');
 
   // ---------- buying: a ghost of the thing with its price on it; tap to have it ----------
+  // what you can afford glows and says so; what you can't is greyed, with how much more honey it needs
+  const offers: { el: HTMLElement; p: Part; price: number }[] = [];
+  const afford = () => {
+    for (let i = offers.length - 1; i >= 0; i--) {
+      const o = offers[i];
+      if (!o.el.isConnected) { offers.splice(i, 1); continue; }
+      const can = save.honey >= o.price;
+      o.el.classList.toggle('is-short', !can);
+      o.el.style.setProperty('--have', String(Math.min(1, save.honey / o.price)));
+      o.el.querySelector('em')!.textContent = can ? 'Tap to buy' : `Need ${o.price - save.honey} more`;
+      o.el.setAttribute('aria-label', `${o.el.querySelector('b')!.textContent}, ${o.price} honey. ${can ? 'Buy it' : `You need ${o.price - save.honey} more honey`}`);
+      if (V.hive.state[o.p] !== 'on') V.hive.setPart(o.p, can ? 'ghost' : 'short');
+    }
+  };
   const buy = (p: Part, price: number, key: string, done: () => void) => {
     V.hive.setPart(p, 'ghost');
-    const el = tag(`<b>${entry(key)?.name ?? p}</b><span><i class="dr-hex"></i>${price}</span>`, () => V.hive.anchor(p), () => {
-      if (save.honey < price) { el.classList.remove('is-no'); void el.offsetWidth; el.classList.add('is-no'); say(`Not enough honey yet. That's ${price}.`); return; }
+    const el = tag(`<b>${entry(key)?.name ?? p}</b><span><i class="dr-hex"></i>${price}</span><em></em><s aria-hidden="true"></s>`, () => V.hive.anchor(p), () => {
+      if (save.honey < price) { el.classList.remove('is-no'); void el.offsetWidth; el.classList.add('is-no'); say(`Not enough honey yet: ${price - save.honey} more for that.`); return; }
       save.honey -= price; bumpHoney();
       V.hive.setPart(p, 'on'); buzz(15);
       el.remove(); tags = tags.filter((t) => t.el !== el);
-      find(key); done(); store(save);
+      find(key); done(); store(save); afford();
     }, 'is-buy');
+    offers.push({ el, p, price });
+    afford();
   };
   const showOwned = () => {
     V.hive.setPart('brood', save.ups.brood ? 'on' : 'off');

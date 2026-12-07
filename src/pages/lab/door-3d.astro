@@ -104,6 +104,15 @@ import V2Layout from '../../layouts/V2Layout.astro';
     .dr-tag > * { pointer-events: none; }
     .dr-tag.is-buy, .dr-tag.is-go, .dr-tag.is-book { display: flex; flex-direction: column; align-items: center; gap: 0.15rem; translate: -50% -100%; padding: 0.4rem 0.6rem; background: #fbefd6; box-shadow: 3px 3px 0 #2a1d12; cursor: pointer; font-size: 0.78rem; line-height: 1.1; white-space: nowrap; }
     .dr-tag.is-buy span { display: flex; align-items: center; gap: 0.25rem; font-weight: 800; }
+    /* can buy: amber edge, breathing; can't: greyed, with how much more it needs and how close you are */
+    .dr-tag.is-buy { box-shadow: 0 0 0 2px #e8a33a, 3px 3px 0 2px #2a1d12; animation: dr-ready 1.6s ease-in-out infinite; }
+    @keyframes dr-ready { 50% { box-shadow: 0 0 0 4px #e8a33a, 3px 3px 0 2px #2a1d12; } }
+    .dr-tag.is-buy em { font-style: normal; font-size: 0.68rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #8a4f00; }
+    .dr-tag.is-buy s { display: none; }
+    .dr-tag.is-buy.is-short { animation: none; background: #e4dccb; color: #5b4c3e; box-shadow: 3px 3px 0 rgba(42, 29, 18, 0.45); }
+    .dr-tag.is-buy.is-short .dr-hex { background: #a8998a; }
+    .dr-tag.is-buy.is-short em { color: #9a3a10; text-transform: none; letter-spacing: 0; font-size: 0.74rem; }
+    .dr-tag.is-buy.is-short s { display: block; align-self: stretch; height: 5px; margin-top: 0.15rem; background: linear-gradient(90deg, #e8a33a calc(var(--have, 0) * 100%), rgba(42, 29, 18, 0.15) 0); border-radius: 3px; }
     .dr-tag.is-buy::after, .dr-tag.is-book::after { content: ''; position: absolute; left: 50%; bottom: -7px; width: 2px; height: 7px; background: #2a1d12; }
     .dr-tag.is-go { background: #2a1d12; color: #fbefd6; box-shadow: 3px 3px 0 #e8a33a; letter-spacing: 0.12em; text-transform: uppercase; font-size: 0.72rem; padding: 0.6rem 0.85rem; translate: -50% 0; }
     .dr-tag.is-book { background: #7c2f1f; color: #fbefd6; }
