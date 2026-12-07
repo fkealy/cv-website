@@ -15,7 +15,9 @@ export const finePointer = window.matchMedia('(pointer: fine)').matches;
 
 export function initGL({ amp = 1.0, calmOnScroll = '' } = {}) {
   const canvas = document.getElementById('gl') as HTMLCanvasElement | null;
-  if (!canvas) return;
+  // pages with a scene of their own hide the wave: don't build it there, or
+  // it draws every frame into a canvas nobody sees
+  if (!canvas || getComputedStyle(canvas).display === 'none') return;
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, powerPreference: 'low-power' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.5 : 2));

@@ -35,8 +35,8 @@ import { services, phases, faqs } from '../data/studio';
                 <span class="work-kind">{p.kind}</span>
                 <span class="work-role">{p.role}</span>
               </span>
-              <span class="work-thumb" data-src={`/assets/work/${p.slug}-desktop.jpeg`} data-slug={p.slug} style={p.caseStudy ? `view-transition-name: shot-${p.slug}` : undefined} aria-hidden="true">
-                <img src={`/assets/work/${p.slug}-desktop.jpeg`} alt="" loading={i < 2 ? 'eager' : 'lazy'} width="1440" height="900" />
+              <span class="work-thumb" data-src={`/assets/work/${p.slug}-desktop.webp`} data-slug={p.slug} style={p.caseStudy ? `view-transition-name: shot-${p.slug}` : undefined} aria-hidden="true">
+                <img src={`/assets/work/${p.slug}-desktop.webp`} alt="" loading={i < 2 ? 'eager' : 'lazy'} width="1440" height="900" />
               </span>
               <span class="work-arrow" aria-hidden="true">{external ? '↗' : '→'}</span>
             </a>

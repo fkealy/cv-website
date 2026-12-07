@@ -1,7 +1,7 @@
 // Shared project list. `extra: true` keeps a project off the front page and
 // puts it on /concepts instead — ideas still being tested.
 // Projects with a `slug` + `story` get the expanding panel on the front page;
-// screenshots live at /assets/work/{slug}-desktop.jpeg and {slug}-mobile.jpeg.
+// screenshots live at /assets/work/{slug}-desktop.webp (a .jpeg copy too) and {slug}-mobile.jpeg.
 export interface Project {
   title: string;
   year: string;

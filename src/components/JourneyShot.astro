@@ -9,7 +9,7 @@ const { slug, title, class: cls = '', ...rest } = Astro.props;
 ---
 
 <div class:list={['jshot', cls]} {...rest}>
-  <img src={`/assets/work/${slug}-desktop.jpeg`} alt={`${title} on desktop`} width="1440" height="900" decoding="async" />
+  <img src={`/assets/work/${slug}-desktop.webp`} alt={`${title} on desktop`} width="1440" height="900" decoding="async" />
 </div>
 
 <style is:global>

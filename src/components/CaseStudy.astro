@@ -4,7 +4,7 @@
 // out of dots as it scrolls into view (scripts/work-preview.ts,
 // initCaseShots). Then the 4 phases, the next project and a closing CTA.
 // Each page under src/pages/work/ passes its own copy. The main shots are
-// /assets/work/{slug}-desktop|mobile.jpeg; extra shots live in
+// /assets/work/{slug}-desktop.webp and -mobile.jpeg; extra shots live in
 // /assets/work/{slug}/.
 import V2Layout from '../layouts/V2Layout.astro';
 import { featuredProjects, type Project } from '../data/projects';
@@ -54,7 +54,7 @@ const links = [
 // Every shot for the right-hand column: the main desktop and phone shots,
 // then each phase's extra shots in order.
 const shots = [
-  { src: `/assets/work/${project.slug}-desktop.jpeg`, alt: `${project.title} in a desktop browser`, width: 1440, height: 900, phone: false },
+  { src: `/assets/work/${project.slug}-desktop.webp`, alt: `${project.title} in a desktop browser`, width: 1440, height: 900, phone: false },
   { src: `/assets/work/${project.slug}-mobile.jpeg`, alt: `${project.title} on a phone`, width: 390, height: 844, phone: true },
   ...phases.flatMap((p) => (p.shots ?? []).map((s) => ({ ...s, phone: s.height > s.width }))),
 ];
@@ -152,8 +152,8 @@ const next = withCases[(here + 1) % withCases.length];
       <span class="cs-next-label">Next project</span>
       <span class="cs-next-title">{next.title}</span>
       <span class="cs-next-kind">{next.kind}</span>
-      <span class="work-thumb cs-next-thumb" data-src={`/assets/work/${next.slug}-desktop.jpeg`} data-slug={next.slug} style={`view-transition-name: shot-${next.slug}`} aria-hidden="true">
-        <img src={`/assets/work/${next.slug}-desktop.jpeg`} alt="" loading="lazy" width="1440" height="900" />
+      <span class="work-thumb cs-next-thumb" data-src={`/assets/work/${next.slug}-desktop.webp`} data-slug={next.slug} style={`view-transition-name: shot-${next.slug}`} aria-hidden="true">
+        <img src={`/assets/work/${next.slug}-desktop.webp`} alt="" loading="lazy" width="1440" height="900" />
       </span>
       <span class="cs-next-arrow" aria-hidden="true">→</span>
     </a>

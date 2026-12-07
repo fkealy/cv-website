@@ -93,7 +93,7 @@ const data = projects.map((p) => ({
     <aside class="peek" aria-live="polite">
       {data.map((p, i) => (
         <figure class="peek-item" data-i={i}>
-          <img src={`/assets/work/${p.slug}-desktop.jpeg`} alt={`${p.title} on desktop`} width="1440" height="900" loading="lazy" />
+          <img src={`/assets/work/${p.slug}-desktop.webp`} alt={`${p.title} on desktop`} width="1440" height="900" loading="lazy" />
           <figcaption>
             <span class="peek-title">{p.title}</span>
             <span class="peek-role">{p.role}</span>
@@ -448,7 +448,7 @@ const data = projects.map((p) => ({
       const tileShape = new THREE.Shape(ring(0.9));
       const flowerMats = flowerCentres.map((_, f) => {
         const p = projects[projectOfFlower.get(f)!];
-        const tex = texLoader.load(`/assets/work/${p.slug}-desktop.jpeg`);
+        const tex = texLoader.load(`/assets/work/${p.slug}-desktop.webp`);
         tex.colorSpace = THREE.SRGBColorSpace;
         tex.anisotropy = 8;
         return new THREE.MeshPhysicalMaterial({

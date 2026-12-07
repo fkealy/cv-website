@@ -32,6 +32,17 @@ const data = featuredProjects
 ---
 
 <V2Layout nav="none" home="hive">
+  <!-- The meadow and the skep, which the loader waits for: fetched with the
+       page instead of once the script has run. crossorigin matches three's
+       TextureLoader, so its requests use these. A phone (under 760px, the
+       script's "narrow") gets the half-size skep. -->
+  <Fragment slot="head">
+    <link rel="preload" as="image" href="/assets/journey/sky.webp" crossorigin="anonymous" />
+    <link rel="preload" as="image" href="/assets/journey/meadow.webp" crossorigin="anonymous" />
+    <link rel="preload" as="image" href="/assets/journey/fore.webp" crossorigin="anonymous" />
+    <link rel="preload" as="image" href="/assets/journey/hive.webp" crossorigin="anonymous" media="(min-width: 760px)" />
+    <link rel="preload" as="image" href="/assets/journey/hive-sm.webp" crossorigin="anonymous" media="(max-width: 759.98px)" />
+  </Fragment>
   <section class="jr" aria-label="Freddie Kealy, and selected work">
     <!-- The studio, under the comb. In the last view the bottom of the comb
          has come away and its top shows; clicking it peels the rest of the
@@ -607,9 +618,12 @@ const data = featuredProjects
     // one cell's size on screen when the shot hands over: shared with the project page
     const handU = () => Math.min((0.92 * window.innerWidth) / 8.64, (0.8 * window.innerHeight) / 5.4);
 
-    const glOK = (() => {
-      try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; }
+    // the hive's own renderer, made here rather than after a test context:
+    // every WebGL context costs time to start, and a test one is thrown away
+    const glRenderer = (() => {
+      try { return new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); } catch { return null; }
     })();
+    const glOK = !!glRenderer;
 
     // the address: copied by its button, and by the email button too in case
     // no email app opens. Falls back to selecting it.
@@ -653,7 +667,7 @@ const data = featuredProjects
       const builtShape = shapeOf(window.innerWidth / window.innerHeight);
 
       // ================= renderer =================
-      const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+      const renderer = glRenderer!;
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, narrow ? 1.5 : 2)); // a phone fills 3x the pixels for little gain
       // Neutral, not ACES: ACES greys out whites, and the screenshots and the
       // card are mostly white
@@ -966,7 +980,7 @@ const data = featuredProjects
         cv.width = 1728;
         cv.height = Math.round(1080 * (TH / FW));
         const tex = new THREE.CanvasTexture(cv);
-        const full = texLoader.load(`/assets/work/${slug}-desktop.jpeg`, (t) => {
+        const full = texLoader.load(`/assets/work/${slug}-desktop.webp`, (t) => {
           const img = t.image as HTMLImageElement;
           const g = cv.getContext('2d')!;
           g.drawImage(img, 0, 0, 1, 1, 0, 0, cv.width, cv.height); // the page's corner colour, as the fill
@@ -1325,7 +1339,7 @@ const data = featuredProjects
       // The bee goes in at the entrance and the camera follows it into the dark.
       const SK_D = 10;
       const HOLE = { u: 0.4952, v: 0.2655, r: 0.083 }; // the entrance, measured off the image (r in image heights)
-      const skepMat = new THREE.MeshBasicMaterial({ map: loadLayer('hive', false), transparent: true, depthWrite: false, opacity: 0, fog: false, color: new THREE.Color('#c9b8a4') });
+      const skepMat = new THREE.MeshBasicMaterial({ map: loadLayer(narrow ? 'hive-sm' : 'hive', false), transparent: true, depthWrite: false, opacity: 0, fog: false, color: new THREE.Color('#c9b8a4') });
       const skep = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), skepMat);
       real.add(skep);
       // the inside of the entrance: real geometry, so it stays crisp however close the camera gets
