@@ -922,6 +922,15 @@ const data = featuredProjects
       [walls, honey, caps].forEach((m) => (m.boundingSphere = combBounds.clone()));
       const capCol = new THREE.Color();
       for (let i = 0; i < N; i++) caps.setColorAt(i, capCol.set('#5e4c36').offsetHSL((seed(i + 3) - 0.5) * 0.01, (seed(i + 5) - 0.5) * 0.04, (seed(i + 9) - 0.5) * 0.08));
+      // Only the cells that show are drawn: each frame the walls, honey and
+      // caps that are there go to the front of their mesh, in cell order,
+      // and the mesh draws that many. slotCell says which cell each one is
+      // (for a click or a hover); each cap takes its own colour with it.
+      const capColor = caps.instanceColor!;
+      const capColors = (capColor.array as Float32Array).slice();
+      const slotCell = [new Int32Array(N), new Int32Array(N), new Int32Array(N)]; // walls, honey, caps
+      const cellOfHit = (hit?: THREE.Intersection) => (hit && hit.instanceId !== undefined ? slotCell[hit.object === walls ? 0 : hit.object === honey ? 1 : 2][hit.instanceId] : -1);
+      walls.count = honey.count = caps.count = 0;
       const back = new THREE.Mesh(new THREE.PlaneGeometry(halfW * 2.4, halfH * 2.4), new THREE.MeshStandardMaterial({ color: '#120d08', roughness: 0.9 }));
       back.position.x = pathMid.x;
       back.position.y = pathMid.y;
@@ -975,21 +984,43 @@ const data = featuredProjects
         // no haze of the room over it
         return new THREE.MeshBasicMaterial({ map: tex, fog: false, toneMapped: false });
       });
-      type Tile = { mesh: THREE.Mesh; cell: Cell; flower: number; ring: number };
+      // A project's tiles are one mesh, drawn in one go: the same hexagon
+      // once per cell, each showing its own slice of the screenshot (its
+      // offset from the project's middle, aUvOff, added to the hexagon's
+      // own texture coordinates). i is a tile's place in its mesh; the logo
+      // cells have meshes of their own (-1), since each has its own picture.
+      type Tile = { mesh: THREE.Mesh; i: number; cell: Cell; flower: number; ring: number };
       const tiles: Tile[] = [];
-      cells.filter((c) => c.flower >= 0).forEach((c) => {
-        const off = c.pos.clone().sub(flowerCentrePos(c.flower));
-        const g = new THREE.ShapeGeometry(tileShape);
-        const pos = g.attributes.position as THREE.BufferAttribute;
-        const uv = g.attributes.uv as THREE.BufferAttribute;
-        for (let i = 0; i < pos.count; i++) uv.setXY(i, 0.5 + (pos.getX(i) + off.x) / (FW * 1.6), 0.5 + (pos.getY(i) + off.y) / TH);
-        const mesh = new THREE.Mesh(g, flowerMats[c.flower]);
-        mesh.position.set(c.pos.x, c.pos.y, 0.03);
+      const tileGeo = new THREE.ShapeGeometry(tileShape);
+      {
+        const pos = tileGeo.attributes.position as THREE.BufferAttribute;
+        const uv = tileGeo.attributes.uv as THREE.BufferAttribute;
+        for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / (FW * 1.6), pos.getY(i) / TH);
+      }
+      const offsetBySlice = (mat: THREE.MeshBasicMaterial) => {
+        mat.onBeforeCompile = (sh) => {
+          sh.vertexShader = sh.vertexShader
+            .replace('#include <common>', '#include <common>\nattribute vec2 aUvOff;')
+            .replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv += aUvOff;');
+        };
+      };
+      const tileDummy = new THREE.Object3D();
+      const hidden = new THREE.Matrix4().makeScale(0.0001, 0.0001, 0.0001);
+      const tileMeshes: THREE.Mesh[] = flowerCells.map((list, f) => {
+        const geo = tileGeo.clone();
+        const o = flowerCentrePos(f);
+        geo.setAttribute('aUvOff', new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap((c) => [0.5 + (c.pos.x - o.x) / (FW * 1.6), 0.5 + (c.pos.y - o.y) / TH])), 2));
+        offsetBySlice(flowerMats[f]);
+        const mesh = new THREE.InstancedMesh(geo, flowerMats[f], list.length);
+        mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(o.x, o.y, 0), HEX_R * 2 + 6); // see combBounds
         mesh.castShadow = true;
-        mesh.userData.flower = c.flower;
-        mesh.scale.setScalar(0.0001);
+        mesh.userData.flower = f;
+        list.forEach((c, i) => {
+          mesh.setMatrixAt(i, hidden);
+          tiles.push({ mesh, i, cell: c, flower: f, ring: hexDist(c.q - flowerCentres[f][0], c.r - flowerCentres[f][1]) });
+        });
         hive.add(mesh);
-        tiles.push({ mesh, cell: c, flower: c.flower, ring: hexDist(c.q - flowerCentres[c.flower][0], c.r - flowerCentres[c.flower][1]) });
+        return mesh;
       });
 
       // the logo cells: the logo on a white plate, a size smaller than the
@@ -1021,7 +1052,8 @@ const data = featuredProjects
         mesh.userData.flower = f;
         mesh.scale.setScalar(0.0001);
         hive.add(mesh);
-        tiles.push({ mesh, cell: c, flower: f, ring: 2 });
+        tiles.push({ mesh, i: -1, cell: c, flower: f, ring: 2 });
+        tileMeshes.push(mesh);
       });
 
       // the way out: the game. Its own look, so it never reads as more work:
@@ -1922,15 +1954,15 @@ const data = featuredProjects
         const r = canvas.getBoundingClientRect();
         ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
         ray.setFromCamera(ndc, camera);
-        const hit = ray.intersectObjects(tiles.map((x) => x.mesh))[0];
+        const hit = ray.intersectObjects(tileMeshes)[0];
         const f = hit ? (hit.object.userData.flower as number) : -1;
         if (f < 0 && exitCell && S.free > 0.9 && ray.intersectObject(exitMesh).length) return enterGame();
         if (f >= 0 && S.B > flowerDone[f] + 3.2) return dive(f);
         if (S.free < 0.9) return;
-        const ch = ray.intersectObjects([walls, honey, caps])[0];
-        if (ch && ch.instanceId !== undefined && cells[ch.instanceId].band) return openStudio(); // what's left of the band's edge
+        const hc = cellOfHit(ray.intersectObjects([walls, honey, caps])[0]);
+        if (hc >= 0 && cells[hc].band) return openStudio(); // what's left of the band's edge
         if (reduceMotion) return;
-        if (ch && ch.instanceId !== undefined && cells[ch.instanceId].flower < 0 && drunk[ch.instanceId] < 0.99) return drink(cells[ch.instanceId]);
+        if (hc >= 0 && cells[hc].flower < 0 && drunk[hc] < 0.99) return drink(cells[hc]);
         if (ray.ray.intersectPlane(plane, hitPt)) waggle(hitPt.clone());
       });
 
@@ -2129,7 +2161,9 @@ const data = featuredProjects
         const dt = Math.min(0.1, clock.getDelta());
         const t = reduceMotion ? 0 : clock.elapsedTime;
         const kCam = 1 - Math.pow(1 - 0.045, dt * 60); // the same ease at any frame rate
-        lead += (dirTarget - lead) * 0.035;
+        const k60 = (r: number) => 1 - Math.pow(1 - r, dt * 60); // a per-60fps-frame ease, the same at any frame rate
+        const f60 = dt * 60;
+        lead += (dirTarget - lead) * k60(0.035);
         idle.set(lead >= 0 ? 2 : -2, 0, 0.6);
         const inHive = S.mix >= 0.5;
         if (inHive !== beeInHive) {
@@ -2207,7 +2241,7 @@ const data = featuredProjects
           bz.bee.visible = peel > 0.02;
           silMat.opacity = avIn.v * (1 - clamp01(S.flip / 0.08));
           bz.setPollen(clamp01(S.pan * 1.4));
-          bz.steer(goal, { t, ease: reduceMotion ? 1 : 0.07, idle, still: reduceMotion || S.flip < 0.02 });
+          bz.steer(goal, { t, dt, ease: reduceMotion ? 1 : 0.07, idle, still: reduceMotion || S.flip < 0.02 });
         }
 
         // ================= the hive =================
@@ -2224,6 +2258,7 @@ const data = featuredProjects
           const fallOf = (f: number) => (reduceMotion ? 0 : ease(f === fTop ? wNext : wTop)) * 2.4;
           holeN = 0; holeSig = 0;
           let capSum = 0;
+          let nWall = 0, nHoney = 0, nCap = 0;
           for (const c of cells) {
             capSum += uncapped[c.idx];
             const sink = fallOf(c.logoOf >= 0 ? c.logoOf : c.plateOf >= 0 ? c.plateOf : c.flower);
@@ -2245,25 +2280,40 @@ const data = featuredProjects
             const kWall = clamp01(local / 1.6);
             const kFill = clamp01((local - 0.8) / 1.8);
             const kCap = clamp01((local - 2.0) / 1.2);
-            aBuild.setX(c.idx, kWall);
+            const gone = gk >= 1; // peeled right off
             const tiled = c.flower >= 0 && local >= 3.2; // its tile is down: no wall between it and the next
-            if (kWall <= 0 || tiled) sc.setScalar(0.0001); else sc.set(1, 1, 0.15 + 0.85 * ease(kWall));
-            m4.compose(p3.set(c.pos.x, c.pos.y, -H - sink), q4, sc);
-            if (gk > 0) m4.premultiply(fallM);
-            walls.setMatrixAt(c.idx, m4);
+            if (kWall > 0 && !tiled && !gone) {
+              sc.set(1, 1, 0.15 + 0.85 * ease(kWall));
+              m4.compose(p3.set(c.pos.x, c.pos.y, -H - sink), q4, sc);
+              if (gk > 0) m4.premultiply(fallM);
+              aBuild.setX(nWall, kWall);
+              walls.setMatrixAt(nWall, m4);
+              slotCell[0][nWall++] = c.idx;
+            }
             const swell = kFill > 0 && kFill < 1 ? Math.sin(t * 3 + c.idx) * 0.015 : 0;
-            const on = kFill > 0 ? 1 : 0.0001;
-            sc.set(on, on, Math.max(0.0001, ease(kFill) * c.level * (1 - drunk[c.idx]) * (H - 0.06) + swell));
-            m4.compose(p3.set(c.pos.x, c.pos.y, -H - sink), q4, sc);
-            if (gk > 0) m4.premultiply(fallM);
-            honey.setMatrixAt(c.idx, m4);
+            const hz = ease(kFill) * c.level * (1 - drunk[c.idx]) * (H - 0.06) + swell;
+            if (kFill > 0 && !gone && hz > 0.0001) {
+              sc.set(1, 1, hz);
+              m4.compose(p3.set(c.pos.x, c.pos.y, -H - sink), q4, sc);
+              if (gk > 0) m4.premultiply(fallM);
+              honey.setMatrixAt(nHoney, m4);
+              slotCell[1][nHoney++] = c.idx;
+            }
             const kc = c.capped && c.flower < 0 ? ease(kCap) * (1 - uncapped[c.idx]) : 0;
-            sc.setScalar(Math.max(0.0001, kc));
-            m4.compose(p3.set(c.pos.x, c.pos.y, -0.04 + (1 - kc) * 0.6 - sink), q4, sc);
-            if (gk > 0) m4.premultiply(fallM);
-            caps.setMatrixAt(c.idx, m4);
+            if (kc > 0 && !gone) {
+              sc.setScalar(kc);
+              m4.compose(p3.set(c.pos.x, c.pos.y, -0.04 + (1 - kc) * 0.6 - sink), q4, sc);
+              if (gk > 0) m4.premultiply(fallM);
+              caps.setMatrixAt(nCap, m4);
+              capColor.array.set(capColors.subarray(c.idx * 3, c.idx * 3 + 3), nCap * 3);
+              slotCell[2][nCap++] = c.idx;
+            }
           }
+          walls.count = nWall;
+          honey.count = nHoney;
+          caps.count = nCap;
           aBuild.needsUpdate = true;
+          capColor.needsUpdate = true;
           walls.instanceMatrix.needsUpdate = true;
           honey.instanceMatrix.needsUpdate = true;
           caps.instanceMatrix.needsUpdate = true;
@@ -2272,26 +2322,26 @@ const data = featuredProjects
           // hover, once a flower is finished
           ray.setFromCamera(ndc, camera);
           const canHover = S.mix >= 1 && !D.active;
-          const hit = canHover && S.B > 0 ? ray.intersectObjects(tiles.map((x) => x.mesh))[0] : undefined;
+          const hit = canHover && S.B > 0 ? ray.intersectObjects(tileMeshes)[0] : undefined;
           const hf = hit ? (hit.object.userData.flower as number) : -1;
           const next = hf >= 0 && S.B > flowerDone[hf] + 3.2 ? hf : -1;
           hoverCell = -1;
           bandHover = false;
           if (canHover && next < 0 && S.free > 0.9 && OPEN.v <= 0) {
-            const ch = ray.intersectObjects([walls, honey, caps])[0];
-            if (ch && ch.instanceId !== undefined && cells[ch.instanceId].flower < 0 && !cells[ch.instanceId].band && drunk[ch.instanceId] < 0.99) hoverCell = ch.instanceId;
-            bandHover = !!ch && ch.instanceId !== undefined && cells[ch.instanceId].band;
+            const hc = cellOfHit(ray.intersectObjects([walls, honey, caps])[0]);
+            if (hc >= 0 && cells[hc].flower < 0 && !cells[hc].band && drunk[hc] < 0.99) hoverCell = hc;
+            bandHover = hc >= 0 && cells[hc].band;
           }
           const exitHover = !!exitCell && canHover && next < 0 && S.free > 0.9 && ray.intersectObject(exitMesh).length > 0;
           if (exitHover) hoverCell = -1;
-          exitLift += ((exitHover ? 1 : 0) - exitLift) * 0.12;
+          exitLift += ((exitHover ? 1 : 0) - exitLift) * k60(0.12);
           const ek = ease(clamp01(S.free * 2 - 1));
           exitMesh.scale.setScalar(Math.max(0.0001, ek));
           exitMesh.rotation.y = (1 - ek) * Math.PI * 0.5;
           exitMesh.position.z = 0.03 + (1 - ek) * 0.8 + exitLift * 0.6;
           section.classList.toggle('is-pointing', next >= 0 || hoverCell >= 0 || exitHover || bandHover);
           if (!D.active) hovered = next;
-          flowerLift.forEach((_, f) => (flowerLift[f] += ((hovered === f && !D.active ? 1 : 0) - flowerLift[f]) * (D.active ? 0.2 : 0.1)));
+          flowerLift.forEach((_, f) => (flowerLift[f] += ((hovered === f && !D.active ? 1 : 0) - flowerLift[f]) * k60(D.active ? 0.2 : 0.1)));
           joins.forEach((m, f) => {
             m.visible = D.f === f && D.join > 0.001;
             (m.material as THREE.ShaderMaterial).uniforms.uJoin.value = D.join;
@@ -2301,13 +2351,17 @@ const data = featuredProjects
             const k = ease(clamp01((localOf(tile.cell) - 2.0) / 1.2));
             const lift = flowerLift[tile.flower];
             const gk = peelOf(tile.cell.idx);
-            tile.mesh.scale.setScalar(Math.max(0.0001, k * (1 - ease(clamp01((gk - 0.35) / 0.65)))));
-            tile.mesh.rotation.y = (1 - k) * Math.PI * 0.5;
-            tile.mesh.rotation.x = -gk * 1.6;
-            tile.mesh.position.y = tile.cell.pos.y + gk * 1.6;
-            tile.mesh.position.z = 0.03 + (1 - k) * 0.8 + lift * 0.6 - fallOf(tile.flower) + gk * 2.6; // all one height: one picture
+            const o = tile.i < 0 ? tile.mesh : tileDummy; // a logo cell is its own mesh; the rest are places in their project's
+            o.scale.setScalar(Math.max(0.0001, k * (1 - ease(clamp01((gk - 0.35) / 0.65)))));
+            o.rotation.set(-gk * 1.6, (1 - k) * Math.PI * 0.5, 0);
+            o.position.set(tile.cell.pos.x, tile.cell.pos.y + gk * 1.6, 0.03 + (1 - k) * 0.8 + lift * 0.6 - fallOf(tile.flower) + gk * 2.6); // all one height: one picture
+            if (tile.i >= 0) {
+              tileDummy.updateMatrix();
+              (tile.mesh as THREE.InstancedMesh).setMatrixAt(tile.i, tileDummy.matrix);
+            }
             (tile.mesh.material as THREE.MeshBasicMaterial).color.setScalar(1 - 0.7 * (fallOf(tile.flower) / 2.4));
           }
+          tileMeshes.forEach((m) => { if ((m as THREE.InstancedMesh).isInstancedMesh) (m as THREE.InstancedMesh).instanceMatrix.needsUpdate = true; });
 
           if (inHive) {
             beeAt(Math.max(0, S.B), goal);
@@ -2339,7 +2393,7 @@ const data = featuredProjects
             // it spends its pollen on the build
             bz.setPollen(clamp01(1 - Math.max(0, S.B) / FLOWERS_END));
             bz.steer(goal, {
-              t, ease: reduceMotion ? 1 : 0.06 + T.on * 0.12,
+              t, dt, ease: reduceMotion ? 1 : 0.06 + T.on * 0.12,
               face: faceAt.set(T.fx, T.fy, T.fz), faceAmount: T.face, idle,
               settled, shake: T.wag > 0 && T.wag - Math.floor(T.wag) < 0.45 ? 1 : 0, pump: T.pump, still: reduceMotion,
             });
@@ -2349,10 +2403,10 @@ const data = featuredProjects
 
           crumbState.forEach((c, i) => {
             if (c.life > 0) {
-              c.life -= 0.012;
-              c.v.y -= 0.004;
-              c.p.add(c.v);
-              c.r.x += 0.2; c.r.y += 0.15;
+              c.life -= 0.012 * f60;
+              c.v.y -= 0.004 * f60;
+              c.p.addScaledVector(c.v, f60);
+              c.r.x += 0.2 * f60; c.r.y += 0.15 * f60;
             }
             q4.setFromEuler(c.r);
             sc.setScalar(c.life > 0 ? Math.min(1, c.life * 3) : 0.0001);
@@ -2368,8 +2422,8 @@ const data = featuredProjects
           if (shadowSig !== shadowSigWas || crumbState.some((c) => c.life > 0)) { renderer.shadowMap.needsUpdate = true; shadowSigWas = shadowSig; }
           lattices.forEach((m, i) => { m.uniforms.uB.value = S.B; m.uniforms.uF.value = (S.reach * REACH_CELLS) / 20; m.uniforms.uTime.value = t; m.uniforms.uReal.value = clamp01(S.back); m.uniforms.uReach.value = REACH[i] * Math.max(0.001, ease(clamp01(S.reach))); });
           looseBits.forEach((g) => {
-            g.rotation.x += g.userData.spin * 0.004;
-            g.rotation.y += g.userData.spin * 0.005;
+            g.rotation.x += g.userData.spin * 0.004 * f60;
+            g.rotation.y += g.userData.spin * 0.005 * f60;
             g.position.y = g.userData.home.y + Math.sin(t * 0.4 + g.userData.bob) * 0.5;
           });
           dust.rotation.z = t * 0.01;

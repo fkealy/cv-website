@@ -231,10 +231,10 @@ const back = `/?from=${p.slug}`;
       const clock = new THREE.Clock();
       const tick = () => {
         requestAnimationFrame(tick);
+        const dt = Math.min(0.1, clock.getDelta());
         const t = reduceMotion ? 0 : clock.elapsedTime;
-        lead += (leadTarget - lead) * 0.04;
+        lead += (leadTarget - lead) * (1 - Math.pow(1 - 0.04, dt * 60));
         idle.set(lead > 0 ? 2 : -2, lead > 0 ? -0.6 : 0.6, 0.6);
-        clock.getDelta();
         const g = bee.goal ?? restAt();
         toWorld(g.x, g.y, goal);
         if (!bee.goal) {
@@ -242,7 +242,7 @@ const back = `/?from=${p.slug}`;
           goal.y += Math.sin(t * 1.3) * 6 * k;
         }
         bz.bee.scale.setScalar(bee.scale);
-        bz.steer(goal, { t, ease: reduceMotion ? 1 : bee.goal ? 0.12 : 0.06, idle, still: reduceMotion });
+        bz.steer(goal, { t, dt, ease: reduceMotion ? 1 : bee.goal ? 0.12 : 0.06, idle, still: reduceMotion });
         renderer.render(scene, camera);
       };
       tick();

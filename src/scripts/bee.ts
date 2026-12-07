@@ -135,22 +135,27 @@ export function createBee() {
     /** abdomen pumping while it drinks */
     pump?: number;
     still?: boolean;
+    /** seconds since the last frame: eases then run at the same speed at any frame rate (rates are per 60 fps frame) */
+    dt?: number;
   };
 
   const steer = (goal: THREE.Vector3, o: SteerOpts) => {
     const { t } = o;
+    const f = o.dt === undefined ? 1 : Math.min(6, o.dt * 60);
+    const k = (r: number) => (f === 1 ? r : 1 - Math.pow(1 - r, f));
     prev.copy(pos);
-    pos.lerp(goal, o.still ? 1 : o.ease ?? 0.08);
+    pos.lerp(goal, o.still ? 1 : k(o.ease ?? 0.08));
     bee.position.copy(pos);
-    v.copy(pos).sub(prev);
+    // velocity per 60 fps frame, so the bank and facing don't change with the frame rate
+    v.copy(pos).sub(prev).divideScalar(f || 1);
     const moving = v.lengthSq() > 1e-6;
     // bank into sideways moves
-    body.rotation.z += (THREE.MathUtils.clamp(-v.x * 3, -0.45, 0.45) - body.rotation.z) * 0.08;
+    body.rotation.z += (THREE.MathUtils.clamp(-v.x * 3, -0.45, 0.45) - body.rotation.z) * k(0.08);
     // face where it is going, turning smoothly
     if (moving) tmp.copy(pos).add(v.normalize().multiplyScalar(2));
     else tmp.copy(pos).add(o.idle ?? IDLE);
     if (o.face && (o.faceAmount ?? 0) > 0) tmp.lerp(o.face, o.faceAmount!);
-    look.lerp(tmp, o.still ? 1 : 0.07);
+    look.lerp(tmp, o.still ? 1 : k(0.07));
     bee.lookAt(look);
     const settled = o.settled ?? 0;
     body.rotation.y = (o.shake ?? 0) * Math.sin(t * 38) * 0.35;
