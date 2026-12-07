@@ -503,12 +503,13 @@ export function createHive2(o: Opts) {
   // ---------------- input ----------------
   // on a touch screen the hive rides this far above the finger, so you can see it and the readings
   const THUMB = 84;
-  let drag: { id: number; x: number; moved: number; touch: boolean } | null = null;
+  let drag: { id: number; x: number; y: number; moved: number; touch: boolean } | null = null;
   o.root.addEventListener('pointerdown', (e) => {
     if ((e.target as HTMLElement).closest('button, a, .h2-queen, .h2-end, .h2-title')) return;
     sound.start();
     const touch = e.pointerType !== 'mouse';
-    drag = { id: e.pointerId, x: e.clientX, moved: 0, touch };
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0, touch };
+    if (beat === 'place') elCap.classList.add('is-slim');
     if (beat === 'arrive' && walk < 0) setOff();
     if (beat === 'place') { liftTo = 1; aimAt(e.clientX, e.clientY - (touch ? THUMB : 0)); }
     if (beat === 'face') aimAt(e.clientX, e.clientY);
@@ -519,6 +520,7 @@ export function createHive2(o: Opts) {
       const dx = e.clientX - drag.x;
       drag.moved += Math.abs(dx);
       drag.x = e.clientX;
+      drag.y = e.clientY;
       if (beat === 'fight' && drag.touch) sTo = THREE.MathUtils.clamp(sTo + (dx / viewW) * 3.2, -REACH, REACH);
       if (beat === 'place') aimAt(e.clientX, e.clientY - (drag.touch ? THUMB : 0));
       if (beat === 'face') aimAt(e.clientX, e.clientY);
@@ -536,10 +538,30 @@ export function createHive2(o: Opts) {
   const endDrag = (e: PointerEvent) => {
     if (!drag || e.pointerId !== drag.id) return;
     drag = null;
+    elCap.classList.remove('is-slim');
     if (beat === 'place' && e.type === 'pointerup') drop();
   };
   o.root.addEventListener('pointerup', endDrag);
   o.root.addEventListener('pointercancel', endDrag);
+  /** while you drag the hive near an edge of the open view (the caption's top counts as the bottom edge), the view slides that way */
+  const EDGE = 70;
+  const edgePan = (dt: number) => {
+    if (!drag) return;
+    const r = o.root.getBoundingClientRect();
+    const x = drag.x - r.left, y = drag.y - r.top;
+    const bottom = viewH - elCap.offsetHeight - 24;
+    const push = (d: number) => THREE.MathUtils.clamp(1 - d / EDGE, 0, 1) ** 2;
+    const px = push(x) * -1 + push(viewW - x), pz = push(y - 90) * -1 + (y > bottom - EDGE ? Math.min(1, (y - (bottom - EDGE)) / EDGE) : 0);
+    if (!px && !pz) return;
+    // the view looks north here, so across the screen is x and down it is z
+    const sp = 14 * dt;
+    let gx = goal.x + px * sp, gz = goal.z + pz * sp;
+    const d = Math.hypot(gx, gz), max = FIELD_R - 8;
+    if (d > max) { gx *= max / d; gz *= max / d; }
+    goal.x = gx; goal.z = gz;
+    // the ground slides under the finger, so the hive follows it
+    aimAt(drag.x, drag.y - (drag.touch ? THUMB : 0));
+  };
   const aimAt = (cx: number, cy: number) => {
     const p = groundAt(cx, cy);
     if (!p) return;
@@ -806,6 +828,7 @@ export function createHive2(o: Opts) {
       const d = camera.position.distanceTo(hive.root.visible ? hive.root.position : nuc.position);
       sound.setHum(1 - THREE.MathUtils.smoothstep(d, 2, 40), 0);
     }
+    if (beat === 'place' && drag) edgePan(dt);
     moveCamera(dt);
     world.setFocus(cur.x, cur.z);
     drawBees(t, dt);
@@ -854,6 +877,5 @@ export function createHive2(o: Opts) {
       }
     }
   }
-  void FIELD_R;
   return { scene, camera, update, resize, tilt };
 }

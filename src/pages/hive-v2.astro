@@ -52,6 +52,12 @@ import V2Layout from '../layouts/V2Layout.astro';
 
     /* reading a spot: three rows of big hexagon pips, inside the caption. Filled is good, in any colour */
     .h2-read { margin-top: 0.75rem; display: grid; gap: 0.35rem; }
+    /* while you drag the hive: only the readings, in one slim row, so more of the meadow shows */
+    .h2-cap.is-slim { padding: 0.6rem 0.9rem; }
+    .h2-cap.is-slim .h2-eye, .h2-cap.is-slim .h2-line, .h2-cap.is-slim .h2-acts { display: none; }
+    .h2-cap.is-slim .h2-read { margin: 0; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; }
+    .h2-cap.is-slim .h2-read p { flex-direction: column; align-items: flex-start; gap: 0.3rem; font-size: 0.6rem; }
+    .h2-cap.is-slim .h2-pips i { width: 0.85rem; height: 1rem; }
     .h2-read[hidden] { display: none; }
     .h2-read p { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0; font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.12em; }
     .h2-read .is-no { color: #ff8a7a; text-transform: none; letter-spacing: 0; font-size: 0.85rem; }
