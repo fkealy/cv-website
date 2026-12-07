@@ -913,6 +913,13 @@ const data = featuredProjects
       caps.castShadow = true;
       caps.receiveShadow = true;
       hive.add(caps);
+      // One bounds for the whole comb, with room for a cell lifting off as it
+      // peels or sinking back. Left to itself, three works it out from where
+      // the cells are the first time it draws them, which can be before
+      // they've been put in place (all at the middle), and keeps that: the
+      // comb was then culled whenever the middle was off the screen.
+      const combBounds = new THREE.Sphere(new THREE.Vector3(pathMid.x, pathMid.y, 0), Math.hypot(halfW, halfH) + 6);
+      [walls, honey, caps].forEach((m) => (m.boundingSphere = combBounds.clone()));
       const capCol = new THREE.Color();
       for (let i = 0; i < N; i++) caps.setColorAt(i, capCol.set('#5e4c36').offsetHSL((seed(i + 3) - 0.5) * 0.01, (seed(i + 5) - 0.5) * 0.04, (seed(i + 9) - 0.5) * 0.08));
       const back = new THREE.Mesh(new THREE.PlaneGeometry(halfW * 2.4, halfH * 2.4), new THREE.MeshStandardMaterial({ color: '#120d08', roughness: 0.9 }));
@@ -1648,6 +1655,7 @@ const data = featuredProjects
       const CRUMBS = 26;
       const crumbs = new THREE.InstancedMesh(new THREE.BoxGeometry(0.07, 0.07, 0.04), capMat, CRUMBS);
       crumbs.castShadow = true;
+      crumbs.boundingSphere = combBounds.clone(); // see combBounds
       const crumbState = Array.from({ length: CRUMBS }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), r: new THREE.Euler(), life: 0 }));
       hive.add(crumbs);
       const burst = (at: THREE.Vector3) => crumbState.forEach((c, i) => {
