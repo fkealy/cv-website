@@ -660,7 +660,15 @@ const data = featuredProjects
       renderer.toneMapping = THREE.NeutralToneMapping;
       renderer.toneMappingExposure = 1;
       renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      // PCF, as three draws it anyway: it swaps PCFSoft (deprecated) for PCF
+      // at the first shadow, which throws away every shader built before it
+      renderer.shadowMap.type = THREE.PCFShadowMap;
+      // The light never moves, so the comb's shadows are drawn again only
+      // when the comb does (see shadowSig in the frame), not every frame
+      renderer.shadowMap.autoUpdate = false;
+      // the honey's see-through look samples the scene behind it, drawn
+      // again for it each frame; at half size, since it's blurred anyway
+      renderer.transmissionResolutionScale = 0.5;
       const BG = new THREE.Color('#07070b');
       const pmrem = new THREE.PMREMGenerator(renderer);
       const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -1489,6 +1497,9 @@ const data = featuredProjects
       // THE BEE: the same bee everywhere
       // ================================================================
       const bz = createBee();
+      // no shadow from the bee: the comb's shadows are kept until the comb
+      // moves (see shadowSig), and the bee never stops
+      bz.bee.traverse((o) => (o.castShadow = false));
       real.add(bz.bee);
       let beeInHive = false;
 
@@ -2013,6 +2024,7 @@ const data = featuredProjects
       const qf = new THREE.Quaternion();
       const eu = new THREE.Euler();
       let holeN = 0, holeSig = 0, holeSigWas = -1;
+      let shadowSigWas = '';
       let holeLoops: number[][] = [];
       let clipWas = '';
       let peekOpWas = '', bodyOpWas = '';
@@ -2203,7 +2215,9 @@ const data = featuredProjects
           }
           const fallOf = (f: number) => (reduceMotion ? 0 : ease(f === fTop ? wNext : wTop)) * 2.4;
           holeN = 0; holeSig = 0;
+          let capSum = 0;
           for (const c of cells) {
+            capSum += uncapped[c.idx];
             const sink = fallOf(c.logoOf >= 0 ? c.logoOf : c.plateOf >= 0 ? c.plateOf : c.flower);
             // peeled off: it tips forward, drops and shrinks away
             // the band comes away as the last view arrives, so the studio's top shows
@@ -2339,6 +2353,11 @@ const data = featuredProjects
           });
           crumbs.instanceMatrix.needsUpdate = true;
           q4.identity();
+          // the shadows again, only if something that casts one has moved:
+          // the comb (built, sunk, peeled, uncapped), the tiles, the play
+          // cell, or crumbs in the air
+          const shadowSig = `${[S.B, S.free, S.reach, OPEN.v, D.on, D.join, exitLift, wTop, wNext, capSum, ...flowerLift].map((v) => v.toFixed(3)).join()}|${fTop}|${D.f}`;
+          if (shadowSig !== shadowSigWas || crumbState.some((c) => c.life > 0)) { renderer.shadowMap.needsUpdate = true; shadowSigWas = shadowSig; }
           lattices.forEach((m, i) => { m.uniforms.uB.value = S.B; m.uniforms.uF.value = (S.reach * REACH_CELLS) / 20; m.uniforms.uTime.value = t; m.uniforms.uReal.value = clamp01(S.back); m.uniforms.uReach.value = REACH[i] * Math.max(0.001, ease(clamp01(S.reach))); });
           looseBits.forEach((g) => {
             g.rotation.x += g.userData.spin * 0.004;
@@ -2523,6 +2542,10 @@ const data = featuredProjects
         renderPass.camera = S.mix >= 1 ? camera : rcam;
         glitch.uniforms.uTime.value = t;
         glitch.uniforms.uAmt.value = reduceMotion ? 0 : S.glitch; // only the one flicker at the hive entrance
+        // at rest both leave the picture as it is: skip them, rather than
+        // run every pixel through them for nothing
+        fade.enabled = fade.uniforms.uDark.value > 0;
+        glitch.enabled = glitch.uniforms.uAmt.value > 0;
         composer.render();
       };
 
@@ -2620,7 +2643,39 @@ const data = featuredProjects
       // stall on it), and the card drawn
       let texP = 0, cardP = 0, gpuP = 0;
       const report = () => loader?.progress(texP * 0.78 + cardP * 0.1 + gpuP * 0.12);
-      const compiled = (renderer as any).compileAsync ? Promise.all([(renderer as any).compileAsync(hive, camera), (renderer as any).compileAsync(real, rcam)]) : Promise.resolve();
+      // Compiled for the composer's buffer, which is what they draw into: a
+      // shader built for the screen is a different one, and every material
+      // was built again in the frame the hive came on. The bee too, in the
+      // hive's light, both as it comes through the entrance (see-through)
+      // and solid.
+      const compiled = (() => {
+        renderer.setRenderTarget(composer.readBuffer);
+        const jobs = [renderer.compileAsync(hive, camera), renderer.compileAsync(real, rcam)];
+        bz.setReal(0.5);
+        jobs.push(renderer.compileAsync(bz.bee, camera, hive));
+        bz.setReal(1);
+        jobs.push(renderer.compileAsync(bz.bee, camera, hive));
+        renderer.setRenderTarget(null);
+        return Promise.all(jobs);
+      })();
+      // what compiling can't reach (the shadow map's shaders, the bloom's):
+      // one frame of the hive through the composer, under the loader
+      const warm = () => {
+        const was = { scene: renderPass.scene, cam: renderPass.camera, parent: bz.bee.parent };
+        hive.add(bz.bee);
+        renderPass.scene = hive;
+        renderPass.camera = camera;
+        bloom.enabled = fade.enabled = glitch.enabled = true;
+        renderer.shadowMap.needsUpdate = true;
+        try {
+          composer.render();
+        } finally {
+          renderPass.scene = was.scene;
+          renderPass.camera = was.cam;
+          was.parent?.add(bz.bee);
+          renderer.shadowMap.needsUpdate = true; // drawn again for the real comb when it comes on
+        }
+      };
       const texturesIn = new Promise<void>((res) => {
         loadMgr.onProgress = (_url, n, total) => { texP = total ? n / total : 1; report(); };
         loadMgr.onLoad = () => { texP = 1; report(); res(); };
@@ -2638,6 +2693,7 @@ const data = featuredProjects
         }));
         fullTex.forEach(take);
         seen.forEach((t) => { try { renderer.initTexture(t); } catch { /* drawn on first use instead */ } });
+        try { warm(); } catch { /* built on first use instead */ }
         gpuP = 1;
         report();
       });
