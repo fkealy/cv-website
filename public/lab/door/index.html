@@ -1,0 +1,674 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="robots" content="noindex">
+<title>Door prototype · Hold the hive</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #1d1a16; overflow: hidden; touch-action: none; font-family: -apple-system, system-ui, sans-serif; -webkit-user-select: none; user-select: none; }
+  canvas { display: block; position: absolute; inset: 0; margin: auto; touch-action: none; }
+  #gear { position: absolute; top: 10px; right: 10px; z-index: 3; width: 40px; height: 40px; border-radius: 20px; border: 0; background: rgba(40,28,14,.75); color: #fae9c8; font-size: 20px; }
+  #panel { position: absolute; z-index: 4; top: 0; right: 0; bottom: 0; width: min(340px, 100vw); background: #fbf5ea; color: #2c2416; overflow-y: auto; padding: 14px 16px 40px; box-sizing: border-box; font-size: 14px; box-shadow: -6px 0 24px rgba(0,0,0,.3); }
+  #panel[hidden] { display: none; }
+  #panel h2 { font-size: 15px; margin: 16px 0 6px; }
+  #panel label { display: block; margin: 8px 0; }
+  #panel .row { display: flex; justify-content: space-between; gap: 8px; }
+  #panel input[type=range] { width: 100%; }
+  #panel select { width: 100%; padding: 4px; font-size: 14px; }
+  #panel .btns { display: flex; gap: 8px; margin-top: 10px; position: sticky; top: -14px; background: #fbf5ea; padding: 6px 0; }
+  #panel button { flex: 1; padding: 9px; border-radius: 8px; border: 1px solid #b98a45; background: #f3c86b; font-weight: 600; font-size: 14px; }
+  #panel small { color: #7a6a52; display: block; }
+  #end { position: absolute; z-index: 2; inset: 0; display: flex; align-items: center; justify-content: center; }
+  #end[hidden] { display: none; }
+  #end div { background: #fbf5ea; border-radius: 14px; padding: 20px 22px; width: min(300px, 80vw); text-align: center; color: #2c2416; }
+  #end h1 { margin: 0 0 8px; font-size: 22px; }
+  #end p { margin: 4px 0; font-size: 14px; }
+  #end button { margin-top: 12px; padding: 10px 18px; border-radius: 8px; border: 1px solid #b98a45; background: #f3c86b; font-weight: 600; font-size: 15px; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<button id="gear" aria-label="Settings">⚙</button>
+<div id="panel" hidden>
+  <div class="btns"><button id="restart">Restart</button><button id="defaults">Defaults</button><button id="close">Close</button></div>
+  <div id="form"></div>
+</div>
+<div id="end" hidden><div><h1 id="endT"></h1><div id="endP"></div><button id="again">Again</button></div></div>
+<script>
+// A flat prototype of the fight at the door, for trying mechanics before any art.
+// Two layouts: "siege" is top-down with the hive in the middle and wasps coming in
+// from every side to the door; "side" is the hive front-on with wasps diving at the
+// landing board. Everything is in a 390 × 844 portrait frame. Settings live in localStorage.
+(() => {
+  const W = 390, H = 844;
+  // side layout
+  const BOARD_Y = 620, BOARD_L = 46, BOARD_R = 344, DOOR_X = 195, DOOR_W = 64;
+  // siege layout: the hive seen from above, its door on the south side
+  const HX = 195, HS = 64; // centre across, half its size
+  // where the hive sits up the screen, and which way its door faces: down (siege) or up the meadow (meadow)
+  let HY = 400, DS = 1;
+  const DEF = {
+    layout: 'meadow',      // meadow | siege | side
+    control: 'tapmove',    // tapmove | throw | orbit | flick | slide | relative | tap
+    attack: 'latch',       // latch | sting
+    waspMove: 'hover',     // hover | stream
+    supply: true,
+    forage: true,
+    hornet: true,
+    startGuards: 5,
+    reserve: 14,
+    outEvery: 0.7,
+    zoneR: 120,
+    tether: 230,
+    moveSpeed: 450,
+    orbitR: 120,
+    flickMax: 8,
+    flickRange: 340,
+    flickSurvive: 0.85,
+    throwAuto: 1.5,
+    throwWasps: 1.2,
+    launchEvery: 0.7,
+    latchNeed: 2,
+    survive: 0.85,
+    scrumCost: 3,
+    tapSquad: 3,
+    waspMul: 1.5,
+    hoverMin: 1.5,
+    hoverMax: 4.5,
+    diveSpeed: 180,
+    walkSpeed: 38,
+    lives: 6,
+    heatNeed: 8,
+    heatCost: 3,
+  };
+  const SCHEMA = [
+    ['Mechanics'],
+    ['layout', 'Layout', ['meadow', 'siege', 'side'], 'meadow: like v1, hive low with its door facing up the meadow, wasps from the top and sides · siege: from above, hive in the middle, wasps from every side · side: hive front-on, wasps dive at the board'],
+    ['control', 'How you move the guards', ['tapmove', 'throw', 'orbit', 'flick', 'slide', 'relative', 'tap'], 'tapmove: tap/click where they should go · throw: tap to move them, drag and let go to throw a squad from wherever they are (they also pick off wasps in the ring on their own, slowly) · orbit: they circle the hive, touch the side the threat is on (arrow keys too) · flick: they stay at the door, drag out and let go to throw a squad · slide: they follow your finger · relative: drag nudges them · tap: tap a wasp to send a squad'],
+    ['attack', 'How guards fight', ['latch', 'sting'], 'latch: guards fly out and grab on · sting: stings fly out, guards stay put'],
+    ['waspMove', 'How wasps come', ['hover', 'stream'], 'hover: hang about at a distance, then go for the door · stream: straight in'],
+    ['supply', 'Guards stream out of the door', 'bool'],
+    ['forage', 'Foragers come home (+n)', 'bool'],
+    ['hornet', 'Hornet at the end', 'bool'],
+    ['Guards'],
+    ['startGuards', 'Out at the start', 0, 30, 1],
+    ['reserve', 'More the hive can send', 0, 80, 1],
+    ['outEvery', 'Seconds between each one out', 0.1, 3, 0.1],
+    ['zoneR', 'Reach (danger zone radius)', 60, 300, 5],
+    ['tether', 'How far from the hive they go (siege)', 80, 400, 10],
+    ['moveSpeed', 'Flying speed (tapmove)', 80, 700, 10],
+    ['orbitR', 'Orbit distance (orbit)', 80, 260, 5],
+    ['flickMax', 'Biggest squad (flick)', 1, 20, 1],
+    ['flickRange', 'How far a squad flies (flick)', 120, 600, 10],
+    ['flickSurvive', 'Chance a flicked guard comes back', 0, 1, 0.05],
+    ['launchEvery', 'Seconds between launches', 0.1, 2, 0.05],
+    ['throwAuto', 'Throw: auto-fire this many times slower', 1, 5, 0.25],
+    ['throwWasps', 'Throw: extra wasps (×)', 1, 2, 0.05],
+    ['latchNeed', 'Guards to bring a wasp down', 1, 6, 1],
+    ['survive', 'Chance a guard comes back', 0, 1, 0.05],
+    ['scrumCost', 'Guards lost in a scrum at the door', 0, 5, 1],
+    ['tapSquad', 'Squad size (tap control)', 1, 8, 1],
+    ['Wasps'],
+    ['waspMul', 'How many', 0.3, 3, 0.1],
+    ['hoverMin', 'Shortest hover (s)', 0, 10, 0.5],
+    ['hoverMax', 'Longest hover (s)', 0, 15, 0.5],
+    ['diveSpeed', 'Attack speed', 50, 400, 10],
+    ['walkSpeed', 'Walking speed on the board (side)', 10, 120, 2],
+    ['Hive'],
+    ['lives', 'Wasps it can take', 1, 20, 1],
+    ['heatNeed', 'Kills to charge the heat ball', 1, 20, 1],
+    ['heatCost', 'Guards the heat ball costs', 0, 10, 1],
+  ];
+  let S = { ...DEF, ...JSON.parse(localStorage.getItem('doorproto') || '{}') };
+  const siege = () => S.layout !== 'side'; // both top-down layouts
+  const meadow = () => S.layout === 'meadow';
+  const tether = () => (meadow() ? S.tether * 1.5 : S.tether);
+
+  // ---------- canvas ----------
+  const cv = document.getElementById('c'), cx2 = cv.getContext('2d');
+  let scale = 1, ox = 0, oy = 0;
+  const resize = () => {
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    scale = Math.min(innerWidth / W, innerHeight / H);
+    cv.style.width = W * scale + 'px'; cv.style.height = H * scale + 'px';
+    cv.width = W * scale * dpr; cv.height = H * scale * dpr;
+    cx2.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
+    const r = cv.getBoundingClientRect(); ox = r.left; oy = r.top;
+  };
+  addEventListener('resize', resize); resize();
+
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const dist = (a, b, c, d) => Math.hypot(a - c, b - d);
+
+  // ---------- state ----------
+  let G;
+  const door = () => (siege() ? { x: HX, y: HY + DS * (HS + 10) } : { x: DOOR_X, y: BOARD_Y - 8 });
+  const CL = () => (siege() ? { x: G.gx, y: G.gy } : { x: G.cx, y: BOARD_Y });
+  const reset = () => {
+    document.getElementById('end').hidden = true;
+    HY = meadow() ? 700 : 400; DS = meadow() ? -1 : 1;
+    const m = S.waspMul * (S.control === 'throw' ? S.throwWasps : 1), sizes = [5, 8, 11].map((n) => Math.max(1, Math.round(n * m)));
+    const due = [];
+    [2, 17, 32].forEach((at, i) => { for (let j = 0; j < sizes[i]; j++) due.push({ at: at + j * 0.7, kind: 'wasp', wave: i + 1 }); });
+    if (S.hornet) due.push({ at: 44, kind: 'hornet', wave: 3 });
+    const d = door();
+    G = {
+      t: 0, due, wave: 0, n: S.startGuards, reserve: S.supply ? S.reserve : 0, outT: 0.5,
+      cx: DOOR_X, cxTo: DOOR_X, gx: d.x, gy: d.y + DS * 10, gxTo: d.x, gyTo: d.y + DS * 10, ang: DS * Math.PI / 2, angTo: DS * Math.PI / 2,
+      lives: S.lives, gotIn: 0, kills: 0, lost: 0, joined: 0, snatched: 0,
+      heat: 0, launchT: 0, forT: 6, stop: 0, shake: 0, over: false, zoom: 0, banner: 0,
+      wasps: [], launchers: [], recruits: [], foragers: [], darts: [], pops: [], balls: [],
+      total: sizes.reduce((a, b) => a + b, 0),
+    };
+  };
+
+  const half = () => (siege() ? clamp(10 + G.n * 1.4, 10, 60) : clamp(14 + G.n * 2.2, 14, 90)); // the cluster's half-width
+  const alive = (w) => w.state !== 'dead' && w.state !== 'in' && w.state !== 'gone';
+  const pop = (x, y, text, col = '#2c2416') => G.pops.push({ x, y, text, col, t: 0 });
+  /** a point just off one edge of the screen */
+  const edgePoint = () => {
+    const side = meadow() ? [0, 0, 1, 3][Math.floor(rand(0, 4))] : Math.floor(rand(0, 4));
+    if (meadow() && side !== 0) return { x: side === 1 ? W + 20 : -20, y: rand(60, HY - 160) };
+    if (side === 0) return { x: rand(0, W), y: -20 };
+    if (side === 1) return { x: W + 20, y: rand(60, H) };
+    if (side === 2) return { x: rand(0, W), y: H + 20 };
+    return { x: -20, y: rand(60, H) };
+  };
+
+  const spawn = (kind) => {
+    const w = { kind, x: 0, y: -20, state: 'enter', t: 0, latched: 0, incoming: 0, hp: kind === 'hornet' ? 30 : 3,
+      hx: 0, hy: 0, hold: rand(S.hoverMin, Math.max(S.hoverMin, S.hoverMax)), ph: rand(0, 6.3), tx: 0 };
+    if (siege()) {
+      const e = edgePoint(); w.x = e.x; w.y = e.y;
+      // hang about somewhere between the hive and where she came in
+      const a = Math.atan2(e.y - HY, e.x - HX) + rand(-0.5, 0.5), r = meadow() ? rand(200, 520) : rand(170, 290);
+      w.hx = clamp(HX + Math.cos(a) * r, 24, W - 24); w.hy = clamp(HY + Math.sin(a) * r, 80, H - 30);
+      if (kind === 'hornet') { w.hold = 25; w.hx = HX; w.hy = HY - (meadow() ? 320 : 250); }
+      else if (S.waspMove === 'stream') w.state = 'dive';
+    } else {
+      w.x = rand(40, W - 40); w.hx = rand(40, W - 40); w.hy = rand(90, 330);
+      if (kind === 'hornet') { w.hy = BOARD_Y - S.zoneR - 40; w.hx = W / 2; w.hold = 25; }
+      else if (S.waspMove === 'stream') { w.state = 'dive'; w.tx = rand(BOARD_L + 20, BOARD_R - 20); }
+    }
+    G.wasps.push(w);
+  };
+
+  const kill = (w) => {
+    w.state = 'dead'; w.t = 0; G.stop = 0.05;
+    if (w.kind === 'hornet') { pop(w.x, w.y - 20, 'HORNET DOWN', '#b5420f'); }
+    else { G.kills++; pop(w.x, w.y - 14, '+1'); }
+    const was = G.heat; G.heat = Math.min(1, G.heat + 1 / S.heatNeed);
+    if (was < 1 && G.heat >= 1) pop(W - 48, H - 120, 'charged', '#b5420f');
+    // the guards hanging on her let go and fly home, most of them
+    for (const l of G.launchers) if (l.target === w && l.state !== 'back') { if (Math.random() < (l.flick ? S.flickSurvive : S.survive)) { l.state = 'back'; } else { l.state = 'dead'; G.lost++; } }
+  };
+
+  const launch = (w, from = CL()) => {
+    if (G.n <= 0) return;
+    G.n--; w.incoming++;
+    const h = half() * 0.6;
+    G.launchers.push({ x: from.x + rand(-h, h), y: from.y + (siege() ? rand(-h, h) : -8), target: w, state: 'out', ox: rand(-7, 7), oy: rand(-5, 5) });
+  };
+
+  const fireHeat = () => {
+    if (G.heat < 1 || G.n < S.heatCost) return;
+    const c = CL();
+    const h = G.wasps.find((w) => w.kind === 'hornet' && alive(w));
+    let target = h;
+    if (!target) { let best = 1e9; for (const w of G.wasps) if (alive(w)) { const d = dist(w.x, w.y, c.x, c.y); if (d < best) { best = d; target = w; } } }
+    if (!target) return;
+    G.heat = 0; G.n -= S.heatCost; G.lost += S.heatCost;
+    G.balls.push({ x: c.x, y: c.y - 10, target, t: 0 });
+    G.banner = 1.4; G.zoom = 1;
+  };
+
+  // ---------- input ----------
+  let down = null;
+  const LIFT = 70; // in siege, the guards sit this far above your finger so you can see them
+  const toLocal = (e) => ({ x: (e.clientX - ox) / scale, y: (e.clientY - oy) / scale });
+  const heatBtn = { x: W - 48, y: H - 70, r: 32 };
+  const aim = (x, y) => {
+    if (siege()) {
+      let dx = x - HX, dy = y - HY; const d = Math.hypot(dx, dy);
+      const T = tether(); if (d > T) { dx *= T / d; dy *= T / d; }
+      G.gxTo = clamp(HX + dx, 16, W - 16); G.gyTo = clamp(HY + dy, 70, H - 16);
+    } else G.cxTo = x;
+  };
+  const home = () => ['tap', 'flick'].includes(S.control);
+  // the guards only leave the cloud when you send them
+  const manual = () => ['tap', 'flick'].includes(S.control);
+  const toAng = (x, y) => { G.angTo = Math.atan2(y - HY, x - HX); };
+  cv.addEventListener('pointerdown', (e) => {
+    const r = cv.getBoundingClientRect(); ox = r.left; oy = r.top;
+    const p = toLocal(e);
+    if (dist(p.x, p.y, heatBtn.x, heatBtn.y) < heatBtn.r + 6) { fireHeat(); return; }
+    const h = G.wasps.find((w) => w.kind === 'hornet' && alive(w) && dist(w.x, w.y, p.x, p.y) < 40);
+    down = { x: p.x, y: p.y, cur: p, cx: G.cxTo, gx: G.gxTo, gy: G.gyTo, t: 0, onHornet: !!h };
+    cv.setPointerCapture(e.pointerId);
+    if (h) return;
+    if (S.control === 'tap') {
+      let best = null, bd = 50;
+      for (const w of G.wasps) if (alive(w) && w.kind === 'wasp') { const d = dist(w.x, w.y, p.x, p.y); if (d < bd) { bd = d; best = w; } }
+      if (best) for (let i = 0; i < S.tapSquad; i++) launch(best, door());
+    } else if (S.control === 'slide') aim(p.x, p.y - (siege() ? LIFT : 0));
+    else if (S.control === 'tapmove') aim(p.x, p.y);
+    else if (S.control === 'orbit') siege() ? toAng(p.x, p.y) : aim(p.x, 0);
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (!down || down.onHornet || S.control === 'tap') return;
+    const p = toLocal(e);
+    down.cur = p;
+    if (S.control === 'slide') aim(p.x, p.y - (siege() ? LIFT : 0));
+    else if (S.control === 'tapmove') aim(p.x, p.y);
+    else if (S.control === 'orbit') siege() ? toAng(p.x, p.y) : aim(p.x, 0);
+    else if (S.control === 'relative') { if (siege()) aim(down.gx + (p.x - down.x) * 1.3, down.gy + (p.y - down.y) * 1.3); else aim(down.cx + (p.x - down.x) * 1.3, 0); }
+  });
+  // flick: drag out and let go, and a squad flies that way, bigger the longer the drag
+  const flickOf = () => {
+    if (!down || !down.cur) return null;
+    const dx = down.cur.x - down.x, dy = down.cur.y - down.y, len = Math.hypot(dx, dy);
+    if (len < 18) return null;
+    return { x: dx / len, y: dy / len, n: clamp(Math.round(len / 22), 1, Math.min(S.flickMax, G.n)), len };
+  };
+  const sendSquad = (f) => {
+    const C = CL();
+    for (let i = 0; i < f.n && G.n > 0; i++) {
+      G.n--;
+      const sp = 380, a = Math.atan2(f.y, f.x) + (i - (f.n - 1) / 2) * 0.07;
+      G.launchers.push({ x: C.x + rand(-6, 6), y: C.y + rand(-6, 6), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, went: -i * 14, target: null, state: 'fly', flick: true, ox: rand(-7, 7), oy: rand(-5, 5) });
+    }
+  };
+  cv.addEventListener('pointerup', () => {
+    if (!down || down.onHornet) return;
+    if (S.control === 'flick' || S.control === 'throw') {
+      const f = flickOf();
+      if (f) { if (f.n > 0) sendSquad(f); }
+      else if (S.control === 'throw') aim(down.x, down.y); // a tap, not a drag: go there
+    }
+  });
+  // keys, for a desktop: arrows or WASD move the guards (orbit: left and right swing them round), space fires the heat ball
+  const keys = {};
+  addEventListener('keydown', (e) => { keys[e.key.toLowerCase()] = true; if (e.key === ' ') { fireHeat(); e.preventDefault(); } });
+  addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+  const up = () => { down = null; };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+
+  // ---------- the rules ----------
+  const step = (dt) => {
+    if (G.over) return;
+    if (G.stop > 0) { G.stop -= dt; return; }
+    G.t += dt;
+    while (G.due.length && G.t >= G.due[0].at) { const d = G.due.shift(); if (d.wave !== G.wave) { G.wave = d.wave; pop(W / 2, 140, 'WAVE ' + d.wave, '#b5420f'); } spawn(d.kind); }
+    if (down && down.onHornet) { down.t += dt; if (down.t > 0.4) { fireHeat(); down.onHornet = false; } }
+
+    // the guards move to where you want them
+    const D = door();
+    const kx = (keys.arrowright || keys.d ? 1 : 0) - (keys.arrowleft || keys.a ? 1 : 0), ky = (keys.arrowdown || keys.s ? 1 : 0) - (keys.arrowup || keys.w ? 1 : 0);
+    if (S.control === 'orbit' && siege()) G.angTo += kx * 3 * dt;
+    else if (kx || ky) aim((siege() ? G.gxTo : G.cxTo) + kx * S.moveSpeed * dt * 1.5, (siege() ? G.gyTo : 0) + ky * S.moveSpeed * dt * 1.5);
+    if (home()) { G.cxTo = DOOR_X; G.gxTo = D.x; G.gyTo = D.y + DS * 10; }
+    G.cxTo = clamp(G.cxTo, BOARD_L + 10, BOARD_R - 10);
+    const k = 1 - Math.exp(-dt * 10);
+    if (S.control === 'orbit' && siege()) {
+      // swing round the hive, at a turning speed of its own
+      const da = Math.atan2(Math.sin(G.angTo - G.ang), Math.cos(G.angTo - G.ang));
+      G.ang += clamp(da, -3.2 * dt, 3.2 * dt);
+      G.gx = HX + Math.cos(G.ang) * S.orbitR; G.gy = HY + Math.sin(G.ang) * S.orbitR;
+    } else if (S.control === 'tapmove' || S.control === 'throw' || S.control === 'orbit') {
+      // fly there at a fixed speed: where you put them is a decision
+      const step2 = (x, to) => x + clamp(to - x, -S.moveSpeed * dt, S.moveSpeed * dt);
+      const dx = G.gxTo - G.gx, dy = G.gyTo - G.gy, d = Math.hypot(dx, dy) || 1, m = Math.min(d, S.moveSpeed * dt);
+      G.gx += dx / d * m; G.gy += dy / d * m;
+      G.cx = step2(G.cx, G.cxTo);
+    } else { G.cx += (G.cxTo - G.cx) * k; G.gx += (G.gxTo - G.gx) * k; G.gy += (G.gyTo - G.gy) * k; }
+    const C = CL();
+
+    // more guards out of the door
+    const busy = G.due.length || G.wasps.some(alive);
+    G.outT -= dt;
+    if (G.reserve > 0 && G.outT <= 0 && busy) { G.outT = S.outEvery; G.reserve--; G.recruits.push({ x: D.x + rand(-10, 10), y: D.y }); }
+    for (let i = G.recruits.length - 1; i >= 0; i--) {
+      const r = G.recruits[i], dx = C.x - r.x, dy = C.y - r.y, d = Math.hypot(dx, dy) || 1;
+      if (d < half()) { G.n++; G.recruits.splice(i, 1); continue; }
+      const sp = Math.min(d, 160 * dt); r.x += dx / d * sp; r.y += dy / d * sp;
+    }
+
+    // guards go for whatever's in reach
+    G.launchT -= dt;
+    if (!manual() && G.launchT <= 0 && G.n > 0) {
+      let best = null, bd = S.zoneR;
+      for (const w of G.wasps) {
+        if (!alive(w) || (w.state === 'enter' && !siege())) continue;
+        if (S.attack === 'latch' && w.kind === 'wasp' && w.latched + w.incoming >= S.latchNeed) continue;
+        const d = dist(w.x, w.y, C.x, C.y); if (d < bd) { bd = d; best = w; }
+      }
+      if (best) {
+        G.launchT = S.launchEvery * (S.control === 'throw' ? S.throwAuto : 1) / (1 + G.n / 12);
+        if (S.attack === 'latch') launch(best);
+        else { const a = Math.atan2(best.y - C.y, best.x - C.x); G.darts.push({ x: C.x, y: C.y - 6, vx: Math.cos(a) * 420, vy: Math.sin(a) * 420, life: 0 }); }
+      }
+    }
+    for (let i = G.darts.length - 1; i >= 0; i--) {
+      const d = G.darts[i]; d.x += d.vx * dt; d.y += d.vy * dt; d.life += dt;
+      let hit = false;
+      for (const w of G.wasps) if (alive(w) && dist(w.x, w.y, d.x, d.y) < (w.kind === 'hornet' ? 18 : 12)) { w.hp -= w.kind === 'hornet' ? 0.1 : 1; if (w.hp <= 0) kill(w); hit = true; break; }
+      if (hit || d.life > 1.2) G.darts.splice(i, 1);
+    }
+    for (let i = G.launchers.length - 1; i >= 0; i--) {
+      const l = G.launchers[i], w = l.target;
+      if (l.state === 'fly') {
+        // a flicked squad: straight out, grabbing the first thing it meets, home if it meets nothing
+        l.x += l.vx * dt; l.y += l.vy * dt; l.went += 380 * dt;
+        let hitW = null;
+        for (const o of G.wasps) if (alive(o) && dist(o.x, o.y, l.x, l.y) < (o.kind === 'hornet' ? 20 : 15) && (o.kind === 'hornet' || o.latched < S.latchNeed)) { hitW = o; break; }
+        if (hitW) {
+          if (hitW.kind === 'hornet') { l.state = 'dead'; G.lost++; pop(hitW.x, hitW.y - 18, 'snap', '#7a1f0a'); continue; }
+          l.target = hitW; l.state = 'latched'; hitW.latched++;
+          if (hitW.latched >= S.latchNeed) kill(hitW);
+        } else if (l.went > S.flickRange || l.x < -20 || l.x > W + 20 || l.y < -20 || l.y > H + 20) l.state = 'back';
+        continue;
+      }
+      if (l.state === 'out') {
+        if (!alive(w)) { l.state = 'back'; w.incoming = Math.max(0, w.incoming - 1); continue; }
+        const dx = w.x - l.x, dy = w.y - l.y, d = Math.hypot(dx, dy) || 1, sp = 380 * dt;
+        if (d < 10) {
+          w.incoming = Math.max(0, w.incoming - 1);
+          if (w.kind === 'hornet') { l.state = 'dead'; G.lost++; pop(w.x, w.y - 18, 'snap', '#7a1f0a'); continue; }
+          l.state = 'latched'; w.latched++;
+          if (w.latched >= S.latchNeed) kill(w);
+        } else { l.x += dx / d * sp; l.y += dy / d * sp; }
+      } else if (l.state === 'latched') {
+        if (!alive(w)) { l.state = 'back'; continue; }
+        l.x = w.x + l.ox; l.y = w.y + l.oy;
+      } else if (l.state === 'back') {
+        const dx = C.x - l.x, dy = C.y - 6 - l.y, d = Math.hypot(dx, dy) || 1, sp = 260 * dt;
+        if (d < 12) { G.n++; G.launchers.splice(i, 1); } else { l.x += dx / d * sp; l.y += dy / d * sp; }
+      } else G.launchers.splice(i, 1);
+    }
+
+    // the wasps
+    const atDoor = (w) => {
+      // a scrum at the door if the guards are there: she dies, and takes some with her
+      if (G.n > 0 && dist(w.x, w.y, C.x, C.y) < half() + 8) {
+        const c = Math.min(G.n, S.scrumCost); G.n -= c; G.lost += c; kill(w); if (c) pop(w.x, w.y - 26, '−' + c, '#7a1f0a');
+        return true;
+      }
+      return false;
+    };
+    const getIn = (w) => { w.state = 'in'; G.gotIn++; G.lives--; G.shake = 1; pop(D.x, D.y - 40, 'IN!', '#c21f0a'); if (navigator.vibrate) navigator.vibrate(60); };
+    for (const w of G.wasps) {
+      w.t += dt; w.ph += dt * 3;
+      if (w.state === 'dead') { if (!siege()) w.y += 160 * dt; if (w.t > (siege() ? 0.8 : 3)) w.state = 'gone'; continue; }
+      if (!alive(w)) continue;
+      const slow = 1 / (1 + 0.7 * w.latched);
+      if (w.state === 'enter') {
+        const dx = w.hx - w.x, dy = w.hy - w.y, d = Math.hypot(dx, dy) || 1;
+        if (d < 6) { w.state = 'hover'; w.t = 0; } else { w.x += dx / d * 160 * dt * slow; w.y += dy / d * 160 * dt * slow; }
+      } else if (w.state === 'hover') {
+        if (w.kind === 'hornet') {
+          if (meadow()) { w.x = HX + Math.sin(w.t * 0.35) * 150; w.y = HY - 320 + Math.cos(w.t * 0.7) * 50; }
+          else if (siege()) { const a = w.t * 0.3 - Math.PI / 2; w.x = HX + Math.cos(a) * 160; w.y = HY + Math.sin(a) * 270; }
+          else { w.x = W / 2 + Math.sin(w.t * 0.45) * (W / 2 - 50); w.y = w.hy + Math.sin(w.t * 1.7) * 10; }
+          for (const f of G.foragers) if (f.n > 0 && dist(f.x, f.y, w.x, w.y) < 46) { f.n--; G.snatched++; pop(f.x, f.y, '−1', '#7a1f0a'); }
+          if (w.t > w.hold) { w.state = 'leave'; pop(w.x, w.y - 20, 'she got away', '#7a1f0a'); }
+          continue;
+        }
+        w.x = w.hx + Math.sin(w.ph) * 16; w.y = w.hy + Math.cos(w.ph * 1.3) * 8;
+        if (w.t > w.hold) { w.state = 'dive'; w.tx = rand(BOARD_L + 20, BOARD_R - 20); }
+      } else if (w.state === 'leave') {
+        const dx = w.x - HX, dy = w.y - HY, d = Math.hypot(dx, dy) || 1;
+        w.x += dx / d * 90 * dt; w.y += dy / d * 90 * dt;
+        if (w.x < -40 || w.x > W + 40 || w.y < -40 || w.y > H + 40) w.state = 'gone';
+      } else if (w.state === 'dive') {
+        const sp = (S.waspMove === 'stream' ? S.diveSpeed * 0.6 : S.diveSpeed) * slow;
+        if (siege()) {
+          // in towards the door, curving round the hive to come at it from the front
+          let tx = D.x, ty = D.y + DS * 4;
+          const front = DS > 0 ? w.y > HY + HS : w.y < HY - HS;
+          if (!front && Math.abs(w.x - HX) < HS + 30) { tx = w.x < HX ? HX - HS - 34 : HX + HS + 34; ty = HY + DS * (HS + 20); }
+          const dx = tx - w.x, dy = ty - w.y, d = Math.hypot(dx, dy) || 1;
+          if (atDoor(w)) continue;
+          if (dist(w.x, w.y, D.x, D.y + DS * 4) < 8) getIn(w);
+          else { w.x += dx / d * sp * dt; w.y += dy / d * sp * dt; }
+        } else {
+          const dx = w.tx - w.x, dy = BOARD_Y - 8 - w.y, d = Math.hypot(dx, dy) || 1;
+          if (d < 6) w.state = 'walk'; else { w.x += dx / d * sp * dt; w.y += dy / d * sp * dt; }
+        }
+      } else if (w.state === 'walk') {
+        w.y = BOARD_Y - 8;
+        if (Math.abs(w.x - G.cx) < half() && atDoor(w)) continue;
+        const dx = DOOR_X - w.x;
+        if (Math.abs(dx) < 6) getIn(w); else w.x += Math.sign(dx) * S.walkSpeed * dt * slow;
+      }
+    }
+
+    // foragers coming home
+    if (S.forage && busy) {
+      G.forT -= dt;
+      if (G.forT <= 0) {
+        G.forT = rand(5, 8);
+        const e = siege() ? edgePoint() : { x: rand(40, W - 40), y: -10 };
+        G.foragers.push({ x: e.x, y: e.y, tx: siege() ? D.x : rand(BOARD_L + 20, BOARD_R - 20), ty: siege() ? D.y : BOARD_Y - 8, n: Math.round(rand(2, 4)) });
+      }
+    }
+    for (let i = G.foragers.length - 1; i >= 0; i--) {
+      const f = G.foragers[i], dx = f.tx - f.x, dy = f.ty - f.y, d = Math.hypot(dx, dy) || 1;
+      if (f.n <= 0) { G.foragers.splice(i, 1); continue; }
+      const caught = siege() ? dist(f.x, f.y, C.x, C.y) < half() + 14 : d < 6 && Math.abs(f.x - G.cx) < half() + 12;
+      if (caught) { G.n += f.n; G.joined += f.n; pop(f.x, f.y - 20, '+' + f.n, '#2f6b12'); G.foragers.splice(i, 1); continue; }
+      if (d < 6) G.foragers.splice(i, 1); // missed: they go in and get on with the day
+      else { f.x += dx / d * 85 * dt; f.y += dy / d * 85 * dt; }
+    }
+
+    // the heat ball
+    for (let i = G.balls.length - 1; i >= 0; i--) {
+      const b = G.balls[i], w = b.target; b.t += dt;
+      if (!alive(w)) { G.balls.splice(i, 1); continue; }
+      const d = dist(b.x, b.y, w.x, w.y);
+      if (d < 14) { b.x = w.x; b.y = w.y; w.hp -= 12 * dt; if (w.kind === 'wasp') w.hp = 0; if (w.hp <= 0) kill(w); }
+      else { b.x += (w.x - b.x) / d * 300 * dt; b.y += (w.y - b.y) / d * 300 * dt; }
+      for (const o of G.wasps) if (o !== w && o.kind === 'wasp' && alive(o) && dist(o.x, o.y, b.x, b.y) < 34) kill(o);
+    }
+
+    for (const p of G.pops) p.t += dt;
+    G.pops = G.pops.filter((p) => p.t < 1.1);
+    G.shake = Math.max(0, G.shake - dt * 3); G.banner = Math.max(0, G.banner - dt);
+    G.zoom = Math.max(0, G.zoom - dt * 0.45);
+
+    if (G.lives <= 0 || (!G.due.length && !G.wasps.some(alive) && !G.balls.length)) end();
+  };
+
+  const end = () => {
+    G.over = true;
+    const held = G.lives > 0;
+    const h = G.wasps.find((w) => w.kind === 'hornet');
+    document.getElementById('endT').textContent = held ? 'The hive held' : 'The hive fell';
+    document.getElementById('endP').innerHTML = [
+      `${G.kills} of ${G.total} wasps stopped, ${G.gotIn} got in`,
+      h ? (h.hp <= 0 ? 'You cooked the hornet' : `The hornet got away with ${G.snatched} foragers`) : '',
+      `${G.lost} guards lost, ${G.joined} foragers joined`,
+      `${Math.round(G.t)} seconds`,
+    ].filter(Boolean).map((s) => `<p>${s}</p>`).join('');
+    setTimeout(() => { document.getElementById('end').hidden = false; }, 700);
+  };
+  document.getElementById('again').onclick = reset;
+
+  // ---------- drawing ----------
+  const wasp = (x, y, ph, hornet, heading) => {
+    const s = hornet ? 1.7 : 1;
+    cx2.save(); cx2.translate(x, y); cx2.scale(s, s);
+    if (heading !== undefined) cx2.rotate(heading);
+    cx2.fillStyle = 'rgba(255,255,255,.75)';
+    const f = Math.sin(ph * 12) * 3;
+    cx2.beginPath(); cx2.ellipse(-4, -6 - f * 0.3, 6, 3 + Math.abs(f) * 0.3, -0.5, 0, 7); cx2.ellipse(4, -6 - f * 0.3, 6, 3 + Math.abs(f) * 0.3, 0.5, 0, 7); cx2.fill();
+    cx2.fillStyle = hornet ? '#e0782a' : '#f2c230'; cx2.strokeStyle = hornet ? '#412402' : '#2c2416'; cx2.lineWidth = 1.2;
+    cx2.beginPath(); cx2.ellipse(0, 0, 10, 6, 0, 0, 7); cx2.fill(); cx2.stroke();
+    cx2.beginPath(); cx2.moveTo(-2, -6); cx2.lineTo(-2, 6); cx2.moveTo(3, -5.5); cx2.lineTo(3, 5.5); cx2.lineWidth = 2; cx2.stroke();
+    cx2.restore();
+  };
+  const bee = (x, y, r = 3.6) => { cx2.beginPath(); cx2.arc(x, y, r, 0, 7); cx2.fill(); };
+  const seeds = Array.from({ length: 120 }, () => ({ a: Math.random(), b: Math.random(), r: Math.sqrt(Math.random()), t: Math.random() * 6.3 }));
+  const tufts = Array.from({ length: 70 }, () => ({ x: Math.random() * W, y: 60 + Math.random() * (H - 60), c: Math.random() }));
+
+  const drawSide = () => {
+    cx2.fillStyle = '#f6e3c4'; cx2.fillRect(-20, -20, W + 40, H + 40);
+    cx2.fillStyle = '#e9cfa6'; cx2.fillRect(-20, 420, W + 40, 80);
+    cx2.fillStyle = '#7da452'; cx2.beginPath(); cx2.moveTo(-20, 500);
+    for (let x = -20; x <= W + 20; x += 26) cx2.quadraticCurveTo(x + 13, 470 + (x % 3) * 6, x + 26, 500);
+    cx2.lineTo(W + 20, H + 20); cx2.lineTo(-20, H + 20); cx2.fill();
+    cx2.fillStyle = '#8dbf5a'; cx2.fillRect(-20, 560, W + 40, H);
+    cx2.fillStyle = '#c98b4a'; cx2.strokeStyle = '#854f0b'; cx2.lineWidth = 1.5;
+    cx2.fillRect(96, 470, 198, 142); cx2.strokeRect(96, 470, 198, 142);
+    cx2.fillStyle = '#a86a33'; cx2.fillRect(84, 452, 222, 24); cx2.strokeRect(84, 452, 222, 24);
+    cx2.fillStyle = '#412402'; cx2.fillRect(DOOR_X - DOOR_W / 2, 596, DOOR_W, 18);
+    cx2.fillStyle = '#b5763a'; cx2.fillRect(BOARD_L, BOARD_Y - 4, BOARD_R - BOARD_L, 14); cx2.strokeRect(BOARD_L, BOARD_Y - 4, BOARD_R - BOARD_L, 14);
+    cx2.fillStyle = '#854f0b'; cx2.fillRect(70, 630, 14, 70); cx2.fillRect(306, 630, 14, 70);
+  };
+  const drawSiege = () => {
+    cx2.fillStyle = '#93c264'; cx2.fillRect(-20, -20, W + 40, H + 40);
+    for (const t of tufts) { cx2.fillStyle = t.c < 0.5 ? '#86b558' : t.c < 0.85 ? '#a2cc72' : '#f4f0e2'; cx2.beginPath(); cx2.arc(t.x, t.y, t.c < 0.85 ? 9 : 3, 0, 7); cx2.fill(); }
+    // the hive from above: its shadow, the roof, and the landing board out of the door on the south side
+    cx2.fillStyle = 'rgba(40,60,20,.25)'; cx2.fillRect(HX - HS + 10, HY - HS + 12, HS * 2, HS * 2);
+    cx2.fillStyle = '#b5763a'; cx2.strokeStyle = '#854f0b'; cx2.lineWidth = 1.5;
+    const by = DS > 0 ? HY + HS - 2 : HY - HS - 20;
+    cx2.fillRect(HX - 40, by, 80, 22); cx2.strokeRect(HX - 40, by, 80, 22);
+    cx2.fillStyle = '#9aa0a4'; cx2.fillRect(HX - HS, HY - HS, HS * 2, HS * 2);
+    cx2.strokeStyle = '#6d7377'; cx2.strokeRect(HX - HS, HY - HS, HS * 2, HS * 2);
+    cx2.beginPath(); cx2.moveTo(HX - HS, HY - HS); cx2.lineTo(HX + HS, HY + HS); cx2.moveTo(HX + HS, HY - HS); cx2.lineTo(HX - HS, HY + HS); cx2.strokeStyle = 'rgba(80,86,90,.35)'; cx2.stroke();
+    cx2.fillStyle = '#412402'; cx2.fillRect(HX - 26, DS > 0 ? HY + HS - 2 : HY - HS - 4, 52, 6);
+    // the tether: how far out the guards will go
+    cx2.save(); cx2.setLineDash([2, 6]); cx2.strokeStyle = 'rgba(40,60,20,.35)'; cx2.lineWidth = 1;
+    cx2.beginPath(); cx2.arc(HX, HY, tether(), 0, 7); cx2.stroke(); cx2.restore();
+    if (meadow()) {
+      // the far end of the meadow, the way v1 looked out over it: a hedge and the sky past it
+      cx2.fillStyle = '#f6e3c4'; cx2.fillRect(-20, -20, W + 40, 92);
+      cx2.fillStyle = '#6f9a46'; cx2.beginPath(); cx2.moveTo(-20, 92);
+      for (let x = -20; x <= W + 20; x += 24) cx2.quadraticCurveTo(x + 12, 60 + (x % 5) * 3, x + 24, 86);
+      cx2.lineTo(W + 20, 100); cx2.lineTo(-20, 100); cx2.fill();
+      cx2.fillStyle = '#d9c4a0'; cx2.fillRect(300, 30, 14, 34); cx2.beginPath(); cx2.moveTo(298, 30); cx2.lineTo(307, 16); cx2.lineTo(316, 30); cx2.fill();
+    }
+  };
+
+  const draw = () => {
+    cx2.save();
+    if (G.shake) cx2.translate(rand(-6, 6) * G.shake, rand(-6, 6) * G.shake);
+    if (G.zoom > 0) { const k = 1 + 0.12 * Math.sin(Math.min(1, G.zoom) * Math.PI / 2); const b = G.balls[0]; const fx = b ? b.x : W / 2, fy = b ? b.y : H / 2; cx2.translate(fx, fy); cx2.scale(k, k); cx2.translate(-fx, -fy); }
+    if (siege()) drawSiege(); else drawSide();
+    const C = CL();
+    // the danger zone
+    if (!manual()) {
+      cx2.save();
+      cx2.beginPath(); if (siege()) cx2.arc(C.x, C.y, S.zoneR, 0, 7); else { cx2.arc(C.x, C.y, S.zoneR, Math.PI, 0); cx2.closePath(); }
+      cx2.fillStyle = 'rgba(239,159,39,.16)'; cx2.fill(); cx2.setLineDash([6, 5]); cx2.strokeStyle = '#ba7517'; cx2.lineWidth = 1.2;
+      cx2.beginPath(); if (siege()) cx2.arc(C.x, C.y, S.zoneR, 0, 7); else cx2.arc(C.x, C.y, S.zoneR, Math.PI, 0); cx2.stroke(); cx2.restore();
+    }
+    // where they're headed, and the flick being aimed
+    if ((S.control === 'tapmove' || S.control === 'throw') && dist(G.gx, G.gy, G.gxTo, G.gyTo) > 8 && siege()) {
+      cx2.strokeStyle = 'rgba(44,36,22,.55)'; cx2.lineWidth = 1.5; cx2.beginPath(); cx2.arc(G.gxTo, G.gyTo, 9, 0, 7); cx2.stroke();
+      cx2.setLineDash([3, 5]); cx2.beginPath(); cx2.moveTo(G.gx, G.gy); cx2.lineTo(G.gxTo, G.gyTo); cx2.stroke(); cx2.setLineDash([]);
+    }
+    if (S.control === 'orbit' && siege()) { cx2.save(); cx2.setLineDash([4, 6]); cx2.strokeStyle = 'rgba(44,36,22,.3)'; cx2.lineWidth = 1.5; cx2.beginPath(); cx2.arc(HX, HY, S.orbitR, 0, 7); cx2.stroke(); cx2.restore(); }
+    const fl = S.control === 'flick' || S.control === 'throw' ? flickOf() : null;
+    if (fl) {
+      const L = Math.min(S.flickRange, 60 + fl.len * 1.2);
+      cx2.save(); cx2.strokeStyle = 'rgba(181,66,15,.75)'; cx2.lineWidth = 3; cx2.setLineDash([8, 6]);
+      cx2.beginPath(); cx2.moveTo(C.x, C.y); cx2.lineTo(C.x + fl.x * L, C.y + fl.y * L); cx2.stroke(); cx2.setLineDash([]);
+      cx2.fillStyle = '#b5420f'; cx2.font = '700 16px system-ui'; cx2.textAlign = 'center'; cx2.fillText('×' + fl.n, C.x + fl.x * (L + 16), C.y + fl.y * (L + 16) + 5); cx2.restore();
+    }
+    // the guards
+    cx2.fillStyle = '#2c2416';
+    const hw = half(), shown = Math.min(G.n, 80);
+    for (let i = 0; i < shown; i++) {
+      const s = seeds[i % seeds.length];
+      if (siege()) { const a = s.t + G.t * (0.6 + s.a); bee(C.x + Math.cos(a) * s.r * hw, C.y + Math.sin(a) * s.r * hw * 0.8); }
+      else bee(C.x + (s.a * 2 - 1) * hw, BOARD_Y - 8 - s.b * (6 + Math.min(G.n, 40) * 0.35) + Math.sin(G.t * 6 + i) * 0.6);
+    }
+    for (const r of G.recruits) bee(r.x, r.y);
+    for (const l of G.launchers) if (l.state !== 'dead') bee(l.x, l.y, 3.2);
+    // foragers
+    for (const f of G.foragers) { cx2.fillStyle = '#2c2416'; for (let i = 0; i < f.n; i++) bee(f.x + (i - f.n / 2) * 8, f.y + (i % 2) * 5); cx2.fillStyle = siege() ? '#1f4a0a' : '#2f6b12'; cx2.font = '700 13px system-ui'; cx2.textAlign = 'center'; cx2.fillText('+' + f.n, f.x, f.y - 10); }
+    // wasps
+    for (const w of G.wasps) {
+      if (w.state === 'in' || w.state === 'gone') continue;
+      cx2.globalAlpha = w.state === 'dead' ? Math.max(0, 0.5 - w.t * 0.5) : 1;
+      wasp(w.x, w.y, w.ph, w.kind === 'hornet');
+      cx2.globalAlpha = 1;
+    }
+    cx2.fillStyle = '#2c2416';
+    for (const l of G.launchers) if (l.state === 'latched') bee(l.x, l.y, 3.4);
+    // stings
+    cx2.strokeStyle = '#c47a12'; cx2.lineWidth = 2;
+    for (const d of G.darts) { cx2.beginPath(); cx2.moveTo(d.x, d.y); cx2.lineTo(d.x - d.vx * 0.02, d.y - d.vy * 0.02); cx2.stroke(); }
+    // heat balls
+    for (const b of G.balls) {
+      cx2.fillStyle = 'rgba(255,170,40,.35)'; cx2.beginPath(); cx2.arc(b.x, b.y, 30 + Math.sin(b.t * 10) * 3, 0, 7); cx2.fill();
+      cx2.fillStyle = '#2c2416';
+      for (let i = 0; i < 22; i++) { const a = i * 2.4 + b.t * 3, r = 10 + (i % 4) * 4; bee(b.x + Math.cos(a) * r, b.y + Math.sin(a) * r * 0.8, 3.2); }
+    }
+    // pops
+    cx2.textAlign = 'center';
+    for (const p of G.pops) { cx2.globalAlpha = 1 - p.t / 1.1; cx2.fillStyle = p.col; cx2.font = `700 ${p.text.length > 4 ? 15 : 18}px system-ui`; cx2.fillText(p.text, p.x, p.y - p.t * 30); }
+    cx2.globalAlpha = 1;
+    cx2.restore();
+
+    // HUD
+    cx2.fillStyle = 'rgba(60,38,16,.88)'; roundRect(12, 12, 316, 40, 20); cx2.fill();
+    cx2.fillStyle = '#fae9c8'; cx2.font = '600 15px system-ui'; cx2.textAlign = 'left';
+    cx2.fillText(`Wave ${Math.max(1, G.wave)}/3`, 28, 37);
+    cx2.fillText(`Guards ${G.n + G.launchers.filter((l) => l.state !== 'dead').length}`, 112, 37);
+    for (let i = 0; i < S.lives; i++) { cx2.fillStyle = i < G.lives ? '#f3b33d' : 'rgba(250,233,200,.25)'; hex(222 + i * Math.min(16, 96 / S.lives), 32, 6); }
+    const k = G.heat, ready = k >= 1 && G.n >= S.heatCost;
+    cx2.fillStyle = ready ? '#f3a12d' : 'rgba(40,26,12,.85)'; cx2.beginPath(); cx2.arc(heatBtn.x, heatBtn.y, heatBtn.r, 0, 7); cx2.fill();
+    cx2.strokeStyle = '#f3a12d'; cx2.lineWidth = 5; cx2.beginPath(); cx2.arc(heatBtn.x, heatBtn.y, heatBtn.r - 3, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); cx2.stroke();
+    cx2.fillStyle = ready ? '#2c1606' : '#fae9c8'; cx2.font = '700 11px system-ui'; cx2.textAlign = 'center'; cx2.fillText('HEAT', heatBtn.x, heatBtn.y - 2); cx2.fillText('BALL', heatBtn.x, heatBtn.y + 11);
+    cx2.fillStyle = 'rgba(30,24,14,.6)'; cx2.font = '13px system-ui';
+    const hint = { tap: 'Tap a wasp to send guards', tapmove: 'Tap where the guards should go', throw: 'Tap to move · drag to throw', orbit: 'Touch the side the wasps are coming from', flick: 'Drag out and let go to throw a squad', slide: siege() ? 'Drag: the guards follow, just above your finger' : 'Drag down here to move the guards', relative: 'Drag to nudge the guards' }[S.control];
+    if (S.control === 'tap' || S.control === 'flick' || (S.control === 'throw' && G.wave < 2) || G.t < 6) cx2.fillText(hint, W / 2, H - 22);
+    // the Virgil tape
+    if (G.banner > 0) {
+      cx2.save(); cx2.globalAlpha = Math.min(1, G.banner * 3); cx2.translate(70, 150); cx2.rotate(-0.38);
+      cx2.fillStyle = '#f7d21a'; cx2.fillRect(-160, -26, 420, 52);
+      cx2.fillStyle = '#111'; for (let x = -160; x < 260; x += 28) { cx2.beginPath(); cx2.moveTo(x, -26); cx2.lineTo(x + 14, -26); cx2.lineTo(x + 4, -18); cx2.lineTo(x - 10, -18); cx2.fill(); cx2.beginPath(); cx2.moveTo(x, 26); cx2.lineTo(x + 14, 26); cx2.lineTo(x + 24, 18); cx2.lineTo(x + 10, 18); cx2.fill(); }
+      cx2.font = '900 26px Helvetica, Arial, sans-serif'; cx2.textAlign = 'center'; cx2.fillText('"HEAT BALL"', 60, 10);
+      cx2.restore();
+    }
+  };
+  function roundRect(x, y, w, h, r) { cx2.beginPath(); cx2.moveTo(x + r, y); cx2.arcTo(x + w, y, x + w, y + h, r); cx2.arcTo(x + w, y + h, x, y + h, r); cx2.arcTo(x, y + h, x, y, r); cx2.arcTo(x, y, x + w, y, r); cx2.closePath(); }
+  function hex(x, y, r) { cx2.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; cx2.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } cx2.fill(); }
+
+  // ---------- settings panel ----------
+  const form = document.getElementById('form'), panel = document.getElementById('panel');
+  const buildForm = () => {
+    form.innerHTML = '';
+    for (const row of SCHEMA) {
+      if (row.length === 1) { const h = document.createElement('h2'); h.textContent = row[0]; form.append(h); continue; }
+      const [key, label, a, b, st] = row, l = document.createElement('label');
+      if (a === 'bool') { l.innerHTML = `<input type="checkbox" ${S[key] ? 'checked' : ''}> ${label}`; l.querySelector('input').onchange = (e) => set(key, e.target.checked); }
+      else if (Array.isArray(a)) { l.innerHTML = `${label}<select>${a.map((o) => `<option ${S[key] === o ? 'selected' : ''}>${o}</option>`).join('')}</select>${b ? `<small>${b}</small>` : ''}`; l.querySelector('select').onchange = (e) => set(key, e.target.value); }
+      else { l.innerHTML = `<div class="row"><span>${label}</span><b>${S[key]}</b></div><input type="range" min="${a}" max="${b}" step="${st}" value="${S[key]}">`; const out = l.querySelector('b'); l.querySelector('input').oninput = (e) => { const v = +e.target.value; out.textContent = v; set(key, v); }; }
+      form.append(l);
+    }
+  };
+  const set = (k, v) => { S[k] = v; localStorage.setItem('doorproto', JSON.stringify(S)); };
+  document.getElementById('gear').onclick = () => { buildForm(); panel.hidden = false; };
+  document.getElementById('close').onclick = () => { panel.hidden = true; };
+  document.getElementById('restart').onclick = () => { panel.hidden = true; reset(); };
+  document.getElementById('defaults').onclick = () => { S = { ...DEF }; localStorage.removeItem('doorproto'); buildForm(); };
+
+  // ---------- loop ----------
+  reset();
+  let last = performance.now();
+  const frame = (now) => {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (panel.hidden) step(dt);
+    draw();
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  window.__door = { get G() { return G; }, get S() { return S; }, reset, step, aim, sendSquad, door, get ang() { return G.ang; }, setAng: (a) => { G.angTo = a; } };
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,507 @@
+// Hold the hive, the 3D slice: rules (./rules.ts, ./meadow.ts), the 3D view
+// (./view.ts), the notebook (./book.ts) and this, the glue. It runs the day:
+//   dawn       the first time, you set the hive down and turn its door
+//              (./site.ts reads the spot); after that the sun just comes up
+//   morning    fly the swarm out over the meadow for nectar
+//   midday     the roof comes off and the nectar goes into the comb as honey;
+//              then, zoomed out, you can put out wasp traps or fit a reducer
+//   afternoon  the wasps come and you fly the guards at the door
+//   evening    the tally, and honey spent on the hive itself
+// Nothing is bought from a menu: what you can buy shows on the hive as a pale
+// ghost of itself with its price, and you tap it. The notebook sits on a log
+// by the hive. ?fight skips to the fight, ?new starts over, ?fps shows numbers,
+// ?day=N makes the morning N seconds long.
+import { createFight, alive } from './rules';
+import { createDoorView, type Part } from './view';
+import { createMeadow, relocate } from './meadow';
+import { readSite, siteEffects, sayReading, SPOTS, doorDir, type Reading } from './site';
+import { load, store, wipe, newQueen, reigning, entry, type Save } from './book';
+import { openBook } from './notebook';
+
+type Phase = 'place' | 'dawn' | 'morning' | 'midday' | 'shop' | 'afternoon' | 'evening';
+const PRICE = { brood: 60, super: 40, reducer: 30, trap: 10 };
+const TURN = Math.PI / 4;
+
+export function startDoor(root: HTMLElement) {
+  const q = new URLSearchParams(location.search);
+  if (q.has('new')) { wipe(); q.delete('new'); history.replaceState(null, '', location.pathname + (q.size ? '?' + q : '')); }
+  const save: Save = load();
+  const F = createFight({ control: 'drag' });
+  const Mo = createMeadow(q.has('day') ? Number(q.get('day')) || 90 : 90);
+  const canvas = root.querySelector<HTMLCanvasElement>('.dr-gl')!;
+  let V: ReturnType<typeof createDoorView>;
+  try { V = createDoorView(canvas, F); } catch {
+    root.querySelector<HTMLElement>('.dr-nogl')!.hidden = false;
+    return;
+  }
+
+  const $ = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
+  const hud = {
+    wave: $('.dr-wave'), guards: $('.dr-guards b'), lives: $('.dr-lives'), heat: $<HTMLButtonElement>('.dr-heat'), hint: $('.dr-hint'),
+    banner: $('.dr-banner'), pops: $('.dr-pops'), stats: $('.dr-stats'), stick: $('.dr-stick'), tags: $('.dr-tags'), honey: $('.dr-honey b'),
+    say: $('.dr-say'), root, toast: $<HTMLButtonElement>('.dr-toast'), book: $('.dr-book'),
+  };
+  const desk = matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const label = $('.dr-guards small');
+  let phase: Phase = 'place';
+  /** what's running underneath: the meadow, the fight, or just the hive standing there */
+  const sim = () => (phase === 'morning' ? 'meadow' : phase === 'afternoon' ? 'fight' : 'still');
+
+  // ---------- words over the world ----------
+  const pop = (px: number, py: number, text: string, cls = '') => {
+    const s = V.toScreen(px, py), el = document.createElement('span');
+    el.className = 'dr-pop ' + cls; el.textContent = text;
+    el.style.left = Math.max(70, Math.min(innerWidth - 70, s.x)) + 'px'; el.style.top = s.y + 'px';
+    hud.pops.append(el);
+    setTimeout(() => el.remove(), 1100);
+  };
+  let bannerT = 0;
+  const banner = (text: string, cls = '') => {
+    hud.banner.textContent = text; hud.banner.className = 'dr-banner is-on ' + cls;
+    clearTimeout(bannerT); bannerT = window.setTimeout(() => { hud.banner.className = 'dr-banner'; }, 1400);
+  };
+  const say = (text: string) => { hud.say.textContent = text; hud.say.classList.toggle('is-on', !!text); };
+  const buzz = (ms: number) => { try { navigator.vibrate?.(ms); } catch { /* not allowed yet */ } };
+  const showHoney = () => { hud.honey.textContent = String(save.honey); };
+  const bumpHoney = () => { showHoney(); hud.honey.classList.remove('is-bump'); void hud.honey.offsetWidth; hud.honey.classList.add('is-bump'); };
+
+  // ---------- tags: labels that sit on things in the world, and buttons that are those things ----------
+  type Tag = { el: HTMLElement; at: () => { x: number; y: number; z: number } };
+  let tags: Tag[] = [];
+  const clearTags = () => { for (const t of tags) t.el.remove(); tags = []; };
+  const tag = (html: string, at: Tag['at'], on?: () => void, cls = '') => {
+    const el = document.createElement(on ? 'button' : 'div');
+    if (on) (el as HTMLButtonElement).type = 'button';
+    el.className = 'dr-tag ' + cls; el.innerHTML = html;
+    if (on) el.addEventListener('click', (e) => { e.stopPropagation(); on(); });
+    hud.tags.append(el); tags.push({ el, at });
+    return el;
+  };
+  const placeTags = () => {
+    for (const t of tags) {
+      const a = t.at(), p = V.project(a as any);
+      t.el.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px)`;
+      t.el.style.visibility = p.on ? '' : 'hidden';
+    }
+  };
+
+  // ---------- the notebook ----------
+  let toastKey = '', toastT = 0;
+  /** a page filled in: it goes in the save, and a note pops up that you can tap to read it */
+  const find = (key: string) => {
+    if (save.found.includes(key)) return;
+    save.found.push(key); store(save);
+    const e = entry(key); if (!e) return;
+    toastKey = key;
+    hud.toast.innerHTML = `<i style="--c:${e.col}"></i><span><small>"IN THE NOTEBOOK"</small><b>${e.name}</b></span>`;
+    hud.toast.classList.add('is-on');
+    clearTimeout(toastT); toastT = window.setTimeout(() => hud.toast.classList.remove('is-on'), 3600);
+  };
+  let closeBook: (() => void) | null = null;
+  const book = (o: Parameters<typeof openBook>[2] = {}) => { closeBook = openBook(hud.book, save, o); };
+  hud.toast.addEventListener('click', () => { hud.toast.classList.remove('is-on'); book({ tab: 'found', key: toastKey }); });
+  const bookTag = () => tag('<b>Notebook</b>', () => V.hive.anchor('book'), () => book(), 'is-book');
+
+  // ---------- buying: a ghost of the thing with its price on it; tap to have it ----------
+  const buy = (p: Part, price: number, key: string, done: () => void) => {
+    V.hive.setPart(p, 'ghost');
+    const el = tag(`<b>${entry(key)?.name ?? p}</b><span><i class="dr-hex"></i>${price}</span>`, () => V.hive.anchor(p), () => {
+      if (save.honey < price) { el.classList.remove('is-no'); void el.offsetWidth; el.classList.add('is-no'); say(`Not enough honey yet. That's ${price}.`); return; }
+      save.honey -= price; bumpHoney();
+      V.hive.setPart(p, 'on'); buzz(15);
+      el.remove(); tags = tags.filter((t) => t.el !== el);
+      find(key); done(); store(save);
+    }, 'is-buy');
+  };
+  const showOwned = () => {
+    V.hive.setPart('brood', save.ups.brood ? 'on' : 'off');
+    V.hive.setPart('super', save.ups.super ? 'on' : 'off');
+    V.hive.setPart('reducer', save.ups.reducer ? 'on' : 'off');
+  };
+  let traps = 0;
+
+  // ---------- dawn, the first time: where the hive goes ----------
+  // Five spots a beekeeper might choose, looked at one at a time: the hive's shown standing there and
+  // a card under it reads the spot (sun, shelter, flowers), turns the door, steps to the next spot, and sets it down.
+  // The morning sun and the wind are marked on the ground round the hive, so you can see why.
+  let spot = { x: 0, z: 0, face: 0 }, spotI = -1;
+  let reading: Reading = readSite(0, 0, 0);
+  const zoomOut = () => 1 / Math.min(1, V.cam.aspect * 1.5);
+  // portrait: look along the meadow from the east, so the spots run up the screen, not across it
+  const overShot = (snap = false) => { const tall = V.cam.aspect < 0.85; V.setShot({ x: -2, z: 0, dist: tall ? 30 : 27, pitch: 1.1, yaw: tall ? Math.PI / 2 : 0, speed: 0.2 }, snap); };
+  const spotShot = () => {
+    const yaw = SPOTS[Math.max(0, spotI)].look, k = V.cam.aspect < 0.85 ? 2.6 : 1.4;
+    V.setShot({ x: spot.x + Math.sin(yaw) * k, z: spot.z + Math.cos(yaw) * k, y: 0, dist: 8.5 * zoomOut(), pitch: 0.85, yaw, speed: 0.12 });
+  };
+  let cardEl: HTMLElement | null = null;
+  const READ_IDS = ['sun', 'shelter', 'flowers'] as const;
+  const showReading = () => {
+    reading = readSite(spot.x, spot.z, spot.face);
+    const w = sayReading(reading);
+    const rows = cardEl?.querySelector('.dr-rows');
+    if (rows) rows.innerHTML = READ_IDS.map((k) => `<p class="is-${w[k].lvl}"><b>${{ sun: 'Sun', shelter: 'Shelter', flowers: 'Flowers' }[k]}</b><span>${w[k].say}</span></p>`).join('');
+    const d = doorDir(spot.face), dirs = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+    const a = Math.round(((Math.atan2(d.x, -d.z) / (Math.PI * 2)) * 8 + 8)) % 8;
+    const df = cardEl?.querySelector('.dr-door b'); if (df) df.textContent = dirs[a];
+  };
+  const pickSpot = (i: number) => {
+    spotI = i; spot = { x: SPOTS[i].x, z: SPOTS[i].z, face: spot.face };
+    V.setSite(spot.x, spot.z, spot.face, false);
+    spotShot();
+    hud.root.classList.add('is-picked');
+    cardEl!.querySelector('h3')!.textContent = SPOTS[i].name;
+    cardEl!.querySelector('.dr-of')!.textContent = `Spot ${i + 1} of ${SPOTS.length}`;
+    cardEl!.hidden = false;
+    showReading();
+  };
+  const turn = (k: number) => { spot.face += k * TURN; V.setSite(spot.x, spot.z, spot.face, false); showReading(); };
+  const startPlace = () => {
+    phase = 'place'; setMode();
+    spot = { x: 0, z: 0, face: -Math.PI / 2 }; // door to the east to begin with
+    V.setSun(0.12);
+    clearTags(); cardEl?.remove();
+    // the hive waits off to the side until you pick a spot
+    V.setSite(-1.5, 14, spot.face, false);
+    overShot(true);
+    // the sun coming up and the wind, on the ground round the hive
+    tag('<i aria-hidden="true">☀</i><span>Morning sun</span>', () => V.fromWorld(spot.x + 1.7, spot.z + 0.6, 0.05) as any, undefined, 'is-cue is-sun');
+    tag('<i aria-hidden="true" style="transform:rotate(-45deg)">➜</i><span>Wind</span>', () => V.fromWorld(spot.x - 1.3, spot.z + 1.3, 0.05) as any, undefined, 'is-cue is-wind');
+    // the card docks along the bottom of the screen, under the hive
+    cardEl = document.createElement('div'); cardEl.className = 'dr-card';
+    cardEl.innerHTML = `<p class="dr-of"></p><h3></h3><div class="dr-rows"></div>
+      <div class="dr-door"><button type="button" data-turn="1" aria-label="Turn the door left">↺</button><span>Door faces <b></b></span><button type="button" data-turn="-1" aria-label="Turn the door right">↻</button></div>
+      <div class="dr-acts"><button type="button" data-step="-1" aria-label="The spot before">‹</button><button type="button" data-set>Set it down here</button><button type="button" data-step="1" aria-label="The next spot">›</button></div>`;
+    hud.tags.append(cardEl);
+    cardEl.hidden = true;
+    cardEl.addEventListener('click', (e) => {
+      const t = (e.target as HTMLElement).closest<HTMLElement>('button'); if (!t) return;
+      e.stopPropagation();
+      if (t.dataset.turn) turn(Number(t.dataset.turn));
+      else if (t.dataset.step) pickSpot((spotI + Number(t.dataset.step) + SPOTS.length) % SPOTS.length);
+      else if ('set' in t.dataset) settle();
+    });
+    pickSpot(0);
+    say('Day 1. Where will the hive go?');
+  };
+  const settle = () => {
+    if (spotI < 0) return;
+    hud.root.classList.remove('is-picked'); cardEl?.remove(); cardEl = null;
+    save.site = { ...spot };
+    relocate(spot.x, spot.z, spot.face);
+    V.setSite(spot.x, spot.z, spot.face, true);
+    if (!reigning(save)) newQueen(save, null, save.day);
+    const w = sayReading(reading);
+    save.days.push({ d: save.day, text: `Set the hive down. ${w.sun.say}. ${w.shelter.say}. ${w.flowers.say}.` });
+    store(save);
+    find('siting');
+    clearTags();
+    startMorning();
+  };
+
+  // ---------- morning ----------
+  let fx = siteEffects(reading, 0);
+  const startMorning = () => {
+    phase = 'morning';
+    fx = siteEffects(readSite(spot.x, spot.z, spot.face), spot.face);
+    Mo.reset({ len: q.has('day') ? Number(q.get('day')) || fx.morning : fx.morning, swarm: fx.swarm, wind: fx.wind });
+    V.setShot(null); V.setSun(0.25);
+    clearTags(); showOwned();
+    setMode();
+    say('');
+    banner(`"DAY ${save.day}"`);
+  };
+
+  // ---------- midday: the nectar into the comb ----------
+  let combT = -1, gain = 0, cellsN = 0;
+  const startMidday = () => {
+    phase = 'midday'; setMode();
+    const nectar = Mo.M.nectar;
+    gain = Math.round(nectar * (save.ups.super ? 0.17 : 0.12));
+    cellsN = Math.max(4, Math.min(V.hive.comb.cells, Math.round(nectar)));
+    V.setSun(0.5);
+    V.setShot({ x: 0, y: 1.15, z: 0, dist: 2.7 * zoomOut(), pitch: 0.3, yaw: -0.5, speed: 0.15 });
+    V.hive.openRoof(true);
+    setTimeout(() => V.hive.liftComb(true), 500);
+    combT = 0;
+    say(`Midday. ${Math.round(nectar)} nectar goes in the comb.`);
+  };
+  const stepComb = (dt: number) => {
+    if (combT < 0) return;
+    combT += dt;
+    const k = (a: number, b: number) => Math.max(0, Math.min(1, (combT - a) / (b - a)));
+    const n = Math.round(cellsN * k(1.0, 2.4)), h = Math.round(cellsN * k(2.6, 4.0)), c = Math.round(cellsN * k(4.0, 5.0));
+    V.hive.comb.draw(n, h, c);
+    if (combT > 2.6 && combT - dt <= 2.6) say('The bees fan it till it’s thick, then cap it with wax.');
+    if (combT > 5.0 && combT - dt <= 5.0) {
+      save.honey += gain; bumpHoney(); find('honey');
+      const s = V.project(V.hive.anchor('comb') as any); popAt(s.x, s.y, `+${gain} HONEY`);
+      say(`${gain} honey.`);
+    }
+    if (combT > 6.6) { combT = -1; V.hive.liftComb(false); setTimeout(() => V.hive.openRoof(false), 400); setTimeout(startShop, 900); }
+  };
+  const popAt = (x: number, y: number, text: string) => {
+    const el = document.createElement('span'); el.className = 'dr-pop is-big is-gold'; el.textContent = text;
+    el.style.left = x + 'px'; el.style.top = y + 'px'; hud.pops.append(el); setTimeout(() => el.remove(), 1100);
+  };
+
+  // ---------- after midday: ready the door ----------
+  const startShop = () => {
+    phase = 'shop'; setMode();
+    V.setShot({ x: 0, y: 0.2, z: -1.0, dist: 5.2 * zoomOut(), pitch: 0.62, yaw: Math.PI - 0.45, speed: 0.15 });
+    clearTags(); traps = 0;
+    const trapAt = (i: number) => {
+      const p = (['trap1', 'trap2', 'trap3'] as Part[])[i];
+      buy(p, PRICE.trap, 'traps', () => { traps++; if (i < 2) trapAt(i + 1); });
+    };
+    trapAt(0);
+    if (!save.ups.reducer) buy('reducer', PRICE.reducer, 'reducer', () => { save.ups.reducer = true; });
+    bookTag();
+    tag('<b>Let them come</b>', () => V.hive.anchor('hive'), startAfternoon, 'is-go');
+    say(save.day === 1 ? 'Wasps will come this afternoon. Spend honey on the door, or keep it.' : 'The wasps are coming. Ready the door.');
+  };
+
+  // ---------- afternoon: the fight ----------
+  let seenHornet = false;
+  const startAfternoon = () => {
+    phase = 'afternoon';
+    clearTags();
+    for (let i = 0; i < 3; i++) if (i >= traps) V.hive.setPart((['trap1', 'trap2', 'trap3'] as Part[])[i], 'off');
+    F.reset({
+      reserve: 27 + (save.ups.brood ? 12 : 0),
+      windX: fx.wind.x * 0.6, windY: fx.wind.y * 0.6,
+      reducer: save.ups.reducer ? 0.45 : 0,
+      traps,
+      hornet: save.day >= 2,
+      waspMul: 1.5 + (save.day - 1) * 0.12,
+    });
+    V.setShot(null); V.setSun(0.72);
+    seenHornet = false;
+    setMode();
+    say('');
+    banner('WASPS', 'is-tape'); buzz(80);
+    find('wasp');
+    if (traps) setTimeout(() => pop(F.G.gx, F.G.gy - 120, `${F.G.trapped} IN THE TRAPS`, 'is-good'), 900);
+  };
+
+  // ---------- evening: the tally, and the hive itself ----------
+  const startEvening = (held: boolean) => {
+    phase = 'evening'; setMode();
+    const G = F.G;
+    const stolen = Math.min(save.honey, G.gotIn * 3);
+    save.honey -= stolen;
+    const lostQ = !held ? reigning(save) : null;
+    let line = `${gain} honey in the comb. ${G.kills} wasps stopped${G.trapped ? `, ${G.trapped} in the traps` : ''}${G.turned ? `, ${G.turned} turned back at the door` : ''}.`;
+    if (G.gotIn) line += ` ${G.gotIn} got in and took ${stolen} honey.`;
+    if (lostQ) {
+      lostQ.end = `Lost to wasps on day ${save.day}`;
+      const d = newQueen(save, lostQ, save.day + 1);
+      save.honey = Math.floor(save.honey / 2);
+      line += ` The hive fell, and Queen ${lostQ.n} with it. Her daughter ${d.n} takes over tomorrow, with half the honey.`;
+    }
+    save.days.push({ d: save.day, text: line });
+    save.lost += G.lost; save.best = Math.max(save.best, save.day);
+    store(save); showHoney();
+    for (const p of ['trap1', 'trap2', 'trap3'] as Part[]) V.hive.setPart(p, 'off');
+    V.setSun(0.93);
+    V.setShot({ x: 0, y: 0.3, z: -0.4, dist: 4.6 * zoomOut(), pitch: 0.6, yaw: -0.5, speed: 0.15 });
+    clearTags();
+    tag(`<p class="dr-eye">"DAY ${save.day}"</p><h2>${held ? 'The hive held' : 'The hive fell'}</h2><p>${line}</p>`, () => { const a = V.hive.anchor('hive'); return { x: a.x, y: a.y + 0.55, z: a.z }; }, undefined, 'is-tally');
+    if (!save.ups.brood) buy('brood', PRICE.brood, 'brood', () => { save.ups.brood = true; });
+    if (!save.ups.super) buy('super', PRICE.super, 'super', () => { save.ups.super = true; });
+    if (!save.ups.reducer) buy('reducer', PRICE.reducer, 'reducer', () => { save.ups.reducer = true; });
+    bookTag();
+    tag('<b>Sleep</b>', () => V.fromWorld(spot.x, spot.z, -0.1) as any, nextDay, 'is-go');
+    say('Evening. Spend honey on the hive, or save it.');
+  };
+  const nextDay = () => {
+    save.day++; store(save);
+    clearTags();
+    phase = 'dawn'; setMode();
+    say(`Day ${save.day}.`);
+    // the sun comes up over the hedge, then out you go
+    let k = 0.93;
+    const t0 = performance.now();
+    const up = () => {
+      const e = Math.min(1, (performance.now() - t0) / 1400);
+      V.setSun(k + (1.0 - k) * e);
+      if (e < 1) requestAnimationFrame(up);
+      else { k = 0; V.setSun(0); startMorning(); }
+    };
+    up();
+  };
+
+  // ---------- the HUD for each part of the day ----------
+  const setMode = () => {
+    const m = sim();
+    root.classList.toggle('is-day', m === 'meadow');
+    root.classList.toggle('is-still', m === 'still');
+    hud.hint.textContent = m === 'meadow' ? (desk ? 'Hold the mouse where to fly · or WASD' : 'Hold and slide to fly · stop over flowers') : m === 'fight' ? (desk ? 'Hold the mouse where to fly · or WASD' : 'Hold and slide to fly') : '';
+    hud.hint.classList.remove('is-off');
+    label.textContent = m === 'meadow' ? '"NECTAR"' : '"GUARDS"';
+    hud.lives.innerHTML = Array.from({ length: F.S.lives }, () => '<i></i>').join('');
+    lastHud = '';
+  };
+
+  // ---------- events from the rules ----------
+  let nectarShown = 0;
+  const handle = () => {
+    for (const e of Mo.M.events) {
+      if (e.e === 'arrive') { pop(e.p.x, e.p.y, `"${e.p.name.toUpperCase()}"`, 'is-good'); find(e.p.kind); }
+      else if (e.e === 'land') V.burst(e.x, e.y, e.h);
+      else if (e.e === 'dusk' && phase === 'morning') setTimeout(startMidday, 700);
+    }
+    Mo.M.events.length = 0;
+    const G = F.G;
+    for (const e of G.events) {
+      if (e.e === 'kill') pop(e.x, e.y, e.hornet ? 'HORNET DOWN' : '+1', e.hornet ? 'is-big' : '');
+      else if (e.e === 'in') { pop(e.x, e.y, 'IN!', 'is-bad is-big'); V.shake(); buzz(60); }
+      else if (e.e === 'turned') pop(e.x, e.y, 'TURNED BACK', 'is-good');
+      else if (e.e === 'scrum') pop(e.x, e.y, '−' + e.n, 'is-bad');
+      else if (e.e === 'joined') pop(e.x, e.y, '+' + e.n, 'is-good');
+      else if (e.e === 'snatched') pop(e.x, e.y, '−1', 'is-bad');
+      else if (e.e === 'snap') pop(e.x, e.y, 'snap', 'is-bad');
+      else if (e.e === 'wave') banner(`"WAVE ${e.n}"`);
+      else if (e.e === 'heat') { banner('HEAT BALL', 'is-tape'); buzz(30); find('heat'); }
+      else if (e.e === 'away') banner('"SHE GOT AWAY"');
+      else if (e.e === 'over' && phase === 'afternoon') setTimeout(() => startEvening(e.held), 1200);
+    }
+    G.events.length = 0;
+    if (phase === 'afternoon' && !seenHornet && G.wasps.some((w) => w.kind === 'hornet' && alive(w))) { seenHornet = true; find('hornet'); }
+  };
+
+  // ---------- touch and mouse ----------
+  let down: { x: number; y: number; cx: number; cy: number; dragged: boolean; id: number; mouse: boolean; t: number } | null = null;
+  const swarmAt = () => (sim() === 'meadow' ? { x: Mo.M.gx, y: Mo.M.gy } : { x: F.G.gx, y: F.G.gy });
+  canvas.addEventListener('pointerdown', (e) => {
+    down = { x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY, dragged: false, id: e.pointerId, mouse: e.pointerType === 'mouse', t: performance.now() };
+    try { canvas.setPointerCapture(e.pointerId); } catch { /* fine without */ }
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!down || e.pointerId !== down.id) return;
+    down.cx = e.clientX; down.cy = e.clientY;
+    if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10) down.dragged = true;
+  });
+  const up = (e: PointerEvent) => {
+    if (!down || e.pointerId !== down.id) return;
+    if (sim() !== 'still') {
+      // a quick tap or click: fly there; letting go after flying: they glide on and hang there
+      const quick = performance.now() - down.t < 220 && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 10;
+      if (quick) { const p = V.toPlan(down.x, down.y, sim() === 'meadow' ? 0.15 : undefined); if (p) (sim() === 'meadow' ? Mo.aim(p.x, p.y) : F.aim(p.x, p.y)); }
+    }
+    down = null;
+  };
+  canvas.addEventListener('pointerup', up);
+  canvas.addEventListener('pointercancel', (e) => { if (down && e.pointerId === down.id) { down = null; hud.stick.hidden = true; } });
+  hud.heat.addEventListener('click', () => { if (sim() === 'fight') F.fireHeat(); });
+  const keys = new Set<string>();
+  const STEER_KEYS = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'];
+  addEventListener('keydown', (e) => {
+    if (!hud.book.hidden) return;
+    if (e.key === ' ' && sim() === 'fight') { F.fireHeat(); e.preventDefault(); return; }
+    if (e.key.toLowerCase() === 'n' && sim() === 'still') { book(); return; }
+    const k = e.key.toLowerCase();
+    if (STEER_KEYS.includes(k)) { keys.add(k); e.preventDefault(); }
+  });
+  addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+  addEventListener('blur', () => keys.clear());
+
+  // ---------- the clock ----------
+  const STEP = 1 / 60;
+  let acc = 0, prev = performance.now(), lastHud = '';
+  const showStats = q.has('fps');
+  hud.stats.hidden = !showStats;
+  let fpsN = 0, fpsT = 0, slowT = 0;
+  const loop = (now: number) => {
+    const dt = Math.min(0.1, (now - prev) / 1000); prev = now;
+    const m = sim();
+    let st: { x: number; y: number; k: number } | null = null;
+    const toGround = (sx: number, sy: number, k: number) => {
+      const ax = V.groundAxes(), l = Math.hypot(sx, sy) || 1, ux = sx / l, uy = -sy / l;
+      return { x: ax.rx * ux + ax.fx * uy, y: ax.rz * ux + ax.fz * uy, k };
+    };
+    const kx = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
+    const ky = (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0);
+    hud.stick.hidden = true;
+    if (m !== 'still') {
+      if (kx || ky) st = toGround(kx, ky, 1);
+      else if (down && down.mouse) {
+        // the mouse: they fly towards the pointer, easing off as they reach it
+        const at = swarmAt(), c = V.toScreen(at.x, at.y), dx = down.cx - c.x, dy = down.cy - c.y, len = Math.hypot(dx, dy);
+        st = len > 6 ? toGround(dx, dy, Math.min(1, len / 180)) : { x: 0, y: 0, k: 0 };
+      } else if (down) {
+        // the thumbstick: the way you slide is the way they fly, faster the further you've slid
+        const dx = down.cx - down.x, dy = down.cy - down.y, len = Math.hypot(dx, dy);
+        if (down.dragged && len > 10) st = toGround(dx, dy, Math.min(1, (len - 10) / 70));
+        const kl = Math.min(len, 60), sx = len ? dx / len * kl : 0, sy = len ? dy / len * kl : 0;
+        hud.stick.hidden = !down.dragged;
+        hud.stick.style.transform = `translate(${down.x}px, ${down.y}px)`;
+        (hud.stick.firstElementChild as HTMLElement).style.transform = `translate(${sx}px, ${sy}px)`;
+      }
+    }
+    if (m === 'meadow') { Mo.fly(st); F.fly(null); } else { F.fly(st); Mo.fly(null); }
+    acc += dt;
+    let n = 0;
+    while (acc >= STEP && n < 5) { if (m === 'meadow') Mo.step(STEP); else if (m === 'fight') F.step(STEP); acc -= STEP; n++; }
+    if (n === 5) acc = 0;
+    handle();
+    stepComb(dt);
+    V.frame(now, m === 'meadow' ? Mo : null, m === 'still');
+    placeTags();
+
+    const G = F.G;
+    if (m === 'meadow') {
+      const M = Mo.M, hour = 9 + (M.t / Mo.dayLen) * 3, hh = Math.floor(hour), mm = Math.floor((hour - hh) * 4) * 15;
+      const hn = Math.floor(M.nectar);
+      const h = `day|${hh}:${mm}|${hn}`;
+      if (h !== lastHud) {
+        lastHud = h;
+        hud.wave.textContent = `${hh > 12 ? hh - 12 : hh}:${String(mm).padStart(2, '0')}${hh >= 12 ? 'PM' : 'AM'}`;
+        hud.guards.textContent = String(hn);
+        if (hn > nectarShown) { hud.guards.classList.remove('is-bump'); void hud.guards.offsetWidth; hud.guards.classList.add('is-bump'); }
+        nectarShown = hn;
+      }
+      const c = V.toScreen(M.gx, M.gy, 0.72);
+      hud.guards.parentElement!.style.transform = `translate(${c.x}px, ${c.y}px)`;
+      hud.hint.classList.toggle('is-off', M.t > 15 && M.nectar > 3);
+    } else if (m === 'fight') {
+      const h = `${G.wave}|${G.n}|${G.lives}|${Math.round(G.heat * 20)}`;
+      if (h !== lastHud) {
+        lastHud = h;
+        hud.wave.textContent = `WAVE ${Math.max(1, G.wave)}/3`;
+        hud.guards.textContent = String(G.n);
+        [...hud.lives.children].forEach((el, i) => el.classList.toggle('is-gone', i >= G.lives));
+        hud.heat.style.setProperty('--heat', String(G.heat));
+        hud.heat.classList.toggle('is-ready', G.heat >= 1 && G.n >= F.S.heatCost);
+      }
+      hud.hint.classList.toggle('is-off', G.wave >= 2 || G.over);
+      const c = V.toScreen(G.gx, G.gy, 0.75);
+      hud.guards.parentElement!.style.transform = `translate(${c.x}px, ${c.y}px)`;
+    }
+
+    // frame-rate guard: if a phone runs slow for two seconds, drop the resolution a step
+    fpsN++; fpsT += dt;
+    if (dt > 1 / 45) slowT += dt; else slowT = Math.max(0, slowT - dt * 0.5);
+    if (slowT > 2 && V.dpr > 1.25) { V.setDpr(V.dpr - 0.25); slowT = 0; }
+    if (fpsT >= 1) {
+      if (showStats) { const i = V.renderer.info.render; hud.stats.textContent = `${Math.round(fpsN / fpsT)} fps · ${V.dpr.toFixed(2)}x · ${i.calls} calls · ${(i.triangles / 1000).toFixed(1)}k tris`; }
+      fpsN = 0; fpsT = 0;
+    }
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+  document.addEventListener('visibilitychange', () => { prev = performance.now(); acc = 0; });
+
+  // ---------- off we go ----------
+  showHoney();
+  if (save.site) {
+    spot = { ...save.site };
+    relocate(spot.x, spot.z, spot.face);
+    V.setSite(spot.x, spot.z, spot.face, true);
+    reading = readSite(spot.x, spot.z, spot.face);
+    if (!reigning(save)) newQueen(save, null, save.day);
+    if (q.has('fight')) { fx = siteEffects(reading, spot.face); showOwned(); startAfternoon(); }
+    else startMorning();
+  } else startPlace();
+  (window as any).__door3d = { F, V, Mo, alive, save, get phase() { return phase; }, get mode() { return sim(); }, go: { startMidday, startShop, startAfternoon, startEvening, nextDay, startPlace } };
+  void closeBook;
+}
