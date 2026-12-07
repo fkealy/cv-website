@@ -230,7 +230,7 @@ export function createHive2(o: Opts) {
     shot({ x: 0, y: 1.55, z: START_Z, dist: 0.6, pitch: 0.04, yaw: 0, rate: 8, tilt: 0 });
     quiet();
     elTitle.innerHTML = `
-      <div class="h2-t-art" aria-hidden="true"><img src="/hive-app/card/keeper-stand.webp" alt="" width="800" height="1000"></div>
+      <div class="h2-t-art" aria-hidden="true"><img src="/hive-app/card/keeper-carry.webp" alt="" width="800" height="1000"></div>
       <p class="h2-t-lab">&ldquo;Day one&rdquo;</p>
       <h1>Hold<br>the hive</h1>
       <ul class="h2-t-spec"><li><b>1</b> nuc</li><li><b>5</b> frames</li><li><b>1</b> queen</li></ul>
