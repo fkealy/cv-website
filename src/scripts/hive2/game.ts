@@ -85,20 +85,21 @@ export function createHive2(o: Opts) {
       <span class="h2-tag">v2 &middot; the first five minutes</span>
       <button class="h2-mute" type="button" data-mute aria-label="Sound"></button>
     </div>
-    <div class="h2-read" data-read hidden></div>
     <div class="h2-pins" data-pins></div>
     <div class="h2-foes" data-foes hidden></div>
     <div class="h2-cap" data-cap>
       <p class="h2-eye" data-eye></p>
       <p class="h2-line" data-line></p>
+      <div class="h2-read" data-read hidden></div>
       <div class="h2-acts" data-acts></div>
     </div>
+    <div class="h2-title" data-title hidden></div>
     <div class="h2-queen" data-queen hidden></div>
     <div class="h2-end" data-end hidden></div>`;
   o.root.appendChild(hud);
   const $ = <T extends HTMLElement>(s: string) => hud.querySelector<T>(s)!;
   const elCap = $('[data-cap]'), elEye = $('[data-eye]'), elLine = $('[data-line]'), elActs = $('[data-acts]');
-  const elRead = $('[data-read]'), elPins = $('[data-pins]'), elFoes = $('[data-foes]'), elQueen = $('[data-queen]'), elEnd = $('[data-end]'), elMute = $<HTMLButtonElement>('[data-mute]');
+  const elRead = $('[data-read]'), elTitle = $('[data-title]'), elPins = $('[data-pins]'), elFoes = $('[data-foes]'), elQueen = $('[data-queen]'), elEnd = $('[data-end]'), elMute = $<HTMLButtonElement>('[data-mute]');
   const drawMute = () => { elMute.innerHTML = sound.muted ? '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l4 6M21 9l-4 6"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 8.5a5 5 0 0 1 0 7M19.5 6a8.5 8.5 0 0 1 0 12"/></svg>'; elMute.setAttribute('aria-pressed', String(sound.muted)); };
   drawMute();
   elMute.addEventListener('click', (e) => { e.stopPropagation(); sound.start(); sound.toggle(); drawMute(); });
@@ -123,7 +124,6 @@ export function createHive2(o: Opts) {
   const quiet = () => { elCap.hidden = true; };
   // three pips, as hexagons: filled is good. Reads the same in greyscale
   const pips = (v: number) => { const n = Math.round(THREE.MathUtils.clamp(v, 0, 1) * 3); return `<span class="h2-pips" aria-label="${n} of 3">${[0, 1, 2].map((i) => `<i class="${i < n ? 'is-on' : ''}"></i>`).join('')}</span>`; };
-  const word = (v: number) => (v > 0.66 ? 'good' : v > 0.33 ? 'fair' : 'poor');
   type Pin = { el: HTMLElement; at: THREE.Vector3 };
   const pins: Pin[] = [];
   const pin = (html: string, at: THREE.Vector3, cls = '') => {
@@ -214,48 +214,122 @@ export function createHive2(o: Opts) {
   // ---------------- the beats ----------------
   let beat: Beat = 'arrive', beatT = 0;
   let tod = 0.12, todTo = 0.12, todRate = 0.4;
-  let readPin: Pin | null = null, sunPin: Pin | null = null, runPin: Pin | null = null, foundPin: Pin | null = null, nightPin: Pin | null = null;
+  let sunPin: Pin | null = null, runPin: Pin | null = null, foundPin: Pin | null = null;
   const go = (b: Beat) => { beat = b; beatT = 0; };
 
+  // ---- arriving: a title card over the lane at dawn, then you walk in through the gate with the nuc ----
+  const GATE_Z = 37, SET_Z = 27.4, START_Z = GATE_Z + 5.5, WALK_S = 5.5;
+  let walk = -1; // seconds since you set off; -1 before
+  let carried = true; // the nuc's in your hands
   const arrive = () => {
     go('arrive');
     world.open(2, 9, 31, true); // the south of the meadow: the gate, the clover, the copse's shade and the sheltered corner
-    shot({ x: 0, y: 0.9, z: 21, dist: 9, pitch: 0.1, yaw: 0, rate: 2, tilt: 0.55 });
-    say('Day one', 'You\'re home with a nuc: five frames of bees, and a new queen in a cage.', [{ label: 'Find them a spot', fn: toPlace, primary: true }]);
+    tod = todTo = 0.06; // first light
+    // standing in the lane, looking north through the gap in the hedge
+    Object.assign(cur, { x: 0, y: 1.55, z: START_Z, ld: Math.log(0.6), pitch: 0.04, yaw: 0, tilt: 0 });
+    shot({ x: 0, y: 1.55, z: START_Z, dist: 0.6, pitch: 0.04, yaw: 0, rate: 8, tilt: 0 });
+    quiet();
+    elTitle.innerHTML = `
+      <div class="h2-t-art" aria-hidden="true"><img src="/hive-app/card/keeper-stand.webp" alt="" width="800" height="1000"></div>
+      <p class="h2-t-lab">&ldquo;Day one&rdquo;</p>
+      <h1>Hold<br>the hive</h1>
+      <ul class="h2-t-spec"><li><b>1</b> nuc</li><li><b>5</b> frames</li><li><b>1</b> queen</li></ul>
+      <p class="h2-t-line">A new colony, home at first light.</p>
+      <button type="button" class="h2-btn is-go is-ink" data-t-go>Carry them in</button>`;
+    elTitle.hidden = false;
+    requestAnimationFrame(() => elTitle.classList.add('is-in'));
+    elTitle.querySelector('[data-t-go]')!.addEventListener('click', (e) => { e.stopPropagation(); sound.start(); setOff(); });
   };
+  const setOff = () => {
+    if (walk >= 0) return;
+    elTitle.classList.remove('is-in');
+    elTitle.classList.add('is-out');
+    setTimeout(() => { elTitle.hidden = true; }, 700);
+    walk = 0;
+    todTo = 0.12; todRate = 0.25;
+    if (o.reduceMotion) walk = WALK_S;
+  };
+  /** the nuc in your hands while you walk; set down on the grass when you stop */
+  const carryNuc = (t: number) => {
+    if (!carried) return;
+    const fx = Math.sin(cur.yaw), fz = -Math.cos(cur.yaw);
+    // a walk up the lane and through the gate, easing in and out, to just inside it
+    const u = walk < 0 ? 0 : Math.min(1, walk / WALK_S), e = u * u * (3 - 2 * u);
+    const stepping = walk >= 0 && u < 1;
+    goal.z = START_Z + (SET_Z + 1.4 - START_Z) * e;
+    goal.y = 1.55 + (stepping ? Math.abs(Math.sin(walk * 5.2)) * 0.035 : 0);
+    const bob = stepping ? Math.sin(walk * 10.4) * 0.02 : 0;
+    nuc.position.set(camera.position.x + fx * 1.25 + 0.1, camera.position.y - 1.02 + bob, camera.position.z + fz * 1.25);
+    nuc.rotation.set(0, -cur.yaw + 0.08, Math.sin(t * 1.3) * 0.02);
+    if (walk >= WALK_S && Math.abs(cur.z - (SET_Z + 1.4)) < 0.1) {
+      carried = false;
+      nuc.position.set(0.15, 0, SET_Z - 0.4);
+      nuc.rotation.set(0, 0.35, 0);
+      sound.thunk();
+      buzz(20);
+      // look down at them for a breath, then up and over the meadow
+      shot({ y: 0.6, pitch: 0.55, dist: 1.4, z: SET_Z, rate: 2.2 });
+      setTimeout(toPlace, o.reduceMotion ? 300 : 1300);
+    }
+  };
+
+  // ---- choosing a spot: drag the hive; it rides above your thumb, and drops where you let go ----
+  const PLACE_LIFT = 0.9, PLACE_SCALE = 2.4;
+  let lifted = 0, liftTo = 0, hiveScale = 1, wasGood = false;
+  const last = { x: 2, z: 12 };
+  let marks: Pin[] = [];
+  const buzz = (ms: number) => { try { navigator.vibrate?.(ms); } catch { /* not allowed */ } };
+  const good = () => spot.ok && spot.sun > 0.6 && spot.shelter > 0.6 && spot.flowers > 0.6;
   const toPlace = () => {
     go('place');
-    shot({ x: 5, y: 0, z: 8, dist: fit(60), pitch: 1.02, yaw: 0, rate: 1.1, tilt: 1 });
-    readSpot(spot.x, spot.z);
-    hive.place(spot.x, spot.z);
+    shot({ x: 4, y: 0, z: 9, dist: fit(46), pitch: 1.0, yaw: 0, rate: 1.0, tilt: 1 });
+    readSpot(last.x, last.z);
+    hive.place(last.x, last.z);
     hive.setFace(face);
+    liftTo = 1;
     marker.visible = true;
     elRead.hidden = false;
-    say('Where should it go?', 'Bees do best with morning sun, shelter from the wind, and flowers close by. Look for the copse\'s shade, the thick hedge, and the clover. Tap a spot.', [{ label: 'Put it here', fn: toFace, primary: true }]);
-
+    say('Pick a spot', 'Drag the hive somewhere sunny, sheltered and near flowers.');
     drawRead();
+    // the three things to look for, named where they are
+    marks = [
+      pin('<b>Copse</b><span>shade till late morning</span>', new THREE.Vector3(24, 5, 2), 'is-mark'),
+      pin('<b>Thick hedge</b><span>shelter from the wind</span>', new THREE.Vector3(-22, 3, 24), 'is-mark'),
+      pin('<b>Clover</b><span>in flower now</span>', new THREE.Vector3(9, 1.2, 17), 'is-mark'),
+    ];
   };
   const drawRead = () => {
+    const row = (lab: string, v: number) => `<p><span>${lab}</span>${pips(v)}</p>`;
     elRead.innerHTML = spot.ok
-      ? `<p><span>Morning sun</span>${pips(spot.sun)}<em>${word(spot.sun)}</em></p><p><span>Shelter</span>${pips(spot.shelter)}<em>${word(spot.shelter)}</em></p><p><span>Flowers near</span>${pips(spot.flowers)}<em>${word(spot.flowers)}</em></p>`
-      : '<p class="is-no"><span>Not here</span></p>';
-    const btn = elActs.querySelector<HTMLButtonElement>('.is-go');
-    if (btn && beat === 'place') btn.disabled = !spot.ok;
+      ? row('Morning sun', spot.sun) + row('Shelter', spot.shelter) + row('Flowers', spot.flowers)
+      : '<p class="is-no">Too close to the hedge or the trees</p>';
+  };
+  /** let go: down it goes, if it can stand there */
+  const drop = () => {
+    if (beat !== 'place') return;
+    if (!spot.ok) { readSpot(last.x, last.z); hive.place(last.x, last.z); drawRead(); return; }
+    last.x = spot.x; last.z = spot.z;
+    liftTo = 0;
+    sound.thunk();
+    buzz(30);
+    setTimeout(() => { if (beat === 'place' && liftTo === 0) toFace(); }, o.reduceMotion ? 100 : 650);
   };
   const toFace = () => {
     if (!spot.ok) return;
     go('face');
+    for (const m of marks) unpin(m);
+    marks = [];
     marker.visible = false;
     elRead.hidden = false;
     readFace(face);
+    wasGood = faceScore > 0.66;
     shot({ x: spot.x, y: 0.7, z: spot.z, dist: fit(8.5), pitch: 0.75, rate: 1.4, tilt: 0.75 });
     arrow.visible = true;
-    say('Turn the entrance', 'Beekeepers face it away from the wind, and towards the morning sun so the bees get going early. The drifting seeds show which way the wind blows. Tap where the entrance should look.', [{ label: 'Set it down', fn: toQueen, primary: true }]);
-
+    say('Turn the entrance', 'Drag round the hive. The drifting seeds show the wind.', [{ label: 'Move it', fn: () => { arrow.visible = false; toPlace(); } }, { label: 'Set it down', fn: toQueen, primary: true }]);
     drawFaceRead();
   };
   const drawFaceRead = () => {
-    elRead.innerHTML = `<p><span>Back to the wind</span>${pips(windOK)}<em>${word(windOK)}</em></p><p><span>Morning sun on the door</span>${pips(sunOK)}<em>${word(sunOK)}</em></p><p class="h2-dir"><span>Facing</span><em>${compass(face)}</em></p>`;
+    elRead.innerHTML = `<p><span>Back to the wind</span>${pips(windOK)}</p><p><span>Morning sun on the door</span>${pips(sunOK)}</p><p class="h2-dir"><span>Facing</span><em>${compass(face)}</em></p>`;
   };
   const toQueen = () => {
     go('queen');
@@ -267,7 +341,7 @@ export function createHive2(o: Opts) {
     hive.openLid();
     // the keeper stands behind the hive, out of the bees' way, and looks down in
     shot({ x: spot.x, y: HIVE_TOP, z: spot.z, dist: 2.1, pitch: 1.05, yaw: face, rate: 1.3, tilt: 0.3 });
-    say('The queen', 'The frames are in. She\'s in the cage with a few attendants, fed on candy. Pull the cork and let her walk down onto the comb.', [{ label: 'Pull the cork', fn: pullCork, primary: true }]);
+    say('The queen', 'The frames are in. Pull the cork to let her out.', [{ label: 'Pull the cork', fn: pullCork, primary: true }]);
   };
   let queenWalk = -1;
   const pullCork = () => {
@@ -281,13 +355,17 @@ export function createHive2(o: Opts) {
     go('card');
     const img = queenStill('#3a2c1e', '#f4f1ea');
     elQueen.innerHTML = `
-      <div class="h2-q-face">${img ? `<img src="${img}" alt="" width="256" height="256">` : ''}</div>
-      <p class="h2-q-eye">Generation 1 &middot; white dot</p>
+      <i class="h2-q-hole" aria-hidden="true"></i>
+      <p class="h2-q-eye">Specimen n&deg; 1 &middot; generation 1</p>
+      <div class="h2-q-face">${img ? `<img src="${img}" alt="" width="256" height="256">` : ''}<span class="h2-q-dot" aria-hidden="true"></span></div>
       <h2>Queen ${queenName}</h2>
-      <p class="h2-q-sp">British black bee <i>Apis mellifera mellifera</i></p>
-      <p>Beekeepers paint a dot on a queen to find her among thousands. White is for years ending in 1 or 6. Here it marks the first of her line.</p>
-      <p class="h2-q-note">A real queen is left a few days to settle before anyone looks in. Here it's a few seconds.</p>
-      <button type="button" class="h2-btn is-go" data-q-go>Close the hive</button>`;
+      <p class="h2-q-sp">British black bee &middot; <i>Apis mellifera mellifera</i></p>
+      <dl class="h2-q-facts">
+        <div><dt>&ldquo;White dot&rdquo;</dt><dd>Painted on so you can find her among thousands. White marks the first of her line.</dd></div>
+        <div><dt>&ldquo;Lays&rdquo;</dt><dd>Up to 1,500 eggs a day in high summer.</dd></div>
+      </dl>
+      <p class="h2-q-note">A real queen gets a few days to settle before anyone looks in. Here it's a few seconds.</p>
+      <button type="button" class="h2-btn is-go is-ink" data-q-go>Close the hive</button>`;
     elQueen.hidden = false;
     requestAnimationFrame(() => elQueen.classList.add('is-in'));
     sound.chime();
@@ -303,7 +381,7 @@ export function createHive2(o: Opts) {
     danceAngle = wrap(patchAz - sunAz); // positive: to the right of the sun, as you face it
     runLine.rotation.z = -danceAngle;
     shot({ x: spot.x, y: 1.5, z: spot.z, dist: fit(4), pitch: 0.5, yaw: face, rate: 1.2, tilt: 0.5 });
-    say('Later that morning', 'A scout\'s back with news.', []);
+    say('Later that morning', 'A scout\'s back with news.');
     setTimeout(() => {
       if (beat !== 'dance') return;
       hive.openLid();
@@ -318,7 +396,7 @@ export function createHive2(o: Opts) {
         const side = danceAngle >= 0 ? 'right' : 'left';
         sunPin = pin('<b>Straight up</b> is the sun', hive.frame.localToWorld(new THREE.Vector3(0, 0.22, 0.02)), 'is-sun');
         runPin = pin(`<b>${deg}&deg; ${side}</b> of it`, hive.frame.localToWorld(new THREE.Vector3(Math.sin(danceAngle) * 0.34, -0.12 + Math.cos(danceAngle) * 0.34, 0.02)), 'is-run');
-        say('The waggle dance', `She runs straight, waggling, then loops back and runs again. The run's angle from straight up is the flowers' angle from the sun, and the longer the waggle, the further away they are.`, [{ label: 'Follow her directions', fn: toReveal, primary: true }]);
+        say('The waggle dance', 'Her run\'s angle from straight up is the flowers\' angle from the sun.', [{ label: 'Follow her', fn: toReveal, primary: true }]);
       }, o.reduceMotion ? 300 : 2600);
     }, o.reduceMotion ? 200 : 1800);
   };
@@ -352,7 +430,7 @@ export function createHive2(o: Opts) {
       foundPin = pin(`<b>${found.name}</b><i>${found.latin}</i>`, new THREE.Vector3(found.x, 2.5, found.z), 'is-patch');
       sunPin = pin('<b>Sun</b>', new THREE.Vector3(spot.x + Math.cos(sunAz) * 9, 0.3, spot.z + Math.sin(sunAz) * 9), 'is-sun');
       sound.chime();
-      say('Found', `${found.name}, ${Math.round(span * 12)} metres off, just where she said. The bees will work it this afternoon.`, [{ label: 'Let the day go on', fn: toDay, primary: true }]);
+      say('Found', `${found.name}, ${Math.round(span * 12)} metres off, just where she said.`, [{ label: 'Let the day run', fn: toDay, primary: true }]);
     }, o.reduceMotion ? 300 : 2400);
   };
   const toDay = () => {
@@ -361,7 +439,7 @@ export function createHive2(o: Opts) {
     bearMat.opacity = foundMat.opacity = 0;
     todTo = 0.72; todRate = 0.09;
     shot({ x: spot.x * 0.6, y: 0, z: spot.z * 0.6 - 4, dist: fit(48), pitch: 0.95, yaw: 0.15, rate: 0.5, tilt: 1 });
-    say('Midday', 'The foragers go out to the clover and the new patch.', []);
+    say('Midday', 'The foragers are out on the clover and the new patch.');
   };
   const toReady = () => {
     go('ready');
@@ -372,7 +450,8 @@ export function createHive2(o: Opts) {
     waspArc = 0.87 - spot.shelter * 0.3;
     s = sTo = camS = 0;
     fightShot();
-    say('Afternoon', 'Wasps have found the hive. Keep the guards between them and the door. Move them with A and D, the arrow keys, the mouse, or a drag.', [{ label: 'Guard the door', fn: toFight, primary: true }]);
+    const touch = matchMedia('(pointer: coarse)').matches;
+    say('Afternoon', `Wasps. Keep the guards between them and the door: ${touch ? 'drag left and right' : 'move the mouse, or use A and D'}.`, [{ label: 'Guard the door', fn: toFight, primary: true }]);
   };
   const fightShot = () => {
     const E = hive.front(0, 0.5);
@@ -398,72 +477,79 @@ export function createHive2(o: Opts) {
     elFoes.hidden = true;
     todTo = 0.97; todRate = 0.12;
     shot({ x: spot.x, y: 0.5, z: spot.z + 2, dist: fit(30), pitch: 0.85, yaw: 0, rate: 0.6, tilt: 1 });
-    const held = hiveHp > 0, close = held && gotIn >= guards / 2;
-    const lines = [
-      `${stung} wasp${stung === 1 ? '' : 's'} stung, ${gotIn} got in.`,
-      spot.sun > 0.6 ? 'Morning sun on the hive got the foragers out early.' : 'The copse kept the hive in shade till late morning, so the foragers started late.',
-      spot.shelter > 0.5 ? 'Out of the wind, it stayed warm with less work.' : 'Open to the wind, so more bees stayed in to keep the brood warm.',
-      faceScore > 0.6 ? `The entrance faced ${compass(face)}: away from the wind, into the morning sun.` : `The entrance faced ${compass(face)}, into more wind or shade than it needed.`,
-    ];
-    setTimeout(() => {
-      if (beat !== 'dusk') return;
-      nightPin = pin(`<b>${held ? (close ? 'Held, just' : 'Held') : 'The wasps got in'}</b>${lines.map((l) => `<span>${l}</span>`).join('')}`, new THREE.Vector3(spot.x, 2.6, spot.z), 'is-night');
-      sound.chime();
-      quiet();
-      setTimeout(() => { if (beat === 'dusk') toEnd(); }, 5200);
-    }, o.reduceMotion ? 300 : 2600);
+    setTimeout(() => { if (beat === 'dusk') toEnd(); }, o.reduceMotion ? 300 : 2600);
   };
   const toEnd = () => {
     go('end');
+    sound.chime();
+    const held = hiveHp > 0, close = held && gotIn >= guards / 2;
+    const why = [
+      [spot.sun > 0.6, spot.sun > 0.6 ? 'Morning sun got the foragers out early' : 'Shade kept the foragers in till late'],
+      [spot.shelter > 0.5, spot.shelter > 0.5 ? 'Out of the wind, it kept warm' : 'In the wind, bees stayed in to keep warm'],
+      [faceScore > 0.6, `The door faced ${compass(face)}${faceScore > 0.6 ? ', which suited it' : ', into wind or shade'}`],
+    ] as const;
     elEnd.innerHTML = `
-      <p class="h2-q-eye">Hold the hive v2</p>
-      <h2>That's the first five minutes.</h2>
-      <p>Queen ${queenName}'s hive, day one. In the full game this is where tomorrow starts: one visit a day, the meadow opening up as the scouts find more.</p>
-      <div class="h2-acts"><button type="button" class="h2-btn is-go" data-again>Play it again</button><a class="h2-btn" href="/hive/">Back to Hold the hive</a></div>`;
+      <div class="h2-e-top"><span>&ldquo;Day one&rdquo;</span><span>Queen ${queenName}</span></div>
+      <h2>${held ? (close ? 'Held, just' : 'Held') : 'They got in'}</h2>
+      <div class="h2-e-nums"><p><b>${stung}</b><span>&ldquo;Stung&rdquo;</span></p><p><b>${gotIn}</b><span>&ldquo;Got in&rdquo;</span></p></div>
+      <ul class="h2-e-why">${why.map(([ok, l]) => `<li class="${ok ? 'is-ok' : ''}">${l}</li>`).join('')}</ul>
+      <p class="h2-e-next">In the full game tomorrow starts here: one visit a day, and the meadow opens up as the scouts find more.</p>
+      <div class="h2-acts"><button type="button" class="h2-btn is-go is-ink" data-again>Play it again</button><a class="h2-btn is-line" href="/hive/">Back to Hold the hive</a></div>`;
     elEnd.hidden = false;
     requestAnimationFrame(() => elEnd.classList.add('is-in'));
     elEnd.querySelector('[data-again]')!.addEventListener('click', () => location.reload());
   };
 
   // ---------------- input ----------------
-  let drag: { id: number; x: number; moved: number } | null = null;
+  // on a touch screen the hive rides this far above the finger, so you can see it and the readings
+  const THUMB = 84;
+  let drag: { id: number; x: number; moved: number; touch: boolean } | null = null;
   o.root.addEventListener('pointerdown', (e) => {
-    if ((e.target as HTMLElement).closest('button, a, .h2-queen, .h2-end')) return;
+    if ((e.target as HTMLElement).closest('button, a, .h2-queen, .h2-end, .h2-title')) return;
     sound.start();
-    drag = { id: e.pointerId, x: e.clientX, moved: 0 };
-    if (beat === 'place' || beat === 'face') aimAt(e.clientX, e.clientY, true);
-    if (beat === 'queen' && queenWalk < 0) {
-      // tap the cage itself, or anywhere near it
-      pullCork();
-    }
+    const touch = e.pointerType !== 'mouse';
+    drag = { id: e.pointerId, x: e.clientX, moved: 0, touch };
+    if (beat === 'arrive' && walk < 0) setOff();
+    if (beat === 'place') { liftTo = 1; aimAt(e.clientX, e.clientY - (touch ? THUMB : 0)); }
+    if (beat === 'face') aimAt(e.clientX, e.clientY);
+    if (beat === 'queen' && queenWalk < 0) pullCork(); // the cage, or anywhere near it
   });
   o.root.addEventListener('pointermove', (e) => {
     if (drag && e.pointerId === drag.id) {
       const dx = e.clientX - drag.x;
       drag.moved += Math.abs(dx);
       drag.x = e.clientX;
-      if (beat === 'fight' && e.pointerType !== 'mouse') sTo = THREE.MathUtils.clamp(sTo + (dx / viewW) * 3.2, -REACH, REACH);
+      if (beat === 'fight' && drag.touch) sTo = THREE.MathUtils.clamp(sTo + (dx / viewW) * 3.2, -REACH, REACH);
+      if (beat === 'place') aimAt(e.clientX, e.clientY - (drag.touch ? THUMB : 0));
+      if (beat === 'face') aimAt(e.clientX, e.clientY);
+      return;
     }
     if (e.pointerType === 'mouse') {
-      if (beat === 'place') aimAt(e.clientX, e.clientY, false);
+      // a mouse can hover: the hive follows it, and a click puts it down
+      if (beat === 'place' && liftTo === 1) aimAt(e.clientX, e.clientY);
       if (beat === 'fight') {
         const r = o.root.getBoundingClientRect();
         sTo = THREE.MathUtils.clamp((((e.clientX - r.left) / r.width) * 2 - 1) * 1.7, -REACH, REACH);
       }
     }
   });
-  const endDrag = (e: PointerEvent) => { if (drag && e.pointerId === drag.id) drag = null; };
+  const endDrag = (e: PointerEvent) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    drag = null;
+    if (beat === 'place' && e.type === 'pointerup') drop();
+  };
   o.root.addEventListener('pointerup', endDrag);
   o.root.addEventListener('pointercancel', endDrag);
-  const aimAt = (cx: number, cy: number, tap: boolean) => {
+  const aimAt = (cx: number, cy: number) => {
     const p = groundAt(cx, cy);
     if (!p) return;
     if (beat === 'place') {
       readSpot(p.x, p.z);
       hive.place(p.x, p.z);
-      hive.root.visible = spot.ok;
       drawRead();
-      if (tap && spot.ok) sound.thunk();
+      const g = good();
+      if (g && !wasGood) { buzz(12); sound.tick(); }
+      wasGood = g;
     } else if (beat === 'face') {
       const dx = p.x - spot.x, dz = p.z - spot.z;
       if (Math.hypot(dx, dz) < 0.4) return;
@@ -471,13 +557,16 @@ export function createHive2(o: Opts) {
       hive.setFace(face);
       readFace(face);
       drawFaceRead();
+      const g = faceScore > 0.66;
+      if (g && !wasGood) { buzz(12); sound.tick(); }
+      wasGood = g;
     }
   };
   const key = (down: boolean) => (e: KeyboardEvent) => {
     const k = e.key.toLowerCase();
     if (k === 'a' || k === 'arrowleft') keys.l = down;
     else if (k === 'd' || k === 'arrowright') keys.r = down;
-    else if (down && (k === 'enter' || k === ' ')) { const b = elActs.querySelector<HTMLButtonElement>('.is-go') ?? hud.querySelector<HTMLButtonElement>('.h2-queen:not([hidden]) .is-go'); if (b && !b.disabled) { e.preventDefault(); b.click(); } }
+    else if (down && (k === 'enter' || k === ' ')) { const b = hud.querySelector<HTMLButtonElement>('.h2-title:not([hidden]) .is-go, .h2-queen:not([hidden]) .is-go, .h2-end:not([hidden]) .is-go') ?? elActs.querySelector<HTMLButtonElement>('.is-go'); if (b && !b.disabled) { e.preventDefault(); b.click(); } }
     if (down) sound.start();
   };
   window.addEventListener('keydown', key(true));
@@ -507,7 +596,12 @@ export function createHive2(o: Opts) {
   const drawBees = (t: number, dt: number) => {
     nb = 0;
     // round the nuc, at the start
-    if (nuc.visible) for (let i = 0; i < 6; i++) {
+    // a few out of the nuc's door, keeping up with you as you carry it
+    if (carried && walk >= 0) for (let i = 0; i < 5; i++) {
+      const a = t * (1.6 + i * 0.3) + i * 1.3;
+      putBee(nuc.position.x + Math.cos(a) * 0.35, nuc.position.y + 0.62 + Math.sin(t * 3 + i) * 0.08, nuc.position.z + Math.sin(a) * 0.2 - 0.1, 0.05, ins.yawOf(-Math.sin(a), Math.cos(a)), Math.sin(t * 50 + i));
+    }
+    if (nuc.visible && !carried) for (let i = 0; i < 6; i++) {
       const a = t * (0.9 + i * 0.13) + i * 1.7, r = 0.5 + (i % 3) * 0.25;
       putBee(nuc.position.x + Math.cos(a) * r, 0.5 + Math.sin(t * 2 + i) * 0.15, nuc.position.z + Math.sin(a) * r, 0.16, ins.yawOf(-Math.sin(a), Math.cos(a)), Math.sin(t * 50 + i));
     }
@@ -680,7 +774,20 @@ export function createHive2(o: Opts) {
       if (queenWalk > 2.6) qb.visible = false;
       if (queenWalk > 2.4 && beat === 'queen') showQueen();
     }
-    if (beat === 'place') { marker.position.set(spot.x, 0.05, spot.z); (marker.material as THREE.MeshBasicMaterial).opacity = spot.ok ? 0.9 : 0.35; marker.rotation.y = t * 0.3; }
+    if (beat === 'arrive') { if (walk >= 0) walk += dt; carryNuc(t); }
+    // the hive while you place it: bigger than life so it reads from up here, lifted while it's in your hand
+    const k = 1 - Math.exp(-dt * 10);
+    lifted += (liftTo - lifted) * k;
+    hiveScale += ((beat === 'place' ? PLACE_SCALE : 1) - hiveScale) * (1 - Math.exp(-dt * 3));
+    hive.root.scale.setScalar(hiveScale);
+    hive.root.position.y = lifted * PLACE_LIFT * hiveScale + (lifted > 0.5 ? Math.sin(t * 3) * 0.08 : 0);
+    if (beat === 'place') {
+      marker.position.set(spot.x, 0.05, spot.z);
+      marker.scale.setScalar(hiveScale * (spot.ok && good() ? 1.15 : 1));
+      (marker.material as THREE.MeshBasicMaterial).color.set(spot.ok ? (good() ? '#ffd27a' : '#f2efe8') : '#e2463a');
+      (marker.material as THREE.MeshBasicMaterial).opacity = 0.55 + lifted * 0.35;
+      marker.rotation.y = t * 0.3;
+    }
     if (beat === 'face') {
       arrow.position.copy(hive.front(0.25, 0.45));
       arrow.rotation.y = Math.PI - face; // the shape's tip is its +z
@@ -703,15 +810,13 @@ export function createHive2(o: Opts) {
     world.setFocus(cur.x, cur.z);
     drawBees(t, dt);
     drawWasps(t);
-    // the reading follows the spot while you choose
-    if (!elRead.hidden) {
-      const p = toScreen(v3.set(spot.x, beat === 'face' ? 2.2 : 1.8, spot.z));
-      elRead.style.transform = `translate(${p.x.toFixed(0)}px, ${p.y.toFixed(0)}px)`;
-    }
     for (const p of pins) {
       const sp = toScreen(p.at);
+      // the landmark names stay on screen, at the edge nearest the thing, clear of the caption
+      const mark = p.el.classList.contains('is-mark');
+      if (mark) { const hw = p.el.offsetWidth / 2 + 8; sp.x = THREE.MathUtils.clamp(sp.x, hw, viewW - hw); sp.y = THREE.MathUtils.clamp(sp.y, 110, viewH - elCap.offsetHeight - 40); }
       p.el.style.transform = `translate(${sp.x.toFixed(0)}px, ${sp.y.toFixed(0)}px)`;
-      p.el.style.visibility = sp.on ? 'visible' : 'hidden';
+      p.el.style.visibility = sp.on || mark ? 'visible' : 'hidden';
     }
   };
 
@@ -733,8 +838,10 @@ export function createHive2(o: Opts) {
   const at = new URLSearchParams(location.search).get('at');
   if (at) {
     (window as unknown as { __h2: unknown }).__h2 = { wasps, get s() { return s; }, get hp() { return hiveHp; }, get beat() { return beat; }, get E() { return hive.front(0, 0.6); }, get face() { return face; } };
-    toPlace(); toFace();
-    if (at !== 'face') {
+    elTitle.hidden = true; carried = false; nuc.position.set(0.15, 0, SET_Z - 0.4); tod = todTo = 0.12;
+    toPlace();
+    if (at !== 'place') toFace();
+    if (at !== 'face' && at !== 'place') {
       toQueen();
       if (at !== 'queen') {
         hive.queen.bee.visible = false;

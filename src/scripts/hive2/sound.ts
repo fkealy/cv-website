@@ -87,6 +87,7 @@ export function createSound() {
     sting: () => blip(1800 + Math.random() * 500, 0.05, 'square', 0.04, -900),
     down: () => { blip(320, 0.3, 'sawtooth', 0.06, -220); }, // a wasp down
     inside: () => { blip(140, 0.4, 'square', 0.08, 40); }, // one got in
+    tick: () => blip(1320, 0.08, 'sine', 0.08), // a good spot, found
     chime: () => { blip(660, 0.5, 'sine', 0.12); setTimeout(() => blip(990, 0.7, 'sine', 0.1), 120); },
     get muted() { return muted; },
     toggle: () => {

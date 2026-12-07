@@ -43,21 +43,22 @@ import V2Layout from '../layouts/V2Layout.astro';
     .h2-acts:empty { display: none; }
     .h2-btn { display: inline-flex; align-items: center; justify-content: center; padding: 0.75rem 1.15rem; border-radius: 999px; border: 1px solid rgba(242, 239, 232, 0.28); background: transparent; color: #f2efe8; text-decoration: none; text-transform: uppercase; letter-spacing: 0.14em; font-size: 0.72rem !important; cursor: pointer; transition: transform 0.15s ease, opacity 0.2s ease; }
     .h2-btn.is-go { background: #f5b942; border-color: #f5b942; color: #0a0a0e; font-weight: 600; }
+    .h2-btn.is-ink { background: #141013; border-color: #141013; color: #f7c21b; border-radius: 0; }
+    .h2-btn.is-line { border-color: currentColor; color: inherit; border-radius: 0; }
     .h2-btn:hover:not(:disabled) { transform: translateY(-1px); }
     .h2-btn:disabled { opacity: 0.35; cursor: not-allowed; }
     .h2-btn:focus-visible { outline: 2px solid #f5b942; outline-offset: 3px; }
     @keyframes h2-up { from { opacity: 0; transform: translate(-50%, 12px); } }
 
-    /* reading a spot: three rows of hexagon pips. Filled is good, in any colour */
-    .h2-read { position: absolute; left: 0; top: 0; margin: -0.6rem 0 0 1.4rem; padding: 0.7rem 0.85rem; border-radius: 12px; background: rgba(10, 10, 14, 0.72); backdrop-filter: blur(8px); font-size: 0.78rem; white-space: nowrap; transform-origin: 0 0; }
+    /* reading a spot: three rows of big hexagon pips, inside the caption. Filled is good, in any colour */
+    .h2-read { margin-top: 0.75rem; display: grid; gap: 0.35rem; }
     .h2-read[hidden] { display: none; }
-    .h2-read p { display: grid; grid-template-columns: 1fr auto 2.6rem; align-items: center; gap: 0.7rem; margin: 0.1rem 0; }
-    .h2-read em { font-style: normal; color: rgba(242, 239, 232, 0.6); font-size: 0.7rem; text-align: right; }
-    .h2-read .is-no { display: block; color: rgba(242, 239, 232, 0.7); }
-    .h2-read .h2-dir { margin-top: 0.35rem; padding-top: 0.35rem; border-top: 1px solid rgba(242, 239, 232, 0.12); grid-template-columns: 1fr auto; }
-    .h2-read .h2-dir em { color: #f2efe8; text-transform: capitalize; }
-    .h2-pips { display: inline-flex; gap: 0.22rem; }
-    .h2-pips i { width: 0.7rem; height: 0.8rem; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); background: rgba(242, 239, 232, 0.22); }
+    .h2-read p { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0; font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.12em; }
+    .h2-read .is-no { color: #ff8a7a; text-transform: none; letter-spacing: 0; font-size: 0.85rem; }
+    .h2-read .h2-dir { padding-top: 0.4rem; border-top: 1px solid rgba(242, 239, 232, 0.12); }
+    .h2-read .h2-dir em { font-style: normal; font-family: var(--font-display); font-weight: 800; font-size: 1.15rem; letter-spacing: 0.04em; color: #f5b942; }
+    .h2-pips { display: inline-flex; gap: 0.3rem; }
+    .h2-pips i { width: 1.05rem; height: 1.2rem; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); background: rgba(242, 239, 232, 0.18); transition: background 0.15s ease; }
     .h2-pips i.is-on { background: #f5b942; }
 
     /* labels pinned to things in the world */
@@ -70,13 +71,14 @@ import V2Layout from '../layouts/V2Layout.astro';
     .h2-pin.is-patch { translate: -50% -100%; padding: 0.55rem 0.8rem; border-radius: 10px; background: rgba(10, 10, 14, 0.72); text-align: center; white-space: nowrap; }
     .h2-pin.is-patch b { font-family: var(--font-display); font-weight: 800; font-size: 1.4rem; line-height: 1; text-transform: uppercase; }
     .h2-pin.is-patch i { font-size: 0.75rem; color: rgba(242, 239, 232, 0.7); }
-    .h2-pin.is-night { translate: -50% -100%; width: min(22rem, calc(100vw - 2rem)); padding: 1rem 1.1rem; border-radius: 14px; background: rgba(10, 10, 14, 0.78); backdrop-filter: blur(8px); }
-    .h2-pin.is-night b { margin-bottom: 0.4rem; font-family: var(--font-display); font-weight: 800; font-size: 2rem; line-height: 0.95; text-transform: uppercase; color: #f5b942; }
-    .h2-pin.is-night span { margin-top: 0.35rem; font-size: 0.85rem; line-height: 1.4; color: rgba(242, 239, 232, 0.88); }
+    .h2-pin.is-mark { translate: -50% -100%; padding: 0.35rem 0.6rem; border-left: 2px solid #f5b942; background: rgba(10, 10, 14, 0.62); white-space: nowrap; }
+    .h2-pin.is-mark b { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.16em; }
+    .h2-pin.is-mark span { font-size: 0.72rem; color: rgba(242, 239, 232, 0.72); }
 
     /* the wasps in the fight, as shapes: a cross for one stung, a dot for one that got in */
     .h2-foes { position: absolute; top: max(4rem, calc(env(safe-area-inset-top) + 3.4rem)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 0.3rem; padding: 0.5rem 0.8rem; border-radius: 999px; background: rgba(10, 10, 14, 0.6); backdrop-filter: blur(6px); }
     .h2-foes[hidden] { display: none; }
+    .h2-foes::after { content: ''; position: absolute; left: 0.9rem; right: 0.9rem; bottom: -6px; height: 5px; background: repeating-linear-gradient(-45deg, #f7c21b 0 6px, #141013 6px 12px); }
     .h2-foes span { margin-right: 0.4rem; font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.18em; }
     .h2-foes i { position: relative; width: 0.75rem; height: 0.75rem; border-radius: 50%; background: #f5d000; box-shadow: inset 0 0 0 2px #120c04; transition: opacity 0.3s ease; }
     .h2-foes i.is-down { opacity: 0.3; background: transparent; box-shadow: inset 0 0 0 1px rgba(242, 239, 232, 0.6); }
@@ -84,30 +86,66 @@ import V2Layout from '../layouts/V2Layout.astro';
     .h2-foes i.is-down::after { transform: rotate(-45deg); }
     .h2-foes i.is-in { background: #e2463a; box-shadow: inset 0 0 0 2px #120c04; border-radius: 2px; }
 
-    /* the queen's card, and the end */
-    .h2-queen, .h2-end { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: min(24rem, calc(100% - 2rem)); padding: 1.6rem 1.5rem 1.4rem; border-radius: 18px; background: rgba(10, 10, 14, 0.86); backdrop-filter: blur(12px); box-shadow: 0 30px 90px rgba(0, 0, 0, 0.5); text-align: center; pointer-events: auto; opacity: 0; transform: translateY(14px) scale(0.98); transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
-    .h2-queen[hidden], .h2-end[hidden] { display: none; }
-    .h2-queen.is-in, .h2-end.is-in { opacity: 1; transform: none; }
-    .h2-q-face { width: 9rem; height: 9rem; margin: -4.6rem auto 0.6rem; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); background: radial-gradient(circle at 50% 40%, #3a2a14, #120c07); box-shadow: 0 0 0 3px #f4f1ea; }
-    .h2-q-face img { width: 100%; height: 100%; display: block; }
-    .h2-q-eye { margin: 0 0 0.3rem; font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.2em; color: #f5b942; }
-    .h2-queen h2, .h2-end h2 { margin: 0 0 0.4rem; font-family: var(--font-display); font-weight: 800; font-size: 2.3rem; line-height: 0.95; text-transform: uppercase; }
-    .h2-q-sp { font-size: 0.9rem; }
-    .h2-q-sp i { color: rgba(242, 239, 232, 0.65); }
-    .h2-queen p, .h2-end p { margin: 0.5rem 0; font-size: 0.9rem; line-height: 1.45; }
-    .h2-q-note { font-size: 0.78rem !important; color: rgba(242, 239, 232, 0.6); }
-    .h2-queen .h2-btn { margin-top: 0.8rem; }
-    .h2-end .h2-acts { justify-content: center; }
-    .h2-end { top: auto; bottom: max(1.2rem, env(safe-area-inset-bottom)); translate: -50% 0; }
+    /* the print layer: the share card's stock, ink and type, for the three moments that matter */
+    .h2-title, .h2-queen, .h2-end { --ink: #141013; position: absolute; left: 50%; pointer-events: auto; color: var(--ink); opacity: 0; transition: opacity 0.5s ease, transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
+    .h2-title[hidden], .h2-queen[hidden], .h2-end[hidden] { display: none; }
+    .h2-title h1, .h2-queen h2, .h2-end h2 { margin: 0; font-family: var(--font-display); font-weight: 800; text-transform: uppercase; line-height: 0.86; letter-spacing: -0.01em; }
+
+    /* arriving: a poster on yellow stock over the lane at dawn */
+    .h2-title { top: 50%; width: min(23rem, calc(100% - 2.4rem)); padding: 1.4rem 1.4rem 1.3rem; background: #f7c21b; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45); overflow: hidden; transform: translate(-50%, -46%) rotate(-1.5deg); }
+    .h2-title::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle, #f0612a 1.6px, transparent 1.8px) 0 0 / 9px 9px; -webkit-mask: linear-gradient(to bottom, transparent 35%, #000); mask: linear-gradient(to bottom, transparent 35%, #000); opacity: 0.55; pointer-events: none; }
+    .h2-title.is-in { opacity: 1; transform: translate(-50%, -50%) rotate(-1.5deg); }
+    .h2-title.is-out { opacity: 0; transform: translate(-50%, 30%) rotate(4deg); transition-duration: 0.6s; }
+    .h2-title > * { position: relative; }
+    .h2-t-art { position: absolute; right: -1.6rem; top: 0.6rem; width: 11rem; pointer-events: none; }
+    .h2-t-art img { width: 100%; height: auto; display: block; }
+    .h2-t-lab { margin: 0 0 0.6rem; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.18em; }
+    .h2-title h1 { font-size: clamp(4rem, 19vw, 5.6rem); max-width: 8ch; }
+    .h2-t-spec { list-style: none; display: flex; gap: 1rem; margin: 1rem 0 0; padding: 0.6rem 0 0; border-top: 2px solid var(--ink); font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.14em; }
+    .h2-t-spec b { font-family: var(--font-display); font-size: 1.6rem; vertical-align: -0.2rem; margin-right: 0.2rem; }
+    .h2-t-line { margin: 0.7rem 0 1rem; font-size: 0.95rem; max-width: 14rem; }
+
+    /* the queen: a specimen tag on cream stock, tied on through a hole */
+    .h2-queen { top: 50%; width: min(21rem, calc(100% - 2.4rem)); padding: 2.2rem 1.4rem 1.3rem; background: #efeae0; box-shadow: 0 30px 90px rgba(0, 0, 0, 0.5); clip-path: polygon(14% 0, 86% 0, 100% 7%, 100% 100%, 0 100%, 0 7%); transform: translate(-50%, -46%) rotate(1.2deg); text-align: left; }
+    .h2-queen.is-in { opacity: 1; transform: translate(-50%, -50%) rotate(1.2deg); }
+    .h2-q-hole { position: absolute; left: 50%; top: 0.7rem; width: 0.9rem; height: 0.9rem; margin-left: -0.45rem; border-radius: 50%; background: #07070b; box-shadow: 0 0 0 3px #d9d1c2; }
+    .h2-q-eye { margin: 0 0 0.6rem; font-size: 0.66rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.18em; color: #6f6a64; text-align: center; }
+    .h2-q-face { position: relative; width: 8.5rem; height: 9.5rem; margin: 0 auto 0.7rem; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); background: #f7c21b; }
+    .h2-q-face img { width: 100%; height: 100%; object-fit: cover; display: block; mix-blend-mode: multiply; }
+    .h2-q-dot { position: absolute; left: 50%; top: 42%; width: 0.6rem; height: 0.6rem; margin-left: -0.3rem; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px var(--ink); }
+    .h2-queen h2 { font-size: 2.8rem; text-align: center; }
+    .h2-q-sp { margin: 0.35rem 0 0.9rem; font-size: 0.8rem; text-align: center; color: #6f6a64; }
+    .h2-q-facts { margin: 0; display: grid; gap: 0.55rem; border-top: 2px solid var(--ink); padding-top: 0.75rem; }
+    .h2-q-facts div { display: grid; grid-template-columns: 5.8rem 1fr; gap: 0.6rem; }
+    .h2-q-facts dt { font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; }
+    .h2-q-facts dd { margin: 0; font-size: 0.84rem; line-height: 1.4; }
+    .h2-q-note { margin: 0.8rem 0 0; font-size: 0.74rem; line-height: 1.4; color: #6f6a64; }
+    .h2-queen .h2-btn { margin-top: 1rem; width: 100%; }
+
+    /* the end of the day: a label on yellow stock, with the numbers big */
+    .h2-end { bottom: max(1rem, env(safe-area-inset-bottom)); width: min(24rem, calc(100% - 2rem)); padding: 0 1.3rem 1.2rem; background: #f7c21b; box-shadow: 0 30px 90px rgba(0, 0, 0, 0.5); transform: translate(-50%, 16px); }
+    .h2-end.is-in { opacity: 1; transform: translate(-50%, 0); }
+    .h2-e-top { display: flex; justify-content: space-between; margin: 0 -1.3rem 1rem; padding: 0.55rem 1.3rem; background: var(--ink); color: #f7c21b; font-size: 0.66rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.18em; }
+    .h2-end h2 { font-size: 3.4rem; }
+    .h2-e-nums { display: flex; gap: 1.6rem; margin: 0.6rem 0 0.4rem; }
+    .h2-e-nums p { margin: 0; display: flex; align-items: baseline; gap: 0.45rem; }
+    .h2-e-nums b { font-family: var(--font-display); font-weight: 800; font-size: 3rem; line-height: 1; }
+    .h2-e-nums span { font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; }
+    .h2-e-why { list-style: none; margin: 0.5rem 0 0; padding: 0.6rem 0 0; border-top: 2px solid var(--ink); display: grid; gap: 0.3rem; font-size: 0.84rem; }
+    .h2-e-why li { display: flex; gap: 0.5rem; align-items: baseline; }
+    .h2-e-why li::before { content: '–'; font-weight: 800; }
+    .h2-e-why li.is-ok::before { content: '✓'; }
+    .h2-e-next { margin: 0.8rem 0 0; font-size: 0.78rem; line-height: 1.4; }
+    .h2-end .h2-acts { margin-top: 0.9rem; }
 
     @media (max-width: 560px) {
       .h2-tag { display: none; }
       .h2-line { font-size: 0.92rem; }
-      .h2-read { font-size: 0.72rem; margin-left: 0; translate: -50% -120%; }
+      .h2-t-art { width: 9.5rem; right: -1.8rem; }
     }
     @media (prefers-reduced-motion: reduce) {
       .h2-cap.is-in { animation: none; }
-      .h2-queen, .h2-end, .h2-pin { transition: none; }
+      .h2-title, .h2-queen, .h2-end, .h2-pin { transition: none; }
     }
   </style>
 
