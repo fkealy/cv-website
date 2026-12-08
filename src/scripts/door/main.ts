@@ -19,7 +19,11 @@ import { load, store, wipe, newQueen, reigning, entry, type Save } from './book'
 import { openBook } from './notebook';
 
 type Phase = 'place' | 'dawn' | 'morning' | 'midday' | 'shop' | 'afternoon' | 'evening';
-const PRICE = { brood: 60, super: 40, reducer: 30, trap: 10 };
+// Balanced on a full morning: about 300 to 390 nectar (./meadow.ts, flown by bots at each spot), so
+// about 25 honey a day, 36 with the super. A trap pays for itself if it keeps one wasp out of the door
+// (each one in takes 3); the reducer comes on day 2, the super on day 2 or 3, the brood box around day 4.
+const PRICE = { brood: 80, super: 50, reducer: 35, trap: 8 };
+const RATE = 0.07, RATE_SUPER = 0.1, STOLEN = 3;
 const TURN = Math.PI / 4;
 
 export function startDoor(root: HTMLElement) {
@@ -232,7 +236,7 @@ export function startDoor(root: HTMLElement) {
   const startMidday = () => {
     phase = 'midday'; setMode();
     const nectar = Mo.M.nectar;
-    gain = Math.round(nectar * (save.ups.super ? 0.17 : 0.12));
+    gain = Math.round(nectar * (save.ups.super ? RATE_SUPER : RATE));
     cellsN = Math.max(4, Math.min(V.hive.comb.cells, Math.round(nectar)));
     V.setSun(0.5);
     V.setShot({ x: 0, y: 1.15, z: 0, dist: 2.7 * zoomOut(), pitch: 0.3, yaw: -0.5, speed: 0.15 });
@@ -303,7 +307,7 @@ export function startDoor(root: HTMLElement) {
   const startEvening = (held: boolean) => {
     phase = 'evening'; setMode();
     const G = F.G;
-    const stolen = Math.min(save.honey, G.gotIn * 3);
+    const stolen = Math.min(save.honey, G.gotIn * STOLEN);
     save.honey -= stolen;
     const lostQ = !held ? reigning(save) : null;
     let line = `${gain} honey in the comb. ${G.kills} wasps stopped${G.trapped ? `, ${G.trapped} in the traps` : ''}${G.turned ? `, ${G.turned} turned back at the door` : ''}.`;

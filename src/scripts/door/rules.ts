@@ -97,9 +97,9 @@ export function createFight(over: Partial<Settings> = {}) {
     const sizes = [5, 8, 11].map((n) => Math.max(1, Math.round(n * m)));
     const due: { at: number; kind: 'wasp' | 'hornet'; wave: number }[] = [];
     [2, 17, 32].forEach((at, i) => { for (let j = 0; j < sizes[i]; j++) due.push({ at: at + j * 0.7, kind: 'wasp', wave: i + 1 }); });
-    // each trap catches a few, spread over the waves
+    // each trap catches four, spread over the waves
     let caught = 0;
-    for (let k = 0; k < S.traps * 3; k++) { const i = due.length - 1 - k * 2; if (i >= 0 && due[i]) { due.splice(i, 1); caught++; } }
+    for (let k = 0; k < S.traps * 4; k++) { const i = due.length - 1 - k * 2; if (i >= 0 && due[i]) { due.splice(i, 1); caught++; } }
     if (S.hornet) due.push({ at: 44, kind: 'hornet', wave: 3 });
     return {
       t: 0, due, wave: 0, n: S.startGuards, reserve: S.supply ? S.reserve : 0, outT: 0.5,
