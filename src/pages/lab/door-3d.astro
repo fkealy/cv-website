@@ -120,13 +120,16 @@ import V2Layout from '../../layouts/V2Layout.astro';
     @keyframes dr-no { 25% { translate: calc(-50% - 5px) -100%; } 75% { translate: calc(-50% + 5px) -100%; } }
     .dr-tag:focus-visible { outline: 2px solid #2a1d12; outline-offset: 3px; }
     .dr-tag.is-round { width: 2.6rem; height: 2.6rem; translate: -50% -50%; border-radius: 50%; background: #fbefd6; box-shadow: 2px 2px 0 #2a1d12; font-size: 1.3rem; font-weight: 700; cursor: pointer; display: grid; place-items: center; }
-    /* placing the hive: numbered pins on the five spots, then one card under the hive */
-    .dr-tag.is-pin { display: flex; align-items: center; gap: 0.4rem; translate: -1.1rem -50%; max-width: 10rem; white-space: normal !important; line-height: 1.15; padding: 0.25rem 0.7rem 0.25rem 0.25rem; min-height: 2.75rem; background: #fbefd6; color: #241810; box-shadow: 3px 3px 0 #241810; border-radius: 2rem; cursor: pointer; font-size: 0.88rem; font-weight: 700; white-space: nowrap; }
-    .dr-tag.is-pin span { display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 50%; background: #241810; color: #fbefd6; font-weight: 800; }
-    .dr.is-picked .dr-tag.is-pin { opacity: 0.85; font-size: 0.78rem; }
-    .dr.is-picked .dr-tag.is-pin b { display: none; }
-    .dr.is-picked .dr-tag.is-pin { padding-right: 0.25rem; }
-    .dr-tag.is-pin.is-here, .dr:not(.is-picked) .dr-tag.is-cue { display: none; }
+    /* placing the hive: over the whole meadow, a name over each ghost hive (tap it, or the ghost, to look
+       closer); then one card under the hive, with a way back up to all of them */
+    .dr-tag.is-pin { display: flex; align-items: center; gap: 0.35rem; translate: -50% -100%; padding: 0.2rem 0.6rem 0.2rem 0.2rem; min-height: 2.2rem; background: #fbefd6; color: #241810; box-shadow: 2px 2px 0 #241810; border-radius: 2rem; cursor: pointer; font-size: 0.78rem; font-weight: 700; white-space: nowrap; }
+    .dr-tag.is-pin span { display: grid; place-items: center; flex: none; width: 1.7rem; height: 1.7rem; border-radius: 50%; background: #241810; color: #fbefd6; font-weight: 800; }
+    .dr-tag.is-pin:hover { background: #fff8e6; }
+    .dr-tags.is-nudge .dr-tag.is-pin { animation: dr-nudge 0.9s 2; }
+    @keyframes dr-nudge { 40% { box-shadow: 0 0 0 5px #e8a33a, 2px 2px 0 #241810; } }
+    @media (max-width: 520px) { .dr-tag.is-pin b { display: none; } .dr-tag.is-pin { padding-right: 0.2rem; } }
+    .dr.is-picked .dr-tag.is-pin, .dr:not(.is-picked) .dr-tag.is-cue { display: none; }
+    .dr-all { position: absolute; top: 0.55rem; right: 0.6rem; min-height: 2.2rem; padding: 0 0.6rem; border: 2px solid #241810; border-radius: 2rem; background: #fff8e6; color: #241810 !important; font-size: 0.75rem !important; font-weight: 700 !important; cursor: pointer; }
     .dr-tag.is-cue { display: flex; flex-direction: column; align-items: center; translate: -50% -50%; color: #241810; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; text-shadow: 0 0 6px #fbefd6, 0 0 2px #fbefd6; pointer-events: none; }
     .dr-tag.is-cue i { font-style: normal; font-size: 1.6rem; line-height: 1; }
     .dr-tag.is-sun i { color: #d98a00; }

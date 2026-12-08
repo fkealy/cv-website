@@ -389,8 +389,12 @@ function buildWorld(scene: THREE.Object3D) {
    * over the middle of the screen and nearer the camera than the thing it's looking at.
    */
   const tv = new THREE.Vector3();
+  // high over the whole meadow, a tree only fades if it's over one of these (the ghost hives); everything else stays solid
+  let only: THREE.Vector3[] | null = null;
+  const fadeOnly = (pts: { x: number; y: number; z: number }[] | null) => { only = pts && pts.map((p) => new THREE.Vector3(p.x, p.y, p.z)); };
+  const ov = new THREE.Vector3();
   const fadeTrees = (cam: THREE.Camera, look: THREE.Vector3, dt: number) => {
-    const far = cam.position.distanceTo(look);
+    const far = cam.position.distanceTo(look), asp = (cam as THREE.PerspectiveCamera).aspect;
     for (const t of trees) {
       tv.set(t.x, t.h, t.z); scene.localToWorld(tv);
       const d = cam.position.distanceTo(tv);
@@ -398,7 +402,9 @@ function buildWorld(scene: THREE.Object3D) {
       // how big its crown is on the screen; if any of it is on the screen and it's nearer than what
       // we're looking at, it's in the way
       const r = (1.9 * t.k) / Math.max(0.5, d) / Math.tan(((cam as THREE.PerspectiveCamera).fov * Math.PI) / 360);
-      const inWay = d < far + t.k && tv.z < 1 && Math.abs(tv.x) - r * 0.8 < 1 && Math.abs(tv.y) - r < 1;
+      const inWay = only
+        ? only.some((p) => { if (cam.position.distanceTo(p) < d) return false; ov.copy(p).project(cam); return Math.hypot((ov.x - tv.x) * asp, ov.y - tv.y) < r * 1.1; })
+        : d < far + t.k && tv.z < 1 && Math.abs(tv.x) - r * 0.8 < 1 && Math.abs(tv.y) - r < 1;
       const want = inWay ? 0.22 : 1;
       t.o += (want - t.o) * Math.min(1, dt * 5);
       const see = t.o < 0.99;
@@ -406,7 +412,54 @@ function buildWorld(scene: THREE.Object3D) {
       t.mat.opacity = t.o;
     }
   };
-  return { update: (t: number) => { water.offset.x = -t * 0.25; }, clearFor, height, fadeTrees };
+  return { update: (t: number) => { water.offset.x = -t * 0.25; }, clearFor, height, fadeTrees, fadeOnly };
+}
+
+/**
+ * Ghost hives: a see-through amber hive standing on each spot while you choose where the real one goes,
+ * the same look as a part offered in the shop (tap the ghost and you have it). They breathe, and they
+ * stand in the meadow's own frame, so they're where the spots are.
+ */
+function buildGhosts(root: THREE.Object3D) {
+  // the ghost writes depth and is drawn first, so its outline only shows round the edge, not through it
+  const mat = new THREE.MeshBasicMaterial({ color: '#ffd27a', transparent: true, opacity: 0.55 });
+  // a warm brown outline round each piece, the way everything else in the meadow is drawn
+  const line = outlineMat(0.014); line.color.set('#a8650f'); line.transparent = true;
+  const one = () => {
+    const g = new THREE.Group(), h = new THREE.Group();
+    const add = (geo: THREE.BufferGeometry) => { h.add(new THREE.Mesh(geo, mat)); const o = new THREE.Mesh(geo, line); o.renderOrder = 1; h.add(o); };
+    for (const [x, z] of [[-0.42, -0.4], [0.42, -0.4], [-0.42, 0.4], [0.42, 0.4]]) add(new THREE.BoxGeometry(0.08, 0.28, 0.08).translate(x, 0.14, z));
+    add(new THREE.BoxGeometry(1.0, 0.06, 1.0).translate(0, 0.31, 0));
+    let y = 0.34;
+    for (const lh of [0.3, 0.24, 0.24]) { add(new THREE.CylinderGeometry(0.47, 0.55, lh, 4, 1).rotateY(Math.PI / 4).translate(0, y + lh / 2, 0)); y += lh - 0.02; }
+    add(new THREE.CylinderGeometry(0.5, 0.5, 0.95, 3).rotateZ(Math.PI / 2).scale(1.0, 0.58, 1.18).translate(0, y + 0.13, 0));
+    h.scale.setScalar(HIVE_K);
+    g.add(h);
+    // a ring on the grass round it, so it can be picked out from far off
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.72, 0.9, 32).rotateX(-Math.PI / 2).translate(0, 0.02, 0), ringMat);
+    g.add(ring);
+    root.add(g);
+    return g;
+  };
+  const ringMat = new THREE.MeshBasicMaterial({ color: '#ffd27a', transparent: true, opacity: 0.8, depthWrite: false });
+  let list: THREE.Group[] = [], t = 0, k = 1;
+  return {
+    /** stand a ghost on each spot (meadow metres), all turned by face; none to take them away */
+    set: (spots: { x: number; z: number }[], face: number) => {
+      while (list.length < spots.length) list.push(one());
+      list.forEach((g, i) => { g.visible = i < spots.length; if (spots[i]) { g.position.set(spots[i].x, 0, spots[i].z); g.rotation.y = face; } });
+    },
+    show: (i: number, on: boolean) => { if (list[i]) list[i].visible = on; },
+    /** breathe, and stand bigger the further off the camera is, so they read from above the whole meadow */
+    update: (dt: number, camDist: number) => {
+      t += dt; mat.opacity = 0.5 + Math.sin(t * 3.2) * 0.12; ringMat.opacity = 0.55 + Math.sin(t * 3.2) * 0.25;
+      const want = Math.max(1, Math.min(2.8, camDist / 13));
+      k += (want - k) * Math.min(1, dt * 4);
+      for (const g of list) g.scale.setScalar(k);
+    },
+    /** how much bigger than life they're standing just now */
+    get k() { return k; },
+  };
 }
 
 export type Part = 'brood' | 'reducer' | 'super' | 'trap1' | 'trap2' | 'trap3';
@@ -604,6 +657,7 @@ export function createDoorView(canvas: HTMLCanvasElement, F: Fight) {
   const world = buildWorld(worldG);
   const flowers = buildFlowers(worldG as unknown as THREE.Scene, PATCHES);
   const H = buildHive(scene);
+  const ghosts = buildGhosts(worldG);
 
   // ---------- where the hive stands, and the sun going over ----------
   // Placing: the meadow sits still and the hive moves about on it. Settled: the hive is the middle of
@@ -825,6 +879,29 @@ export function createDoorView(canvas: HTMLCanvasElement, F: Fight) {
     cam.position.x += (Math.random() - 0.5) * shake * 0.08; cam.position.y += (Math.random() - 0.5) * shake * 0.08;
     cam.lookAt(curLook);
   };
+  /**
+   * A shot that has all of these points (scene metres) on the screen, looking down at pitch from
+   * whichever of the given yaws needs the camera least far away. inX/inTop/inBot are how much of
+   * the screen (in -1..1 terms) they may use, so there's room for labels.
+   */
+  const fitShot = (pts: { x: number; y: number; z: number }[], yaws: number[], pitch: number, inX = 0.8, inTop = 0.7, inBot = -0.8) => {
+    const c = new THREE.PerspectiveCamera(cam.fov, cam.aspect, 0.1, 400), v = new THREE.Vector3();
+    const cx = pts.reduce((a, p) => a + p.x, 0) / pts.length, cz = pts.reduce((a, p) => a + p.z, 0) / pts.length;
+    const fits = (yaw: number, dist: number) => {
+      const h = Math.cos(pitch) * dist;
+      c.position.set(cx + Math.sin(yaw) * h, Math.sin(pitch) * dist, cz + Math.cos(yaw) * h);
+      c.lookAt(cx, 0, cz); c.updateMatrixWorld();
+      return pts.every((p) => { v.set(p.x, p.y, p.z).project(c); return v.z < 1 && Math.abs(v.x) < inX && v.y < inTop && v.y > inBot; });
+    };
+    let best = { x: cx, z: cz, dist: 200, pitch, yaw: yaws[0] };
+    for (const yaw of yaws) {
+      let lo = 4, hi = 200;
+      if (!fits(yaw, hi)) continue;
+      for (let k = 0; k < 24; k++) { const m = (lo + hi) / 2; if (fits(yaw, m)) hi = m; else lo = m; }
+      if (hi < best.dist) best = { x: cx, z: cz, dist: hi, pitch, yaw };
+    }
+    return best;
+  };
   /** a screen point to the meadow's own ground (metres, as it's drawn, before the hive's set down) */
   const groundAt = (sx: number, sy: number) => {
     const p = toPlan(sx, sy, 0);
@@ -849,7 +926,7 @@ export function createDoorView(canvas: HTMLCanvasElement, F: Fight) {
     bees.begin(); wasps.begin(); hornets.begin(); nb = 0; np = 0;
     const flap = (i: number) => 0.5 + 0.5 * Math.sin(t * 60 + i * 1.7);
 
-    const fdt = Math.max(0, Math.min(0.05, t - lastT)); lastT = t; H.update(fdt);
+    const fdt = Math.max(0, Math.min(0.05, t - lastT)); lastT = t; H.update(fdt); ghosts.update(fdt, cam.position.distanceTo(curLook));
     flowers.update(t); world.update(t);
     // pollen puffs off the flowers as bees land
     let npf = 0;
@@ -916,9 +993,9 @@ export function createDoorView(canvas: HTMLCanvasElement, F: Fight) {
     if (scene.fog instanceof THREE.Fog) { scene.fog.near = 16; scene.fog.far = 40; }
     dots.count = 0; dayInit = false;
     pollen.count = 0;
-    if (still) {
-      // zoomed out to plan, the haze moves back with the camera
-      if (scene.fog instanceof THREE.Fog) { const d = shot ? shot.dist : 0; scene.fog.near = Math.max(16, d + 8); scene.fog.far = Math.max(40, d + 50); }
+    // zoomed out to plan, the haze moves back with the camera
+    if (still && scene.fog instanceof THREE.Fog) { const d = shot ? shot.dist : 0; scene.fog.near = Math.max(16, d + 8); scene.fog.far = Math.max(40, d + 50); }
+    if (still && H.rig.visible) {
       // a quiet hive: a few bees turning in front of the door, nothing to fight
       const dv = new THREE.Vector3();
       for (let i = 0; i < 12; i++) {
@@ -1031,7 +1108,7 @@ export function createDoorView(canvas: HTMLCanvasElement, F: Fight) {
 
   return {
     frame, fit, toPlan, toScreen, setAim, renderer, cam, scene, burst, groundAxes,
-    setShot, setSite, setSun, groundAt, project, fromWorld, hive: H, site,
+    setShot, fitShot, setSite, setSun, fadeOnly: world.fadeOnly, groundAt, project, fromWorld, hive: H, site, ghosts,
     shake: () => { shake = 1; },
     setDpr: (d: number) => { dprCap = d; renderer.setPixelRatio(d); fit(); },
     get dpr() { return dprCap; },

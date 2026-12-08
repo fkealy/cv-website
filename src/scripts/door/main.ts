@@ -21,7 +21,7 @@ import { openBook } from './notebook';
 type Phase = 'place' | 'dawn' | 'morning' | 'midday' | 'shop' | 'afternoon' | 'evening';
 // Balanced on a full morning: about 300 to 390 nectar (./meadow.ts, flown by bots at each spot), so
 // about 25 honey a day, 36 with the super. A trap pays for itself if it keeps one wasp out of the door
-// (each one in takes 3); the reducer comes on day 2, the super on day 2 or 3, the brood box around day 4.
+// (each one in takes 3); for an average player the reducer comes on day 2, the super on day 4, the brood box on day 7.
 const PRICE = { brood: 80, super: 50, reducer: 35, trap: 8 };
 const RATE = 0.07, RATE_SUPER = 0.1, STOLEN = 3;
 const TURN = Math.PI / 4;
@@ -46,6 +46,7 @@ export function startDoor(root: HTMLElement) {
     say: $('.dr-say'), root, toast: $<HTMLButtonElement>('.dr-toast'), book: $('.dr-book'),
   };
   const desk = matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches || q.has('static');
   const label = $('.dr-guards small');
   let phase: Phase = 'place';
   /** what's running underneath: the meadow, the fight, or just the hive standing there */
@@ -141,14 +142,20 @@ export function startDoor(root: HTMLElement) {
   let traps = 0;
 
   // ---------- dawn, the first time: where the hive goes ----------
-  // Five spots a beekeeper might choose, looked at one at a time: the hive's shown standing there and
-  // a card under it reads the spot (sun, shelter, flowers), turns the door, steps to the next spot, and sets it down.
-  // The morning sun and the wind are marked on the ground round the hive, so you can see why.
+  // It opens on the whole meadow with an amber ghost of a hive on each of five spots a beekeeper might
+  // choose (the same ghost as a part offered in the shop: tap it and you have it). Tap one and the camera
+  // goes down to it, the hive's there for real and a card under it reads the spot (sun, shelter, flowers),
+  // turns the door, steps to the next spot, goes back up to all of them, or sets it down. You can drag the
+  // hive too: it follows your finger and drops onto the nearest spot.
   let spot = { x: 0, z: 0, face: 0 }, spotI = -1;
   let reading: Reading = readSite(0, 0, 0);
   const zoomOut = () => 1 / Math.min(1, V.cam.aspect * 1.5);
-  // portrait: look along the meadow from the east, so the spots run up the screen, not across it
-  const overShot = (snap = false) => { const tall = V.cam.aspect < 0.85; V.setShot({ x: -2, z: 0, dist: tall ? 30 : 27, pitch: 1.1, yaw: tall ? Math.PI / 2 : 0, speed: 0.2 }, snap); };
+  // all five ghosts on the screen, from the south or (on a tall screen, where they run up it) the east,
+  // whichever gets the camera closest; room left over each for its name
+  const overShot = (snap = false) => {
+    const pts = SPOTS.flatMap((p) => [{ x: p.x, y: 0, z: p.z }, { x: p.x, y: 4.6, z: p.z }]);
+    V.setShot({ ...V.fitShot(pts, [0, Math.PI / 2], 0.95, 0.74, 0.62, -0.8), speed: 0.2 }, snap);
+  };
   const spotShot = () => {
     const yaw = SPOTS[Math.max(0, spotI)].look, k = V.cam.aspect < 0.85 ? 2.6 : 1.4;
     V.setShot({ x: spot.x + Math.sin(yaw) * k, z: spot.z + Math.cos(yaw) * k, y: 0, dist: 8.5 * zoomOut(), pitch: 0.85, yaw, speed: 0.12 });
@@ -164,48 +171,88 @@ export function startDoor(root: HTMLElement) {
     const a = Math.round(((Math.atan2(d.x, -d.z) / (Math.PI * 2)) * 8 + 8)) % 8;
     const df = cardEl?.querySelector('.dr-door b'); if (df) df.textContent = dirs[a];
   };
-  const pickSpot = (i: number) => {
+  // moving from one spot to another carries the hive there: it lifts, goes over and is put down again
+  let hop: { fx: number; fz: number; fy: number; t: number } | null = null;
+  const stepHop = (dt: number) => {
+    if (!hop) return;
+    hop.t = Math.min(1, hop.t + dt / 0.85);
+    const k = hop.t < 0.5 ? 2 * hop.t * hop.t : 1 - (-2 * hop.t + 2) ** 2 / 2;
+    if (hop.t >= 1) { hop = null; V.setSite(spot.x, spot.z, spot.face, false); return; }
+    V.hive.rig.position.set(hop.fx + (spot.x - hop.fx) * k, hop.fy * (1 - k) + Math.sin(hop.t * Math.PI) * 0.45, hop.fz + (spot.z - hop.fz) * k);
+  };
+  const ghostsFor = () => { V.ghosts.set(SPOTS, spot.face); SPOTS.forEach((_, j) => V.ghosts.show(j, j !== spotI)); };
+  const pickSpot = (i: number, carry = spotI >= 0) => {
+    const r = V.hive.rig.position, from = { x: r.x, y: r.y, z: r.z };
     spotI = i; spot = { x: SPOTS[i].x, z: SPOTS[i].z, face: spot.face };
-    V.setSite(spot.x, spot.z, spot.face, false);
+    V.hive.rig.visible = true;
+    if (carry && !reduceMotion) { hop = { fx: from.x, fz: from.z, fy: from.y, t: 0 }; V.hive.rig.rotation.y = spot.face; }
+    else { hop = null; V.setSite(spot.x, spot.z, spot.face, false); }
+    ghostsFor(); V.fadeOnly(null);
     spotShot();
     hud.root.classList.add('is-picked');
     cardEl!.querySelector('h3')!.textContent = SPOTS[i].name;
     cardEl!.querySelector('.dr-of')!.textContent = `Spot ${i + 1} of ${SPOTS.length}`;
     cardEl!.hidden = false;
     showReading();
+    say('');
   };
-  const turn = (k: number) => { spot.face += k * TURN; V.setSite(spot.x, spot.z, spot.face, false); showReading(); };
+  /** back up over the whole meadow, the hive not yet anywhere, a ghost on every spot */
+  const overview = (snap = false) => {
+    spotI = -1; hop = null;
+    V.hive.rig.visible = false;
+    ghostsFor(); V.fadeOnly(SPOTS.map((p) => ({ x: p.x, y: 1, z: p.z })));
+    overShot(snap);
+    hud.root.classList.remove('is-picked');
+    if (cardEl) cardEl.hidden = true;
+    say('Day 1. Where will the hive go? Tap one to look closer.');
+  };
+  const turn = (k: number) => { spot.face += k * TURN; hop = null; V.setSite(spot.x, spot.z, spot.face, false); ghostsFor(); showReading(); };
+  /** the spot whose ghost (or the hive, if it's standing there) is under a point on the screen */
+  const spotUnder = (sx: number, sy: number) => {
+    let best = -1, bd = 1e9;
+    SPOTS.forEach((p, i) => {
+      const k = i === spotI ? 1 : V.ghosts.k, c = V.project(V.fromWorld(p.x, p.z, 0.6 * k)), top = V.project(V.fromWorld(p.x, p.z, 1.5 * k));
+      const r = Math.max(34, Math.abs(c.y - top.y) * 1.1), d = Math.hypot(sx - c.x, sy - c.y);
+      if (c.on && d < r && d < bd) { bd = d; best = i; }
+    });
+    return best;
+  };
   const startPlace = () => {
     phase = 'place'; setMode();
     spot = { x: 0, z: 0, face: -Math.PI / 2 }; // door to the east to begin with
     V.setSun(0.12);
     clearTags(); cardEl?.remove();
-    // the hive waits off to the side until you pick a spot
-    V.setSite(-1.5, 14, spot.face, false);
-    overShot(true);
-    // the sun coming up and the wind, on the ground round the hive
+    // the sun coming up and the wind, on the ground round the hive once you're looking at a spot
     tag('<i aria-hidden="true">☀</i><span>Morning sun</span>', () => V.fromWorld(spot.x + 1.7, spot.z + 0.6, 0.05) as any, undefined, 'is-cue is-sun');
     tag('<i aria-hidden="true" style="transform:rotate(-45deg)">➜</i><span>Wind</span>', () => V.fromWorld(spot.x - 1.3, spot.z + 1.3, 0.05) as any, undefined, 'is-cue is-wind');
+    // over the whole meadow, each ghost's name over it, which you can tap as well
+    SPOTS.forEach((p, i) => {
+      const el = tag(`<span>${i + 1}</span><b>${p.name}</b>`, () => V.fromWorld(p.x, p.z, 1.6 * V.ghosts.k) as any, () => pickSpot(i, false), 'is-pin');
+      el.setAttribute('aria-label', `Look at spot ${i + 1}, ${p.name}`);
+    });
     // the card docks along the bottom of the screen, under the hive
     cardEl = document.createElement('div'); cardEl.className = 'dr-card';
-    cardEl.innerHTML = `<p class="dr-of"></p><h3></h3><div class="dr-rows"></div>
+    cardEl.innerHTML = `<button type="button" class="dr-all" data-all>‹ All spots</button><p class="dr-of"></p><h3></h3><div class="dr-rows"></div>
       <div class="dr-door"><button type="button" data-turn="1" aria-label="Turn the door left">↺</button><span>Door faces <b></b></span><button type="button" data-turn="-1" aria-label="Turn the door right">↻</button></div>
       <div class="dr-acts"><button type="button" data-step="-1" aria-label="The spot before">‹</button><button type="button" data-set>Set it down here</button><button type="button" data-step="1" aria-label="The next spot">›</button></div>`;
     hud.tags.append(cardEl);
-    cardEl.hidden = true;
     cardEl.addEventListener('click', (e) => {
       const t = (e.target as HTMLElement).closest<HTMLElement>('button'); if (!t) return;
       e.stopPropagation();
       if (t.dataset.turn) turn(Number(t.dataset.turn));
       else if (t.dataset.step) pickSpot((spotI + Number(t.dataset.step) + SPOTS.length) % SPOTS.length);
+      else if ('all' in t.dataset) overview();
       else if ('set' in t.dataset) settle();
     });
-    pickSpot(0);
-    say('Day 1. Where will the hive go?');
+    overview(true);
   };
+  // turning the phone round while choosing: frame it again for the new shape
+  addEventListener('resize', () => requestAnimationFrame(() => { if (phase !== 'place') return; if (spotI < 0) overShot(); else spotShot(); }));
   const settle = () => {
     if (spotI < 0) return;
     hud.root.classList.remove('is-picked'); cardEl?.remove(); cardEl = null;
+    hop = null; V.hive.rig.visible = true; V.ghosts.set([], 0); V.fadeOnly(null);
+    clearTags();
     save.site = { ...spot };
     relocate(spot.x, spot.z, spot.face);
     V.setSite(spot.x, spot.z, spot.face, true);
@@ -396,13 +443,38 @@ export function startDoor(root: HTMLElement) {
     down = { x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY, dragged: false, id: e.pointerId, mouse: e.pointerType === 'mouse', t: performance.now() };
     try { canvas.setPointerCapture(e.pointerId); } catch { /* fine without */ }
   });
+  // placing: picking up the hive (or a ghost) and dragging it carries it with your finger
+  let carrying = false;
   canvas.addEventListener('pointermove', (e) => {
     if (!down || e.pointerId !== down.id) return;
     down.cx = e.clientX; down.cy = e.clientY;
     if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10) down.dragged = true;
+    if (phase === 'place' && down.dragged) {
+      if (!carrying && spotUnder(down.x, down.y) >= 0) { carrying = true; hop = null; V.hive.rig.visible = true; V.hive.rig.rotation.y = spot.face; }
+      const g = carrying && V.groundAt(e.clientX, e.clientY);
+      if (g) V.hive.rig.position.set(g.x, 0.35, g.z);
+    }
   });
   const up = (e: PointerEvent) => {
     if (!down || e.pointerId !== down.id) return;
+    if (phase === 'place') {
+      if (carrying) {
+        // let go: it drops onto whichever spot is nearest where you let go
+        const r = V.hive.rig.position;
+        let n = 0; SPOTS.forEach((p, i) => { if (Math.hypot(p.x - r.x, p.z - r.z) < Math.hypot(SPOTS[n].x - r.x, SPOTS[n].z - r.z)) n = i; });
+        carrying = false;
+        const same = n === spotI;
+        pickSpot(n, true);
+        // dropped back where it was: the other spots are off the screen, so say where to find them
+        if (same) say('The hive goes on one of five spots. Tap All spots to see them.');
+      } else if (!down.dragged) {
+        const i = spotUnder(e.clientX, e.clientY);
+        if (i >= 0 && i !== spotI) pickSpot(i, spotI >= 0);
+        else if (i < 0 && spotI < 0) { hud.tags.classList.remove('is-nudge'); void hud.tags.offsetWidth; hud.tags.classList.add('is-nudge'); }
+      }
+      down = null;
+      return;
+    }
     if (sim() !== 'still') {
       // a quick tap or click: fly there; letting go after flying: they glide on and hang there
       const quick = performance.now() - down.t < 220 && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 10;
@@ -465,6 +537,7 @@ export function startDoor(root: HTMLElement) {
     if (n === 5) acc = 0;
     handle();
     stepComb(dt);
+    stepHop(dt);
     V.frame(now, m === 'meadow' ? Mo : null, m === 'still');
     placeTags();
 
