@@ -12,7 +12,7 @@
 // by the hive. ?fight skips to the fight, ?new starts over, ?fps shows numbers,
 // ?day=N makes the morning N seconds long.
 import { createFight, alive } from './rules';
-import { createDoorView, type Part } from './view';
+import { createDoorView, ISLE_R, type Part } from './view';
 import { createMeadow, relocate } from './meadow';
 import { readSite, siteEffects, sayReading, SPOTS, doorDir, type Reading } from './site';
 import { load, store, wipe, newQueen, reigning, entry, type Save } from './book';
@@ -83,11 +83,20 @@ export function startDoor(root: HTMLElement) {
     return el;
   };
   const placeTags = () => {
+    const pins: { el: HTMLElement; x: number; y: number; w: number; h: number }[] = [];
     for (const t of tags) {
       const a = t.at(), p = V.project(a as any);
-      t.el.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px)`;
       t.el.style.visibility = p.on ? '' : 'hidden';
+      if (t.el.classList.contains('is-pin') && t.el.offsetWidth) { pins.push({ el: t.el, x: p.x, y: p.y, w: t.el.offsetWidth, h: t.el.offsetHeight }); continue; }
+      t.el.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px)`;
     }
+    // the spot tags mustn't hide each other: top to bottom, any that would sit on one above drops below it
+    pins.sort((a, b) => a.y - b.y);
+    pins.forEach((p, i) => {
+      for (let j = 0; j < i; j++) { const o = pins[j]; if (p.x < o.x + o.w && o.x < p.x + p.w && p.y < o.y + o.h + 3) p.y = o.y + o.h + 3; }
+      // hung off the stake a little to the right, at a tilt
+      p.el.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px) translate(0.35rem, -0.3rem) rotate(var(--r, -3deg))`;
+    });
   };
 
   // ---------- the notebook ----------
@@ -142,19 +151,26 @@ export function startDoor(root: HTMLElement) {
   let traps = 0;
 
   // ---------- dawn, the first time: where the hive goes ----------
-  // It opens on the whole meadow with an amber ghost of a hive on each of five spots a beekeeper might
-  // choose (the same ghost as a part offered in the shop: tap it and you have it). Tap one and the camera
+  // It opens on the whole meadow, floating in the dawn haze, with a stake knocked in on each of five spots
+  // a beekeeper might choose, a strip of cloth tied round the top and a tag with its number. Tap one and the camera
   // goes down to it, the hive's there for real and a card under it reads the spot (sun, shelter, flowers),
   // turns the door, steps to the next spot, goes back up to all of them, or sets it down. You can drag the
   // hive too: it follows your finger and drops onto the nearest spot.
   let spot = { x: 0, z: 0, face: 0 }, spotI = -1;
   let reading: Reading = readSite(0, 0, 0);
   const zoomOut = () => 1 / Math.min(1, V.cam.aspect * 1.5);
-  // all five ghosts on the screen, from the south or (on a tall screen, where they run up it) the east,
-  // whichever gets the camera closest; room left over each for its name
+  // over the whole meadow, from low down to the south (a little west), with the sky along the top
   const overShot = (snap = false) => {
-    const pts = SPOTS.flatMap((p) => [{ x: p.x, y: 0, z: p.z }, { x: p.x, y: 4.6, z: p.z }]);
-    V.setShot({ ...V.fitShot(pts, [0, Math.PI / 2], 0.95, 0.74, 0.62, -0.8), speed: 0.2 }, snap);
+    // the whole slab of meadow, soil and all, so it reads as a small world; on a tall screen that would be a
+    // sliver, so there it's the five spots and the near edge, and the sides run off the screen
+    const yaw = -0.35, tall = V.cam.aspect < 0.85;
+    const rim = (a: number, y: number) => ({ x: Math.cos(a) * ISLE_R, y, z: Math.sin(a) * ISLE_R - 4 });
+    const toCam = Math.atan2(Math.cos(yaw), Math.sin(yaw)); // the way round the rim that faces the camera
+    const pts = tall
+      ? [...SPOTS.flatMap((p) => [{ x: p.x, y: 0, z: p.z }, { x: p.x, y: 3, z: p.z }]), ...[-0.25, 0, 0.25].map((k) => rim(toCam + k, -1.8))]
+      : Array.from({ length: 32 }, (_, i) => [rim((i / 32) * Math.PI * 2, 0), rim((i / 32) * Math.PI * 2, -1.8)]).flat();
+    const pitch = tall ? 0.5 : 0.4, fov = 50;
+    V.setShot({ ...V.fitShot(pts, [yaw], pitch, tall ? 0.86 : 0.94, 0.62, -0.92, fov), speed: 0.2 }, snap);
   };
   const spotShot = () => {
     const yaw = SPOTS[Math.max(0, spotI)].look, k = V.cam.aspect < 0.85 ? 2.6 : 1.4;
@@ -166,7 +182,9 @@ export function startDoor(root: HTMLElement) {
     reading = readSite(spot.x, spot.z, spot.face);
     const w = sayReading(reading);
     const rows = cardEl?.querySelector('.dr-rows');
-    if (rows) rows.innerHTML = READ_IDS.map((k) => `<p class="is-${w[k].lvl}"><b>${{ sun: 'Sun', shelter: 'Shelter', flowers: 'Flowers' }[k]}</b><span>${w[k].say}</span></p>`).join('');
+    // each scored out of five, as dots, with what's behind the score underneath
+    const pips = (v: number) => Math.max(1, Math.min(5, Math.round(v * 5)));
+    if (rows) rows.innerHTML = READ_IDS.map((k) => { const n = pips(reading[k]); return `<p class="is-${w[k].lvl}"><b>${{ sun: 'Sun', shelter: 'Shelter', flowers: 'Flowers' }[k]}</b><i role="img" aria-label="${n} out of 5">${[1, 2, 3, 4, 5].map((j) => `<s class="${j <= n ? 'on' : ''}"></s>`).join('')}</i><span>${w[k].say}</span></p>`; }).join('');
     const d = doorDir(spot.face), dirs = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
     const a = Math.round(((Math.atan2(d.x, -d.z) / (Math.PI * 2)) * 8 + 8)) % 8;
     const df = cardEl?.querySelector('.dr-door b'); if (df) df.textContent = dirs[a];
@@ -180,14 +198,14 @@ export function startDoor(root: HTMLElement) {
     if (hop.t >= 1) { hop = null; V.setSite(spot.x, spot.z, spot.face, false); return; }
     V.hive.rig.position.set(hop.fx + (spot.x - hop.fx) * k, hop.fy * (1 - k) + Math.sin(hop.t * Math.PI) * 0.45, hop.fz + (spot.z - hop.fz) * k);
   };
-  const ghostsFor = () => { V.ghosts.set(SPOTS, spot.face); SPOTS.forEach((_, j) => V.ghosts.show(j, j !== spotI)); };
+  const stakesFor = () => { V.stakes.set(SPOTS); SPOTS.forEach((_, j) => V.stakes.show(j, j !== spotI)); };
   const pickSpot = (i: number, carry = spotI >= 0) => {
     const r = V.hive.rig.position, from = { x: r.x, y: r.y, z: r.z };
     spotI = i; spot = { x: SPOTS[i].x, z: SPOTS[i].z, face: spot.face };
     V.hive.rig.visible = true;
     if (carry && !reduceMotion) { hop = { fx: from.x, fz: from.z, fy: from.y, t: 0 }; V.hive.rig.rotation.y = spot.face; }
     else { hop = null; V.setSite(spot.x, spot.z, spot.face, false); }
-    ghostsFor(); V.fadeOnly(null);
+    stakesFor(); V.fadeOnly(null);
     spotShot();
     hud.root.classList.add('is-picked');
     cardEl!.querySelector('h3')!.textContent = SPOTS[i].name;
@@ -196,22 +214,22 @@ export function startDoor(root: HTMLElement) {
     showReading();
     say('');
   };
-  /** back up over the whole meadow, the hive not yet anywhere, a ghost on every spot */
+  /** back up over the whole meadow, the hive not yet anywhere, a stake on every spot */
   const overview = (snap = false) => {
     spotI = -1; hop = null;
     V.hive.rig.visible = false;
-    ghostsFor(); V.fadeOnly(SPOTS.map((p) => ({ x: p.x, y: 1, z: p.z })));
+    stakesFor(); V.fadeOnly(SPOTS.map((p) => ({ x: p.x, y: 1, z: p.z })));
     overShot(snap);
     hud.root.classList.remove('is-picked');
     if (cardEl) cardEl.hidden = true;
     say('Day 1. Where will the hive go? Tap one to look closer.');
   };
-  const turn = (k: number) => { spot.face += k * TURN; hop = null; V.setSite(spot.x, spot.z, spot.face, false); ghostsFor(); showReading(); };
-  /** the spot whose ghost (or the hive, if it's standing there) is under a point on the screen */
+  const turn = (k: number) => { spot.face += k * TURN; hop = null; V.setSite(spot.x, spot.z, spot.face, false); stakesFor(); showReading(); };
+  /** the spot whose stake (or the hive, if it's standing there) is under a point on the screen */
   const spotUnder = (sx: number, sy: number) => {
     let best = -1, bd = 1e9;
     SPOTS.forEach((p, i) => {
-      const k = i === spotI ? 1 : V.ghosts.k, c = V.project(V.fromWorld(p.x, p.z, 0.6 * k)), top = V.project(V.fromWorld(p.x, p.z, 1.5 * k));
+      const top = V.project(V.fromWorld(p.x, p.z, i === spotI ? 1.5 : V.stakes.top)), c = V.project(V.fromWorld(p.x, p.z, i === spotI ? 0.6 : V.stakes.top * 0.5));
       const r = Math.max(34, Math.abs(c.y - top.y) * 1.1), d = Math.hypot(sx - c.x, sy - c.y);
       if (c.on && d < r && d < bd) { bd = d; best = i; }
     });
@@ -225,10 +243,11 @@ export function startDoor(root: HTMLElement) {
     // the sun coming up and the wind, on the ground round the hive once you're looking at a spot
     tag('<i aria-hidden="true">☀</i><span>Morning sun</span>', () => V.fromWorld(spot.x + 1.7, spot.z + 0.6, 0.05) as any, undefined, 'is-cue is-sun');
     tag('<i aria-hidden="true" style="transform:rotate(-45deg)">➜</i><span>Wind</span>', () => V.fromWorld(spot.x - 1.3, spot.z + 1.3, 0.05) as any, undefined, 'is-cue is-wind');
-    // over the whole meadow, each ghost's name over it, which you can tap as well
+    // over the whole meadow, a paper tag hanging off each stake with its number and name, which you can tap as well
     SPOTS.forEach((p, i) => {
-      const el = tag(`<span>${i + 1}</span><b>${p.name}</b>`, () => V.fromWorld(p.x, p.z, 1.6 * V.ghosts.k) as any, () => pickSpot(i, false), 'is-pin');
+      const el = tag(`<span>${i + 1}</span><b>${p.name}</b>`, () => V.fromWorld(p.x, p.z, V.stakes.top * 0.5) as any, () => pickSpot(i, false), 'is-pin');
       el.setAttribute('aria-label', `Look at spot ${i + 1}, ${p.name}`);
+      el.style.setProperty('--r', `${[-5, 3, -2, 4, -4][i % 5]}deg`);
     });
     // the card docks along the bottom of the screen, under the hive
     cardEl = document.createElement('div'); cardEl.className = 'dr-card';
@@ -251,7 +270,7 @@ export function startDoor(root: HTMLElement) {
   const settle = () => {
     if (spotI < 0) return;
     hud.root.classList.remove('is-picked'); cardEl?.remove(); cardEl = null;
-    hop = null; V.hive.rig.visible = true; V.ghosts.set([], 0); V.fadeOnly(null);
+    hop = null; V.hive.rig.visible = true; V.stakes.set([]); V.fadeOnly(null);
     clearTags();
     save.site = { ...spot };
     relocate(spot.x, spot.z, spot.face);
@@ -443,7 +462,7 @@ export function startDoor(root: HTMLElement) {
     down = { x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY, dragged: false, id: e.pointerId, mouse: e.pointerType === 'mouse', t: performance.now() };
     try { canvas.setPointerCapture(e.pointerId); } catch { /* fine without */ }
   });
-  // placing: picking up the hive (or a ghost) and dragging it carries it with your finger
+  // placing: picking up the hive (or a stake) and dragging it carries it with your finger
   let carrying = false;
   canvas.addEventListener('pointermove', (e) => {
     if (!down || e.pointerId !== down.id) return;

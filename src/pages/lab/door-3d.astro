@@ -120,14 +120,16 @@ import V2Layout from '../../layouts/V2Layout.astro';
     @keyframes dr-no { 25% { translate: calc(-50% - 5px) -100%; } 75% { translate: calc(-50% + 5px) -100%; } }
     .dr-tag:focus-visible { outline: 2px solid #2a1d12; outline-offset: 3px; }
     .dr-tag.is-round { width: 2.6rem; height: 2.6rem; translate: -50% -50%; border-radius: 50%; background: #fbefd6; box-shadow: 2px 2px 0 #2a1d12; font-size: 1.3rem; font-weight: 700; cursor: pointer; display: grid; place-items: center; }
-    /* placing the hive: over the whole meadow, a name over each ghost hive (tap it, or the ghost, to look
-       closer); then one card under the hive, with a way back up to all of them */
-    .dr-tag.is-pin { display: flex; align-items: center; gap: 0.35rem; translate: -50% -100%; padding: 0.2rem 0.6rem 0.2rem 0.2rem; min-height: 2.2rem; background: #fbefd6; color: #241810; box-shadow: 2px 2px 0 #241810; border-radius: 2rem; cursor: pointer; font-size: 0.78rem; font-weight: 700; white-space: nowrap; }
-    .dr-tag.is-pin span { display: grid; place-items: center; flex: none; width: 1.7rem; height: 1.7rem; border-radius: 50%; background: #241810; color: #fbefd6; font-weight: 800; }
+    /* placing the hive: over the whole meadow, a paper luggage tag tied to each stake with its number and
+       name (tap it, or the stake, to look closer); then one card under the hive, with a way back up */
+    .dr-tag.is-pin { display: flex; align-items: baseline; gap: 0.35rem; transform-origin: 0 0; padding: 0.3rem 0.6rem 0.3rem 1.05rem; min-height: 2.1rem; background: #f6ecd2; color: #2a1d12; clip-path: polygon(0.55rem 0, 100% 0, 100% 100%, 0.55rem 100%, 0 72%, 0 28%); box-shadow: inset -2px -2px 0 rgba(42, 29, 18, 0.18); cursor: pointer; white-space: nowrap; }
+    .dr-tag.is-pin::before { content: ''; position: absolute; left: 0.45rem; top: 50%; width: 0.32rem; height: 0.32rem; margin-top: -0.16rem; border-radius: 50%; background: #9c7a52; }
+    .dr-tag.is-pin span { font-family: var(--font-display, sans-serif); font-size: 1.2rem; font-weight: 800; line-height: 1; }
+    .dr-tag.is-pin b { font-size: 0.74rem; font-weight: 600; font-style: italic; }
     .dr-tag.is-pin:hover { background: #fff8e6; }
     .dr-tags.is-nudge .dr-tag.is-pin { animation: dr-nudge 0.9s 2; }
-    @keyframes dr-nudge { 40% { box-shadow: 0 0 0 5px #e8a33a, 2px 2px 0 #241810; } }
-    @media (max-width: 520px) { .dr-tag.is-pin b { display: none; } .dr-tag.is-pin { padding-right: 0.2rem; } }
+    @keyframes dr-nudge { 40% { background: #f2c45a; } }
+    @media (max-width: 520px) { .dr-tag.is-pin b { display: none; } }
     .dr.is-picked .dr-tag.is-pin, .dr:not(.is-picked) .dr-tag.is-cue { display: none; }
     .dr-all { position: absolute; top: 0.55rem; right: 0.6rem; min-height: 2.2rem; padding: 0 0.6rem; border: 2px solid #241810; border-radius: 2rem; background: #fff8e6; color: #241810 !important; font-size: 0.75rem !important; font-weight: 700 !important; cursor: pointer; }
     .dr-tag.is-cue { display: flex; flex-direction: column; align-items: center; translate: -50% -50%; color: #241810; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; text-shadow: 0 0 6px #fbefd6, 0 0 2px #fbefd6; pointer-events: none; }
@@ -136,11 +138,16 @@ import V2Layout from '../../layouts/V2Layout.astro';
     .dr-card { position: absolute; left: 50%; bottom: max(0.6rem, env(safe-area-inset-bottom)); translate: -50% 0; pointer-events: auto; width: min(22rem, calc(100vw - 1.2rem)); padding: 0.8rem 0.85rem 0.85rem; background: #fbefd6; color: #241810; box-shadow: 4px 4px 0 #241810; border: 2px solid #241810; }
     .dr-card[hidden] { display: none; }
         .dr-card h3 { margin: 0 0 0.45rem; font-family: var(--font-display, sans-serif); font-size: 1.45rem; font-weight: 800; text-transform: uppercase; line-height: 1; }
-    .dr-rows p { margin: 0.3rem 0; display: flex; gap: 0.5rem; align-items: baseline; font-size: 0.92rem; line-height: 1.3; }
-    .dr-rows b { width: 5.7rem; flex: none; font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; }
-    .dr-rows b::before { content: ''; display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; margin-right: 0.35rem; background: #b5420f; border: 1.5px solid #241810; }
-    .dr-rows .is-fair b::before { background: #e8a33a; }
-    .dr-rows .is-good b::before { background: #4f8a2b; }
+    /* each reading scored as a row of five dots, quick to compare between spots, with the reason under it */
+    .dr-rows p { margin: 0.35rem 0; display: grid; grid-template-columns: 5.4rem auto 1fr; column-gap: 0.5rem; align-items: center; font-size: 0.82rem; line-height: 1.25; }
+    .dr-rows b { font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; }
+    .dr-rows i { display: flex; gap: 0.2rem; font-style: normal; }
+    .dr-rows i s { width: 0.62rem; height: 0.62rem; border-radius: 50%; border: 1.5px solid #241810; background: transparent; text-decoration: none; }
+    .dr-rows i s.on { background: var(--pip); }
+    .dr-rows p { --pip: #b5420f; }
+    .dr-rows .is-fair { --pip: #e8a33a; }
+    .dr-rows .is-good { --pip: #4f8a2b; }
+    .dr-rows span { grid-column: 1 / -1; color: #5a4636; }
     .dr-door { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin: 0.6rem 0; padding: 0.35rem 0; border-top: 1px solid rgba(36, 24, 16, 0.2); border-bottom: 1px solid rgba(36, 24, 16, 0.2); font-size: 0.92rem; }
     .dr-door button { width: 2.75rem; height: 2.75rem; border-radius: 50%; border: 2px solid #241810; background: #fff8e6; color: #241810 !important; font-size: 1.3rem !important; font-weight: 700 !important; cursor: pointer; }
     .dr-acts { display: flex; gap: 0.5rem; }

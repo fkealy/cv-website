@@ -204,6 +204,7 @@ class Swarm {
 // through the middle, a couple of big trees to fly past, and beyond the hedge
 // the hills and the church tower. The fight only ever looks at the near end.
 export const FIELD = 26; // the hedge's radius round the hive, in metres
+export const ISLE_R = FIELD + 3.6; // the meadow's edge, where the ground's cut away
 const STREAM = new THREE.CatmullRomCurve3([[-34, -8], [-22, -9.5], [-12, -10.2], [-6, -11.6], [0, -12.2], [5, -13.2], [10, -13.6], [17, -12.4], [24, -12.8], [34, -11]].map(([x, z]) => new THREE.Vector3(x, 0, z)));
 const streamPts = STREAM.getSpacedPoints(240);
 /** how far a ground point is from the middle of the stream */
@@ -220,18 +221,21 @@ function buildWorld(scene: THREE.Object3D) {
     return Math.abs(hx) < 0.8 + pad && hz > -1.1 - pad && hz < 0.7 + pad;
   };
 
-  // the ground: greens in soft drifts, worn paler in front of the door; flat inside the hedge, rolling into hills past it
-  const height = (x: number, z: number) => {
-    const d = Math.hypot(x, z + 4);
-    const k = Math.min(1, Math.max(0, (d - (FIELD + 3)) / 18));
-    return k * k * (3 - 2 * k) * (4 + noise(x * 0.08, z * 0.08) * 3.5 + Math.sin(x * 0.05) * 2);
-  };
-  const gg = new THREE.PlaneGeometry(130, 130, 110, 110).rotateX(-Math.PI / 2).translate(0, 0, -6);
-  { const p = gg.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, height(p.getX(i), p.getZ(i))); }
-  const ground = paint(gg, (x, y, z) => {
-    if (y > 0.3) return noise(x * 0.15, z * 0.15) > 0.2 ? '#9fbf63' : y > 4 ? '#a8c46e' : '#8fb459';
+  // The meadow is a round slab of ground a little past the hedge, standing up out of the haze like a model
+  // on a table: its edge cut away to show the soil and the roots, the underside tapering off below. The
+  // country round about lies lower, a long way off: hills, and the church, softened by the haze.
+  const ISLE = ISLE_R;
+  const height = (_x: number, _z: number) => 0;
+  const gg = new THREE.PlaneGeometry(ISLE * 2 + 2, ISLE * 2 + 2, 130, 130).rotateX(-Math.PI / 2).translate(0, 0, -4);
+  {
+    // everything past the edge is pulled in onto it, so the edge is a clean circle
+    const p = gg.attributes.position;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i) + 4, d = Math.hypot(x, z); if (d > ISLE) p.setX(i, (x / d) * ISLE).setZ(i, (z / d) * ISLE - 4); }
+  }
+  const ground = paint(gg, (x, _y, z) => {
     const sd = streamDist(x, z);
     if (sd < 1.0) return '#6f9a45'; // the lusher bank
+    if (Math.hypot(x, z + 4) > FIELD + 1.5) return noise(x * 0.6, z * 0.6) > 0.1 ? '#86a94f' : '#7c9e48'; // rougher grass past the hedge
     const n = noise(x * 0.8, z * 0.8) + noise(x * 0.21 + 4, z * 0.21) * 0.6;
     return n > 0.7 ? P.grassLight : n < -0.6 ? P.grassDark : P.grass;
   });
@@ -239,13 +243,71 @@ function buildWorld(scene: THREE.Object3D) {
   const gm = new THREE.Mesh(ground, toon());
   gm.receiveShadow = true;
   scene.add(gm);
+  // the cut edge: a band of soil in layers with stones in it, then the underside, rough and narrowing
+  {
+    const SEG = 140, BAND = 1.7;
+    const wall = new THREE.CylinderGeometry(ISLE, ISLE - 0.35, BAND, SEG, 6, true).translate(0, -BAND / 2, -4);
+    const wp = wall.attributes.position;
+    for (let i = 0; i < wp.count; i++) {
+      const x = wp.getX(i), z = wp.getZ(i) + 4, y = wp.getY(i), a = Math.atan2(z, x), d = Math.hypot(x, z);
+      if (y < -0.05) { const r = d + noise(a * 14, y * 3) * 0.12; wp.setX(i, (x / d) * r).setZ(i, (z / d) * r - 4); }
+    }
+    const wg = paint(wall, (x, y, z) => {
+      if (y > -0.12) return '#5f8a3e'; // the turf lip
+      const a = Math.atan2(z + 4, x), band = y + noise(a * 9, y) * 0.08;
+      if (noise(a * 40, y * 9) > 0.93) return '#a69777'; // a stone
+      return band > -0.45 ? '#5a3b24' : band > -0.9 ? '#6e4a2c' : band > -1.3 ? '#614129' : '#523620';
+    });
+    wg.computeVertexNormals();
+    const wm = new THREE.Mesh(wg, toon()); wm.receiveShadow = true; scene.add(wm);
+    const under = new THREE.ConeGeometry(ISLE - 0.35, 11, 48, 6, true).rotateX(Math.PI).translate(0, -BAND - 5.5, -4);
+    const up = under.attributes.position;
+    for (let i = 0; i < up.count; i++) {
+      const x = up.getX(i), z = up.getZ(i) + 4, y = up.getY(i), d = Math.hypot(x, z);
+      if (d < 0.01 || y > -BAND - 0.05) continue;
+      const r = d * (1 + noise(Math.atan2(z, x) * 6, y * 0.7) * 0.13);
+      up.setX(i, (x / d) * r).setZ(i, (z / d) * r - 4);
+    }
+    const ug = paint(under, (_x, y) => (y > -BAND - 2.5 ? '#4b3220' : y > -BAND - 6 ? '#3f2a1b' : '#342317'));
+    ug.computeVertexNormals();
+    scene.add(new THREE.Mesh(ug, toon({ side: THREE.DoubleSide })));
+    // roots hanging out of the cut
+    const rootG = merge(Array.from({ length: 70 }, () => {
+      const a = rr(0, Math.PI * 2), l = rr(0.4, 1.4);
+      return paint(new THREE.CylinderGeometry(0.012, 0.035, l, 4).translate(0, -l / 2, 0).rotateZ(rr(-0.35, 0.35)).rotateY(-a).translate(Math.cos(a) * (ISLE + 0.02), rr(-0.35, -0.8), Math.sin(a) * ISLE - 4), '#3d2817');
+    }));
+    scene.add(new THREE.Mesh(rootG, toon()));
+  }
+  // the country round about, well below the meadow and far off: a ring of low hills, softened by the haze
+  const farHeight = (x: number, z: number) => -13 + (4.5 + noise(x * 0.06, z * 0.06) * 3.5 + Math.sin(x * 0.04) * 2.5) * Math.min(1, (Math.hypot(x, z + 4) - ISLE - 6) / 20);
+  {
+    const fg = new THREE.PlaneGeometry(260, 260, 90, 90).rotateX(-Math.PI / 2).translate(0, 0, -4);
+    const p = fg.attributes.position;
+    for (let i = 0; i < p.count; i++) p.setY(i, farHeight(p.getX(i), p.getZ(i)));
+    // nothing under the meadow itself: drop the triangles there
+    const idx = fg.index!.array, keep: number[] = [];
+    for (let t = 0; t < idx.length; t += 3) {
+      const inside = [0, 1, 2].every((k) => Math.hypot(p.getX(idx[t + k]), p.getZ(idx[t + k]) + 4) < ISLE + 8);
+      if (!inside) keep.push(idx[t], idx[t + 1], idx[t + 2]);
+    }
+    fg.setIndex(keep);
+    const farG = paint(fg, (x, y, z) => (noise(x * 0.07, z * 0.07) > 0.25 ? '#a6c06c' : y > -3.5 ? '#9fbb66' : '#93b25d'));
+    farG.computeVertexNormals();
+    scene.add(new THREE.Mesh(farG, toon()));
+  }
 
   // the stream: a ribbon of water, with light running down it
   const water = (() => {
     const W = 0.75, n = streamPts.length, pos: number[] = [], uv: number[] = [], idx: number[] = [];
     for (let i = 0; i < n; i++) {
       const p = streamPts[i], t = STREAM.getTangentAt(i / (n - 1)), w = W * (0.8 + 0.35 * Math.sin(i * 0.21));
-      pos.push(p.x - t.z * w, 0.02, p.z + t.x * w, p.x + t.z * w, 0.02, p.z - t.x * w);
+      // where it reaches the edge of the meadow it goes over, in a fall down the cut
+      for (const sd of [1, -1]) {
+        let x = p.x - t.z * w * sd, z = p.z + t.x * w * sd, y = 0.02;
+        const d = Math.hypot(x, z + 4);
+        if (d > ISLE - 0.05) { y = -(d - ISLE + 0.05) * 2.6; const k = (ISLE + 0.12) / d; x *= k; z = (z + 4) * k - 4; }
+        pos.push(x, y, z);
+      }
       uv.push(i / 6, 0, i / 6, 1);
       if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     }
@@ -258,9 +320,42 @@ function buildWorld(scene: THREE.Object3D) {
     x.fillStyle = '#c9e6ea';
     for (let k = 0; k < 9; k++) x.fillRect((k * 37) % 128, 7 + ((k * 11) % 18), 10 + (k % 3) * 8, 2);
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = THREE.RepeatWrapping;
-    const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tex }));
+    const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
     mesh.renderOrder = 0; scene.add(mesh);
     return tex;
+  })();
+  // mist lying on the stream at dawn: a few wide soft ribbons over the water, drifting slowly, burnt off by midday
+  const mist = (() => {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+    const x = c.getContext('2d')!;
+    for (let k = 0; k < 40; k++) {
+      const cx = rr(0, 256), cy = rr(20, 44), r = rr(14, 30), g = x.createRadialGradient(cx, cy, 0, cx, cy, r);
+      g.addColorStop(0, 'rgba(255,250,240,0.75)'); g.addColorStop(1, 'rgba(255,250,240,0)');
+      x.fillStyle = g; for (const o of [-256, 0, 256]) { x.save(); x.translate(o, 0); x.fillRect(cx - r, cy - r, r * 2, r * 2); x.restore(); }
+    }
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = THREE.RepeatWrapping;
+    const layers: { mat: THREE.MeshBasicMaterial; tex: THREE.Texture; speed: number; a: number }[] = [];
+    const pts = streamPts.filter((p) => Math.hypot(p.x, p.z + 4) < ISLE - 0.6);
+    [[0.12, 2.4, 0.9, 0.05], [0.32, 3.2, 0.7, -0.035], [0.6, 4.2, 0.45, 0.025]].forEach(([y, W, a, speed], li) => {
+      const pos: number[] = [], uv: number[] = [], idx: number[] = [];
+      pts.forEach((p, i) => {
+        const t = STREAM.getTangentAt(Math.min(1, streamPts.indexOf(p) / (streamPts.length - 1))), w = W * (0.85 + 0.25 * Math.sin(i * 0.13 + li));
+        pos.push(p.x - t.z * w, y, p.z + t.x * w, p.x + t.z * w, y, p.z - t.x * w);
+        uv.push(i / 14 + li * 0.3, 0, i / 14 + li * 0.3, 1);
+        if (i) { const b = (i - 1) * 2; idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
+      });
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+      const t = tex.clone(); t.needsUpdate = true;
+      const mat = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, opacity: a, side: THREE.DoubleSide });
+      const mesh = new THREE.Mesh(g, mat); mesh.renderOrder = 2; scene.add(mesh);
+      layers.push({ mat, tex: t, speed, a });
+    });
+    return {
+      update: (time: number) => { for (const l of layers) l.tex.offset.x = time * l.speed; },
+      /** how thick it lies, 0 to 1 */
+      set: (k: number) => { for (const l of layers) { l.mat.opacity = l.a * k; l.mat.visible = k > 0.02; } },
+    };
   })();
   // stones in it, reeds along it
   {
@@ -269,13 +364,13 @@ function buildWorld(scene: THREE.Object3D) {
     reedG.computeVertexNormals();
     const reeds = new THREE.InstancedMesh(reedG, toon(), 160);
     for (let i = 0; i < 40; i++) {
-      const p = streamPts[Math.floor(rnd() * streamPts.length)], r = rr(0.08, 0.2);
+      const p = streamPts[Math.floor(rnd() * streamPts.length)], r = Math.hypot(p.x, p.z + 4) > ISLE - 1 ? 0 : rr(0.08, 0.2);
       m.compose(v.set(p.x + rr(-0.6, 0.6), r * 0.3, p.z + rr(-0.5, 0.5)), q.setFromEuler(e.set(rr(0, 3), rr(0, 3), 0)), s.set(r * 1.3, r * 0.6, r));
       stones.setMatrixAt(i, m); stones.setColorAt(i, new THREE.Color(['#b9b3a2', '#a8a191', '#cfc7b3'][i % 3]));
     }
     for (let i = 0; i < 160; i++) {
       const j = Math.floor(rnd() * streamPts.length), p = streamPts[j], t = STREAM.getTangentAt(j / (streamPts.length - 1)), side = rnd() < 0.5 ? -1 : 1, o = rr(0.85, 1.25);
-      const k = rr(0.7, 1.4);
+      const k = Math.hypot(p.x, p.z + 4) > ISLE - 1 ? 0 : rr(0.7, 1.4);
       m.compose(v.set(p.x - t.z * o * side, 0, p.z + t.x * o * side), q.setFromEuler(e.set(0, rr(0, 6.3), 0)), s.set(k, k, k));
       reeds.setMatrixAt(i, m);
     }
@@ -338,6 +433,7 @@ function buildWorld(scene: THREE.Object3D) {
     hedge.setMatrixAt(j, m);
     hedge.setColorAt(j, new THREE.Color(P.hedge[j % 3]));
   }
+  hedge.castShadow = true;
   scene.add(hedge);
 
   const props = new THREE.Group();
@@ -346,10 +442,13 @@ function buildWorld(scene: THREE.Object3D) {
   const tree = (x: number, z: number, k: number) => {
     const h = 2.2 * k, mat = toon();
     trees.push({ x, z, h, k, mat, o: 1 });
-    props.add(new THREE.Mesh(paint(new THREE.CylinderGeometry(0.16 * k, 0.24 * k, h, 7).translate(x, h / 2, z), P.trunk), mat));
+    // trees throw their shadows across the meadow when the sun's low (seen from far off; up close the shadows are just the hive's)
+    const trunk = new THREE.Mesh(paint(new THREE.CylinderGeometry(0.16 * k, 0.24 * k, h, 7).translate(x, h / 2, z), P.trunk), mat);
+    trunk.castShadow = true; props.add(trunk);
     for (let c = 0; c < 5; c++) {
       const r = rr(0.9, 1.3) * k;
-      props.add(new THREE.Mesh(paint(at(new THREE.IcosahedronGeometry(1, 1), x + rr(-0.7, 0.7) * k, h + rr(-0.1, 0.7) * k, z + rr(-0.6, 0.6) * k, r), P.tree[c % 2]), mat));
+      const crown = new THREE.Mesh(paint(at(new THREE.IcosahedronGeometry(1, 1), x + rr(-0.7, 0.7) * k, h + rr(-0.1, 0.7) * k, z + rr(-0.6, 0.6) * k, r), P.tree[c % 2]), mat);
+      crown.castShadow = true; props.add(crown);
     }
     // a pool of shade under it
     const sh = new THREE.Mesh(new THREE.CircleGeometry(1.6 * k, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#3d5a26', transparent: true, opacity: 0.22, depthWrite: false }));
@@ -370,7 +469,7 @@ function buildWorld(scene: THREE.Object3D) {
   const nave = new THREE.Mesh(paint(new THREE.BoxGeometry(1.0, 1.2, 2.2).translate(0, 0.6, -1.5), P.stoneDark), toon());
   const roof = new THREE.Mesh(paint(new THREE.CylinderGeometry(0.78, 0.78, 2.2, 3).rotateX(Math.PI / 2).rotateZ(Math.PI / 2).scale(0.75, 0.55, 1).translate(0, 1.42, -1.5), P.slate), toon());
   church.add(nave, roof, withOutline(nave, 0.025));
-  church.position.set(7, height(7, -36), -36);
+  church.position.set(9, farHeight(9, -52), -52);
   church.scale.setScalar(2.2);
   church.rotation.y = 0.5;
   props.add(church);
@@ -412,53 +511,65 @@ function buildWorld(scene: THREE.Object3D) {
       t.mat.opacity = t.o;
     }
   };
-  return { update: (t: number) => { water.offset.x = -t * 0.25; }, clearFor, height, fadeTrees, fadeOnly };
+  return { update: (t: number) => { water.offset.x = -t * 0.25; mist.update(t); }, clearFor, height, fadeTrees, fadeOnly, mist: mist.set };
 }
 
 /**
- * Ghost hives: a see-through amber hive standing on each spot while you choose where the real one goes,
- * the same look as a part offered in the shop (tap the ghost and you have it). They breathe, and they
- * stand in the meadow's own frame, so they're where the spots are.
+ * The stakes: while you choose where the hive goes, each spot a beekeeper might use has a wooden stake
+ * knocked in, with a strip of yellow cloth tied round the top that lifts and flaps in the wind (it blows
+ * from the south-west). They stand in the meadow's own frame, and stand taller the further off the
+ * camera is, so they read from over the whole meadow.
  */
-function buildGhosts(root: THREE.Object3D) {
-  // the ghost writes depth and is drawn first, so its outline only shows round the edge, not through it
-  const mat = new THREE.MeshBasicMaterial({ color: '#ffd27a', transparent: true, opacity: 0.55 });
-  // a warm brown outline round each piece, the way everything else in the meadow is drawn
-  const line = outlineMat(0.014); line.color.set('#a8650f'); line.transparent = true;
+function buildStakes(root: THREE.Object3D) {
+  const H = 1.25, CL = 0.62, SEG = 10;
+  const wood = toon(), clothMat = toon({ side: THREE.DoubleSide });
+  const stakeG = paint(merge([
+    new THREE.BoxGeometry(0.075, H, 0.075).translate(0, H / 2, 0),
+    new THREE.ConeGeometry(0.055, 0.1, 4).rotateY(Math.PI / 4).translate(0, H + 0.04, 0),
+  ]), (_x, y) => (y > H - 0.12 ? '#9c7a52' : y < 0.15 ? '#5e4630' : '#86664a'));
+  stakeG.computeVertexNormals();
+  const knotG = paint(new THREE.CylinderGeometry(0.06, 0.06, 0.08, 8).translate(0, H - 0.1, 0), '#c8952a');
   const one = () => {
-    const g = new THREE.Group(), h = new THREE.Group();
-    const add = (geo: THREE.BufferGeometry) => { h.add(new THREE.Mesh(geo, mat)); const o = new THREE.Mesh(geo, line); o.renderOrder = 1; h.add(o); };
-    for (const [x, z] of [[-0.42, -0.4], [0.42, -0.4], [-0.42, 0.4], [0.42, 0.4]]) add(new THREE.BoxGeometry(0.08, 0.28, 0.08).translate(x, 0.14, z));
-    add(new THREE.BoxGeometry(1.0, 0.06, 1.0).translate(0, 0.31, 0));
-    let y = 0.34;
-    for (const lh of [0.3, 0.24, 0.24]) { add(new THREE.CylinderGeometry(0.47, 0.55, lh, 4, 1).rotateY(Math.PI / 4).translate(0, y + lh / 2, 0)); y += lh - 0.02; }
-    add(new THREE.CylinderGeometry(0.5, 0.5, 0.95, 3).rotateZ(Math.PI / 2).scale(1.0, 0.58, 1.18).translate(0, y + 0.13, 0));
-    h.scale.setScalar(HIVE_K);
-    g.add(h);
-    // a ring on the grass round it, so it can be picked out from far off
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.72, 0.9, 32).rotateX(-Math.PI / 2).translate(0, 0.02, 0), ringMat);
-    g.add(ring);
+    const g = new THREE.Group();
+    const st = new THREE.Mesh(stakeG, wood); st.castShadow = true; g.add(st);
+    g.add(new THREE.Mesh(knotG, wood));
+    const cg = paint(new THREE.PlaneGeometry(CL, 0.13, SEG, 1).translate(CL / 2, 0, 0), (x) => (x > CL * 0.8 ? '#d9a62e' : '#e8b83f'));
+    const cloth = new THREE.Mesh(cg, clothMat); cloth.position.set(0.02, H - 0.1, 0); cloth.castShadow = true;
+    g.add(cloth);
     root.add(g);
-    return g;
+    return { g, cloth, base: Float32Array.from(cg.attributes.position.array as Float32Array) };
   };
-  const ringMat = new THREE.MeshBasicMaterial({ color: '#ffd27a', transparent: true, opacity: 0.8, depthWrite: false });
-  let list: THREE.Group[] = [], t = 0, k = 1;
+  let list: ReturnType<typeof one>[] = [], t = 0, k = 1;
+  // the wind blows towards the north-east, so the cloth streams that way
+  const downwind = Math.atan2(-0.707, 0.707);
   return {
-    /** stand a ghost on each spot (meadow metres), all turned by face; none to take them away */
-    set: (spots: { x: number; z: number }[], face: number) => {
+    /** a stake on each spot (meadow metres); none to take them away */
+    set: (spots: { x: number; z: number }[]) => {
       while (list.length < spots.length) list.push(one());
-      list.forEach((g, i) => { g.visible = i < spots.length; if (spots[i]) { g.position.set(spots[i].x, 0, spots[i].z); g.rotation.y = face; } });
+      list.forEach((o, i) => { o.g.visible = i < spots.length; if (spots[i]) o.g.position.set(spots[i].x, 0, spots[i].z); });
     },
-    show: (i: number, on: boolean) => { if (list[i]) list[i].visible = on; },
-    /** breathe, and stand bigger the further off the camera is, so they read from above the whole meadow */
+    show: (i: number, on: boolean) => { if (list[i]) list[i].g.visible = on; },
     update: (dt: number, camDist: number) => {
-      t += dt; mat.opacity = 0.5 + Math.sin(t * 3.2) * 0.12; ringMat.opacity = 0.55 + Math.sin(t * 3.2) * 0.25;
-      const want = Math.max(1, Math.min(2.8, camDist / 13));
+      t += dt;
+      const want = Math.max(1, Math.min(3.2, camDist / 12));
       k += (want - k) * Math.min(1, dt * 4);
-      for (const g of list) g.scale.setScalar(k);
+      list.forEach((o, n) => {
+        o.g.scale.setScalar(k);
+        o.cloth.rotation.y = -downwind + Math.sin(t * 0.7 + n) * 0.25;
+        // the strip ripples along its length, more towards the free end, and sags a little
+        const p = o.cloth.geometry.attributes.position;
+        for (let i = 0; i < p.count; i++) {
+          const x = o.base[i * 3], f = x / CL;
+          p.setZ(i, Math.sin(t * 7 - f * 7 + n * 1.3) * 0.06 * f);
+          p.setY(i, o.base[i * 3 + 1] - f * f * 0.08 + Math.sin(t * 4.3 - f * 5 + n) * 0.02 * f);
+        }
+        p.needsUpdate = true;
+      });
     },
     /** how much bigger than life they're standing just now */
     get k() { return k; },
+    /** how high the top of a stake is, as they stand just now */
+    get top() { return H * k; },
   };
 }
 
@@ -632,15 +743,34 @@ export function createDoorView(canvas: HTMLCanvasElement, F: Fight) {
   renderer.setPixelRatio(dprCap);
 
   const scene = new THREE.Scene();
-  {
-    const c = document.createElement('canvas'); c.width = 2; c.height = 256;
-    const x = c.getContext('2d')!, g = x.createLinearGradient(0, 0, 0, 256);
-    g.addColorStop(0, P.skyTop); g.addColorStop(1, P.skyLow);
-    x.fillStyle = g; x.fillRect(0, 0, 2, 256);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    scene.background = t;
-  }
+  // the sky: a gradient drawn again as the sun goes over, rose and gold low down at dawn and dusk, pale at noon;
+  // the haze takes the colour of the bottom of it, so the far meadow melts into the sky
+  const skyC = document.createElement('canvas'); skyC.width = 2; skyC.height = 256;
+  const skyX = skyC.getContext('2d')!, skyT = new THREE.CanvasTexture(skyC); skyT.colorSpace = THREE.SRGBColorSpace;
+  scene.background = skyT;
   scene.fog = new THREE.Fog(P.skyLow, 16, 40);
+  const mixC = (a: string, b: string, k: number) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
+  const drawSky = (warm: number) => {
+    const top = mixC(P.skyTop, '#c9a3b4', warm), mid = mixC(P.skyTop, '#f1c08a', warm), low = mixC(P.skyLow, '#fde4bc', warm);
+    const g = skyX.createLinearGradient(0, 0, 0, 256);
+    g.addColorStop(0, top); g.addColorStop(0.55, mid); g.addColorStop(1, low);
+    skyX.fillStyle = g; skyX.fillRect(0, 0, 2, 256); skyT.needsUpdate = true;
+    (scene.fog as THREE.Fog).color.set(low);
+  };
+  // the sun itself, a soft disc with a glow, a long way off along the way the light comes from
+  const sunDisc = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const x = c.getContext('2d')!, g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, '#fffaf0'); g.addColorStop(0.16, '#fff3d6'); g.addColorStop(0.2, 'rgba(255,220,160,0.55)'); g.addColorStop(0.5, 'rgba(255,200,140,0.14)'); g.addColorStop(1, 'rgba(255,190,130,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, fog: false, depthWrite: false, transparent: true }));
+    sp.scale.setScalar(30); sp.renderOrder = -1;
+    scene.add(sp);
+    return sp;
+  })();
+  const sunDir = new THREE.Vector3(1, 0.35, 0).normalize();
+  drawSky(0.5);
 
   const hemi = new THREE.HemisphereLight('#fff4dc', '#7f9a55', 1.5);
   const sun = new THREE.DirectionalLight('#fff0d0', 2.2);
@@ -657,7 +787,7 @@ export function createDoorView(canvas: HTMLCanvasElement, F: Fight) {
   const world = buildWorld(worldG);
   const flowers = buildFlowers(worldG as unknown as THREE.Scene, PATCHES);
   const H = buildHive(scene);
-  const ghosts = buildGhosts(worldG);
+  const stakes = buildStakes(worldG);
 
   // ---------- where the hive stands, and the sun going over ----------
   // Placing: the meadow sits still and the hive moves about on it. Settled: the hive is the middle of
@@ -688,11 +818,17 @@ export function createDoorView(canvas: HTMLCanvasElement, F: Fight) {
     const a = k * Math.PI, el = 0.35 + Math.sin(k * Math.PI) * 0.75;
     const d = new THREE.Vector3(Math.cos(a), el, Math.sin(a) * 0.8).normalize();
     if (site.settled) d.applyAxisAngle(new THREE.Vector3(0, 1, 0), -site.face);
+    sunDir.copy(d);
     sun.target.position.copy(H.rig.position);
     sun.position.copy(H.rig.position).addScaledVector(d, 8);
     const warm = 1 - Math.sin(k * Math.PI);
-    sun.color.setRGB(1, 0.94 - warm * 0.12, 0.82 - warm * 0.25);
-    sun.intensity = 1.7 + Math.sin(k * Math.PI) * 0.7;
+    sun.color.setRGB(1, 0.94 - warm * 0.16, 0.82 - warm * 0.32);
+    sun.intensity = 1.7 + Math.sin(k * Math.PI) * 0.7 + warm * 0.4;
+    hemi.color.set(mixC('#fff4dc', '#ffd9b8', warm)); hemi.groundColor.set(mixC('#7f9a55', '#6f7f5a', warm));
+    hemi.intensity = 1.5 - warm * 0.35;
+    drawSky(warm);
+    // the mist on the stream is thick at sunrise and gone by mid-morning
+    world.mist(Math.max(0, 1 - k * 4.5));
   };
 
   const bees = new Swarm(scene, 'bee', 320), wasps = new Swarm(scene, 'wasp', 80), hornets = new Swarm(scene, 'hornet', 2);
@@ -780,7 +916,9 @@ export function createDoorView(canvas: HTMLCanvasElement, F: Fight) {
   const fit = () => {
     const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
     renderer.setSize(w, h, false);
-    cam.aspect = w / h; cam.updateProjectionMatrix();
+    // worked out with a plain lens at the usual width; whatever lens the shot has goes back on after
+    const fov0 = cam.fov, lift0 = cam.userData.lift ?? 0;
+    cam.fov = 42; cam.aspect = w / h; cam.updateProjectionMatrix();
     // must see: the meadow's width at the hive and up where the wasps hang about, and the hive's roof
     const pts = [[0, 0, 0.75], [-1.85, AIR, -6.6], [1.85, AIR, -6.6], [-1.85, AIR, -0.4], [1.85, AIR, -0.4]].map((p) => new THREE.Vector3(...p));
     const top = 0.8, bottom = -0.9, side = 0.99;
@@ -808,6 +946,8 @@ export function createDoorView(canvas: HTMLCanvasElement, F: Fight) {
     look.set(0, 0, best.zT);
     base.set(0, Math.sin(best.p) * best.d, best.zT + Math.cos(best.p) * best.d);
     cam.position.copy(base); cam.lookAt(look);
+    cam.fov = fov0; cam.updateProjectionMatrix();
+    cam.projectionMatrix.elements[9] = lift0; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
   };
   addEventListener('resize', fit);
   fit();
@@ -855,12 +995,22 @@ export function createDoorView(canvas: HTMLCanvasElement, F: Fight) {
   };
 
   // ---------- framed shots: the zoomed-out planning views, and the way back down to the door ----------
-  type Shot = { x: number; z: number; y?: number; dist: number; pitch: number; yaw: number; speed?: number };
+  // fov: how wide the lens is; lift: the picture slid down the screen (a shift lens), so a camera looking
+  // down at the meadow can still have the sky along the top
+  type Shot = { x: number; z: number; y?: number; dist: number; pitch: number; yaw: number; speed?: number; fov?: number; lift?: number };
   let shot: Shot | null = null;
+  const FOV = 42;
+  let curFov = FOV, curLift = 0;
+  const applyLens = (fov: number, lift: number) => {
+    curFov = fov; curLift = lift;
+    cam.fov = fov; cam.updateProjectionMatrix();
+    cam.projectionMatrix.elements[9] = lift; cam.userData.lift = lift;
+    cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+  };
   const curPos = base.clone(), curLook = look.clone(), wantPos = new THREE.Vector3(), wantLook = new THREE.Vector3();
   const setShot = (s: Shot | null, snap = false) => {
     shot = s;
-    if (snap) { aimWant(); curPos.copy(wantPos); curLook.copy(wantLook); }
+    if (snap) { aimWant(); curPos.copy(wantPos); curLook.copy(wantLook); applyLens(s?.fov ?? FOV, s?.lift ?? 0); }
   };
   const aimWant = () => {
     if (shot) {
@@ -873,6 +1023,8 @@ export function createDoorView(canvas: HTMLCanvasElement, F: Fight) {
     aimWant();
     const e = 1 - Math.pow(shot?.speed ?? 0.12, dt);
     curPos.lerp(wantPos, e); curLook.lerp(wantLook, e);
+    const f = shot?.fov ?? FOV, l = shot?.lift ?? 0;
+    if (Math.abs(f - curFov) > 0.01 || Math.abs(l - curLift) > 0.001) applyLens(curFov + (f - curFov) * e, curLift + (l - curLift) * e);
     cam.position.copy(curPos);
     if (toward) cam.position.lerp(toward, k);
     shake = Math.max(0, shake - dt * 3);
@@ -884,8 +1036,9 @@ export function createDoorView(canvas: HTMLCanvasElement, F: Fight) {
    * whichever of the given yaws needs the camera least far away. inX/inTop/inBot are how much of
    * the screen (in -1..1 terms) they may use, so there's room for labels.
    */
-  const fitShot = (pts: { x: number; y: number; z: number }[], yaws: number[], pitch: number, inX = 0.8, inTop = 0.7, inBot = -0.8) => {
-    const c = new THREE.PerspectiveCamera(cam.fov, cam.aspect, 0.1, 400), v = new THREE.Vector3();
+  const fitShot = (pts: { x: number; y: number; z: number }[], yaws: number[], pitch: number, inX = 0.8, inTop = 0.7, inBot = -0.8, fov = FOV, lift = 0) => {
+    const c = new THREE.PerspectiveCamera(fov, cam.aspect, 0.1, 400), v = new THREE.Vector3();
+    c.updateProjectionMatrix(); c.projectionMatrix.elements[9] = lift; c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
     const cx = pts.reduce((a, p) => a + p.x, 0) / pts.length, cz = pts.reduce((a, p) => a + p.z, 0) / pts.length;
     const fits = (yaw: number, dist: number) => {
       const h = Math.cos(pitch) * dist;
@@ -893,12 +1046,12 @@ export function createDoorView(canvas: HTMLCanvasElement, F: Fight) {
       c.lookAt(cx, 0, cz); c.updateMatrixWorld();
       return pts.every((p) => { v.set(p.x, p.y, p.z).project(c); return v.z < 1 && Math.abs(v.x) < inX && v.y < inTop && v.y > inBot; });
     };
-    let best = { x: cx, z: cz, dist: 200, pitch, yaw: yaws[0] };
+    let best = { x: cx, z: cz, dist: 200, pitch, yaw: yaws[0], fov, lift };
     for (const yaw of yaws) {
       let lo = 4, hi = 200;
       if (!fits(yaw, hi)) continue;
       for (let k = 0; k < 24; k++) { const m = (lo + hi) / 2; if (fits(yaw, m)) hi = m; else lo = m; }
-      if (hi < best.dist) best = { x: cx, z: cz, dist: hi, pitch, yaw };
+      if (hi < best.dist) best = { x: cx, z: cz, dist: hi, pitch, yaw, fov, lift };
     }
     return best;
   };
@@ -921,12 +1074,31 @@ export function createDoorView(canvas: HTMLCanvasElement, F: Fight) {
   let aimState: { x: number; y: number; n: number; L: number } | null = null;
   const setAim = (a: typeof aimState) => { aimState = a; };
 
+  // Up close the shadow map only covers the hive, so it's sharp. Pulled right back over the meadow it
+  // spreads to cover what's in view, so the trees and the hedge throw long shadows across the grass.
+  let shadowWide = -1;
+  const draw = () => {
+    const far = cam.position.distanceTo(curLook), wide = far > 14 ? Math.min(45, far * 0.85) : 0;
+    if (wide) {
+      sun.target.position.copy(curLook); sun.position.copy(curLook).addScaledVector(sunDir, 60);
+    }
+    if (Math.abs(wide - shadowWide) > 0.5) {
+      shadowWide = wide;
+      const r = wide || 1.6;
+      Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: wide ? 140 : 14 });
+      sun.shadow.bias = wide ? -0.004 : -0.0015;
+      sun.shadow.camera.updateProjectionMatrix();
+      if (!wide) setSun(sunK);
+    }
+    sunDisc.position.copy(cam.position).addScaledVector(sunDir, 100);
+    renderer.render(scene, cam);
+  };
   const frame = (time: number, meadow: Meadow | null = null, still = false) => {
     const G = F.G, t = time / 1000;
     bees.begin(); wasps.begin(); hornets.begin(); nb = 0; np = 0;
     const flap = (i: number) => 0.5 + 0.5 * Math.sin(t * 60 + i * 1.7);
 
-    const fdt = Math.max(0, Math.min(0.05, t - lastT)); lastT = t; H.update(fdt); ghosts.update(fdt, cam.position.distanceTo(curLook));
+    const fdt = Math.max(0, Math.min(0.05, t - lastT)); lastT = t; H.update(fdt); stakes.update(fdt, cam.position.distanceTo(curLook));
     flowers.update(t); world.update(t);
     // pollen puffs off the flowers as bees land
     let npf = 0;
@@ -974,6 +1146,7 @@ export function createDoorView(canvas: HTMLCanvasElement, F: Fight) {
       const k = 1 - Math.pow(0.02, dt);
       dayLook.x += (gx + fx * ahead - dayLook.x) * k; dayLook.z += (gz + fz * ahead - dayLook.z) * k;
       dayLook.y = 0.2;
+      if (curFov !== FOV || curLift) applyLens(FOV, 0);
       const DP = 0.4, DD = 3.8 / Math.min(1, cam.aspect * 1.7);
       dayOff.set(-fx * Math.cos(DP) * DD, Math.sin(DP) * DD, -fz * Math.cos(DP) * DD);
       cam.position.copy(dayLook).add(dayOff);
@@ -987,14 +1160,14 @@ export function createDoorView(canvas: HTMLCanvasElement, F: Fight) {
       } else curLook.copy(dayLook);
       curPos.copy(cam.position);
       world.fadeTrees(cam, curLook, fdt);
-      renderer.render(scene, cam);
+      draw();
       return;
     }
     if (scene.fog instanceof THREE.Fog) { scene.fog.near = 16; scene.fog.far = 40; }
     dots.count = 0; dayInit = false;
     pollen.count = 0;
     // zoomed out to plan, the haze moves back with the camera
-    if (still && scene.fog instanceof THREE.Fog) { const d = shot ? shot.dist : 0; scene.fog.near = Math.max(16, d + 8); scene.fog.far = Math.max(40, d + 50); }
+    if (still && scene.fog instanceof THREE.Fog) { const d = shot ? shot.dist : 0; scene.fog.near = Math.max(16, d * 0.85); scene.fog.far = Math.max(40, d * 3); }
     if (still && H.rig.visible) {
       // a quiet hive: a few bees turning in front of the door, nothing to fight
       const dv = new THREE.Vector3();
@@ -1008,7 +1181,7 @@ export function createDoorView(canvas: HTMLCanvasElement, F: Fight) {
       blobs.count = nb; blobs.instanceMatrix.needsUpdate = true;
       camTo(fdt);
       world.fadeTrees(cam, curLook, fdt);
-      renderer.render(scene, cam);
+      draw();
       return;
     }
 
@@ -1103,12 +1276,12 @@ export function createDoorView(canvas: HTMLCanvasElement, F: Fight) {
     camTo(fdt, b ? ball.position : null, b ? 0.12 * Math.min(1, b.t * 2) : 0);
     // in the fight, what you're watching is the whole lane up from the door, not just the middle of the screen
     world.fadeTrees(cam, curLook, fdt);
-    renderer.render(scene, cam);
+    draw();
   };
 
   return {
     frame, fit, toPlan, toScreen, setAim, renderer, cam, scene, burst, groundAxes,
-    setShot, fitShot, setSite, setSun, fadeOnly: world.fadeOnly, groundAt, project, fromWorld, hive: H, site, ghosts,
+    setShot, fitShot, setSite, setSun, fadeOnly: world.fadeOnly, groundAt, project, fromWorld, hive: H, site, stakes,
     shake: () => { shake = 1; },
     setDpr: (d: number) => { dprCap = d; renderer.setPixelRatio(d); fit(); },
     get dpr() { return dprCap; },
