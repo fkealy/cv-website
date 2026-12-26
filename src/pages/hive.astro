@@ -182,7 +182,7 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-menub i { width: 0.8rem; height: 0.92rem; background: currentColor; clip-path: polygon(evenodd, 50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%, 50% 0, 50% 20%, 18% 37%, 18% 63%, 50% 80%, 82% 63%, 82% 37%, 50% 20%); }
   .hg-crown { width: 1rem; height: 1rem; fill: #f5b942; }
   .hg-bar > .hg-stat { flex: none; }
-  .hg:not(.is-playing) .hg-menub, .hg.is-paused .hg-menub { visibility: hidden; }
+  .hg:not(.is-playing) .hg-menub, .hg.is-paused .hg-menub, .hg:not(.is-playing) .hg-guideb, .hg.is-paused .hg-guideb { visibility: hidden; }
   /* paused: the controls on the meadow go quiet under the menu */
   .hg.is-paused :is(.hg-heat, .hg-heatbar, .hg-call, .hg-map, .hg-coach, .hg-stick, .hg-arrow, .hg-hint, .hg-card, .hg-foes, .hg-patchtag, .hg-toast) { visibility: hidden; }
   .hg-pause { width: min(26rem, calc(100% - 2rem)); }
@@ -225,6 +225,35 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg .hg-call:disabled svg, .hg .hg-call:disabled b { opacity: 0.4; filter: grayscale(0.8); }
   .hg .hg-call.is-ask { animation: hg-cell-pulse 1s ease-in-out infinite alternate; }
   .hg .hg-call.is-ask .hg-call-hex { background: #f5b942; }
+  /* the field guide, always bottom right. The dance and the heat ball sit beside it, or under it on a phone */
+  .hg .hg-guideb {
+    position: absolute; right: clamp(1rem, 4vw, 3rem); bottom: max(1.2rem, env(safe-area-inset-bottom));
+    display: grid; justify-items: center; gap: 0.3rem; padding: 0; border: 0; background: none; color: #f2efe8; cursor: pointer; pointer-events: auto; -webkit-tap-highlight-color: transparent;
+  }
+  .hg-guideb-hex {
+    --hexp: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+    position: relative; display: grid; place-items: center; width: 4.4rem; height: 5.05rem; clip-path: var(--hexp); background: rgba(242, 239, 232, 0.28);
+    transition: transform 0.25s cubic-bezier(0.3, 1.4, 0.5, 1), background 0.2s;
+  }
+  .hg-guideb-hex::before { content: ''; position: absolute; inset: 2px; clip-path: var(--hexp); background: rgba(20, 16, 12, 0.94); }
+  .hg-guideb-hex svg { position: relative; width: 2.3rem; height: 2.3rem; }
+  .hg-guideb.is-ask .hg-guideb-hex { background: #f5b942; }
+  .hg-guideb em { position: absolute; top: 0.1rem; left: 0; min-width: 1.35rem; padding: 0.12rem 0.3rem; box-sizing: border-box; border-radius: 999px; background: #f5b942; color: #0a0a0e; font-family: var(--font-mono); font-style: normal; font-weight: 700; font-size: 0.72rem; line-height: 1.1rem; text-align: center; }
+  .hg-guideb em[hidden] { display: none; }
+  .hg-guideb kbd { position: absolute; top: 0.2rem; right: -0.3rem; padding: 0.05rem 0.35rem; border-radius: 4px; background: rgba(7, 7, 11, 0.8); border: 1px solid rgba(242, 239, 232, 0.25); font-family: var(--font-mono); font-size: 0.58rem; color: #a9a5b0; }
+  .hg .hg-guideb:focus-visible { outline: none; }
+  .hg .hg-guideb:focus-visible .hg-guideb-hex { background: #fff2cf; }
+  @media (hover: hover) { .hg .hg-guideb:hover .hg-guideb-hex { transform: translateY(-3px); background: #f5b942; } }
+  .hg .hg-guideb:active .hg-guideb-hex { transform: scale(0.94); }
+  @media (min-width: 901px) { .hg .hg-call, .hg-heat { right: calc(clamp(1rem, 4vw, 3rem) + 5.6rem); } }
+  @media (max-width: 900px) {
+    .hg .hg-guideb { bottom: calc(max(1.2rem, env(safe-area-inset-bottom)) + 7.2rem); }
+    .hg-guideb-hex { width: 3.2rem; height: 3.68rem; }
+    /* a lesson along the bottom needs the width */
+    .hg-coach:not([hidden]):not(.is-top) ~ .hg-guideb { visibility: hidden; }
+    .hg-guideb-hex svg { width: 1.7rem; height: 1.7rem; }
+  }
+  @media (prefers-reduced-motion: reduce) { .hg-guideb-hex { transition: none; } }
   @media (max-width: 520px) { .hg-call-hex { width: 3.9rem; height: 4.5rem; } }
   @media (prefers-reduced-motion: reduce) { .hg .hg-call.is-ask { animation: none; } }
   /* the time of day and the time left, one pill under the bar: the clock's words, and a line along its foot that drains */
@@ -348,6 +377,8 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-incoming b { font-weight: inherit; }
   .hg-incoming small { display: block; margin-top: 0.1rem; font-size: 0.52rem; letter-spacing: 0.12em; color: #ff8a6a; }
   .hg-incoming .hg-photo { width: 1.9rem; height: 1.9rem; flex: none; }
+  .hg-incoming .is-link { pointer-events: auto; cursor: pointer; }
+  @media (hover: hover) { .hg-incoming .is-link:hover { border-color: #f5b942; background: rgba(40, 28, 8, 0.95); } }
   .hg-incoming.is-rich span { padding: 0.25rem 0.7rem 0.25rem 0.25rem; text-align: left; }
   /* off screen: the tag sits at the edge with the arrow round the side, pointing at them */
   .hg-incoming.is-edge { translate: none; opacity: 0.9; }
@@ -581,7 +612,6 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg .hg-dismiss { position: absolute; top: 0.4rem; right: 0.4rem; width: 1.75rem; height: 1.75rem; display: grid; place-items: center; padding: 0; border-radius: 50%; border: 0; background: rgba(242, 239, 232, 0.1); color: #f2efe8; font-size: 0.7rem; line-height: 1; cursor: pointer; }
   .hg .hg-dismiss:hover { background: rgba(245, 185, 66, 0.25); color: #f5b942; }
   .hg-card { padding-right: 2.4rem !important; }
-  .hg-card.is-open { padding-right: 0.7rem !important; }
   .hg-foes ul { list-style: none; margin: 0.5rem 0 0; padding: 0; display: grid; gap: 0.5rem; }
   .hg-foes li { display: grid; grid-template-columns: 2.8rem minmax(0, 1fr); gap: 0.65rem; align-items: center; }
   .hg-foes li .hg-photo { width: 2.8rem; height: 2.8rem; }
@@ -717,13 +747,6 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-patchtag em:empty { display: none; }
   .hg-patchtag.is-guarded { border-color: rgba(255, 106, 74, 0.6); }
   /* a flower that's new in the guide: said on its own label, with Read */
-  .hg-patchtag.is-new { border-color: rgba(245, 185, 66, 0.8); }
-  .hg-pt-new { display: flex; align-items: center; gap: 0.5rem; margin: 0.4rem 0 0; padding-top: 0.4rem; border-top: 1px solid rgba(242, 239, 232, 0.1); width: 100%; justify-content: space-between; }
-  .hg-pt-new[hidden] { display: none; }
-  .hg-pt-new span { font-size: 0.58rem !important; font-weight: 600; text-transform: uppercase; letter-spacing: 0.12em; color: #f5b942 !important; }
-  .hg .hg-pt-new button { pointer-events: auto; padding: 0.3rem 0.65rem; border-radius: 999px; border: 0; background: #f5b942; color: #1a1206; font-size: 0.62rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; }
-  .hg-pt-new kbd { margin-left: 0.2rem; padding: 0 0.25rem; border-radius: 3px; border: 1px solid rgba(26, 18, 6, 0.4); font-family: var(--font-mono); font-size: 0.55rem; }
-  .hg-patchtag:not(.is-on) .hg-pt-new button { pointer-events: none; }
   /* the thumbstick: wherever a finger goes down in the meadow */
   .hg-stick { position: absolute; left: 0; top: 0; width: 6.4rem; height: 6.4rem; margin: -3.2rem 0 0 -3.2rem; border-radius: 50%; border: 2px solid rgba(242, 239, 232, 0.35); background: rgba(7, 7, 11, 0.28); display: none; place-items: center; pointer-events: none; will-change: transform; }
   .hg-stick.is-on { display: grid; }
@@ -812,11 +835,9 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-actions button:disabled { opacity: 0.35; cursor: default; }
   .hg-queens { color: #f5b942; }
   .hg-stat[hidden] { display: none; }
-  /* A field guide note: a small chip, then the full card if it's opened.
-     Sized to its content but never wider than the screen; text wraps rather
-     than spilling out; a long card scrolls inside itself. */
+  /* a small note by the Guide button that something new's in it */
   .hg-card {
-    position: absolute; right: clamp(0.75rem, 4vw, 3rem); top: 30%; box-sizing: border-box;
+    position: absolute; right: clamp(1rem, 4vw, 3rem); bottom: calc(max(1.2rem, env(safe-area-inset-bottom)) + 7.6rem); box-sizing: border-box;
     width: min(17rem, calc(100% - 1.5rem));
     display: grid; grid-template-columns: 2.6rem minmax(0, 1fr); column-gap: 0.7rem; row-gap: 0.5rem; align-items: center;
     padding: 0.6rem 0.75rem 0.6rem 0.6rem; border-radius: 14px;
@@ -832,30 +853,16 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-photo { display: block; object-fit: cover; border-radius: 50%; background: rgba(242, 239, 232, 0.08); }
   .hg-card-kick { font-size: 0.6rem; line-height: 1.3; text-transform: uppercase; letter-spacing: 0.14em; color: #f5b942; }
   .hg-card h3 { margin: 0.1rem 0 0; font-weight: 600; font-size: 0.9rem; line-height: 1.2; overflow-wrap: anywhere; }
-  .hg-card:not(.is-open) .hg-pips { display: none; }
   .hg .hg-card-more { grid-column: 1 / -1; justify-self: stretch; padding: 0.45rem 0.6rem; border-radius: 8px; border: 1px solid rgba(245, 185, 66, 0.45); background: rgba(245, 185, 66, 0.08); color: #f5b942; font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.1em; text-align: center; }
   .hg-card-more kbd { margin: 0 0.25rem; }
   .hg-card kbd { margin-left: 0.3rem; padding: 0.02rem 0.32rem; border-radius: 4px; border: 1px solid rgba(245, 185, 66, 0.6); font-family: var(--font-mono); font-size: 0.64rem; letter-spacing: 0; }
-  /* opened */
-  .hg-card.is-open {
-    top: max(5.5rem, 14%); width: min(26rem, calc(100% - 1.5rem)); max-width: none; max-height: calc(100% - max(5.5rem, 14%) - 7rem); overflow-y: auto;
-    grid-template-columns: 4.5rem minmax(0, 1fr) auto; align-items: start; gap: 0.75rem; padding: 0.85rem 0.7rem 0.85rem 0.85rem; border-radius: 14px;
-  }
-  .hg-card.is-open .hg-photo, .hg-card.is-open > svg { width: 4.5rem; height: 4.5rem; border-radius: 10px; }
-  .hg-card.is-open h3 { margin: 0.15rem 0 0.35rem; font-size: 1rem; }
-  .hg-card.is-open .hg-card-kick { white-space: normal; }
-  .hg-card.is-open p:not(.hg-card-kick) { font-size: 0.8rem; line-height: 1.45; color: #d9d5de; }
-  .hg-card.is-open p + p { margin-top: 0.3rem; }
   .hg-card .hg-card-does, .hg-gcard .hg-card-does { margin-top: 0.4rem; color: #f2efe8; font-weight: 600; }
   .hg-card-next { font-size: 0.72rem !important; color: #a9a5b0 !important; font-style: italic; }
-  .hg-card-close { width: 1.7rem; height: 1.7rem; border-radius: 50%; border: 0; background: rgba(242, 239, 232, 0.1); color: #f2efe8; font-size: 0.7rem; }
   .hg-card-gift { margin: 0.15rem 0 0 !important; font-size: 0.68rem !important; color: #f5b942 !important; }
-  .hg-card.is-open > .hg-card-gift { grid-column: 1 / -1; padding: 0.45rem 0.6rem; border-radius: 0.4rem; background: rgba(245, 185, 66, 0.1); }
-  .hg-card-paused { grid-column: 1 / -1; margin: 0 !important; padding-top: 0.55rem; border-top: 1px solid rgba(242, 239, 232, 0.12); font-size: 0.72rem !important; color: #a9a5b0 !important; }
-  .hg-card-paused kbd { margin: 0 0.1rem; color: #f2efe8; border-color: rgba(242, 239, 232, 0.4); }
   .hg-pips { display: inline-flex; gap: 0.2rem; margin-left: 0.45rem; vertical-align: middle; }
   .hg-pips i { width: 0.4rem; height: 0.4rem; border-radius: 50%; border: 1px solid #f5b942; }
   .hg-pips i.on { background: #f5b942; }
+  @media (max-width: 900px) { .hg-card { right: calc(clamp(1rem, 4vw, 3rem) + 3.8rem); bottom: calc(max(1.2rem, env(safe-area-inset-bottom)) + 8.2rem); } }
   @media (prefers-reduced-motion: reduce) { .hg-card { transition: none; } }
   /* the day's finds, on the night screen */
   .hg-new { margin-top: 0.9rem; font-size: 0.85rem; color: #e4e0e8; }
@@ -1622,15 +1629,11 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-rollmap:not([hidden]) + .hg-roll-key { display: none; }
   @media (prefers-reduced-motion: reduce) { .hg-die.is-rolling, .hg-die.is-landed { animation: none; } }
   @media (max-width: 760px) {
-    /* a find is a slim strip under the clock and the hint, well clear of the swarm and your thumb */
-    .hg-card { right: 0.75rem; top: calc(max(0.9rem, env(safe-area-inset-top)) + 8.4rem); bottom: auto; }
-    .hg-card:not(.is-open) { grid-template-columns: 2.2rem minmax(0, 1fr) auto; padding: 0.4rem 0.45rem 0.4rem 0.45rem; width: min(15rem, calc(100% - 1.5rem)); }
-    .hg-card:not(.is-open) .hg-photo, .hg-card:not(.is-open) > svg { width: 2.2rem; height: 2.2rem; }
-    .hg .hg-card:not(.is-open) .hg-card-more { grid-column: auto; padding: 0.5rem 0.7rem; }
-    .hg-card:not(.is-open) .hg-card-gift { font-size: 0.62rem !important; }
+    .hg-card { grid-template-columns: 2.2rem minmax(0, 1fr) auto; padding: 0.4rem 0.45rem 0.4rem 0.45rem; width: min(15rem, calc(100% - 6.6rem)); }
+    .hg-card .hg-photo, .hg-card > svg { width: 2.2rem; height: 2.2rem; }
+    .hg .hg-card .hg-card-more { grid-column: auto; padding: 0.5rem 0.7rem; }
+    .hg-card .hg-card-gift { font-size: 0.62rem !important; }
     .hg-toast { top: 30%; }
-    .hg-card.is-open { top: calc(max(0.9rem, env(safe-area-inset-top)) + 5.5rem); bottom: auto; max-height: calc(100% - 17rem); grid-template-columns: 3.4rem minmax(0, 1fr) auto; }
-    .hg-card.is-open .hg-photo, .hg-card.is-open > svg { width: 3.4rem; height: 3.4rem; }
     .hg-guide-grid { grid-template-columns: 1fr; }
     .hg-guide-grid:has(.is-unknown) { grid-template-columns: 1fr 1fr; }
     .hg-gcard:not(.is-unknown) { grid-column: 1 / -1; }
@@ -1644,6 +1647,11 @@ import V2Layout from '../layouts/V2Layout.astro';
     .hg.is-new .hg-lbl { display: inline; font-size: 0.56rem; letter-spacing: 0.08em; }
     .hg.is-new .hg-stat > .hg-hex, .hg.is-new .hg-stat > .hg-drop, .hg.is-new .hg-stat > .hg-beeic { display: none; }
     .hg-nec { padding: 0.12rem 0.38rem 0.12rem 0.32rem; gap: 0.2rem; }
+    @media (max-width: 430px) {
+      /* there isn't room for 4 words and the way out */
+      .hg.is-new :is(.hg-nec, .hg-brood) .hg-lbl { display: none; }
+      .hg.is-new .hg-nec .hg-drop { display: inline-block; }
+    }
     .hg .hg-nec b { font-size: 0.74rem; }
     .hg-time { top: calc(max(0.9rem, env(safe-area-inset-top)) + 2.7rem); padding: 0.3rem 0.85rem 0.42rem; }
     .hg-clock { font-size: 0.66rem; letter-spacing: 0.12em; }

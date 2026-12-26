@@ -1662,7 +1662,7 @@ export function createHiveGame(o: Opts) {
         <div class="hg-hp"><span>Hive <b data-hivebar-num>${HIVE_HP}</b>/${HIVE_HP}</span><i class="hg-cells">${'<s><u></u><em></em></s>'.repeat(HIVE_CELLS)}</i></div>
       </div>
       <div class="hg-badge" data-badge><b>1</b><small>bees</small></div>
-      <div class="hg-patchtag" data-patchtag><b data-pt-name></b><span data-pt-note></span><em data-pt-risk></em><i class="hg-pt-bar"><s data-pt-bar></s></i><p class="hg-pt-new" data-pt-new hidden><span data-pt-new-t></span><button type="button" data-pt-read>${coarse ? 'Read' : 'Read <kbd>L</kbd>'}</button></p></div>
+      <div class="hg-patchtag" data-patchtag><b data-pt-name></b><span data-pt-note></span><em data-pt-risk></em><i class="hg-pt-bar"><s data-pt-bar></s></i></div>
     </div>
     <div class="hg-bar">
       <span class="hg-stat hg-honeyp" title="Honey: pays for upgrades and mite treatment. In the morning, the nectar coming home sits beside it"><i class="hg-hex"></i><span class="hg-lbl">Honey</span> <b data-honey>0</b><span class="hg-nec" data-nec-stat hidden><i class="hg-drop"></i><b>+<span data-nec>0</span></b><span class="hg-lbl">nectar</span></span></span>
@@ -1684,6 +1684,7 @@ export function createHiveGame(o: Opts) {
     ${coarse
       ? '<button class="hg-heat" type="button" data-heat aria-label="Heat ball"><span class="hg-heat-fill"></span><span class="hg-heat-label">Heat ball</span></button>'
       : '<div class="hg-heatbar" data-heat aria-hidden="true"><span class="hg-heat-label">Heat ball</span><span class="hg-heatbar-track"><span class="hg-heat-fill"></span></span><kbd>Space</kbd></div>'}
+    <button class="hg-guideb" type="button" data-guide-open${coarse ? '' : ' aria-keyshortcuts="G"'}><span class="hg-guideb-hex"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 12c-3-2.4-7-3-12-2.6v18c5-.4 9 .2 12 2.6 3-2.4 7-3 12-2.6v-18c-5-.4-9 .2-12 2.6zM20 12v18" fill="none" stroke="#f5b942" stroke-width="2.2" stroke-linejoin="round"/></svg></span><em data-guide-n hidden></em>${coarse ? '' : '<kbd>G</kbd>'}<span class="hg-call-txt">Guide</span></button>
     <p class="hg-toast" data-toast></p>
     <aside class="hg-card" data-card aria-live="polite" hidden></aside>
     <aside class="hg-foes" data-foes aria-live="polite" hidden></aside>
@@ -1876,7 +1877,6 @@ export function createHiveGame(o: Opts) {
   o.root.appendChild(hud);
   const $ = <T extends HTMLElement>(s: string) => hud.querySelector<T>(s)!;
   const elTag = $('[data-patchtag]'), elTagName = $('[data-pt-name]'), elTagNote = $('[data-pt-note]'), elTagBar = $('[data-pt-bar]'), elTagRisk = $('[data-pt-risk]');
-  const elTagNew = $('[data-pt-new]'), elTagNewT = $('[data-pt-new-t]');
   const elNecStat = $('[data-nec-stat]'), elNec = $('[data-nec]'), elBrood = $('[data-brood]'), elBroodCell = $('[data-brood-cell]'), elBroodFill = $('[data-brood-fill]'), elBroodN = $('[data-brood-n]');
   // what the bees drink flies home as dots: amber nectar into the nectar count, yellow pollen into
   // the brood cell. The counts only go up as the dots land, so you can see what each flower is worth
@@ -2032,7 +2032,7 @@ export function createHiveGame(o: Opts) {
     }
     elAp3.classList.remove('is-rising');
     hud.classList.toggle('is-ap3', now.height === 'apiary');
-    if (now.sheet || now.height !== 'meadow') { elCard.classList.remove('is-on'); cardT = 0; reading = false; }
+    if (now.sheet || now.height !== 'meadow') { elCard.classList.remove('is-on'); cardT = 0; }
     elBuild.hidden = true;
     elPop.hidden = true;
     closeRadial();
@@ -2105,13 +2105,6 @@ export function createHiveGame(o: Opts) {
     return 1 + (w >= TIER[0] ? 1 : 0) + (w >= TIER[1] ? 1 : 0);
   };
   const pips = (g: Entry) => g.more ? `<span class="hg-pips" aria-label="${tierOf(g.key)} of 3">${[1, 2, 3].map((i) => `<i${i <= tierOf(g.key) ? ' class="on"' : ''}></i>`).join('')}</span>` : '';
-  const cardHTML = (g: Entry, kick: string | false) => {
-    const t = tierOf(g.key);
-    const facts = [g.fact, ...(g.more && t >= 2 ? [g.more[0]] : []), ...(g.more && t >= 3 ? [g.more[1]] : [])];
-    const next = g.more && t < 3 ? '<p class="hg-card-next">Work more of it to learn more.</p>' : '';
-    const known = g.more && t >= 3 ? ' Known well: drunk 25% faster.' : '';
-    return `${photo(g)}<div><p class="hg-card-kick">${kick || KIND[g.kind]}${pips(g)}</p><h3>${g.name}</h3>${facts.map((f) => `<p>${f}</p>`).join('')}<p class="hg-card-does">${g.does}${known}</p>${next}</div>`;
-  };
   const where = (g: Entry) => {
     const at = PLACES.filter((pl, i) => save.places.includes(i) && (g.kind === 'flower' ? pl.flowers.includes(g.key) : g.kind === 'foe' ? g.key in pl.foes : false)).map((pl) => pl.short);
     return at.length ? `Found in: ${at.join(', ')}` : g.kind === 'bee' ? 'Keep playing' : "Somewhere you haven't been";
@@ -2119,10 +2112,6 @@ export function createHiveGame(o: Opts) {
 
   const cardQ: string[] = [];
   let cardT = 0, cardGap = 0;
-  // a small note that something's gone in the guide; the fact is there if you
-  // want it, on L (so the mouse doesn't have to cross the meadow and drag the
-  // swarm with it), and the game holds still while you read
-  let cardKey = '', cardKick = '', reading = false;
   // Some cards pay for reading, once per save, and the gift follows from the
   // fact: read about wasps and you fit the narrow entrance it talks about
   const gift = (key: string): Prize | null => {
@@ -2140,41 +2129,31 @@ export function createHiveGame(o: Opts) {
       default: return null;
     }
   };
-  const closeCard = () => {
-    if (!reading) return;
-    reading = false;
-    cardT = 0.01;
+  // finds not looked at yet, for the number on the Guide button
+  const unread = () => save.guide.filter((k) => !save.opened.includes(k));
+  const elGuideB = $<HTMLButtonElement>('[data-guide-open]'), elGuideN = $('[data-guide-n]');
+  const drawUnread = () => {
+    const n = unread().length;
+    elGuideN.hidden = !n;
+    elGuideN.textContent = String(n);
+    elGuideB.classList.toggle('is-ask', n > 0);
+    elGuideB.setAttribute('aria-label', n ? `Field guide: ${n} new` : 'Field guide');
   };
-  const openCard = () => {
-    const g = GUIDE.find((e) => e.key === cardKey);
-    if (!g || reading || !elCard.classList.contains('is-on')) return;
-    reading = true;
-    keys.l = keys.r = keys.u = keys.d = false;
-    stickOff();
-    elCard.classList.add('is-open');
-    const gf = gift(cardKey);
-    if (gf) { gf.apply(); save.read.push(cardKey); store(save); }
-    elCard.innerHTML = `${cardHTML(g, cardKick)}<button type="button" class="hg-card-close" aria-label="Close">✕</button>${gf ? `<p class="hg-card-gift">For reading it: ${gf.label}.</p>` : ''}<p class="hg-card-paused">Paused. ${coarse ? 'Close it' : 'Press <kbd>L</kbd>'} to carry on.</p>`;
-    elCard.querySelector('button')!.addEventListener('click', (ev) => { ev.stopPropagation(); closeCard(); });
-    cardT = Infinity;
-  };
+  // a small note by the Guide button that something's gone in it
   const showCard = (key: string) => {
     const g = GUIDE.find((e) => e.key === key);
     if (!g) return;
-    cardKey = key;
-    elCard.classList.remove('is-open');
-    const t = tierOf(key);
-    cardKick = t > 1 ? `Level ${t} of 3` : 'New in the field guide';
-    elCard.innerHTML = `${photo(g)}<div><p class="hg-card-kick">${t > 1 ? `Level ${t} in the guide` : 'New in the guide'}${pips(g)}</p><h3>${g.name}</h3>${gift(key) ? `<p class="hg-card-gift">Read it for ${gift(key)!.label}</p>` : ''}</div><button type="button" class="hg-card-more">${coarse ? 'Read' : 'Press <kbd>L</kbd> to learn more'}</button><button type="button" class="hg-dismiss" aria-label="Close">✕</button>`;
-    elCard.querySelector('.hg-card-more')!.addEventListener('click', (e) => { e.stopPropagation(); openCard(); });
+    const t = tierOf(key), gf = gift(key);
+    elCard.innerHTML = `${photo(g)}<div><p class="hg-card-kick">${t > 1 ? `Level ${t} in the guide` : 'New in the guide'}</p><h3>${g.name}</h3>${gf ? `<p class="hg-card-gift">Read it for ${gf.label}</p>` : ''}</div><button type="button" class="hg-card-more">${coarse ? 'Read' : 'Read <kbd>G</kbd>'}</button><button type="button" class="hg-dismiss" aria-label="Close">✕</button>`;
+    elCard.querySelector('.hg-card-more')!.addEventListener('click', (e) => { e.stopPropagation(); openGuide(key); });
     elCard.querySelector('.hg-dismiss')!.addEventListener('click', (e) => { e.stopPropagation(); cardT = 0.01; }); // it's in the guide either way
     elCard.hidden = false;
     requestAnimationFrame(() => elCard.classList.add('is-on'));
     cardT = coarse ? 4.5 : 6;
   };
-  // Every find gets its own small card, one at a time with a breath between
-  // them, so they never pile up. Up to 3 wait their turn; anything past that
-  // goes quietly in the guide and the night lists it
+  // A morning's finds each get a small card, one at a time with a breath
+  // between them. Up to 3 wait their turn. Anything past that, or found in a
+  // fight, goes quietly in the guide: the button counts it and the night lists it
   const todayNew: string[] = [];
   const nameList = (keys: string[]) => {
     const ns = keys.map((k) => GUIDE.find((e) => e.key === k)!.name);
@@ -2185,7 +2164,7 @@ export function createHiveGame(o: Opts) {
     const el = hud.querySelector<HTMLElement>('[data-night-finds]');
     if (!el) return;
     el.innerHTML = todayNew.map((k) => { const g = GUIDE.find((e) => e.key === k)!; const t = tierOf(k); return `<button type="button" class="hg-find" data-find="${k}">${photo(g)}<span><b>${g.name}</b><small>${g.more && t > 1 ? `Level ${t} of 3` : ({ flower: 'New flower', foe: 'New enemy', bee: 'New in the hive' } as const)[g.kind]}</small></span></button>`; }).join('');
-    el.querySelectorAll<HTMLElement>('[data-find]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); guideSel = b.dataset.find!; openBook('guide'); }));
+    el.querySelectorAll<HTMLElement>('[data-find]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); openBook('guide', '', b.dataset.find!); }));
     if (phase === 'night') drawDots();
   };
   const found = (key: string) => {
@@ -2197,30 +2176,15 @@ export function createHiveGame(o: Opts) {
   };
   // a flower worked up a level
   const levelUp = (key: string) => {
+    save.opened = save.opened.filter((k) => k !== key); // there's more to read
     store(save);
     if (!todayNew.includes(key)) todayNew.push(key);
     note(key);
   };
-  // A flower found in the morning says so on its own label over the patch,
-  // with Read there, rather than a second card naming it again. Anything
-  // else (a wasp, the dance) gets the card
-  let tagNew = '';
   const note = (key: string) => {
-    if (phase === 'forage' && SPECIES.some((sp) => sp.key === key)) tagNew = key;
-    else if ((phase === 'forage' || phase === 'defend') && !cardQ.includes(key) && cardQ.length < 3) cardQ.push(key);
+    if (phase === 'forage' && !cardQ.includes(key) && cardQ.length < 3) cardQ.push(key);
+    drawUnread();
     renderNew();
-  };
-  const readTag = () => {
-    const key = tagNew;
-    if (!key || reading) return;
-    cardKey = key;
-    const t = tierOf(key);
-    cardKick = t > 1 ? `Level ${t} of 3` : 'New in the field guide';
-    cardQ.splice(0, cardQ.length, ...cardQ.filter((k) => k !== key));
-    elCard.hidden = false;
-    elCard.classList.add('is-on');
-    tagNew = '';
-    openCard();
   };
   const guideCount = () => `${GUIDE.filter((g) => save.guide.includes(g.key)).length} of ${GUIDE.length}`;
   // The guide reads like a real one: plates to pick from, and one entry open
@@ -2231,7 +2195,7 @@ export function createHiveGame(o: Opts) {
     const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
     const GROUPS: [Entry['kind'], string][] = [['flower', 'Flowers'], ['foe', 'Enemies'], ['bee', 'The colony']];
     const tile = (g: Entry) => has(g)
-      ? `<button type="button" class="hg-gtile${todayNew.includes(g.key) ? ' is-new' : ''}" data-g="${g.key}" aria-pressed="false">${photo(g)}<b>${g.name}</b>${pips(g)}</button>`
+      ? `<button type="button" class="hg-gtile${save.opened.includes(g.key) ? '' : ' is-new'}" data-g="${g.key}" aria-pressed="false">${photo(g)}<b>${g.name}</b>${pips(g)}</button>`
       : `<div class="hg-gtile is-unknown" title="${where(g)}"><span>?</span><b>Not found yet</b><small>${where(g).replace('Found in: ', '')}</small></div>`;
     return `<div class="hg-gbook">
       <div class="hg-gread" data-gread></div>
@@ -2249,10 +2213,16 @@ export function createHiveGame(o: Opts) {
     guideSel = key;
     const t = tierOf(key);
     const facts = [g.fact, ...(g.more && t >= 2 ? [g.more[0]] : []), ...(g.more && t >= 3 ? [g.more[1]] : [])];
-    // a gift that still makes sense when read at night
-    const gf = phase === 'night' && key === 'varroa' ? gift(key) : null;
-    if (gf) { gf.apply(); save.read.push(key); store(save); }
-    pane.innerHTML = `${photo(g)}<div class="hg-gread-text"><p class="hg-card-kick">${todayNew.includes(key) ? 'New today' : KIND[g.kind]}${pips(g)}</p><h4>${g.name}</h4>${facts.map((f) => `<p>${f}</p>`).join('')}<p class="hg-gread-does">${g.does}${g.more && t >= 3 ? ' Known well: drunk 25% faster.' : ''}</p>${g.more && t < 3 ? '<p class="hg-gread-next">Work more of it to learn more.</p>' : ''}${gf ? `<p class="hg-card-gift">Read it: ${gf.label}</p>` : ''}</div>`;
+    // the gifts are for the day you're in the middle of, bar the mites, which are treated at night
+    const due = gift(key), gf = paused || (phase === 'night' && key === 'varroa') ? due : null;
+    if (gf) { gf.apply(); save.read.push(key); }
+    if (cardQ.includes(key)) cardQ.splice(cardQ.indexOf(key), 1); // no need to mention it now
+    // one with a gift still to come stays new until it's been given
+    if (!save.opened.includes(key) && (gf || !due)) save.opened.push(key);
+    store(save);
+    drawUnread();
+    body.querySelector(`[data-g="${key}"]`)?.classList.toggle('is-new', !save.opened.includes(key));
+    pane.innerHTML = `${photo(g)}<div class="hg-gread-text"><p class="hg-card-kick">${todayNew.includes(key) ? 'New today' : KIND[g.kind]}${pips(g)}</p><h4>${g.name}</h4>${facts.map((f) => `<p>${f}</p>`).join('')}<p class="hg-gread-does">${g.does}${g.more && t >= 3 ? ' Known well: drunk 25% faster.' : ''}</p>${g.more && t < 3 ? '<p class="hg-gread-next">Work more of it to learn more.</p>' : ''}${gf ? `<p class="hg-card-gift">For reading it: ${gf.label}.</p>` : due ? `<p class="hg-gread-next">Read it out in the meadow for ${due.label}.</p>` : ''}</div>`;
     body.querySelectorAll<HTMLElement>('[data-g]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.g === key)));
     if (scroll && matchMedia('(max-width: 760px)').matches) body.scrollTo({ top: 0, behavior: o.reduceMotion ? 'auto' : 'smooth' });
   };
@@ -3006,7 +2976,7 @@ export function createHiveGame(o: Opts) {
     if (tab === 'guide') {
       body.innerHTML = guideHTML();
       body.querySelectorAll<HTMLElement>('[data-g]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); readGuide(body, b.dataset.g!, true); }));
-      const first = save.guide.includes(guideSel) ? guideSel : todayNew[0] ?? GUIDE.find((g) => save.guide.includes(g.key))?.key;
+      const first = save.guide.includes(guideSel) ? guideSel : unread().at(-1) ?? GUIDE.find((g) => save.guide.includes(g.key))?.key;
       if (first) readGuide(body, first);
       else body.querySelector('[data-gread]')!.innerHTML = '<p class="hg-small">Nothing found yet. Fly the meadow and it fills up.</p>';
       return;
@@ -3129,7 +3099,8 @@ export function createHiveGame(o: Opts) {
   };
   // the book: the same four places as the menu's buttons
   const bookTabs = () => [...elColony.querySelectorAll<HTMLElement>('[data-tab]')].filter((b) => !b.hidden);
-  const openBook = (tab: string, hive = '') => {
+  const openBook = (tab: string, hive = '', key = '') => {
+    if (tab === 'guide') guideSel = key || unread().at(-1) || guideSel; // the newest thing you haven't read
     elColony.classList.toggle('is-inside', tab === 'comb'); // a hive's comb is somewhere you go, not a tab
     bookTabs().forEach((b, i) => b.setAttribute('aria-keyshortcuts', String(i + 1)));
     views.open({ height: tab === 'comb' ? 'inside' : 'meadow', sheet: 'book', hive });
@@ -3141,6 +3112,13 @@ export function createHiveGame(o: Opts) {
     elColony.classList.remove('is-inside');
     if (to.height === 'apiary') openApiary(from);
     else if (to.sheet === 'menu') menuCard();
+    else if (paused && !to.sheet) unpause(); // opened from the meadow with the Guide button: straight back to it
+  };
+  // the guide, from anywhere in the day: everything stops while you read
+  const openGuide = (key = '') => {
+    if (paused || !canPause()) return;
+    halt();
+    openBook('guide', '', key);
   };
 
   const { share, openWrap, daysHeld } = createShare({ hud, reduceMotion: o.reduceMotion, places: PLACES, run: () => ({ day, queen, place, peak, keeper, breed, hiveKind, tally, lastFoe, colId, save }) });
@@ -3299,6 +3277,13 @@ export function createHiveGame(o: Opts) {
       if (g) el.classList.add('is-rich');
       elWorld.appendChild(el);
       const sp = el.firstElementChild as HTMLElement;
+      // its page in the guide's a tap away
+      const page = top === 'scout' ? 'hornet' : top;
+      if (GUIDE.some((x) => x.key === page)) {
+        sp.classList.add('is-link');
+        sp.addEventListener('pointerdown', (ev) => ev.stopPropagation());
+        sp.addEventListener('click', (ev) => { ev.stopPropagation(); found(page); openGuide(page); });
+      }
       incoming.push({ e, el, w: sp.offsetWidth, h: sp.offsetHeight, meet: meet ? es : undefined });
     }
     if (leads.length) tagged.add(top);
@@ -3964,15 +3949,19 @@ export function createHiveGame(o: Opts) {
   // the way out; Carry on (or Esc again) puts the day back as it was
   let paused = false;
   const PAUSE_WHEN: Partial<Record<Phase, string>> = { forage: 'morning', home: 'morning', build: 'midday', defend: 'afternoon' };
-  const pause = () => {
-    if (paused || !hud.classList.contains('is-playing') || !PAUSE_WHEN[phase]) return;
+  const canPause = () => hud.classList.contains('is-playing') && !!PAUSE_WHEN[phase];
+  const halt = () => {
     paused = true;
     keys.l = keys.r = keys.u = keys.d = false;
     stickOff();
     touch = null;
     mouseAt.on = false;
-    $('[data-pause-when]').textContent = `Day ${day}, ${PAUSE_WHEN[phase]}`;
     hud.classList.add('is-paused');
+  };
+  const pause = () => {
+    if (paused || !canPause()) return;
+    halt();
+    $('[data-pause-when]').textContent = `Day ${day}, ${PAUSE_WHEN[phase]}`;
     views.go({ height: 'meadow', sheet: 'pause' });
     $<HTMLButtonElement>('[data-resume]').focus({ preventScroll: true });
   };
@@ -4014,9 +4003,10 @@ export function createHiveGame(o: Opts) {
     }
     pollen = 0;
     flown = 0;
-    tagPatch = null; tagT = 0; tagNew = '';
+    tagPatch = null; tagT = 0;
     treated = false;
     todayNew.length = 0;
+    drawUnread();
     reducerMesh.visible = reducer;
     hiveHp = HIVE_HP;
     venom = venomCap(); dry = false; venomIdle = 0; // a night's rest fills it
@@ -4098,6 +4088,7 @@ export function createHiveGame(o: Opts) {
   };
   const midday = () => {
     phase = 'build';
+    cardQ.length = 0; if (cardT > 0) cardT = 0.01; // the button's count has them
     putSwarmHome();
     setSwarm(Math.max(swarm.length, base)); // the hive tops the swarm up
     stageT = BUILD_T;
@@ -5019,7 +5010,7 @@ export function createHiveGame(o: Opts) {
     if (e.pointerType === 'mouse') return;
     mouseAt.on = false;
     e.preventDefault();
-    if (phase === 'forage' && !reading && !paused) {
+    if (phase === 'forage' && !paused) {
       if (stick) return;
       const r = o.root.getBoundingClientRect();
       stick = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY };
@@ -5029,7 +5020,7 @@ export function createHiveGame(o: Opts) {
     } else touch = { id: e.pointerId, x: e.clientX, y: e.clientY };
   };
   const onMove = (e: PointerEvent) => {
-    if (!active || reading || paused || (phase !== 'defend' && phase !== 'forage')) return;
+    if (!active || paused || (phase !== 'defend' && phase !== 'forage')) return;
     if (e.pointerType === 'mouse') {
       const p = onPlane(e.clientX, e.clientY, flyPlane);
       if (!p) return;
@@ -5069,11 +5060,6 @@ export function createHiveGame(o: Opts) {
     if ((e.target as HTMLElement).closest?.('input[type="text"], textarea')) return;
     if (going && down) return; // between two places
     const k = e.code;
-    if (k === 'KeyL' || (k === 'Escape' && reading)) {
-      if (down) { e.preventDefault(); if (reading) closeCard(); else if (tagNew && !elTagNew.hidden) readTag(); else openCard(); }
-      return;
-    }
-    if (reading) return;
     const { height, sheet } = views.at;
     // up at the apiary: Esc goes back a step, and nothing reaches the day underneath
     if (height === 'apiary') {
@@ -5094,7 +5080,7 @@ export function createHiveGame(o: Opts) {
     // the book is open: Esc or Back closes it, numbers switch tabs
     if (sheet === 'book') {
       if (!down) return;
-      if (k === 'Escape' || k === 'Backspace') { e.preventDefault(); closeBook(); }
+      if (k === 'Escape' || k === 'Backspace' || (k === 'KeyG' && bookTab === 'guide')) { e.preventDefault(); closeBook(); }
       else if (/^Digit[1-4]$/.test(k)) { const t = bookTabs()[Number(k.slice(5)) - 1]; if (t) { e.preventDefault(); drawColony(t.dataset.tab!); } }
       else if (k === 'ArrowLeft' || k === 'ArrowRight') { const ts = bookTabs(), i = ts.findIndex((b) => b.dataset.tab === bookTab); const t = ts[(i + (k === 'ArrowLeft' ? ts.length - 1 : 1)) % ts.length]; e.preventDefault(); drawColony(t.dataset.tab!); }
       return;
@@ -5114,6 +5100,9 @@ export function createHiveGame(o: Opts) {
       else if (phase === 'build' && k === 'Enter') { unnudge(); afternoon(); }
       else if (phase === 'over' && k === 'Enter') again();
       else heatBall();
+    } else if (k === 'KeyG') {
+      e.preventDefault();
+      openGuide();
     } else if (k === 'KeyF' && phase === 'forage') {
       e.preventDefault();
       callDance();
@@ -5139,7 +5128,7 @@ export function createHiveGame(o: Opts) {
   const on = (sel: string, fn: () => void) => hud.querySelector(sel)?.addEventListener('click', (e) => { e.stopPropagation(); fn(); });
   elHeat.addEventListener('click', (e) => { e.stopPropagation(); heatBall(); });
   elCall.addEventListener('click', (e) => { e.stopPropagation(); callDance(); });
-  $('[data-pt-read]').addEventListener('click', (e) => { e.stopPropagation(); readTag(); });
+  elGuideB.addEventListener('click', (e) => { e.stopPropagation(); elGuideB.blur(); openGuide(); }); // or Space would press it again
   on('[data-exit]', o.onExit);
   on('[data-leave]', o.onExit);
   on('[data-leave2]', o.onExit);
@@ -5314,7 +5303,7 @@ export function createHiveGame(o: Opts) {
   const update = (dtRaw: number, t: number) => {
     if (apOn()) { wind.value = o.reduceMotion ? 0 : t; ap3.update(Math.min(0.1, dtRaw), t); return; }
     if (!active) return;
-    const dt = reading || paused ? 0 : Math.min(0.05, dtRaw) * slow;
+    const dt = paused ? 0 : Math.min(0.05, dtRaw) * slow;
     if (phase === 'over') slow += (1 - slow) * 0.02;
     const fighting = phase === 'defend' || phase === 'forage';
     if (fighting) time += dt;
@@ -6188,7 +6177,8 @@ export function createHiveGame(o: Opts) {
       const pt = tagPatch, spc = SPECIES[pt.sp], g = GUIDE.find((x) => x.key === spc.key);
       const q = at(pt.x, 2.2, pt.z);
       const tw = elTag.offsetWidth / 2 + 8, tx = THREE.MathUtils.clamp(q.x, tw, rr.width - tw);
-      elTag.style.transform = `translate(${tx}px, ${q.y}px) translate(-50%, -100%)`;
+      const ty = Math.max(q.y, elTag.offsetHeight + 112); // under the clock, however close the flowers are
+      elTag.style.transform = `translate(${tx}px, ${ty}px) translate(-50%, -100%)`;
       elTag.style.setProperty('--nub', `${THREE.MathUtils.clamp(q.x - tx, -tw + 18, tw - 18).toFixed(0)}px`);
       const dry = pt.at.every((f) => f.n <= 0.01);
       elTagName.textContent = g?.name ?? spc.name;
@@ -6203,14 +6193,6 @@ export function createHiveGame(o: Opts) {
       if (elTagRisk.textContent !== risk) elTagRisk.textContent = risk;
       elTag.classList.toggle('is-guarded', guards > 0);
       // new in the guide (or a level up): said here, with Read
-      const fresh = tagNew === spc.key;
-      if (elTagNew.hidden === fresh) elTagNew.hidden = !fresh;
-      if (fresh) {
-        const t = tierOf(spc.key), gf = gift(spc.key);
-        const say = `${t > 1 ? `Level ${t} in the guide` : 'New in the guide'}${gf ? ` · read it for ${gf.label}` : ''}`;
-        if (elTagNewT.textContent !== say) elTagNewT.textContent = say;
-      }
-      elTag.classList.toggle('is-new', fresh);
       elTagBar.style.transform = `scaleX(${left.toFixed(3)})`;
       elTag.classList.toggle('is-dry', dry);
       elTag.classList.toggle('is-drinking', !dry && drinkK > 0.5);
@@ -6373,9 +6355,8 @@ export function createHiveGame(o: Opts) {
     elQueens.hidden = queens === 0;
     elQueens.querySelector('b')!.textContent = String(queens);
     if (cardT > 0 && (cardT -= dtRaw) <= 0) { elCard.classList.remove('is-on'); cardGap = 2.5; }
-    // new guide finds wait for a lull: not while there's anything left to sting
-    const lull = phase !== 'defend' || !enemies.some((e) => e.alive);
-    if (cardT <= 0 && (cardGap -= dtRaw) <= 0 && cardQ.length && lull && !paused && hud.classList.contains('is-playing')) showCard(cardQ.shift()!);
+    // new guide finds wait for the coach to finish, and never turn up in a fight
+    if (cardT <= 0 && (cardGap -= dtRaw) <= 0 && cardQ.length && phase === 'forage' && !coach && !paused && hud.classList.contains('is-playing')) showCard(cardQ.shift()!);
     elClock.textContent = phase === 'forage' ? (stageT > 0 ? clock(`Day ${day}, morning`, stageT) : `Day ${day}, midday`)
         : phase === 'home' ? `Day ${day}, midday`
           : phase === 'build' ? `Day ${day}, midday`
@@ -6536,7 +6517,7 @@ export function createHiveGame(o: Opts) {
     get phase() { return phase; }, get day() { return day; }, set day(n: number) { day = n; }, get bees() { return swarm.length; }, get base() { return base; },
     get hp() { return hiveHp; }, get honey() { return honey; }, get mites() { return mites; }, get queens() { return queens; },
     get reducer() { return reducer; }, get place() { return place; }, get moves() { return moves; }, get heat() { return heat; },
-    views, beginDays, canSpend, buyTower, buy, openRadial, afternoon, heatBall,
+    views, beginDays, canSpend, buyTower, buy, openRadial, afternoon, heatBall, found, get paused() { return paused; },
   };
   return { scene, camera, start, stop, update, resize, view: () => (apOn() ? ap3 : { scene, camera }), focus: () => (apOn() ? ap3.focus() : focusY), probe };
 }
