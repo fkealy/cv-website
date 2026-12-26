@@ -53,7 +53,7 @@ test('back always gets out: apiary, inside a hive, and Esc', async () => {
   click('[data-ap3-in]');
   expect(probe.views.at).toMatchObject({ height: 'inside', sheet: 'look' });
   expect(root.querySelectorAll('[data-night] [data-cell]').length).toBe(probe.bees + 1); // her and every daughter
-  click('[data-morning]');
+  click('[data-look-back]');
   expect(probe.views.at.height).toBe('apiary');
   for (let i = 0; i < 3 && !probe.views.at.sheet; i++) esc();
   expect(probe.views.at).toEqual({ height: 'apiary', sheet: 'menu' });

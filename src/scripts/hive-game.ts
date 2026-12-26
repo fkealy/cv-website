@@ -1648,6 +1648,7 @@ export function createHiveGame(o: Opts) {
     saves: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM8.5 4v5h6V4M8.5 20v-6h7v6"/></svg>',
   };
   const coarse = matchMedia('(pointer: coarse)').matches;
+  const small = matchMedia('(max-width: 759px)'); // a phone: one thing at a time, along the bottom
   const hud = document.createElement('div');
   hud.className = 'hg';
   // a score someone sent: the title says so
@@ -1773,6 +1774,7 @@ export function createHiveGame(o: Opts) {
     <div class="hg-nightin" data-night hidden>
       <div class="hg-ncomb-wrap" data-night-comb></div>
       <div class="hg-petals" data-petals role="group" aria-label="Things to spend honey on" hidden></div>
+      <button type="button" class="hg-ap3-back hg-look-back" data-look-back aria-label="Back" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
       <div class="hg-nsay" data-night-say>
         <div class="hg-nsay-in">
           <h2 data-night-title>Day 1 held<span class="dot">.</span></h2>
@@ -1797,7 +1799,7 @@ export function createHiveGame(o: Opts) {
             <div class="hg-petal-say" data-petal-say aria-live="polite"></div>
           </section>
         </div>
-        <div class="hg-actions hg-night-actions"><button type="button" class="hg-primary hg-night-go" data-morning><span data-morning-t>Next</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>${coarse ? '' : '<kbd>Enter</kbd>'}</button><button type="button" class="hg-look-buy" data-look-buy hidden></button><ol class="hg-stepdots" data-night-dots aria-hidden="true"></ol></div>
+        <div class="hg-actions hg-night-actions"><button type="button" class="hg-petal-buy" data-petal-buy hidden></button><button type="button" class="hg-primary hg-night-go" data-morning><span data-morning-t>Next</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>${coarse ? '' : '<kbd>Enter</kbd>'}</button><button type="button" class="hg-look-buy" data-look-buy hidden>Spend honey</button><ol class="hg-stepdots" data-night-dots aria-hidden="true"></ol></div>
       </div>
     </div>
     <div class="hg-door" data-door aria-hidden="true"></div>
@@ -3953,7 +3955,8 @@ export function createHiveGame(o: Opts) {
     }]),
   ];
   const drawPetals = () => {
-    const list = jobs(), held = (document.activeElement as HTMLElement | null)?.dataset?.petal;
+    const list = jobs(), held = (document.activeElement as HTMLElement | null)?.dataset?.petal, left = elPetals.scrollLeft;
+    if (small.matches && !petal) petal = (list.find((j) => !j.done && save.bank >= j.cost) ?? list[0]).key;
     elPetals.innerHTML = list.map((j) => {
       const [x, y] = PETAL_AT[j.key], can = !j.done && save.bank >= j.cost;
       const pips = j.max ? `<span class="hg-up-lvl" aria-hidden="true">${Array.from({ length: j.max }, (_, i) => `<i${i < j.lvl ? ' class="on"' : ''}></i>`).join('')}</span>` : '';
@@ -3964,9 +3967,28 @@ export function createHiveGame(o: Opts) {
     const j = list.find((x) => x.key === petal), short = j ? j.cost - save.bank : 0;
     elPetalSay.innerHTML = !j
       ? `<p>You're ${cleanName(keeper.name) ? `${who()}, the beekeeper` : 'the beekeeper'}. Banked honey pays for the hive's upkeep, and upgrades that last between runs.</p>`
-      : `<h3>${j.name}</h3><p>${j.done || j.what}</p>${j.done ? '' : short > 0 ? `<p class="hg-petal-short">${short} more honey and it's yours.</p>` : `<button type="button" class="hg-petal-buy" data-petal-buy>Spend <i class="hg-hex"></i>${j.cost}</button>`}`;
-    elPetalSay.querySelector('[data-petal-buy]')?.addEventListener('click', (e) => { e.stopPropagation(); if ((look || phase === 'night') && save.bank >= j!.cost) { j!.buy(); elPetals.querySelector<HTMLElement>(`[data-petal="${petal}"]`)?.focus({ preventScroll: true }); } });
+      : `<h3>${j.name}</h3><p>${j.done || j.what}</p>${!j.done && short > 0 ? `<p class="hg-petal-short">${short} more honey and it's yours.</p>` : ''}`;
+    elPetals.scrollLeft = left;
+    drawBuy();
   };
+  // its button, with the ones along the bottom, so it never scrolls away
+  const elPetalBuy = $<HTMLButtonElement>('[data-petal-buy]');
+  const drawBuy = () => {
+    const j = step === 'spend' ? jobs().find((x) => x.key === petal) : undefined;
+    elPetalBuy.hidden = !j || !!j.done || save.bank < j.cost;
+    if (j) elPetalBuy.innerHTML = `Spend <i class="hg-hex"></i>${j.cost}`;
+  };
+  const buyPetal = () => {
+    const j = jobs().find((x) => x.key === petal);
+    if (!j || j.done || step !== 'spend' || !(look || phase === 'night') || save.bank < j.cost) return;
+    j.buy();
+    elPetals.querySelector<HTMLElement>(`[data-petal="${petal}"]`)?.focus({ preventScroll: true });
+  };
+  // On a phone they're a row to swipe, between the heading and the words. With
+  // more room they're the six cells round the queen
+  const seatPetals = () => { if (small.matches) elPetalSay.before(elPetals); else $('[data-night-comb]').after(elPetals); };
+  small.addEventListener?.('change', seatPetals);
+  seatPetals();
   // The night's rules, with nothing about how it looks: bank the honey, raise
   // the young, let the old go, grow the mites, and move on to tomorrow
   const settleNight = (): NightReport => {
@@ -4050,15 +4072,11 @@ export function createHiveGame(o: Opts) {
   let step = 'tally';
   const nightSteps = () => ['tally', ...(elRoll.hidden ? [] : ['roll']), ...(todayNew.length ? ['finds'] : []), 'spend', ...(moveNext ? ['flight'] : [])];
   const drawDots = () => {
-    const buy = $('[data-look-buy]');
-    buy.hidden = !look;
-    $('[data-night-dots]').hidden = !!look;
-    if (look) {
-      buy.textContent = step === 'spend' ? 'See the bees' : 'Spend honey';
-      $('[data-morning-t]').textContent = 'Back to the apiary';
-      elMorningBtn.disabled = false;
-      return;
-    }
+    drawBuy();
+    $('[data-look-back]').hidden = !look;
+    $('[data-look-buy]').hidden = !look || step === 'spend';
+    $('[data-night-dots]').hidden = elMorningBtn.hidden = !!look;
+    if (look) return;
     const st = nightSteps(), i = st.indexOf(step);
     $('[data-night-dots]').innerHTML = st.map((_, n) => `<li${n === i ? ' class="is-on"' : n < i ? ' class="is-done"' : ''}></li>`).join('');
     // with other colonies, the night ends at the board, to pick where to go
@@ -4104,7 +4122,7 @@ export function createHiveGame(o: Opts) {
     elMorningBtn.focus({ preventScroll: true });
   };
   const nightNext = () => {
-    if (look) { step = 'look'; closeLook(); return; }
+    if (look) return;
     const st = nightSteps(), i = st.indexOf(step);
     if (going || (step === 'roll' && !rolled)) return;
     if (i >= st.length - 1) endNight();
@@ -4540,6 +4558,8 @@ export function createHiveGame(o: Opts) {
   const isTower = (k: ShopKey): k is TowerKind => k !== 'reducer' && k !== 'dance';
   const wantReducer = () => !reducer && foesToday().includes('wasp');
   const nudgeOn = () => !elNudge.hidden;
+  // choosing what to build, or reading about what's there: midday waits
+  const choosing = () => radialSlot >= 0 || !elPop.hidden;
   // Each defence is a cell of comb: its picture, its name and its price. What
   // it does is said once, in the line under the row, for the one you're on
   function drawShop() {
@@ -4549,7 +4569,7 @@ export function createHiveGame(o: Opts) {
       const done = (it.key === 'reducer' && reducer) || (it.key === 'dance' && waggles >= DANCE_MAX);
       const cost = shopCost(it.key), short = cost - n;
       const built = it.key === 'dance' ? waggles : 0;
-      const flag = done ? '' : it.key === 'reducer' && wantReducer() ? '<em class="is-warn">Wasps today</em>' : day > 1 && !save.bought.includes(it.key) && short <= 0 && !newBuild() ? '<em>New</em>' : '';
+      const flag = done ? '' : it.key === 'reducer' && wantReducer() ? '<em class="is-warn">Wasps today</em>' : day > 1 && !save.bought.includes(it.key) && short <= 0 && !newBuild() && (reducer || !wantReducer()) ? '<em>New</em>' : '';
       const cls = ['hg-buy', done ? 'is-done' : short <= 0 ? 'is-can' : 'is-short', it.key === 'reducer' && nudgeOn() ? 'is-nudged' : ''].filter(Boolean).join(' ');
       const kb = STRIP_KEY[it.key]!;
       return `<button type="button" class="${cls}" data-buy="${it.key}"${done ? ' aria-disabled="true"' : ''}${coarse ? '' : ` aria-keyshortcuts="${kb}"`}>
@@ -4597,8 +4617,11 @@ export function createHiveGame(o: Opts) {
     if (say) {
       const short = k ? TOWERS[k].cost[0] - n : 0;
       say.innerHTML = k
-        ? `<b>${TOWERS[k].name}</b><span>${TOWERS[k].what}.</span>${short > 0 ? `<em>${short} more honey</em>` : coarse && radialPick === k ? `<strong>Tap again to build</strong>` : ''}`
-        : `<b>Build here</b><span>${coarse ? 'Tap a defence to see what it does' : 'Point at a defence to see its reach'}</span>`;
+        ? `<b>${TOWERS[k].name}</b><span>${TOWERS[k].what}.</span>${short > 0 ? `<em>${short} more honey</em>` : coarse && radialPick === k ? `<button type="button" class="hg-rad-go" data-build-go>Build it <i class="hg-hex"></i>${TOWERS[k].cost[0]}</button>` : ''}`
+        : `<b>Build here</b><span>${coarse ? 'Tap a defence to see what it does. The clock waits for you' : 'Point at a defence to see its reach'}.</span>`;
+      if (coarse) {
+        say.insertAdjacentHTML('beforeend', '<button type="button" class="hg-dismiss" data-build-no aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>');
+      }
     }
     elRadial.querySelectorAll<HTMLElement>('[data-build]').forEach((b) => b.classList.toggle('is-picked', b.dataset.build === k));
     drawTip();
@@ -4621,6 +4644,7 @@ export function createHiveGame(o: Opts) {
     }).join('') + '<p class="hg-radial-say" aria-live="polite"></p>';
     elRadial.hidden = false;
     placeRadial(true);
+    if (coarse && ks.length === 1) radialPick = ks[0];
     radialPreview(ks.length === 1 ? ks[0] : null); // nothing to choose between yet
   }
   // keep the fan on its ring (the camera eases back at midday), and on screen
@@ -4634,10 +4658,14 @@ export function createHiveGame(o: Opts) {
     const cx = THREE.MathUtils.clamp(rx, RADIAL_R + 36, r.width - RADIAL_R - 36);
     elRadial.style.left = `${cx}px`;
     elRadial.style.top = `${ry}px`;
+    if (small.matches) {
+      elRadial.style.setProperty('--sx', `${(r.width / 2 - cx).toFixed(1)}px`);
+      elRadial.style.setProperty('--floor', `${(r.height - ry).toFixed(1)}px`);
+    }
     elRadial.classList.toggle('is-down', !radialUp);
     if (fresh) elRadial.querySelectorAll<HTMLElement>('[data-ang]').forEach((b) => {
       const a = THREE.MathUtils.degToRad(Number(b.dataset.ang) * (radialUp ? 1 : -1));
-      b.style.setProperty('--x', `${(Math.cos(a) * RADIAL_R + (rx - cx)).toFixed(1)}px`);
+      b.style.setProperty('--x', `${(Math.cos(a) * RADIAL_R).toFixed(1)}px`);
       b.style.setProperty('--y', `${(Math.sin(a) * RADIAL_R).toFixed(1)}px`);
     });
   };
@@ -4657,7 +4685,10 @@ export function createHiveGame(o: Opts) {
   elRadial.addEventListener('pointerdown', (e) => e.stopPropagation());
   elRadial.addEventListener('click', (e) => {
     e.stopPropagation();
-    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-build]');
+    const t = e.target as HTMLElement;
+    if (t.closest('[data-build-no]')) { closeRadial(); drawTip(); return; }
+    if (t.closest('[data-build-go]') && radialPick) { buildFromRadial(radialPick); return; }
+    const b = t.closest<HTMLElement>('[data-build]');
     if (!b) return;
     const k = b.dataset.build as TowerKind;
     if (coarse && radialPick !== k) { radialPick = k; radialPreview(k); return; }
@@ -4927,7 +4958,9 @@ export function createHiveGame(o: Opts) {
   on('[data-roll-go]', roll);
   on('[data-again]', again);
   on('[data-morning]', nightNext);
-  on('[data-look-buy]', () => showStep(step === 'spend' ? 'look' : 'spend'));
+  on('[data-look-buy]', () => showStep('spend'));
+  on('[data-look-back]', closeLook);
+  on('[data-petal-buy]', buyPetal);
   on('[data-share]', share);
   on('[data-share2]', share);
 
@@ -5120,7 +5153,7 @@ export function createHiveGame(o: Opts) {
       // and each day after, the new thing to build, if there's the honey and a ring for it
       const nb = !coach && !nudgeOn() && stageT > 6 ? newBuild() : undefined;
       if (nb && learned('coach-pm') && canSpend() >= TOWERS[nb].cost[0] && freeRing() >= 0) startCoach(`coach-${nb}`, buildSteps(nb));
-      if (!nudgeOn() && !coachHold()) stageT -= dtRaw;
+      if (!nudgeOn() && !coachHold() && !choosing()) stageT -= dtRaw;
       if (stageT <= 0) afternoon();
     } else if (phase === 'defend') {
       if (!coach && heat >= 1 && heatOn() && save.bestDay < HORNET_DAY && !learned('coach-heat')
@@ -6150,7 +6183,7 @@ export function createHiveGame(o: Opts) {
     const timed = phase === 'forage' || phase === 'defend';
     // midday's clock is the Afternoon button: it fills as midday runs out, and goes when it's full
     if (phase === 'build') {
-      const waiting = nudgeOn() || coachHold(), left = Math.max(0, Math.ceil(stageT));
+      const waiting = nudgeOn() || coachHold() || choosing(), left = Math.max(0, Math.ceil(stageT));
       elGoFill.style.transform = `scaleX(${THREE.MathUtils.clamp(1 - stageT / BUILD_T, 0, 1).toFixed(4)})`;
       const say = waiting ? 'Waiting for you' : `Starts in 0:${String(left).padStart(2, '0')}`;
       if (elGoT.textContent !== say) elGoT.textContent = say;
@@ -6304,5 +6337,7 @@ export function createHiveGame(o: Opts) {
     get reducer() { return reducer; }, get place() { return place; }, get moves() { return moves; }, get heat() { return heat; },
     views, beginDays, fall: gameOver, canSpend, buyTower, buy, openRadial, afternoon, heatBall, found, get paused() { return paused; },
   };
+  // a way in for tests/phone.ts, on the dev server only
+  if (import.meta.env.DEV) Object.assign(window, { __hive: { probe, midday, night } });
   return { scene, camera, start, stop, update, resize, view: () => (apOn() ? ap3 : { scene, camera }), focus: () => (apOn() ? ap3.focus() : focusY), probe };
 }

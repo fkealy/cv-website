@@ -1,0 +1,95 @@
+// Every screen of Hold the hive at phone sizes, in a real browser: nothing cut
+// off, nothing covered, nothing too small to press. A phone's browser bars take
+// about 160px, so the sizes here are what's left, not the size of the screen.
+// Needs Chrome and the dev server: bun run dev, then bun tests/phone.ts [name]
+// Pictures go in $SHOTS, if it's set.
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const URL_ = process.env.URL_ ?? 'http://check.localhost:4321/hive/?static';
+const SIZES: [number, number][] = [[393, 653], [375, 548]];
+const only = process.argv[2] ?? '';
+
+type Step = [name: string, js: string];
+const go = (sel: string, ms = 700) => `await tap(${JSON.stringify(sel)}, ${ms});`;
+// each flow starts from its own save, on a fresh page
+const FLOWS: { save: 'none' | 'two'; steps: Step[] }[] = JSON.parse(await Bun.file(join(import.meta.dir, 'phone-flows.json')).text());
+
+// ---- what's wrong with the screen that's up ----
+const AUDIT = `(() => {
+  const W = innerWidth, H = innerHeight, root = document.querySelector('.hg'), bad = [];
+  const name = (e) => (e.getAttribute('aria-label') || e.textContent.trim().replace(/\\s+/g, ' ') || String(e.className) || e.tagName).slice(0, 34);
+  const seen = (e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+  const all = [...root.querySelectorAll('*')].filter((e) => seen(e) && e.getBoundingClientRect().width > 0);
+  const scroller = (e) => { for (let p = e.parentElement; p && p !== root; p = p.parentElement) { const c = getComputedStyle(p); if ((/auto|scroll/.test(c.overflowY) && p.scrollHeight > p.clientHeight + 2) || (/auto|scroll/.test(c.overflowX) && p.scrollWidth > p.clientWidth + 2)) return p; } return null; };
+  const at = (e, x, y) => { const t = document.elementFromPoint(x, y); return !!t && (e.contains(t) || t.contains(e)); };
+  // an open panel covers what's under it: only the top layer counts
+  const panels = all.filter((e) => e.matches('.hg-panel, .hg-nightin, .hg-line, .hg-radial-say'));
+  const topmost = (e) => { const r = e.getBoundingClientRect(); return [[.5, .5], [.2, .5], [.8, .5], [.5, .15], [.5, .85]].some(([a, b]) => { const x = r.left + r.width * a, y = r.top + r.height * b; return x > 0 && y > 0 && x < W && y < H && at(e, x, y); }); };
+  for (const b of all.filter((e) => e.matches('button, input') && !e.disabled && !e.matches('.hg-more, [tabindex="-1"]'))) {
+    const r = b.getBoundingClientRect(), s = scroller(b);
+    if (s) { const q = s.getBoundingClientRect(); if (r.bottom < q.top + 4 || r.top > q.bottom - 4 || r.right < q.left + 4 || r.left > q.right - 4) continue; }
+    if (!s && (r.left < -1 || r.top < -1 || r.right > W + 1 || r.bottom > H + 1) && (r.right < 0 || r.left > W || topmost(b))) bad.push('off the screen: ' + name(b) + ' ' + [r.left, r.top, r.right, r.bottom].map(Math.round));
+    if (!topmost(b)) continue;
+    if (!s && !at(b, r.left + r.width / 2, Math.min(H - 1, r.top + r.height / 2))) bad.push('covered: ' + name(b));
+    if (Math.min(r.width, r.height) < 39.5 && !b.matches('[type=range]')) bad.push('small: ' + name(b) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height));
+  }
+  for (const e of all) {
+    const c = getComputedStyle(e);
+    if (/auto|scroll/.test(c.overflowY) && e.scrollHeight > e.clientHeight + 6 && e.clientHeight > 40 && topmost(e) && !e.matches('.hg-names, [data-long]')) bad.push('scrolls: ' + String(e.className).slice(0, 30) + ' shows ' + Math.round(100 * e.clientHeight / e.scrollHeight) + '%');
+    if (![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) || !topmost(e)) continue;
+    if (parseFloat(c.fontSize) < 11.9 && !e.closest('svg')) bad.push('tiny text: ' + name(e) + ' ' + parseFloat(c.fontSize).toFixed(1));
+    if (e.scrollWidth > e.clientWidth + 2 && c.overflowX === 'hidden') bad.push('cut short: ' + name(e));
+  }
+  return [...new Set(bad)];
+})()`;
+const HELP = `addEventListener('error', (e) => { window.__err = e.message; }); addEventListener('unhandledrejection', (e) => { window.__err = String(e.reason); });
+window.wait = (ms) => new Promise((r) => setTimeout(r, ms));
+window.tap = async (sel, ms = 700) => { let e; for (let i = 0; i < 40 && !e; i++) { e = [...document.querySelectorAll(sel)].find((x) => x.checkVisibility({ visibilityProperty: true })); if (!e) await wait(100); } if (!e) throw new Error('nothing to tap: ' + sel); e.click(); await wait(ms); };`;
+
+const dir = mkdtempSync(join(tmpdir(), 'hive-phone-'));
+const chrome = Bun.spawn([CHROME, '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--hide-scrollbars', '--mute-audio', '--no-first-run', 'about:blank'], { stderr: 'pipe', stdout: 'ignore' });
+const wsUrl = await (async () => { let s = ''; for await (const c of chrome.stderr as unknown as AsyncIterable<Uint8Array>) { s += new TextDecoder().decode(c); const m = s.match(/ws:\/\/\S+/); if (m) return m[0]; } throw new Error('Chrome did not start'); })();
+const ws = new WebSocket(wsUrl);
+await new Promise((r) => (ws.onopen = r));
+let id = 0;
+const waiting = new Map<number, (v: any) => void>();
+ws.onmessage = (e) => { const m = JSON.parse(String(e.data)); if (m.id) { waiting.get(m.id)?.(m); waiting.delete(m.id); } };
+const send = (method: string, params: object = {}, sessionId?: string) => new Promise<any>((r) => { waiting.set(++id, (m) => r(m.result ?? m)); ws.send(JSON.stringify({ id, method, params, sessionId })); });
+
+const SAVE = JSON.parse(await Bun.file(join(import.meta.dir, 'phone-save.json')).text());
+let wrong = 0;
+const run = async ([w, h]: [number, number], flow: (typeof FLOWS)[number], n: number) => {
+  const { browserContextId } = await send('Target.createBrowserContext');
+  const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId });
+  const { sessionId: s } = await send('Target.attachToTarget', { targetId, flatten: true });
+  const js = async (expression: string) => { const r = await send('Runtime.evaluate', { expression: `(async () => { ${expression} })()`, awaitPromise: true, returnByValue: true }, s); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? 'failed'); return r.result?.value; };
+  await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: true }, s);
+  await send('Emulation.setTouchEmulationEnabled', { enabled: true }, s);
+  await send('Page.enable', {}, s);
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: `${HELP} if (!localStorage.getItem('fk-hive-world') && ${flow.save === 'two'}) { const o = ${JSON.stringify(SAVE)}; for (const k in o) localStorage.setItem(k, o[k]); }` }, s);
+  await send('Page.navigate', { url: URL_ }, s);
+  const out: string[] = [];
+  try {
+    await js(`for (let i = 0; i < 200 && !(document.querySelector('.hv.is-in') && window.__hive); i++) await wait(100); if (!window.__hive) throw new Error('the game never started: ' + (window.__err || 'no error')); await wait(900); document.querySelector('astro-dev-toolbar')?.remove();`);
+    for (const [name, step] of flow.steps) {
+      await js(step);
+      const bad: string[] = await js(`return ${AUDIT}`);
+      if (process.env.SHOTS) { const { data } = await send('Page.captureScreenshot', { format: 'png' }, s); await Bun.write(join(process.env.SHOTS, `${w}-${name.replace(/\W+/g, '-')}.png`), Buffer.from(data, 'base64')); }
+      wrong += bad.length;
+      out.push(`${bad.length ? 'x' : 'ok'} ${w}x${h} ${name}${bad.map((b) => `\n     ${b}`).join('')}`);
+    }
+  } catch (e) { wrong++; out.push(`x ${w}x${h} flow ${n}: ${(e as Error).message.split('\n')[0]}`); }
+  console.log(out.join('\n'));
+  await send('Target.disposeBrowserContext', { browserContextId });
+};
+// a few pages at a time: each one is drawing a meadow
+const jobs = FLOWS.flatMap((f, n) => SIZES.map((z) => () => run(z, f, n))).filter((_, i) => !only || FLOWS[Math.floor(i / SIZES.length)].steps.some(([n]) => n.includes(only)));
+await Promise.all(Array.from({ length: 3 }, async () => { for (let j = jobs.shift(); j; j = jobs.shift()) await j(); }));
+chrome.kill();
+await chrome.exited;
+rmSync(dir, { recursive: true, force: true });
+console.log(wrong ? `${wrong} to fix` : 'every screen fits');
+process.exit(wrong ? 1 : 0);

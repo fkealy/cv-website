@@ -405,7 +405,7 @@ import V2Layout from '../layouts/V2Layout.astro';
   /* the honey: a big number, what it's from, and a meter that shows what a pick would cost */
   .hg-purse { min-width: 0; }
   .hg-purse-n { display: flex; align-items: center; gap: 0.4rem; margin: 0; line-height: 1; }
-  .hg-purse-n .hg-hex { width: 1.05rem; height: 1.2rem; filter: drop-shadow(0 0 8px rgba(245, 185, 66, 0.5)); }
+  .hg-purse-n .hg-hex { flex: none; width: 1.05rem; height: 1.2rem; filter: drop-shadow(0 0 8px rgba(245, 185, 66, 0.5)); }
   .hg-purse-n b { font-family: var(--font-display); font-weight: 800; font-size: 2.2rem; color: #f5b942; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; }
   .hg-purse-after { display: inline-flex; align-items: center; gap: 0.3rem; font-family: var(--font-display); font-weight: 800; font-size: 1.3rem; color: #f2efe8; opacity: 0.9; }
   .hg-purse-after i { font-style: normal; font-family: var(--font-body); font-size: 0.9rem; color: #8d8a94; }
@@ -545,6 +545,24 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-radial-say b { font-weight: 600; font-size: 0.8rem; color: #f2efe8; }
   .hg-radial-say em { font-style: normal; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #ff8a6a; }
   .hg-radial-say strong { font-size: 0.7rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #f5b942; }
+  .hg .hg-rad-go, .hg .hg-petal-buy { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 2.9rem; padding: 0 1.4rem; border: 0; border-radius: 999px; background: #f5b942; color: #1a1206; font: inherit; font-size: 1rem; font-weight: 700; pointer-events: auto; cursor: pointer; }
+  .hg .hg-petal-buy[hidden] { display: none; }
+  :is(.hg-rad-go, .hg-petal-buy) .hg-hex { width: 0.8rem; height: 0.92rem; background: #8a5208; }
+  .hg-radial-say .hg-dismiss { display: none; }
+  @media (max-width: 759px) {
+    /* the words come down over the shop, full width, with room to press */
+    .hg-radial { z-index: 9; }
+    .hg-radial .hg-radial-say, .hg-radial.is-down .hg-radial-say {
+      left: var(--sx); top: auto; bottom: calc(max(0.6rem, env(safe-area-inset-bottom)) - var(--floor)); box-sizing: border-box; width: calc(100vw - 1.2rem); max-width: 26rem;
+      min-height: 7.4rem; align-content: center; justify-items: center; gap: 0.3rem; padding: 0.9rem 3rem; border-radius: 18px; background: rgba(12, 10, 8, 0.97); font-size: 0.9rem; pointer-events: auto;
+    }
+    .hg-radial-say b { font-size: 1.15rem; }
+    .hg-radial-say em { font-size: 0.8rem; }
+    .hg .hg-rad-go { margin-top: 0.35rem; }
+    .hg .hg-radial-say .hg-dismiss { display: grid; place-items: center; position: absolute; top: 0.3rem; right: 0.3rem; width: 2.75rem; height: 2.75rem; }
+    .hg-radial-say .hg-dismiss svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: #f2efe8; stroke-width: 2; stroke-linecap: round; }
+    .hg:has(.hg-radial:not([hidden])) :is(.hg-guideb, .hg-foes, .hg-shop, .hg-shop *) { visibility: hidden; }
+  }
   @media (prefers-reduced-motion: reduce) { .hg .hg-rad-opt { animation: none; } .hg-rad-hex { transition: none; } }
 
   /* the card beside a ring, its tail pointing down at it */
@@ -1351,8 +1369,10 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-petal-say { min-height: 9.5rem; }
   .hg-petal-say > p:first-child { margin-top: 1rem; }
   .hg-nsay .hg-petal-short { margin-top: 0.7rem; font-size: 0.9rem; color: #a9a5b0; }
-  .hg .hg-petal-buy { display: inline-flex; align-items: center; gap: 0.4rem; margin-top: 0.9rem; padding: 0.75rem 1.3rem; border: 0; border-radius: 999px; background: #f2efe8; color: #0a0a0e; font-weight: 600; }
-  .hg-petal-buy .hg-hex { background: #b8700e; }
+  /* one main thing to press: with something to buy, moving on steps back */
+  .hg .hg-night-actions:has([data-petal-buy]:not([hidden])) .hg-night-go { background: transparent; color: #f5b942; box-shadow: inset 0 0 0 1px rgba(245, 185, 66, 0.55); }
+  .hg-look-back { position: absolute !important; z-index: 2; top: max(0.9rem, env(safe-area-inset-top)); left: clamp(0.9rem, 3vw, 1.6rem); }
+  .hg-look-back[hidden], .hg-night-go[hidden] { display: none !important; }
   .hg-story { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.85rem; }
   .hg-story-when { display: block; margin-bottom: 0.15rem; font-size: 0.8rem; font-weight: 600; color: #f5b942; }
   .hg-story p { font-size: 0.9rem; line-height: 1.45; }
@@ -1404,13 +1424,24 @@ import V2Layout from '../layouts/V2Layout.astro';
     .hg-story { gap: 0.6rem; }
     .hg-story p { font-size: 0.9rem; }
     .hg-night-actions { margin-top: 0.8rem; }
-    .hg [data-look-buy] { flex: 1 1 auto; }
-    .hg .hg-night-go { flex: 1; white-space: nowrap; }
-    .hg .hg-night-go:has(~ [data-look-buy]:not([hidden])) { padding-inline: 0.9rem; font-size: 1.15rem; }
-    .hg-petals { --pw: min(6.4rem, 28vw); }
+    .hg-nsay .hg-night-actions { gap: 0.6rem; }
+    .hg [data-look-buy], .hg .hg-petal-buy { flex: 1 1 0; min-height: 3.2rem; }
+    .hg .hg-night-go { flex: 1 1 0; white-space: nowrap; min-height: 3.2rem; }
+    .hg .hg-petal-buy { border-radius: 18px; font-size: 1.15rem; }
+    .hg .hg-petal-buy:not([hidden]) ~ .hg-night-go { padding-inline: 0.6rem; font-size: 1.15rem; }
+    .hg-stepdots[data-night-dots] { position: absolute; right: 0; bottom: calc(100% + 0.45rem); }
+    /* what honey buys, in a row to swipe */
+    .hg-petals { --pw: 6.4rem; position: relative; left: auto; top: auto; width: auto; height: auto; display: flex; gap: 0.4rem; margin: 0.6rem -1.1rem 0; padding: 0 1.1rem; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding: 0 1.1rem; scrollbar-width: none; }
+    .hg .hg-petal { position: relative; left: auto; top: auto; flex: none; scroll-snap-align: start; }
     .hg-petal svg { width: 1.3rem; height: 1.3rem; }
-    .hg-petal-n, .hg-petal-c { font-size: 0.7rem; }
-    .hg-petal-say { min-height: 7.5rem; }
+    .hg-petal-n, .hg-petal-c { font-size: 0.75rem; }
+    .hg-petal-say { min-height: 5.4rem; }
+    .hg-petal-say h3 { margin-top: 0.7rem; font-size: 1.3rem; }
+    .hg-nsay-in { padding-right: 0; }
+    /* less comb, more room for what you're choosing */
+    .hg-nightin[data-at='spend'] .hg-nsay { top: max(16%, 100% - 25.5rem); }
+    .hg-nightin[data-at='spend'] .hg-nsay-in { margin-inline: -1.1rem; padding-inline: 1.1rem; }
+    .hg-nightin[data-at='spend'] .hg-nsay h2 { margin-bottom: 0.4rem; }
   }
   .hg-finds { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.5rem; margin: 1rem 0 0.2rem; pointer-events: auto; }
   .hg .hg-find { display: grid; grid-template-columns: 3rem 1fr; gap: 0.6rem; align-items: center; padding: 0.55rem; border-radius: 12px; border: 1px solid rgba(245, 185, 66, 0.35); background: rgba(245, 185, 66, 0.06); text-align: left; }
