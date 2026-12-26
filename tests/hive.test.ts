@@ -37,3 +37,23 @@ test('a save from before there were several colonies still loads', async () => {
   expect(probe.save).toMatchObject({ bank: 55, bestDay: 6, up: { bees: 1, stings: 2, heat: 0, floor: 0, farmer: 0 } });
   expect(probe.reducer).toBe(true);
 });
+
+test('back always gets out: apiary, inside a hive, and Esc', async () => {
+  seed(5);
+  let left = false;
+  const { root, probe, game } = await openGame(() => { left = true; });
+  const click = (sel: string) => (root.querySelector(sel) as HTMLElement).click();
+  const esc = () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
+  probe.beginDays(true, false, null);
+  game.stop(); game.start(); // leave and come back: a colony on the go, at the menu
+  click('.hg-menu [data-book="map"]');
+  expect(probe.views.at.height).toBe('apiary');
+  click('.hg-ap3-tag');
+  click('[data-ap3-in]');
+  expect(probe.views.at).toMatchObject({ height: 'inside', sheet: 'book' });
+  click('[data-colony-back]');
+  expect(probe.views.at.height).toBe('apiary');
+  for (let i = 0; i < 3 && probe.views.at.height === 'apiary'; i++) esc();
+  expect(probe.views.at).toEqual({ height: 'meadow', sheet: 'menu' });
+  expect(left).toBe(false);
+});

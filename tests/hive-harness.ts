@@ -25,11 +25,11 @@ export const seed = (n: number) => {
   Math.random = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 };
 
-export async function openGame() {
+export async function openGame(onExit = () => {}) {
   const root = document.createElement('section');
   document.body.replaceChildren(root);
   const texLoader = { load: () => new THREE.Texture() } as unknown as THREE_NS.TextureLoader;
-  const game = createHiveGame({ bee: createBee(), env: new THREE.Texture(), texLoader, root, reduceMotion: true, exitLabel: 'Out', onExit: () => {} });
+  const game = createHiveGame({ bee: createBee(), env: new THREE.Texture(), texLoader, root, reduceMotion: true, exitLabel: 'Out', onExit });
   game.resize(1200, 900);
   game.start();
   return { game, root, probe: game.probe };

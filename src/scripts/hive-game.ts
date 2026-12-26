@@ -29,6 +29,7 @@ import { createApiary3D, type ApHive } from './hive-apiary3d';
 import { queenStill, DOTS } from './hive-queen-still';
 import { KEEPER_ART } from './hive-keeper-art';
 import { WHO, cameTotal, listOf, plural, storyOf, type Gone, type NightReport } from './hive/night';
+import { createViews, type Sheet as SheetName, type Spot } from './hive/views';
 
 type Opts = {
   bee: Bee;
@@ -1708,7 +1709,7 @@ export function createHiveGame(o: Opts) {
   let baseFov = 48; // the dance's trail widens it a little, for the rush
   const resize = (w: number, h: number) => {
     viewW = w; viewH = h;
-    if (apOn) apFit();
+    if (apOn()) apFit();
     aspect = w / h;
     camera.aspect = aspect;
     camera.fov = baseFov = aspect < 0.8 ? 64 : 48;
@@ -2229,7 +2230,6 @@ export function createHiveGame(o: Opts) {
   function closeRadial() { elRadial.hidden = true; radialSlot = -1; radialPick = null; reachOf = null; }
   // the apiary in 3D: its own little scene, shown in place of the meadow
   const elAp3 = $('[data-ap3]'), elAp3Sheet = $('[data-ap3-sheet]');
-  let apOn = false;
   const apFlat = false; // the flat board, kept for if the 3D one ever can't be shown
   let apPick: (id: string) => void = () => {};
   const ap3 = createApiary3D({
@@ -2243,6 +2243,23 @@ export function createHiveGame(o: Opts) {
   // the island fits between the top bar and the sheet
   const apFit = () => ap3.resize(viewW, viewH, ($('.hg-ap3-top').getBoundingClientRect().bottom - elAp3.getBoundingClientRect().top) + 8, elAp3Sheet.offsetHeight + 12);
   const elSetup = $('[data-setup]'), elSaves = $('[data-saves]'), elPause = $('[data-pause]');
+  // where the player is, and the only way to move them (see hive/views.ts)
+  const SHEETS: Record<SheetName, HTMLElement> = { menu: elMenu, setup: elSetup, saves: elSaves, pause: elPause, book: $('[data-colony]'), night: elNight, over: elOver };
+  const views = createViews((now, was) => arrive(now, was));
+  const apOn = () => views.behind === 'apiary';
+  let apWas = false;
+  const arrive = (now: Spot, _was: Spot) => {
+    for (const [k, el] of Object.entries(SHEETS)) el.hidden = k !== now.sheet;
+    elAp3.hidden = now.height !== 'apiary';
+    if (apWas && !apOn()) ap3.clear();
+    apWas = apOn();
+    hud.classList.toggle('is-ap3', now.height === 'apiary');
+    if (now.sheet || now.height !== 'meadow') { elCard.classList.remove('is-on'); cardT = 0; reading = false; }
+    elBuild.hidden = true;
+    elPop.hidden = true;
+    closeRadial();
+    hideFoes();
+  };
   // A list that runs past the bottom of the screen says so: a "More" pill just
   // above the buttons (a tap scrolls on), and the list itself fades out at the
   // bottom edge. Both go once you've reached the end
@@ -2390,7 +2407,7 @@ export function createHiveGame(o: Opts) {
     const el = hud.querySelector<HTMLElement>('[data-night-finds]');
     if (!el) return;
     el.innerHTML = todayNew.map((k) => { const g = GUIDE.find((e) => e.key === k)!; const t = tierOf(k); return `<button type="button" class="hg-find" data-find="${k}">${photo(g)}<span><b>${g.name}</b><small>${g.more && t > 1 ? `Level ${t} of 3` : ({ flower: 'New flower', foe: 'New enemy', bee: 'New in the hive' } as const)[g.kind]}</small></span></button>`; }).join('');
-    el.querySelectorAll<HTMLElement>('[data-find]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); guideSel = b.dataset.find!; openBook('guide', elNight); }));
+    el.querySelectorAll<HTMLElement>('[data-find]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); guideSel = b.dataset.find!; openBook('guide'); }));
     if (phase === 'night') drawDots();
   };
   const found = (key: string) => {
@@ -2582,8 +2599,8 @@ export function createHiveGame(o: Opts) {
   const menuUps = () => { const el = hud.querySelector<HTMLElement>('[data-ups-n]'); if (el) el.textContent = upsCan() ? String(upsCan()) : ''; };
 
   // ---------------- the colony ----------------
-  let colonyFrom: HTMLElement = elMenu, bookTab = 'comb';
-  let combFor = ''; // the hive whose comb is shown, when you've gone into one from the apiary
+  let bookTab = 'comb';
+  const combFor = () => views.at.hive ?? ''; // the hive whose comb is shown, when you've gone into one from the apiary
   const BOOK: Record<string, string> = { comb: 'Your colony', map: 'The apiary', guide: 'Field guide', hive: 'Records' };
   // from the menu it's the saved run; during one, the bees flying now
   // how long she's got: her life, less what flying and mites have used up
@@ -2592,7 +2609,7 @@ export function createHiveGame(o: Opts) {
     return left <= 1 ? 'her last day or so' : `about ${plural(left, 'day')} left`;
   };
   const colonyNow = () => {
-    const look = combFor ? loadWorld().cols.find((c) => c.id === combFor) : undefined;
+    const look = combFor() ? loadWorld().cols.find((c) => c.id === combFor()) : undefined;
     if (look && (phase === 'menu' || phase === 'over' || look.id !== loadWorld().active)) return { bees: look.bees ?? [], q: look.queen ?? null, d: look.day ?? 1, spare: look.queens ?? 0, mt: look.mites ?? 4, sk: look.hiveKind === 'skep' };
     if (phase === 'menu') { const r = loadRun(); return { bees: r?.bees ?? [], q: r?.queen ?? null, d: r?.day ?? 1, spare: r?.queens ?? 0, mt: r?.mites ?? 4, sk: r?.hiveKind === 'skep' }; }
     return { bees: swarm.map((b) => b.w), q: queen, d: day, spare: queens, mt: mites, sk: blind() };
@@ -3061,21 +3078,20 @@ export function createHiveGame(o: Opts) {
     elAp3Sheet.querySelector<HTMLElement>('[data-ap3-def]')?.focus({ preventScroll: true });
   };
   apSocket = (i: number) => { stockRing = stockRing === i ? -1 : i; apDefDraw(); d3Focus(); };
+  const apBack = () => { if (apDef) apDefEnd(); else if (apSel) apPick(''); else closeBook(); };
   const goInside = (id: string) => {
     const go = () => {
-      if (!apOn) return;
-      combFor = id; // set first, so the island stays behind the comb, at the hive's door
-      openBook('comb', elAp3);
+      if (!apOn()) return;
+      openBook('comb', id); // the island stays behind the comb, at the hive's door
     };
     ap3.dive(id);
     if (o.reduceMotion) go(); else setTimeout(go, 650);
   };
   const openApiary = (at = '') => {
-    apOn = true;
     apDef = false;
     elLine.hidden = true;
     elAp3.classList.remove('is-line');
-    panels(elAp3);
+    if (views.at.height !== 'apiary') views.swap({ height: 'apiary' });
     apSel = at && loadWorld().cols.some((c) => c.id === at) ? at : '';
     if (apSel) apiarySel = apSel;
     stockRing = -1;
@@ -3203,7 +3219,7 @@ export function createHiveGame(o: Opts) {
   const drawColony = (tab: string) => {
     bookTab = tab;
     elColony.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => { b.setAttribute('aria-selected', String(b.dataset.tab === tab)); if (b.dataset.tab === tab) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
-    const inside = tab === 'comb' && combFor ? loadWorld().cols.find((c) => c.id === combFor) : undefined;
+    const inside = tab === 'comb' && combFor() ? loadWorld().cols.find((c) => c.id === combFor()) : undefined;
     $('[data-book-title]').innerHTML = `${inside ? `Queen ${inside.queen?.n ?? 'unknown'}'s hive` : BOOK[tab]}<span class="dot">.</span>`;
     const body = $('[data-colony-body]');
     body.scrollTop = 0;
@@ -3411,20 +3427,18 @@ export function createHiveGame(o: Opts) {
   };
   // the book: the same four places as the menu's buttons
   const bookTabs = () => [...elColony.querySelectorAll<HTMLElement>('[data-tab]')].filter((b) => !b.hidden);
-  const openBook = (tab: string, from: HTMLElement) => {
-    colonyFrom = from;
+  const openBook = (tab: string, hive = '') => {
     elColony.classList.toggle('is-inside', tab === 'comb'); // a hive's comb is somewhere you go, not a tab
     bookTabs().forEach((b, i) => b.setAttribute('aria-keyshortcuts', String(i + 1)));
-    panels(elColony);
+    views.open({ height: tab === 'comb' ? 'inside' : 'meadow', sheet: 'book', hive });
     drawColony(tab);
   };
+  // out of the book, the apiary or a hive, a step at a time, the way you came
   const closeBook = () => {
-    const from = combFor;
-    combFor = '';
+    const from = combFor(), to = views.back();
     elColony.classList.remove('is-inside');
-    if (colonyFrom === elAp3) { openApiary(from); return; }
-    if (colonyFrom === elMenu) menuCard();
-    panels(colonyFrom);
+    if (to.height === 'apiary') openApiary(from);
+    else if (to.sheet === 'menu') menuCard();
   };
 
   // ---------------- the share card ----------------
@@ -4397,16 +4411,6 @@ export function createHiveGame(o: Opts) {
     clouds.forEach(clearCloud);
     clouds.length = 0;
   };
-  const panels = (show: HTMLElement | null) => {
-    for (const p of [elMenu, elOver, elNight, elColony, elSetup, elSaves, elPause, elAp3]) p.hidden = p !== show;
-    if (show !== elAp3 && apOn && !(show === elColony && combFor)) { apOn = false; ap3.clear(); }
-    hud.classList.toggle('is-ap3', show === elAp3);
-    if (show) { elCard.classList.remove('is-on'); cardT = 0; reading = false; }
-    elBuild.hidden = true;
-    elPop.hidden = true;
-    closeRadial();
-    hideFoes();
-  };
   const putSwarmHome = () => {
     P.a = P.ta = P.va = 0; P.x = P.tx = 0; P.z = P.tz = -ARC; P.vx = P.vz = 0;
     swarm.forEach((b) => Object.assign(b, slotPos(b)));
@@ -4461,7 +4465,7 @@ export function createHiveGame(o: Opts) {
     const r0 = loadRun();
     setHiveLook(r0 ? hiveOf(r0) : 'skep'); // the hive you're on, behind the menu
     tod = 0.8;
-    panels(elMenu);
+    views.go({ height: 'meadow', sheet: 'menu' });
     menuCard();
     hud.classList.remove('is-playing');
   };
@@ -4491,7 +4495,7 @@ export function createHiveGame(o: Opts) {
       const k = Object.keys(b.dataset)[0];
       fn(Number(b.dataset[k]));
     }));
-    btn('[data-save-play]', (n) => { switchSlot(n); menu(); if (savesFrom === elPause) openSaves(); });
+    btn('[data-save-play]', (n) => { switchSlot(n); const mid = views.from?.sheet === 'pause'; menu(); if (mid) openSaves(); });
     btn('[data-save-new]', (n) => { switchSlot(n); menu(); startDays(true); });
     btn('[data-save-del]', (n) => { savesAsk = n; savesList(); list.querySelector<HTMLElement>('[data-save-no]')?.focus(); });
     list.querySelector('[data-save-no]')?.addEventListener('click', (e) => { e.stopPropagation(); savesAsk = 0; savesList(); });
@@ -4501,7 +4505,7 @@ export function createHiveGame(o: Opts) {
       // the save you're on, wiped: carry on in the same slot, from nothing
       if (n === slot) {
         // mid-day, from the pause menu: that day's gone with it, so back to the title
-        if (paused) { menu(); savesFrom = elMenu; panels(elSaves); }
+        if (paused) { menu(); views.open({ height: 'meadow', sheet: 'saves' }); }
         switchSlot(n); freshHive(); setHiveLook('skep'); menuCard();
       }
       toast(`Save ${n} deleted`);
@@ -4510,9 +4514,8 @@ export function createHiveGame(o: Opts) {
   };
   const switchSlot = (n: number) => { useSlot(n); Object.assign(save, load()); };
   // the saves list opens from the title or from the pause menu, and Back goes back there
-  let savesFrom: HTMLElement = elMenu;
-  const openSaves = (from: HTMLElement = elMenu) => { savesFrom = from; savesAsk = 0; savesList(); panels(elSaves); };
-  const savesBack = () => { savesAsk = 0; if (savesFrom === elPause && paused) panels(elPause); else menu(); };
+  const openSaves = () => { savesAsk = 0; savesList(); views.open({ height: 'meadow', sheet: 'saves' }); };
+  const savesBack = () => { savesAsk = 0; if (views.back().sheet !== 'pause') menu(); };
   // ---- the pause menu ----
   // Menu (or Esc) mid-day stops everything and opens the book, the saves and
   // the way out; Carry on (or Esc again) puts the day back as it was
@@ -4527,14 +4530,14 @@ export function createHiveGame(o: Opts) {
     mouseAt.on = false;
     $('[data-pause-when]').textContent = `Day ${day}, ${PAUSE_WHEN[phase]}`;
     hud.classList.add('is-paused');
-    panels(elPause);
+    views.go({ height: 'meadow', sheet: 'pause' });
     $<HTMLButtonElement>('[data-resume]').focus({ preventScroll: true });
   };
   const unpause = () => {
     if (!paused) return;
     paused = false;
     hud.classList.remove('is-paused');
-    panels(null);
+    views.go({ height: 'meadow' });
     if (phase === 'build') { elBuild.hidden = false; drawShop(); }
   };
   // ---- days ----
@@ -4592,7 +4595,7 @@ export function createHiveGame(o: Opts) {
     nectar = 0; time = 0; wave = 0; wavesDone = 0;
     stageT = forageT(); nextCloud = 14 * (1 + Math.min(1, save.up.farmer));
     tod = 0;
-    panels(null);
+    views.go({ height: 'meadow' });
     hud.classList.add('is-playing');
     toast(moved ? `Day ${day}. A new home: ${PLACES[place].name}` : `Day ${day}. Morning: out for nectar`, true, true);
     found('queen');
@@ -4657,7 +4660,7 @@ export function createHiveGame(o: Opts) {
     setSwarm(Math.max(swarm.length, base)); // the hive tops the swarm up
     stageT = BUILD_T;
     tod = 0.45;
-    panels(null);
+    views.go({ height: 'meadow' });
     elBuild.hidden = false;
     closeRadial(); peek = null;
     // home: the nectar's made into honey, and that's what defences cost
@@ -4801,7 +4804,7 @@ export function createHiveGame(o: Opts) {
         : '1 to 3: she stays, as a spare queen. 4 or 5: the hive swarms and you pick a new home next door. 6: high winds blow the swarm somewhere far.';
     }
     tod = 1.4;
-    panels(elNight);
+    views.go({ height: 'meadow', sheet: 'night' });
     showStep('tally');
     hud.classList.remove('is-playing');
   };
@@ -4879,7 +4882,7 @@ export function createHiveGame(o: Opts) {
     if (moveNext) { morning(); return; }
     storeRun(snapshot());
     menu();
-    openBook('map', elMenu);
+    openBook('map');
   };
   const gameOver = () => {
     if (phase !== 'defend' && phase !== 'forage') return;
@@ -4902,7 +4905,7 @@ export function createHiveGame(o: Opts) {
       $('[data-fresh2]').hidden = false;
       $('[data-world-over]').hidden = loadWorld().cols.length < 2;
       drawUps($('[data-ups]'));
-      panels(elOver);
+      views.go({ height: 'meadow', sheet: 'over' });
       $('[data-wrap-open]').hidden = daysHeld() < 1;
       if (daysHeld() >= 1) openWrap();
     }, 900);
@@ -4961,7 +4964,7 @@ export function createHiveGame(o: Opts) {
   // ---------------- a new colony: bees, hive, beekeeper ----------------
   type Choice = { breed: Breed; hive: HiveKind; keeper: Keeper };
   const choice: Choice = { breed: 'amm', hive: 'national', keeper: { ...KEEPER0 } };
-  let setupStep = 0, setupGo: ((c: Choice) => void) | null = null, setupFrom: HTMLElement | null = null, setupHive: HiveKind = 'skep';
+  let setupStep = 0, setupGo: ((c: Choice) => void) | null = null, setupHive: HiveKind = 'skep';
   const beeArt = (b: Breed) => { const B = BREEDS[b]; return `<svg viewBox="0 0 48 48" aria-hidden="true"><g transform="translate(23 26) rotate(-18) scale(2.5)"><ellipse cx="-1.2" cy="-4.4" rx="3.4" ry="2" fill="#f2efe8" opacity=".7"/><ellipse cx="1.8" cy="-4" rx="2.6" ry="1.6" fill="#f2efe8" opacity=".5"/><ellipse rx="5.2" ry="3.3" fill="${B.col}"/><path d="M-1.6-3.2v6.4M1.4-3.2v6.4" stroke="${B.band}" stroke-width="1.3"/><circle cx="5.6" cy="0" r="2.1" fill="${B.band}"/><path d="M-5.2 0l-1.6 .3" stroke="${B.band}" stroke-width=".8"/></g></svg>`; };
   const HIVE_ART: Record<HiveKind, string> = {
     national: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 44v-5M36 44v-5" stroke="#4b3320" stroke-width="2.4"/><rect x="10" y="36" width="28" height="3" fill="#4b3320"/><rect x="11" y="22" width="26" height="14" fill="#b5793f"/><rect x="11" y="13" width="26" height="9" fill="#c58a4c"/><rect x="9" y="9" width="30" height="4.5" rx="1" fill="#8f949a"/><rect x="18" y="33" width="12" height="1.8" fill="#120a05"/></svg>',
@@ -5051,24 +5054,22 @@ export function createHiveGame(o: Opts) {
   };
   const openSetup = (go: (c: Choice) => void) => {
     setupGo = go;
-    setupFrom = [elMenu, elOver].find((p) => !p.hidden) ?? elMenu;
     setupHive = hiveShown || 'skep';
     // last time's picks to start from, if there were any
     const last = loadRun();
     if (last?.breed && last.breed !== 'local') { choice.breed = last.breed; choice.hive = hiveOf(last); choice.keeper = { ...KEEPER0, ...(last.keeper || {}) }; }
     if (hiveLocked(choice.hive)) choice.hive = 'national';
     setupStep = 0;
-    panels(elSetup);
+    views.open({ height: 'meadow', sheet: 'setup' });
     drawSetup();
   };
   const setupBack = () => {
     if (setupStep > 0) { setupStep--; drawSetup(); return; }
     setHiveLook(setupHive);
-    panels(setupFrom ?? elMenu);
+    views.back();
   };
   const setupNext = () => {
     if (setupStep < 2) { setupStep++; if (setupStep === 1) setHiveLook(choice.hive); drawSetup(); return; }
-    elSetup.hidden = true;
     choice.keeper.name = cleanName(choice.keeper.name);
     setupGo?.({ ...choice, keeper: { ...choice.keeper } });
   };
@@ -5580,19 +5581,25 @@ export function createHiveGame(o: Opts) {
       return;
     }
     if (reading) return;
-    if (!elSetup.hidden) { if (down) setupKey(e); return; }
+    const { height, sheet } = views.at;
+    // up at the apiary: Esc goes back a step, and nothing reaches the day underneath
+    if (height === 'apiary') {
+      if (down && k === 'Escape') { e.preventDefault(); if (elLine.hidden) apBack(); else closeLine(); }
+      return;
+    }
+    if (sheet === 'setup') { if (down) setupKey(e); return; }
     // paused: Esc carries on, and nothing reaches the swarm
-    if (!elPause.hidden) {
+    if (sheet === 'pause') {
       if (down && k === 'Escape') { e.preventDefault(); unpause(); }
       return;
     }
     // the saves list: buttons work as buttons, Esc goes back (or backs out of a delete)
-    if (!elSaves.hidden) {
+    if (sheet === 'saves') {
       if (down && k === 'Escape') { e.preventDefault(); if (savesAsk) { savesAsk = 0; savesList(); } else savesBack(); }
       return;
     }
     // the book is open: Esc or Back closes it, numbers switch tabs
-    if (!elColony.hidden) {
+    if (sheet === 'book') {
       if (!down) return;
       if (k === 'Escape' || k === 'Backspace') { e.preventDefault(); closeBook(); }
       else if (/^Digit[1-4]$/.test(k)) { const t = bookTabs()[Number(k.slice(5)) - 1]; if (t) { e.preventDefault(); drawColony(t.dataset.tab!); } }
@@ -5647,17 +5654,17 @@ export function createHiveGame(o: Opts) {
   on('[data-saves-open]', () => openSaves());
   on('[data-pause-open]', pause);
   on('[data-resume]', unpause);
-  on('[data-pause-saves]', () => openSaves(elPause));
+  on('[data-pause-saves]', () => openSaves());
   on('[data-pause-leave]', o.onExit);
-  hud.querySelectorAll<HTMLElement>('[data-pbook]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); openBook(b.dataset.pbook!, elPause); }));
+  hud.querySelectorAll<HTMLElement>('[data-pbook]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); openBook(b.dataset.pbook!); }));
   on('[data-map]', () => elMap.classList.toggle('is-big'));
   on('[data-saves-back]', savesBack);
-  hud.querySelectorAll<HTMLElement>('[data-book]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); openBook(b.dataset.book!, elMenu); }));
-  on('[data-world-over]', () => openBook('map', elOver));
-  on('[data-colony-night]', () => openBook('comb', elNight));
+  hud.querySelectorAll<HTMLElement>('[data-book]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); openBook(b.dataset.book!); }));
+  on('[data-world-over]', () => openBook('map'));
+  on('[data-colony-night]', () => openBook('comb'));
   on('[data-colony-back]', closeBook);
   // back from a hive to the whole apiary, then out
-  on('[data-ap3-back]', () => { if (apDef) apDefEnd(); else if (apSel) apPick(''); else closeBook(); });
+  on('[data-ap3-back]', apBack);
   on('[data-line-back]', closeLine);
   elColony.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); drawColony(b.dataset.tab!); }));
   on('[data-roll-go]', roll);
@@ -5824,7 +5831,7 @@ export function createHiveGame(o: Opts) {
   };
 
   const update = (dtRaw: number, t: number) => {
-    if (apOn) { wind.value = o.reduceMotion ? 0 : t; ap3.update(Math.min(0.1, dtRaw), t); return; }
+    if (apOn()) { wind.value = o.reduceMotion ? 0 : t; ap3.update(Math.min(0.1, dtRaw), t); return; }
     if (!active) return;
     const dt = reading || paused ? 0 : Math.min(0.05, dtRaw) * slow;
     if (phase === 'over') slow += (1 - slow) * 0.02;
@@ -7023,7 +7030,7 @@ export function createHiveGame(o: Opts) {
     get phase() { return phase; }, get day() { return day; }, get bees() { return swarm.length; }, get base() { return base; },
     get hp() { return hiveHp; }, get honey() { return honey; }, get mites() { return mites; }, get queens() { return queens; },
     get reducer() { return reducer; }, get place() { return place; }, get moves() { return moves; }, get heat() { return heat; },
-    beginDays, canSpend, buyTower, buy, afternoon, heatBall,
+    views, beginDays, canSpend, buyTower, buy, afternoon, heatBall,
   };
-  return { scene, camera, start, stop, update, resize, view: () => (apOn ? ap3 : { scene, camera }), focus: () => (apOn ? ap3.focus() : focusY), probe };
+  return { scene, camera, start, stop, update, resize, view: () => (apOn() ? ap3 : { scene, camera }), focus: () => (apOn() ? ap3.focus() : focusY), probe };
 }
