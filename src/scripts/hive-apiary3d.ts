@@ -146,7 +146,7 @@ export function createApiary3D(d: ApDeps) {
   };
   const DEF_VIEW = { dist: 12.5, pitch: 1.1, dz: 1.1 };
   // far enough back that the hive and all its rings (about 8 wide) fit across the screen
-  const defDist = () => Math.max(10, 4.3 / (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect));
+  const defDist = () => Math.max(camera.aspect < 0.8 ? 5 : 10, (camera.aspect < 0.8 ? 2.5 : 4.3) / (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect));
   const sockets = (id: string, list: ApSocket[] | null) => {
     const keep = sockFor?.h.id === id;
     clearSocks();
@@ -332,7 +332,7 @@ export function createApiary3D(d: ApDeps) {
       const dist = Math.max(11, overDist * 0.45);
       Object.assign(goal, { x: p.x, z: p.z, dist, pitch: 0.82 });
     } else Object.assign(goal, { x: over.x, z: over.z, dist: overDist, pitch: 0.95 });
-    placed.forEach((pp) => { pp.sel.visible = pp.h.id === id; pp.tag.classList.toggle('is-sel', pp.h.id === id); pp.tag.setAttribute('aria-pressed', String(pp.h.id === id)); });
+    placed.forEach((pp) => { if (pp.h.plot) pp.ring.visible = pp.pick.visible = !id; pp.sel.visible = pp.h.id === id; pp.tag.classList.toggle('is-sel', pp.h.id === id); pp.tag.setAttribute('aria-pressed', String(pp.h.id === id)); });
     if (now || d.reduceMotion) Object.assign(cur, goal);
   };
   // into a hive: down to its door. Out of one: start at its door, rise to it

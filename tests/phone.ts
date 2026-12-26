@@ -37,6 +37,9 @@ const AUDIT = `(() => {
     if (!s && !at(b, r.left + r.width / 2, Math.min(H - 1, r.top + r.height / 2))) bad.push('covered: ' + name(b) + ' by ' + String(document.elementFromPoint(r.left + r.width / 2, Math.min(H - 1, r.top + r.height / 2))?.className));
     if (Math.min(r.width, r.height) < 39.5 && !b.matches('[type=range]')) bad.push('small: ' + name(b) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height));
   }
+  // two things to press, too close to tell apart with a thumb
+  const mids = all.filter((e) => e.matches('button') && !e.disabled && topmost(e)).map((e) => { const r = e.getBoundingClientRect(); return { e, r, x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  mids.forEach((a, i) => mids.slice(i + 1).forEach((b) => { if (Math.hypot(a.x - b.x, a.y - b.y) < 34 && !a.e.contains(b.e)) bad.push('crowded: ' + name(a.e) + ' and ' + name(b.e) + ' ' + Math.round(Math.hypot(a.x - b.x, a.y - b.y))); }));
   for (const e of all) {
     const c = getComputedStyle(e);
     if (/auto|scroll/.test(c.overflowY) && e.scrollHeight > e.clientHeight + 6 && e.clientHeight > 40 && topmost(e) && !e.matches('.hg-names, [data-long]')) bad.push('scrolls: ' + String(e.className).slice(0, 30) + ' shows ' + Math.round(100 * e.clientHeight / e.scrollHeight) + '%');
