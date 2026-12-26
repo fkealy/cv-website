@@ -48,6 +48,13 @@ const AUDIT = `(() => {
     for (let p = e.parentElement; p && p !== root; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowY)) break; else if (/hidden|clip/.test(getComputedStyle(p).overflowY) && e.getBoundingClientRect().bottom > p.getBoundingClientRect().bottom + 3) { bad.push('cut off: ' + name(e)); break; }
     if (e.scrollWidth > e.clientWidth + 2 && c.overflowX === 'hidden') bad.push('cut short: ' + name(e));
   }
+  // the labels on the bee close-up can't be pressed, so nothing above sees them
+  const tags = all.filter((e) => e.matches('.hg-bv-pin span') && +getComputedStyle(e.parentElement).opacity > 0.05).map((e) => ({ e, r: e.getBoundingClientRect() }));
+  const stage = root.querySelector('.hg-bv-stage')?.getBoundingClientRect();
+  tags.forEach(({ e, r }, i) => {
+    if (r.left < 0 || r.right > W || r.top < stage.top || r.bottom > stage.bottom) bad.push('label off the edge: ' + name(e) + ' ' + [r.left, r.top, r.right, r.bottom].map(Math.round));
+    tags.slice(i + 1).forEach((o) => { if (r.left < o.r.right && o.r.left < r.right && r.top < o.r.bottom - 1 && o.r.top < r.bottom - 1) bad.push('labels overlap: ' + name(e) + ' and ' + name(o.e)); });
+  });
   return [...new Set(bad)];
 })()`;
 const HELP = `addEventListener('error', (e) => { window.__err = e.message; }); addEventListener('unhandledrejection', (e) => { window.__err = String(e.reason); });
