@@ -33,7 +33,9 @@ import { beePages } from './hive/comb';
 import { beeArt as flyingBee, drawBands, furry } from './hive/bee-art';
 import { familyOf, type Kin } from './hive/family';
 import { bell, bloom, eye, leaf, place as placeParts, type Petal } from './hive/flower-art';
-import { createGrass } from './hive/grass';
+import { createGrass, mownAt, PATHS } from './hive/grass';
+import { createHomestead } from './hive/homestead';
+import { WEATHER, type WeatherKey, weatherOf } from './hive/weather';
 import { CREDITS, type Entry, GUIDE, photo } from './hive/guide';
 import { type Gone, LOST, type NightReport, plural, storyOf, WHO } from './hive/night';
 import { addColony, type Away, load, loadRun, loadWorld, newId, peekSlot, type Queen, type Royal, type Run, SAVE_SLOTS, slot, slotEmpty, type Stats, store, storeRun, storeWorld, tally0, useSlot, wipeSlot, type Worker } from './hive/saves';
@@ -118,20 +120,31 @@ export function createHiveGame(o: Opts) {
   const sky = skyPlane('sky', -10, true); // sunset, underneath the others
   const skyAm = skyPlane('sky-morning', -9, false);
   const skyPm = skyPlane('sky-night', -8, false);
-  const skies = [sky, skyAm, skyPm];
+  // haze standing on the horizon, in front of the sky and behind the trees
+  const veil = (() => {
+    const g = new THREE.PlaneGeometry(1, 1, 1, 8), p = g.attributes.position, a = new Float32Array(p.count * 4);
+    for (let i = 0; i < p.count; i++) a.set([1, 1, 1, 1 - THREE.MathUtils.smoothstep(p.getY(i), -0.15, 0.42)], i * 4);
+    g.setAttribute('color', new THREE.BufferAttribute(a, 4));
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, depthWrite: false, transparent: true, opacity: 0 }));
+    m.position.z = -388;
+    m.renderOrder = -7;
+    scene.add(m);
+    return m;
+  })();
+  const skies = [sky, skyAm, skyPm, veil];
 
   // ---------------- the meadow ----------------
   const groundTex = (() => {
     const c = document.createElement('canvas');
     c.width = c.height = 1024;
     const g = c.getContext('2d')!;
-    g.fillStyle = '#48591f';
+    g.fillStyle = '#6a7840';
     g.fillRect(0, 0, 1024, 1024);
     let s = 7;
     const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
     for (let i = 0; i < 9000; i++) {
       const x = rnd() * 1024, y = rnd() * 1024;
-      g.strokeStyle = `hsl(${74 + rnd() * 22}, ${30 + rnd() * 18}%, ${19 + rnd() * 10}%)`;
+      g.strokeStyle = `hsla(${66 + rnd() * 20}, ${26 + rnd() * 10}%, ${33 + rnd() * 7}%, 0.5)`;
       g.lineWidth = 1 + rnd() * 2;
       g.beginPath();
       g.moveTo(x, y);
@@ -191,6 +204,7 @@ export function createHiveGame(o: Opts) {
   // everything that grows moves in the same breeze, in the shader, so none of
   // it costs anything per frame. Taller things sway more, from the ground up.
   const wind = { value: 0 };
+  const gust = { value: 1 };
   const cloud = { value: 1 }; // how strong the cloud shadows are: none at night
   // Cloud shadows drift across the meadow: broad soft patches of shade,
   // the same on the grass, the flowers, the hedge and the trees.
@@ -233,6 +247,18 @@ export function createHiveGame(o: Opts) {
     return mat;
   };
   windy(ground.material as THREE.Material, 0);
+  {
+    // the ground's in the same drifts as the grass on it, and paler on the paths
+    const gm = ground.material as THREE.Material, was = gm.onBeforeCompile;
+    gm.onBeforeCompile = (sh: any, r: any) => {
+      was.call(gm, sh, r);
+      sh.fragmentShader = sh.fragmentShader.replace('float cloudShade(', `${PATHS}\nfloat cloudShade(`)
+        .replace('diffuseColor.rgb *= cloudShade(vGround);', `float path = mown(vGround);
+          diffuseColor.rgb *= drifts(vGround, vec3(1.12, 1.12, 1.12), vec3(1.34, 1.2, 1.06), vec3(0.98, 1.1, 1.02)) * (1.0 + 0.3 * path);
+          diffuseColor.rgb *= cloudShade(vGround);`);
+    };
+    gm.customProgramCacheKey = () => 'meadow-ground';
+  }
   const rand = (a: number, b: number) => a + Math.random() * (b - a);
   const nearRing = (x: number, z: number, r = 2.2) => SLOTS.some((s) => (s.x - x) ** 2 + (s.z - z) ** 2 < r);
   // lumpy, the same way at the same point, so shared corners stay joined
@@ -277,7 +303,10 @@ export function createHiveGame(o: Opts) {
     const near = Math.hypot(x, z) < ARC + 1.5;
     q.setFromAxisAngle(UP, rand(0, 6.3));
     const w = rand(0.5, 0.9) * (near ? 0.3 : 1); // by the hive they'd lie flat
-    m4.compose(v3.set(x, 0, z), q, s3.set(w, near ? rand(0.07, 0.14) : rand(0.16, 0.42), w));
+    // they stand together where the grass has gone to seed, and hardly anywhere else
+    const n = Math.sin(x * 0.13 + 1.8 * Math.sin(z * 0.07 + 0.6)) + Math.sin(z * 0.17 - x * 0.05 + 2.2) + 0.35 * Math.sin(x * 0.41 + z * 0.33);
+    const stand = (0.25 + 1.35 * THREE.MathUtils.smoothstep(n, 0.1, 1.3)) * (1 - mownAt(x, z));
+    m4.compose(v3.set(x, 0, z), q, s3.set(w, (near ? rand(0.07, 0.14) : rand(0.16, 0.42)) * stand, w));
     tuftMesh.setMatrixAt(i, m4);
     tuftMesh.setColorAt(i, col.setHSL(rand(0.17, 0.25), rand(0.35, 0.6), rand(0.32, 0.55)));
   }
@@ -285,7 +314,7 @@ export function createHiveGame(o: Opts) {
   const light = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   tuftMesh.count = light ? TUFTS * 0.35 : TUFTS * 0.6;
   scene.add(tuftMesh);
-  const grass = createGrass({ wind, cloud, clouds: CLOUDS, rings: SLOTS, light });
+  const grass = createGrass({ wind, gust, cloud, clouds: CLOUDS, rings: SLOTS, light });
   scene.add(grass.group);
   // anything drawn on the ground shows through the grass, not under it: it's
   // drawn as if it were a bit nearer, which still leaves it behind the bees
@@ -483,6 +512,8 @@ export function createHiveGame(o: Opts) {
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
   })();
+  const homestead = createHomestead({ windy, puff: puffTex, bush: bushGeo, rings: SLOTS, light }); // the meadow's
+  scene.add(homestead.group);
   // the swarm's shadow on the grass, so it reads as up in the air
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: puffTex, color: '#000000', transparent: true, opacity: 0.3, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2;
@@ -676,7 +707,7 @@ export function createHiveGame(o: Opts) {
   const PER = 22; // clumps in a patch
   // drawn bigger than the bees by enough to look like something to land on. The tall ones are over their heads already
   const bloomSize = (s: Species) => (s.h[1] > 1.2 ? 1.12 : 1.28);
-  const patchMat = windy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide }), 1, 0.26);
+  const patchMat = windy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide }), 1, 0.12);
   const speciesMesh = SPECIES.map((s) => {
     const m = new THREE.InstancedMesh(s.geo, patchMat, PER * 2);
     m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(PER * 2 * 3).fill(1), 3);
@@ -690,7 +721,7 @@ export function createHiveGame(o: Opts) {
   // grass: hue from, hue to, saturation from, to, then lightness from, to. air: a tint over the light and the haze
   type Place = { name: string; short: string; flowers: string[]; foes: Partial<Record<Foe, number>>; ground: string; grass: [number, number, number, number, number, number]; leaf: string; wild: string[]; air: string };
   const PLACES: Place[] = [
-    { name: 'the meadow', short: 'Meadow', flowers: ['lavender', 'knapweed', 'daisies', 'poppies', 'clover', 'foxgloves'], foes: { hornet: 1 }, ground: '#ffffff', grass: [0.17, 0.25, 0.35, 0.6, 0.32, 0.55], leaf: '#ffffff', wild: ['#f4f0e6', '#f6d6e4', '#d9c4f0', '#f7e08a', '#f2a7b6', '#ffffff'], air: '#ffffff' },
+    { name: 'the meadow', short: 'Meadow', flowers: ['lavender', 'knapweed', 'daisies', 'poppies', 'clover', 'foxgloves'], foes: { hornet: 1 }, ground: '#ffffff', grass: [0.17, 0.22, 0.3, 0.46, 0.38, 0.54], leaf: '#fff6e0', wild: ['#f4f0e6', '#f6d6e4', '#d9c4f0', '#f7e08a', '#f2a7b6', '#ffffff'], air: '#ffffff' },
     { name: 'the heath', short: 'Heath', flowers: ['heather', 'gorse', 'willowherb', 'foxgloves', 'clover'], foes: { hornet: 0.6, euro: 0.4 }, ground: '#b98c86', grass: [0.07, 0.13, 0.25, 0.45, 0.28, 0.46], leaf: '#ffffff', wild: ['#c879b8', '#b45ea8', '#f2c21d', '#c879b8', '#d35a9c', '#b45ea8'], air: '#f2e6f4' },
     { name: 'the orchard', short: 'Orchard', flowers: ['apple', 'dandelions', 'borage', 'rape', 'clover'], foes: { hornet: 0.5, wasp: 0.5 }, ground: '#f4ffd0', grass: [0.2, 0.27, 0.45, 0.7, 0.4, 0.6], leaf: '#ffffff', wild: ['#f5c418', '#ffffff', '#f5c418', '#f5c418', '#f3e2e7', '#ffffff'], air: '#fff6ee' },
     { name: "the wood's edge", short: "Wood's edge", flowers: ['bramble', 'ivy', 'willowherb', 'foxgloves', 'knapweed'], foes: { hornet: 0.4, euro: 0.3, wasp: 0.3 }, ground: '#8a9478', grass: [0.22, 0.32, 0.3, 0.5, 0.24, 0.42], leaf: '#ffffff', wild: ['#f3dde6', '#e070ad', '#c3cc62', '#ffffff', '#d8679c', '#f3dde6'], air: '#dfe9d8' },
@@ -857,6 +888,7 @@ export function createHiveGame(o: Opts) {
     for (let i = 0; i < FLOWERS; i++) flowerMesh.setColorAt(i, col.set(pl.wild[i % pl.wild.length]));
     flowerMesh.instanceColor!.needsUpdate = true;
     sceneryFor(place);
+    homestead.group.visible = place === 0;
     air.set(pl.air);
     setTod(todShown);
     elMapLabel.textContent = pl.short;
@@ -948,7 +980,7 @@ export function createHiveGame(o: Opts) {
   wingGeoB.scale(1, 0.8, 1);
   wingGeoB.translate(0.15, 0, 0);
   wingGeoB.rotateX(-Math.PI / 2);
-  const butterflies = ['#f4f1e6', '#f4f1e6', '#f4f1e6', '#e98a2a', '#e98a2a', '#8fb0ea', '#f2d74e'].map((c) => {
+  const butterflies = ['#cfc9b8', '#cfc9b8', '#cfc9b8', '#e98a2a', '#e98a2a', '#8fb0ea', '#f2d74e'].map((c) => {
     const g = new THREE.Group();
     const mat = new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, side: THREE.DoubleSide });
     const wings = [1, -1].map((s) => { const w = new THREE.Mesh(wingGeoB, mat); w.scale.x = s; g.add(w); return w; });
@@ -1498,6 +1530,9 @@ export function createHiveGame(o: Opts) {
   };
   let tod = 0.8, todShown = 0.8;
   const air = new THREE.Color('#ffffff'); // the place's own light: the heath's a little purple, the wood a little green
+  // the day's weather, over the meadow for now. Everywhere else is fair
+  let weather: WeatherKey = 'fair', weatherSet: WeatherKey | null = null, windNow = 1, cloudNow = 1;
+  const wa = new THREE.Color(), wb = new THREE.Color();
   const setTod = (k: number) => {
     const am = THREE.MathUtils.clamp(1 - k / 0.6, 0, 1); // morning photo, gone by early afternoon
     const nt = THREE.MathUtils.clamp((k - 1.05) / 0.3, 0, 1); // night photo, after sundown
@@ -1511,7 +1546,21 @@ export function createHiveGame(o: Opts) {
     sun.intensity = THREE.MathUtils.lerp(a.sunI, b.sunI, f);
     (scene.fog as THREE.Fog).color.copy(a.haze).lerp(b.haze, f).multiply(air);
     hemi.color.multiply(air);
-    sun.position.set(-3, 8 - Math.min(1, k) * 4, -6);
+    // and the weather over all of it, gone by night
+    const w = WEATHER[weather], pmK = 1 - am, day = 1 - nt;
+    const num = (n: 'hemiI' | 'sunI' | 'high' | 'hazeK' | 'near' | 'far' | 'veil' | 'cloud' | 'wind' | 'gust', none: number) => THREE.MathUtils.lerp(none, THREE.MathUtils.lerp(w.am[n], w.pm[n], pmK), day);
+    const tone = (n: 'sky' | 'hemi' | 'sun' | 'haze' | 'grass') => wa.set(w.am[n]).lerp(wb.set(w.pm[n]), pmK);
+    const white = (n: 'sky' | 'hemi' | 'sun' | 'grass') => tone(n).lerp(wb.set('#ffffff'), nt);
+    for (const s of [sky, skyAm]) (s.material as THREE.MeshBasicMaterial).color.copy(white('sky'));
+    hemi.color.multiply(white('hemi')); hemi.intensity *= num('hemiI', 1);
+    sun.color.multiply(white('sun')); sun.intensity *= num('sunI', 1);
+    const fog = scene.fog as THREE.Fog;
+    fog.color.lerp(tone('haze'), num('hazeK', 0)); fog.near = num('near', 30); fog.far = num('far', 330);
+    const vm = veil.material as THREE.MeshBasicMaterial;
+    vm.color.copy(fog.color); vm.opacity = num('veil', 0); veil.visible = vm.opacity > 0.01;
+    grass.tint.copy(white('grass'));
+    gust.value = num('gust', 1); windNow = num('wind', 1); cloudNow = num('cloud', 1);
+    sun.position.set(-3, (8 - Math.min(1, k) * 4) * num('high', 1), -6);
   };
 
   // ---------------- state ----------------
@@ -3842,7 +3891,7 @@ export function createHiveGame(o: Opts) {
     tod = 0;
     views.go({ height: 'meadow' });
     hud.classList.add('is-playing');
-    toast(moved ? `Day ${day}. A new home: ${PLACES[place].name}` : `Day ${day}. Morning: out for nectar`, true, true);
+    toast(moved ? `Day ${day}. A new home: ${PLACES[place].name}` : `Day ${day}. ${WEATHER[place === 0 ? weatherOf(day, colId) : 'fair'].morning}`, true, true);
     found('queen');
     track.on = false; track.fade = 0; boost = 0;
     // a first go: the coach takes them through the morning once the day's title has had its moment
@@ -5258,10 +5307,11 @@ export function createHiveGame(o: Opts) {
 
     // the time of day, eased
     todShown += (tod - todShown) * Math.min(1, dtRaw * 1.5);
+    weather = weatherSet ?? (place === 0 && phase !== 'menu' ? weatherOf(day, colId) : 'fair');
     setTod(todShown);
 
     // the meadow sways (in the shaders)
-    wind.value = o.reduceMotion ? 0 : t;
+    wind.value = o.reduceMotion ? 0 : wind.value + dtRaw * windNow;
     // the hive shudders when it's hit
     hiveHit = Math.max(0, hiveHit - dtRaw);
     hive.rotation.z = Math.sin(t * 60) * hiveHit * 0.08;
@@ -6007,7 +6057,7 @@ export function createHiveGame(o: Opts) {
     });
     airGeo.attributes.position.needsUpdate = true;
     airMat.opacity = 0.45 * THREE.MathUtils.clamp(1.15 - todShown, 0, 1);
-    cloud.value = THREE.MathUtils.clamp(1.2 - todShown, 0, 1);
+    cloud.value = THREE.MathUtils.clamp(1.2 - todShown, 0, 1) * cloudNow;
     butterflies.forEach((b, i) => {
       if (Math.abs(b.x - fx) > 20 || b.z - fz > 8 || b.z - fz < -28) { b.x = fx + rand(-14, 14); b.z = fz + rand(-24, -4); }
       const tt = t * 0.5 + b.ph;
@@ -6097,6 +6147,7 @@ export function createHiveGame(o: Opts) {
     camera.position.applyQuaternion(qYaw);
     camera.quaternion.copy(camQ).premultiply(qYaw);
     grass.update(camera, dtRaw);
+    if (homestead.group.visible) homestead.update(wind.value, THREE.MathUtils.clamp(todShown, 0, 1.3));
     if (dive !== diveTo) dive = o.reduceMotion ? diveTo : diveTo > dive ? Math.min(1, dive + dtRaw / 1.1) : Math.max(0, dive - dtRaw / 1.5);
     if (dive > 0 && !o.reduceMotion) {
       const e = dive * dive * (3 - 2 * dive);
@@ -6401,7 +6452,9 @@ export function createHiveGame(o: Opts) {
         const low = coach && !elCoach.hidden && !elCoach.classList.contains('is-top') ? -0.2 : -0.62; // clear of the coach's card
         const px = ((sx + dx) * 0.5 + 0.5) * W, py = (1 - ((THREE.MathUtils.clamp(sy + dy, low, 0.62)) * 0.5 + 0.5)) * H;
         const ax = THREE.MathUtils.clamp(px, 56, W - 56);
-        elArrow.style.transform = `translate(${ax.toFixed(0)}px, ${py.toFixed(0)}px)`;
+        // on a phone the guide and the dance are down the right: over them, not under
+        const ay = oneSlot.matches && ax > W - 150 ? Math.min(py, H - 270) : py;
+        elArrow.style.transform = `translate(${ax.toFixed(0)}px, ${ay.toFixed(0)}px)`;
         (elArrow.firstElementChild as HTMLElement).style.transform = `rotate(${Math.atan2(-dy * H, dx * W).toFixed(3)}rad)`;
         elArrowName.textContent = SPECIES[aimAt.sp].name;
         arrowOn = true;
@@ -6481,7 +6534,7 @@ export function createHiveGame(o: Opts) {
 
   // For tests/hive.test.ts only: the state a bot needs to see, and the moves it can make
   const probe = {
-    scene,
+    scene, set weather(k: WeatherKey | null) { weatherSet = k; }, set hour(k: number) { tod = todShown = k; },
     P, enemies, patches, towers, today, save, mouseAt, aimV: aimV0, RING_ORDER, TOWERS,
     get phase() { return phase; }, get day() { return day; }, set day(n: number) { day = n; }, get bees() { return swarm.length; }, get base() { return base; },
     get hp() { return hiveHp; }, get honey() { return honey; }, get mites() { return mites; }, set mites(v: number) { mites = v; }, get queens() { return queens; },

@@ -170,7 +170,7 @@ import V2Layout from '../layouts/V2Layout.astro';
     padding: max(0.9rem, env(safe-area-inset-top)) clamp(1rem, 4vw, 3rem) 0.9rem;
     font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.16em;
   }
-  .hg-stat { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.55rem 0.85rem; border-radius: 999px; background: rgba(7, 7, 11, 0.78); }
+  .hg-stat { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.55rem 0.85rem; border-radius: 999px; background: rgba(46, 31, 20, 0.78); }
   .hg-stat b { font-family: var(--font-mono); font-weight: 500; letter-spacing: 0; font-size: 0.9rem; color: #f5b942; }
   .hg-hive.is-out b { color: #ff7a64; }
   .hg-hex { display: inline-block; width: 0.8rem; height: 0.92rem; background: #f0a92a; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
@@ -216,8 +216,8 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-call-hex::before { content: ''; position: absolute; inset: 2px; clip-path: var(--hexp); background: radial-gradient(120% 80% at 50% 20%, rgba(255, 220, 150, 0.12), transparent 60%), rgba(30, 22, 10, 0.94); }
   .hg-call-hex svg { position: relative; width: 2.6rem; height: 2.6rem; margin-top: -0.4rem; }
   .hg-call-hex b { position: absolute; bottom: 0.7rem; left: 50%; transform: translateX(-50%); font-family: var(--font-display); font-weight: 800; font-size: 1rem; line-height: 1; color: #f5b942; }
-  .hg-call-txt { padding: 0.15rem 0.55rem; border-radius: 999px; background: rgba(7, 7, 11, 0.74); font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; }
-  .hg-call kbd { position: absolute; top: 0.2rem; right: -0.3rem; padding: 0.05rem 0.35rem; border-radius: 4px; background: rgba(7, 7, 11, 0.8); border: 1px solid rgba(242, 239, 232, 0.25); font-family: var(--font-mono); font-size: 0.58rem; color: #a9a5b0; }
+  .hg-call-txt { padding: 0.15rem 0.55rem; border-radius: 999px; background: rgba(46, 31, 20, 0.74); font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; }
+  .hg-call kbd { position: absolute; top: 0.2rem; right: -0.3rem; padding: 0.05rem 0.35rem; border-radius: 4px; background: rgba(46, 31, 20, 0.8); border: 1px solid rgba(242, 239, 232, 0.25); font-family: var(--font-mono); font-size: 0.58rem; color: #a9a5b0; }
   @media (hover: hover) { .hg .hg-call:not(:disabled):hover .hg-call-hex { transform: translateY(-3px); background: #f5b942; } }
   .hg .hg-call:active:not(:disabled) .hg-call-hex { transform: scale(0.94); }
   .hg .hg-call:disabled { cursor: default; }
@@ -235,12 +235,12 @@ import V2Layout from '../layouts/V2Layout.astro';
     position: relative; display: grid; place-items: center; width: 4.4rem; height: 5.05rem; clip-path: var(--hexp); background: rgba(242, 239, 232, 0.28);
     transition: transform 0.25s cubic-bezier(0.3, 1.4, 0.5, 1), background 0.2s;
   }
-  .hg-guideb-hex::before { content: ''; position: absolute; inset: 2px; clip-path: var(--hexp); background: rgba(20, 16, 12, 0.94); }
+  .hg-guideb-hex::before { content: ''; position: absolute; inset: 2px; clip-path: var(--hexp); background: rgba(46, 31, 20, 0.94); }
   .hg-guideb-hex svg { position: relative; width: 2.3rem; height: 2.3rem; }
   .hg-guideb.is-ask .hg-guideb-hex { background: #f5b942; }
   .hg-guideb em { position: absolute; top: 0.1rem; left: 0; min-width: 1.35rem; padding: 0.12rem 0.3rem; box-sizing: border-box; border-radius: 999px; background: #f5b942; color: #0a0a0e; font-family: var(--font-mono); font-style: normal; font-weight: 700; font-size: 0.75rem; line-height: 1.1rem; text-align: center; }
   .hg-guideb em[hidden] { display: none; }
-  .hg-guideb kbd { position: absolute; top: 0.2rem; right: -0.3rem; padding: 0.05rem 0.35rem; border-radius: 4px; background: rgba(7, 7, 11, 0.8); border: 1px solid rgba(242, 239, 232, 0.25); font-family: var(--font-mono); font-size: 0.58rem; color: #a9a5b0; }
+  .hg-guideb kbd { position: absolute; top: 0.2rem; right: -0.3rem; padding: 0.05rem 0.35rem; border-radius: 4px; background: rgba(46, 31, 20, 0.8); border: 1px solid rgba(242, 239, 232, 0.25); font-family: var(--font-mono); font-size: 0.58rem; color: #a9a5b0; }
   .hg .hg-guideb:focus-visible { outline: none; }
   .hg .hg-guideb:focus-visible .hg-guideb-hex { background: #fff2cf; }
   @media (hover: hover) { .hg .hg-guideb:hover .hg-guideb-hex { transform: translateY(-3px); background: #f5b942; } }
@@ -265,7 +265,7 @@ import V2Layout from '../layouts/V2Layout.astro';
   /* the time of day and the time left, one pill under the bar: the clock's words, and a line along its foot that drains */
   .hg-clock { margin: 0; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: #f2efe8; white-space: nowrap; }
   /* the time left in the stage, under the clock */
-  .hg-time { position: absolute; left: 50%; top: calc(max(0.9rem, env(safe-area-inset-top)) + 3.2rem); transform: translateX(-50%); padding: 0.38rem 1rem 0.5rem; border-radius: 999px; background: rgba(7, 7, 11, 0.74); overflow: hidden; display: none; text-align: center; }
+  .hg-time { position: absolute; left: 50%; top: calc(max(0.9rem, env(safe-area-inset-top)) + 3.2rem); transform: translateX(-50%); padding: 0.38rem 1rem 0.5rem; border-radius: 999px; background: rgba(46, 31, 20, 0.74); overflow: hidden; display: none; text-align: center; }
   .hg-time.is-on { display: block; }
   .hg-time span { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: #f5b942; transform-origin: left; display: none; }
   .hg-time.is-timed span { display: block; }
@@ -281,8 +281,8 @@ import V2Layout from '../layouts/V2Layout.astro';
   @media (prefers-reduced-motion: reduce) { .hg-time.is-low span, .hg-count.is-tick { animation: none; } }
   /* the morning: what to do, under the clock */
   /* the one message slot: news (amber edge) or, when there's none, what to do */
-  .hg-hint { position: absolute; left: 50%; top: calc(max(0.9rem, env(safe-area-inset-top)) + 3.2rem); transform: translateX(-50%); width: max-content; max-width: min(24rem, calc(100% - 2rem)); text-align: center; text-wrap: balance; font-size: 0.8rem; color: #f2efe8; padding: 0.4rem 0.85rem; border-radius: 999px; background: rgba(7, 7, 11, 0.62); animation: hg-msg 0.25s ease; }
-  .hg-hint.is-news { background: rgba(7, 7, 11, 0.82); box-shadow: inset 0 0 0 1px rgba(245, 185, 66, 0.55); }
+  .hg-hint { position: absolute; left: 50%; top: calc(max(0.9rem, env(safe-area-inset-top)) + 3.2rem); transform: translateX(-50%); width: max-content; max-width: min(24rem, calc(100% - 2rem)); text-align: center; text-wrap: balance; font-size: 0.8rem; color: #f2efe8; padding: 0.4rem 0.85rem; border-radius: 999px; background: rgba(46, 31, 20, 0.62); animation: hg-msg 0.25s ease; }
+  .hg-hint.is-news { background: rgba(46, 31, 20, 0.82); box-shadow: inset 0 0 0 1px rgba(245, 185, 66, 0.55); }
   @keyframes hg-msg { from { opacity: 0; transform: translate(-50%, -4px); } }
   .hg-hint:empty { display: none; }
   /* the first day's coach: one thing to do at a time, with a hex for each step */
@@ -362,7 +362,7 @@ import V2Layout from '../layouts/V2Layout.astro';
   @keyframes hg-speed { 50% { transform: rotate(2.4deg) scale(1.03); } }
   @media (prefers-reduced-motion: reduce) { .hg-speed { display: none; } }
   /* the map of the meadow, bottom left */
-  .hg-map { position: absolute; left: clamp(1rem, 4vw, 3rem); bottom: max(1.2rem, env(safe-area-inset-bottom)); width: 11.5rem; padding: 0.55rem 0.6rem 0.5rem; border: 0; border-radius: 12px; background: rgba(7, 7, 11, 0.74); display: none; pointer-events: auto; text-align: left; transition: width 0.2s ease; }
+  .hg-map { position: absolute; left: clamp(1rem, 4vw, 3rem); bottom: max(1.2rem, env(safe-area-inset-bottom)); width: 11.5rem; padding: 0.55rem 0.6rem 0.5rem; border: 0; border-radius: 12px; background: rgba(46, 31, 20, 0.74); display: none; pointer-events: auto; text-align: left; transition: width 0.2s ease; }
   .hg .hg-map.is-big { width: min(20rem, calc(100% - 2rem)); }
   .hg-map.is-on { display: block; }
   .hg-map.is-dance { box-shadow: 0 0 0 2px rgba(245, 185, 66, 0.85), 0 0 18px rgba(245, 185, 66, 0.35); }
@@ -392,7 +392,7 @@ import V2Layout from '../layouts/V2Layout.astro';
   @media (prefers-reduced-motion: reduce) { .hg-incoming, .hg-incoming i { animation: none; } }
   .hg-arrow i { width: 1.6rem; height: 1.6rem; display: grid; place-items: center; }
   .hg-arrow i::before { content: ''; width: 0; height: 0; border-left: 0.95rem solid #f5b942; border-top: 0.55rem solid transparent; border-bottom: 0.55rem solid transparent; filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.6)); }
-  .hg-arrow span { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; padding: 0.2rem 0.5rem; border-radius: 999px; background: rgba(7, 7, 11, 0.7); white-space: nowrap; }
+  .hg-arrow span { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; padding: 0.2rem 0.5rem; border-radius: 999px; background: rgba(46, 31, 20, 0.7); white-space: nowrap; }
   /* midday: a thin strip along the bottom, so the rings stay in view. The
      honey, the two things that aren't built on a ring (the reducer and the
      dances), and the way on. Defences are built from the rings themselves */
@@ -738,9 +738,9 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-float.is-good { color: #8fe07a; }
   .hg-float.is-bad { color: #ff5a48; }
   /* the label over the patch the swarm's drinking from */
-  .hg-patchtag { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 0.1rem; padding: 0.4rem 0.7rem 0.45rem; border-radius: 12px; background: rgba(10, 10, 14, 0.8); border: 1px solid rgba(245, 185, 66, 0.28); backdrop-filter: blur(4px); opacity: 0; transition: opacity 0.25s; pointer-events: none; will-change: transform; white-space: nowrap; }
+  .hg-patchtag { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 0.1rem; padding: 0.4rem 0.7rem 0.45rem; border-radius: 12px; background: rgba(46, 31, 20, 0.8); border: 1px solid rgba(245, 185, 66, 0.28); backdrop-filter: blur(4px); opacity: 0; transition: opacity 0.25s; pointer-events: none; will-change: transform; white-space: nowrap; }
   .hg-patchtag.is-on { opacity: 1; }
-  .hg-patchtag::after { content: ''; position: absolute; left: calc(50% + var(--nub, 0px)); bottom: -5px; width: 8px; height: 8px; margin-left: -4px; transform: rotate(45deg); background: rgba(10, 10, 14, 0.8); border-right: 1px solid rgba(245, 185, 66, 0.28); border-bottom: 1px solid rgba(245, 185, 66, 0.28); }
+  .hg-patchtag::after { content: ''; position: absolute; left: calc(50% + var(--nub, 0px)); bottom: -5px; width: 8px; height: 8px; margin-left: -4px; transform: rotate(45deg); background: rgba(46, 31, 20, 0.8); border-right: 1px solid rgba(245, 185, 66, 0.28); border-bottom: 1px solid rgba(245, 185, 66, 0.28); }
   .hg-patchtag b { font-size: 0.9rem; font-weight: 600; color: #f2efe8; }
   .hg-patchtag span { font-size: 0.75rem; color: rgba(242, 239, 232, 0.7); }
   .hg-patchtag.is-dry span { color: #f5b942; }
@@ -1705,7 +1705,7 @@ import V2Layout from '../layouts/V2Layout.astro';
       const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.35, 0.4, 1.35); // only the stings and the heat glow
       // one broken pixel would be blurred over the whole screen: nothing gets into the glow that isn't a sane brightness
       const pick = bloom.materialHighPassFilter;
-      pick.fragmentShader = pick.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );', 'vec4 texel = min( max( texture2D( tDiffuse, vUv ), 0.0 ), 64.0 );');
+      pick.fragmentShader = pick.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );', 'vec4 texel = min( max( texture2D( tDiffuse, vUv ), 0.0 ), 4.0 );');
       composer.addPass(bloom);
       composer.addPass(new OutputPass());
       // The look: a model meadow on a summer evening. A tilt-shift blur, so
@@ -1720,10 +1720,15 @@ import V2Layout from '../layouts/V2Layout.astro';
           void main() {
             float d = vUv.y - uFocus;
             float b = smoothstep(0.1, 0.55, d > 0.0 ? d : -d * 1.6) * uAmount;
-            vec2 st = uDir / uRes * b * 3.2;
-            vec4 c = texture2D(tDiffuse, vUv) * 0.227;
-            c += (texture2D(tDiffuse, vUv + st * 1.38) + texture2D(tDiffuse, vUv - st * 1.38)) * 0.316;
-            c += (texture2D(tDiffuse, vUv + st * 3.23) + texture2D(tDiffuse, vUv - st * 3.23)) * 0.07;
+            // 13 taps, near enough together that the gaps between them don't show as a mesh
+            vec2 st = uDir / uRes * b * 1.72;
+            vec4 c = texture2D(tDiffuse, vUv) * 0.1386;
+            c += (texture2D(tDiffuse, vUv + st) + texture2D(tDiffuse, vUv - st)) * 0.1293;
+            c += (texture2D(tDiffuse, vUv + st * 2.0) + texture2D(tDiffuse, vUv - st * 2.0)) * 0.1050;
+            c += (texture2D(tDiffuse, vUv + st * 3.0) + texture2D(tDiffuse, vUv - st * 3.0)) * 0.0743;
+            c += (texture2D(tDiffuse, vUv + st * 4.0) + texture2D(tDiffuse, vUv - st * 4.0)) * 0.0527;
+            c += (texture2D(tDiffuse, vUv + st * 5.0) + texture2D(tDiffuse, vUv - st * 5.0)) * 0.0381;
+            c += (texture2D(tDiffuse, vUv + st * 6.0) + texture2D(tDiffuse, vUv - st * 6.0)) * 0.0313;
             gl_FragColor = c;
           }`,
       });
