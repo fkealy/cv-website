@@ -226,7 +226,7 @@ export function createGrass(o: Opts) {
     },
     /** the flower patches: where, what colour, and how bright they are now */
     pools(at: { x: number; z: number; mote: string; k: number }[]) {
-      pool.value.forEach((v: any, i: number) => { const p = at[i]; v.set(p?.x ?? 0, p?.z ?? 999, p?.k ?? 0); if (p) poolCol.value[i].set(p.mote).multiplyScalar(0.16); });
+      pool.value.forEach((v: any, i: number) => { const p = at[i]; v.set(p?.x ?? 0, p?.z ?? 999, p?.k ?? 0); if (p) { const c = poolCol.value[i].set(p.mote); c.multiplyScalar(0.085 / (0.3 + c.r * 0.3 + c.g * 0.6 + c.b * 0.1)); } }); // pale flowers no brighter than dark ones
     },
     /** the colours for a place: hue, saturation and lightness, each from and to */
     tint: tint.value,

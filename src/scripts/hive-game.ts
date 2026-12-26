@@ -337,7 +337,7 @@ export function createHiveGame(o: Opts) {
     const h = 1 - k * 0.2, a = k * 2.1;
     return [stemGeo(h, 0, 0.011), leaf(0.24, 0.07, a, 1), ...petalHead(0.19 - k * 0.025, 6, h, '#f6f1e6', '#f0b02c')].map((g) => g.rotateZ(k ? -0.24 : 0.08).rotateY(a).translate(Math.cos(a) * 0.07, 0, -Math.sin(a) * 0.07));
   }));
-  const flowerMesh = new THREE.InstancedMesh(flowerGeo, windy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }), 1, 0.28), FLOWERS);
+  const flowerMesh = new THREE.InstancedMesh(flowerGeo, windy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }), 1, 0.14), FLOWERS);
   flowerMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(FLOWERS * 3), 3);
   flowerMesh.frustumCulled = false;
   scene.add(flowerMesh);
@@ -714,7 +714,7 @@ export function createHiveGame(o: Opts) {
   const PER = 22; // clumps in a patch
   // drawn bigger than the bees by enough to look like something to land on. The tall ones are over their heads already
   const bloomSize = (s: Species) => (s.h[1] > 1.2 ? 1.12 : 1.28);
-  const patchMat = windy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), 1, 0.24, true);
+  const patchMat = windy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), 1, 0.12, true);
   const speciesMesh = SPECIES.map((s) => {
     const m = new THREE.InstancedMesh(s.geo, patchMat, PER * 2);
     m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(PER * 2 * 3).fill(1), 3);
@@ -1213,7 +1213,7 @@ export function createHiveGame(o: Opts) {
   const rimmed = <M extends THREE.MeshStandardMaterial>(m: M, rim: string, k: number) => {
     const rc = new THREE.Color(rim);
     m.onBeforeCompile = (sh: { fragmentShader: string }) => {
-      sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb = clamp(diffuseColor.rgb, 0.0, 1.5);').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb = clamp(diffuseColor.rgb, 0.0, 1.5);').replace('#include <opaque_fragment>', 'outgoingLight = min(outgoingLight, vec3(8.0)); // the sun in something shiny\n#include <opaque_fragment>').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         float rimF = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.5);
         totalEmissiveRadiance += vec3(${rc.r.toFixed(3)}, ${rc.g.toFixed(3)}, ${rc.b.toFixed(3)}) * rimF * ${k.toFixed(2)};`);
     };
@@ -1390,7 +1390,7 @@ export function createHiveGame(o: Opts) {
   scene.add(shotMesh);
   const dropGeo = new THREE.CylinderGeometry(0.16, 0.16, 0.07, 6);
   dropGeo.rotateX(Math.PI / 2);
-  const dropMesh = new THREE.InstancedMesh(dropGeo, new THREE.MeshStandardMaterial({ color: '#f0a92a', roughness: 0.25, metalness: 0.1, emissive: new THREE.Color('#7a4300'), emissiveIntensity: 0.8 }), MAX_DROP);
+  const dropMesh = new THREE.InstancedMesh(dropGeo, new THREE.MeshStandardMaterial({ color: '#f0a92a', roughness: 0.4, metalness: 0.1, emissive: new THREE.Color('#7a4300'), emissiveIntensity: 0.8 }), MAX_DROP);
   dropMesh.count = 0;
   dropMesh.frustumCulled = false;
   scene.add(dropMesh);
