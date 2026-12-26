@@ -37,7 +37,7 @@
    ],
    [
     "send defences",
-    "await tap('[data-ap3-def]', 900);"
+    "await tap('[data-ap3-def]', 2500);"
    ],
    [
     "send defences ring",
