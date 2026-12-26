@@ -105,7 +105,7 @@ test('from one hive to the next, by way of the apiary', async () => {
 }, 20000); // the animations run here, so it's slower than the rest
 
 const BEES = { breed: 'amm', hive: 'national', keeper: { hair: 0, face: 0, suit: 0, looks: 50, name: '' } } as const;
-const TAUGHT = ['fly', 'spray', 'drink', 'dance', 'read', 'call', 'coach-am', 'coach-pm', 'coach-pa'];
+const TAUGHT = ['fly', 'spray', 'drink', 'dance', 'read', 'call', 'coach-am', 'coach-pm', 'coach-pa', 'coach-patch', 'coach-trap', 'coach-heat'];
 
 test('the first wasps you meet come slowly, by name, and are seen before they are stung', async () => {
   const firstWave = async (held: number) => {
@@ -151,3 +151,39 @@ test('the aim never points back through the hive', async () => {
     }
   }
 }, 20000);
+
+test('a new thing to build each day, and all of them for an old save', async () => {
+  seed(4);
+  const { game, root, probe } = await openGame();
+  const TIPS = TAUGHT.filter((k) => !/patch|trap|heat/.test(k));
+  let t = 0;
+  const run = (s: number) => { for (let i = 0; i < s * 30; i++) game.update(1 / 30, (t += 1 / 30)); };
+  // midday on a day you've got as far as, with honey to spend
+  const midday = (day: number, held: number, bank = 400) => {
+    probe.save.tips = [...TIPS]; probe.save.bought = []; probe.save.bank = bank; probe.save.bestDay = held;
+    probe.beginDays(true, false, BEES);
+    probe.day = day;
+    for (let i = 0; i < 4000 && probe.phase !== 'build'; i++) run(1 / 30);
+    run(0.5);
+  };
+  const offered = () => {
+    probe.openRadial(1);
+    return [...root.querySelectorAll<HTMLElement>('.hg-radial [data-build]')].map((b) => b.dataset.build);
+  };
+  const lesson = () => (root.querySelector('[data-coach]') as HTMLElement).classList.contains('is-on') ? root.querySelector('[data-coach-t]')!.textContent : null;
+  midday(1, 0);
+  expect(offered()).toEqual(['guard']);
+  midday(2, 1);
+  expect(lesson()).toBe('New: propolis');
+  expect((root.querySelector('[data-nudge]') as HTMLElement).hidden).toBe(true); // one thing at a time
+  expect(offered()).toEqual(['guard', 'patch']);
+  run(20);
+  expect(lesson()).toBe(null); // it doesn't wait for ever
+  midday(3, 2);
+  expect(lesson()).toBe('New: hornet trap');
+  expect(offered()).toEqual(['guard', 'patch', 'trap']);
+  // a player who's been further has the lot from the start, and no lessons
+  midday(1, 6);
+  expect(offered()).toEqual(['guard', 'patch', 'trap']);
+  expect(lesson()).toBe(null);
+}, 30000);

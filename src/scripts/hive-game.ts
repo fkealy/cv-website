@@ -28,7 +28,7 @@ import { openBeeView } from './bee-view';
 import { createApiary3D, type ApHive } from './hive-apiary3d';
 import { queenStill, DOTS } from './hive-queen-still';
 import { KEEPER_ART } from './hive-keeper-art';
-import { type Breed, BREED_PICKS, breedOf, BREEDS, cleanName, DANCE_COST, DANCE_MAX, DANCE_PACK, escHTML, EURO_DAY, FROM_BANK, habit, HIVE_PICKS, type HiveKind, hiveOf, HIVES, HORNET_DAY, jobOf, type Keeper, KEEPER0, KEEPER_NAMES, KEEPER_ROWS, kindLine, NAME_MAX, NAMES, NUMERALS, pick, QUEEN_NAMES, REDUCER_COST, SLOTS, STARTER, type TowerKind, TOWERS, TRAITS, UPGRADES, VENOM0, VENOM_FILL, VENOM_UP, WBC_NO_RING } from './hive/catalogue';
+import { type Breed, BREED_PICKS, breedOf, BREEDS, BUILD_DAY, cleanName, DANCE_COST, DANCE_MAX, DANCE_PACK, escHTML, EURO_DAY, FROM_BANK, habit, HIVE_PICKS, type HiveKind, hiveOf, HIVES, HORNET_DAY, jobOf, type Keeper, KEEPER0, KEEPER_NAMES, KEEPER_ROWS, kindLine, NAME_MAX, NAMES, NUMERALS, pick, QUEEN_NAMES, REDUCER_COST, SLOTS, STARTER, type TowerKind, TOWERS, TRAITS, UPGRADES, VENOM0, VENOM_FILL, VENOM_UP, WBC_NO_RING } from './hive/catalogue';
 import { beeCell, beePages, cellAt, combDefs, DO, lifeLeft, placeAt, queenCell, rnd, S, wall } from './hive/comb';
 import { CREDITS, type Entry, GUIDE, photo } from './hive/guide';
 import { cameTotal, type Gone, LOST, type NightReport, plural, storyOf, WHO } from './hive/night';
@@ -2620,7 +2620,7 @@ export function createHiveGame(o: Opts) {
     if (stockRing >= 0) {
       const t = c.towers.find((tw) => tw.slot === stockRing);
       const btn = (k: TowerKind, cost: number, label: string, act: string) => `<button type="button" class="hg-st-buy" data-stock="${act}" data-kind="${k}"${cost > left ? ' disabled' : ''}>${iconOf(k)}<span>${label}</span><b><i class="hg-hex"></i>${cost}</b></button>`;
-      if (!t) pickHTML = `<div class="hg-st-opts">${(['guard', 'patch', 'trap'] as TowerKind[]).map((k) => btn(k, TOWERS[k].cost[0], TOWERS[k].name, 'build')).join('')}</div>`;
+      if (!t) pickHTML = `<div class="hg-st-opts">${builds().map((k) => btn(k, TOWERS[k].cost[0], TOWERS[k].name, 'build')).join('')}</div>`;
       else if (t.lvl < TOWERS[t.kind].cost.length) pickHTML = `<div class="hg-st-opts">${btn(t.kind, TOWERS[t.kind].cost[t.lvl], `${TOWERS[t.kind].name} to level ${t.lvl + 1}`, 'up')}</div>`;
       else pickHTML = `<p class="hg-small">That ${TOWERS[t.kind].name.toLowerCase()} is fully upgraded.</p>`;
     }
@@ -2811,7 +2811,7 @@ export function createHiveGame(o: Opts) {
     const t = stockRing >= 0 ? c.towers.find((tw) => tw.slot === stockRing) : undefined;
     const btn = (k: TowerKind, cost: number, label: string, act: string) => `<button type="button" class="hg-st-buy" data-stock="${act}" data-kind="${k}"${cost > left ? ' disabled' : ''}>${iconOf(k)}<span>${label}</span><b><i class="hg-hex"></i>${cost}</b></button>`;
     let pick = `<p class="hg-small">Tap a ring in front of the hive to build on it, or one with a defence to upgrade it.</p>`;
-    if (stockRing >= 0 && !t) pick = `<div class="hg-st-opts">${(['guard', 'patch', 'trap'] as TowerKind[]).map((k) => btn(k, TOWERS[k].cost[0], TOWERS[k].name, 'build')).join('')}</div>`;
+    if (stockRing >= 0 && !t) pick = `<div class="hg-st-opts">${builds().map((k) => btn(k, TOWERS[k].cost[0], TOWERS[k].name, 'build')).join('')}</div>`;
     else if (t && t.lvl < TOWERS[t.kind].cost.length) pick = `<div class="hg-st-opts">${btn(t.kind, TOWERS[t.kind].cost[t.lvl], `${TOWERS[t.kind].name} to level ${t.lvl + 1}`, 'up')}</div>`;
     else if (t) pick = `<p class="hg-small">That ${TOWERS[t.kind].name.toLowerCase()} is fully upgraded.</p>`;
     const reducer = c.reducer ? '' : `<button type="button" class="hg-st-buy is-reducer" data-stock="reducer"${REDUCER_COST > save.bank ? ' disabled' : ''}>${iconOf('reducer')}<span>Entrance reducer<small>Fitted once, outside the daily limit</small></span><b><i class="hg-hex"></i>${REDUCER_COST}</b></button>`;
@@ -3631,7 +3631,7 @@ export function createHiveGame(o: Opts) {
   type Step = { kick: string; t: string; s: string; off?: () => string | null; do?: string; done: () => boolean; enter?: () => boolean | void; hold?: boolean; glow?: () => HTMLElement | null; at?: () => Patch | null };
   let coach: { key: string; phase: Phase; steps: Step[]; i: number; t: number; ok: number; wait: number } | null = null;
   let coachFrom = 0, coachPatch: Patch | null = null, coachGlow: HTMLElement | null = null, drinkingNow: Patch | null = null;
-  const COACH_KEYS = ['coach-am', 'coach-pm', 'coach-pa'];
+  const COACH_KEYS = ['coach-am', 'coach-pm', 'coach-pa', 'coach-patch', 'coach-trap', 'coach-heat'];
   const keysDo = (row = false) => coarse
     ? `<span class="hg-coach-thumb${row ? ' is-side' : ''}"></span>`
     : `<span class="hg-coach-keys${row ? ' is-row' : ''}">${row ? '' : '<kbd class="is-up" data-k="u">W</kbd>'}<kbd class="is-l" data-k="l">A</kbd>${row ? '' : '<kbd class="is-d" data-k="d">S</kbd>'}<kbd class="is-r" data-k="r">D</kbd></span><span class="hg-coach-or">or</span><span class="hg-coach-mouse"></span>`;
@@ -3680,10 +3680,30 @@ export function createHiveGame(o: Opts) {
     },
   ];
   const pmSteps = (): Step[] => [{
-    kick: 'Midday', t: 'Spend your honey', s: `${coarse ? 'Tap' : 'Click'} a glowing ring to build on it. The wasps come when the Afternoon button fills.`,
+    kick: 'Midday', t: 'Build a guard post', s: `${coarse ? 'Tap' : 'Click'} a glowing ring, then the guard post. Guards sting anything that comes near, wherever the swarm is.`,
     hold: true,
     enter: () => { coachFrom = today.built; },
     done: () => today.built > coachFrom,
+  }];
+  // the later defences, each on the first midday it can be built. The clock
+  // waits a little for these, not for ever
+  const NEW_BUILD: Partial<Record<TowerKind, { t: string; s: string }>> = {
+    patch: { t: 'New: propolis', s: 'Bee glue. It slows down whatever walks through it, so put it on a ring near a guard post and the guards get longer to sting.' },
+    trap: { t: 'New: hornet trap', s: 'A jar with bait in it. It catches the first few things that come close. Hornets turn up tomorrow, so 1 out in front today is no bad idea.' },
+  };
+  const newBuild = (): TowerKind | undefined => save.bestDay >= HORNET_DAY ? undefined
+    : (['trap', 'patch'] as const).find((k) => unlocked(k) && !learned(`coach-${k}`) && !save.bought.includes(k));
+  const buildSteps = (k: TowerKind): Step[] => [{
+    kick: `Day ${day}`, ...NEW_BUILD[k]!,
+    hold: true,
+    done: () => save.bought.includes(k) || (!!coach && coach.t > 14),
+  }];
+  // the heat ball, when there's a hornet close enough to use it on
+  const heatSteps = (): Step[] => [{
+    kick: 'Hornet', t: 'Cook it', s: `Your bees can ball up round a hornet and shiver until it overheats. ${coarse ? 'Tap the heat ball, bottom right.' : 'Press space.'}`,
+    do: coarse ? undefined : '<span class="hg-coach-keys is-row"><kbd class="is-wide">Space</kbd></span>',
+    glow: () => elHeat,
+    done: () => heat < 1 || (!!coach && coach.t > 14),
   }];
   const paSteps = (): Step[] => [{
     kick: 'Afternoon', t: 'Hold the hive', s: coarse ? 'Drag left and right to swing the swarm round the hive. It stings anything in the pale wedge in front of it by itself. The ring under it is its venom: it runs down as it stings and comes back when it stops.' : 'Move the mouse to swing the swarm round the hive. It stings whatever you point at, in the pale wedge, by itself. The ring under it is its venom: it runs down as it stings and comes back when it stops.',
@@ -3707,8 +3727,8 @@ export function createHiveGame(o: Opts) {
     coachGlow = st.glow?.() ?? null;
     coachGlow?.classList.add('is-coached');
     elCoach.classList.remove('is-done', 'is-on');
-    elCoach.classList.toggle('is-top', coach.phase === 'build');
-    elCoach.classList.toggle('is-high', coach.phase === 'defend'); // over the hive's bar
+    elCoach.classList.toggle('is-top', coach.phase === 'build' || (coarse && coach.key === 'coach-heat')); // clear of the swarm when there's something to aim at
+    elCoach.classList.toggle('is-high', coach.phase === 'defend' && !(coarse && coach.key === 'coach-heat')); // over the hive's bar
     elCoach.hidden = false;
     void elCoach.offsetWidth;
     elCoach.classList.add('is-on');
@@ -3716,11 +3736,13 @@ export function createHiveGame(o: Opts) {
   const startCoach = (key: string, steps: Step[], wait = 0) => {
     if (learned(key) || coach) return;
     coach = { key, phase, steps, i: 0, t: 0, ok: 0, wait };
+    if (phase === 'build') hideFoes(); // who's coming can wait until the lesson's over
     if (!wait) showCoachStep();
   };
   const endCoach = (all = false) => {
     if (!coach) return;
     (all ? COACH_KEYS : [coach.key]).forEach(learn);
+    if (phase === 'build' && coach.phase === 'build' && radialSlot < 0) showFoes();
     coach = null; coachPatch = null;
     unglow();
     elCoach.classList.remove('is-on');
@@ -4048,10 +4070,9 @@ export function createHiveGame(o: Opts) {
     }
   };
   // who's coming this afternoon, from midday (so there's time to build for them)
-  // until the first wave is in. New ones are marked, and the hornets' first
-  // day says what the bees can do about them
+  // until the first wave is in. New ones are marked
   const elFoes = $('[data-foes]');
-  let foesT = 0;
+  let foesT = 0, foesUp = false;
   const AFTER: Record<Foe, string> = { wasp: 'After the honey', hornet: 'After your bees', euro: 'After the hive' };
   const showFoes = () => {
     const ks = foesToday();
@@ -4060,14 +4081,14 @@ export function createHiveGame(o: Opts) {
     elFoes.innerHTML = `<p class="hg-card-kick">${fresh.length ? 'New this afternoon' : 'Coming this afternoon'}</p>
       <ul>${ks.map((k) => `<li${fresh.includes(k) ? ' class="is-new"' : ''}>${photo(GUIDE.find((g) => g.key === k)!)}<div><b>${many(k)}</b><small>${AFTER[k]}</small></div></li>`).join('')}</ul>
       ${bossToday() ? '<p class="hg-foes-note">And a giant hornet with the last wave.</p>' : ''}
-      ${day === HORNET_DAY ? `<p class="hg-foes-note is-heat">Your bees can cook a hornet: they ball up round it and shiver. That's the <b>heat ball</b> (${coarse ? 'the button, bottom right' : '<kbd>Space</kbd>'}), and it's ready.</p>` : ''}
       <button type="button" class="hg-dismiss" aria-label="Close">✕</button>`;
     elFoes.querySelector('.hg-dismiss')!.addEventListener('click', (e) => { e.stopPropagation(); hideFoes(); });
     elFoes.hidden = false;
-    requestAnimationFrame(() => elFoes.classList.add('is-on'));
+    foesUp = true;
+    requestAnimationFrame(() => { if (foesUp) elFoes.classList.add('is-on'); });
     foesT = 0;
   };
-  const hideFoes = () => { elFoes.classList.remove('is-on'); foesT = 0; };
+  const hideFoes = () => { foesUp = false; elFoes.classList.remove('is-on'); foesT = 0; };
   const goHome = (why = 'Midday. Back to the hive') => {
     phase = 'home'; stickOff();
     enemies.forEach((e) => { if (e.alive) { e.alive = false; burst(e.x, FLY, e.z, 6, '#f1c040'); } }); // the patch's wasps go back to their nest
@@ -4744,6 +4765,9 @@ export function createHiveGame(o: Opts) {
   const STRIP = SHOP.filter((x) => x.key === 'reducer' || x.key === 'dance');
   const STRIP_KEY: Partial<Record<ShopKey, string>> = { reducer: '4', dance: '5' };
   const BUILDS: TowerKind[] = ['guard', 'patch', 'trap'];
+  // once you've got as far as its day in any colony, it's there from then on
+  const unlocked = (k: TowerKind) => Math.max(day, save.bestDay + 1) >= BUILD_DAY[k];
+  const builds = () => BUILDS.filter(unlocked);
   // the build option the pointer or the keyboard is on, for the honey meter and the reach ring
   let radialPeek: TowerKind | null = null;
   // the rings, front and middle first, for "the next free one"
@@ -4763,7 +4787,7 @@ export function createHiveGame(o: Opts) {
       const done = (it.key === 'reducer' && reducer) || (it.key === 'dance' && waggles >= DANCE_MAX);
       const cost = shopCost(it.key), short = cost - n;
       const built = it.key === 'dance' ? waggles : 0;
-      const flag = done ? '' : it.key === 'reducer' && wantReducer() ? '<em class="is-warn">Wasps today</em>' : !save.bought.includes(it.key) && short <= 0 ? '<em>New</em>' : '';
+      const flag = done ? '' : it.key === 'reducer' && wantReducer() ? '<em class="is-warn">Wasps today</em>' : day > 1 && !save.bought.includes(it.key) && short <= 0 && !newBuild() ? '<em>New</em>' : '';
       const cls = ['hg-buy', done ? 'is-done' : short <= 0 ? 'is-can' : 'is-short', it.key === 'reducer' && nudgeOn() ? 'is-nudged' : ''].filter(Boolean).join(' ');
       const kb = STRIP_KEY[it.key]!;
       return `<button type="button" class="${cls}" data-buy="${it.key}"${done ? ' aria-disabled="true"' : ''}${coarse ? '' : ` aria-keyshortcuts="${kb}"`}>
@@ -4824,18 +4848,18 @@ export function createHiveGame(o: Opts) {
     hideFoes(); // one card at a time
     radialSlot = slot; radialPick = null;
     const n = canSpend();
-    // the fan's three spokes: up-left, up and up-right (or the same, down)
-    const angs = [-150, -90, -30];
-    elRadial.innerHTML = BUILDS.map((k, i) => {
+    // the fan's spokes: up-left, up and up-right (or the same, down), or as many as there are so far
+    const ks = builds(), angs = [[-90], [-125, -55], [-150, -90, -30]][ks.length - 1];
+    elRadial.innerHTML = ks.map((k, i) => {
       const short = TOWERS[k].cost[0] - n;
       return `<button type="button" class="hg-rad-opt${short > 0 ? ' is-short' : ''}" data-build="${k}" data-ang="${angs[i]}" aria-label="${TOWERS[k].name}, ${TOWERS[k].cost[0]} honey"${coarse ? '' : ` aria-keyshortcuts="${i + 1}"`}>
-        <span class="hg-rad-hex">${iconOf(k)}${coarse ? '' : `<kbd>${i + 1}</kbd>`}</span>
+        ${k !== 'guard' && !save.bought.includes(k) ? '<em>New</em>' : ''}<span class="hg-rad-hex">${iconOf(k)}${coarse ? '' : `<kbd>${i + 1}</kbd>`}</span>
         <span class="hg-rad-cost"><i class="hg-hex"></i>${TOWERS[k].cost[0]}</span>
       </button>`;
     }).join('') + '<p class="hg-radial-say" aria-live="polite"></p>';
     elRadial.hidden = false;
     placeRadial(true);
-    radialPreview(null);
+    radialPreview(ks.length === 1 ? ks[0] : null); // nothing to choose between yet
   }
   // keep the fan on its ring (the camera eases back at midday), and on screen
   const placeRadial = (fresh = false) => {
@@ -4880,6 +4904,7 @@ export function createHiveGame(o: Opts) {
   // the first midday with wasps coming: a pointer at the reducer, and the clock waits
   const nudge = () => {
     if (save.tips.includes('reducer') || !wantReducer()) return;
+    if ((day === 1 && !learned('coach-pm')) || newBuild()) return; // one new thing a day
     const short = REDUCER_COST - canSpend();
     $('[data-nudge-text]').innerHTML = `<b>Wasps are coming for your honey.</b> Fit the entrance reducer and they steal far less. ${short <= 0 ? 'You can afford it now.' : `You're ${short} honey short today, so it's worth saving for.`}`;
     // it only counts as seen once it's been shown on a day you could buy it
@@ -4902,6 +4927,7 @@ export function createHiveGame(o: Opts) {
   };
   const markBought = (k: ShopKey) => { if (!save.bought.includes(k)) { save.bought.push(k); store(save); } };
   const buyTower = (slot: number, k: TowerKind) => {
+    if (!unlocked(k)) return;
     const c = TOWERS[k].cost[0];
     if (canSpend() < c) { toast(`${c - canSpend()} more honey for that`); return; }
     spend(c);
@@ -4942,6 +4968,7 @@ export function createHiveGame(o: Opts) {
   };
   // 1 to 3: the build menu's options, or with it shut, open it on the next free ring
   const buildKey = (i: number) => {
+    if (!unlocked(BUILDS[i])) { toast(`${TOWERS[BUILDS[i]].name}: from day ${BUILD_DAY[BUILDS[i]]}`); return; }
     if (radialSlot >= 0) { buildFromRadial(BUILDS[i]); return; }
     const f = freeRing();
     if (f < 0) { toast('Every ring is taken. Click one to upgrade it'); return; }
@@ -5324,12 +5351,16 @@ export function createHiveGame(o: Opts) {
     } else if (phase === 'build') {
       // the first midday: once the reducer's dealt with, the coach shows how to build, and the clock waits for a first defence
       if (!coach && !nudgeOn() && !learned('coach-pm') && stageT > 6) {
-        const cheap = Math.min(...Object.values(TOWERS).map((tw) => tw.cost[0]));
-        if (canSpend() >= cheap) startCoach('coach-pm', pmSteps());
+        if (canSpend() >= TOWERS.guard.cost[0]) startCoach('coach-pm', pmSteps());
       }
+      // and each day after, the new thing to build, if there's the honey and a ring for it
+      const nb = !coach && !nudgeOn() && stageT > 6 ? newBuild() : undefined;
+      if (nb && learned('coach-pm') && canSpend() >= TOWERS[nb].cost[0] && freeRing() >= 0) startCoach(`coach-${nb}`, buildSteps(nb));
       if (!nudgeOn() && !coachHold()) stageT -= dtRaw;
       if (stageT <= 0) afternoon();
     } else if (phase === 'defend') {
+      if (!coach && heat >= 1 && heatOn() && save.bestDay < HORNET_DAY && !learned('coach-heat')
+        && enemies.some((e) => e.alive && e.kind === 'hornet' && Math.hypot(e.x - P.x, e.z - P.z) < 12)) startCoach('coach-heat', heatSteps());
       if (wavesDone < waves && (nextWave -= dt) <= 0) {
         const met = formation();
         wavesDone++;
@@ -6502,10 +6533,10 @@ export function createHiveGame(o: Opts) {
   // For tests/hive.test.ts only: the state a bot needs to see, and the moves it can make
   const probe = {
     P, enemies, patches, towers, today, save, mouseAt, aimV: aimV0, RING_ORDER, TOWERS,
-    get phase() { return phase; }, get day() { return day; }, get bees() { return swarm.length; }, get base() { return base; },
+    get phase() { return phase; }, get day() { return day; }, set day(n: number) { day = n; }, get bees() { return swarm.length; }, get base() { return base; },
     get hp() { return hiveHp; }, get honey() { return honey; }, get mites() { return mites; }, get queens() { return queens; },
     get reducer() { return reducer; }, get place() { return place; }, get moves() { return moves; }, get heat() { return heat; },
-    views, beginDays, canSpend, buyTower, buy, afternoon, heatBall,
+    views, beginDays, canSpend, buyTower, buy, openRadial, afternoon, heatBall,
   };
   return { scene, camera, start, stop, update, resize, view: () => (apOn() ? ap3 : { scene, camera }), focus: () => (apOn() ? ap3.focus() : focusY), probe };
 }

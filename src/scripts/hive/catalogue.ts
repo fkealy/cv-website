@@ -49,6 +49,8 @@ export const TOWERS: Record<TowerKind, { name: string; what: string; cost: numbe
   patch: { name: 'Propolis', what: 'Sticky ground. Anything crossing it slows right down', cost: [20, 30] },
   trap: { name: 'Hornet trap', what: 'A jar that catches the first few that come close', cost: [25, 35] },
 };
+// one new thing to build a day, so each gets learned: guard posts, propolis, then traps the day before the hornets
+export const BUILD_DAY: Record<TowerKind, number> = { guard: 1, patch: 2, trap: 3 };
 export const REDUCER_COST = 50;
 // a forager's dances, bought at midday: a few at a time, called in the morning when you want one
 export const DANCE_COST = 15, DANCE_PACK = 3, DANCE_MAX = 9;

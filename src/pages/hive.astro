@@ -287,6 +287,7 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-coach-keys kbd.is-r { grid-column: 3; grid-row: 2; }
   .hg-coach-keys.is-row { grid-template-rows: 1.7rem; }
   .hg-coach-keys.is-row kbd { grid-row: 1; }
+  .hg-coach-keys kbd.is-wide { grid-column: 1 / -1; }
   .hg-coach-keys kbd.is-hit { background: #f5b942; color: #0a0a0e; border-color: #f5b942; transform: translateY(2px); }
   .hg-coach-or { font-size: 0.62rem; letter-spacing: 0.14em; text-transform: uppercase; color: #8a8690; }
   .hg-coach-mouse { width: 1.5rem; height: 2.2rem; border-radius: 0.8rem; border: 1.5px solid rgba(242, 239, 232, 0.5); position: relative; animation: hg-coach-sway 1.6s ease-in-out infinite; }
@@ -308,13 +309,15 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-coach.is-done .hg-coach-t { animation: hg-coach-pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1); }
   @keyframes hg-coach-pop { 40% { transform: scale(1.08); color: #f5b942; } }
   /* whatever the coach is talking about glows */
-  .hg .is-coached { position: relative; box-shadow: 0 0 0 2px #f5b942, 0 0 22px rgba(245, 185, 66, 0.7) !important; animation: hg-coached 1s ease-in-out infinite alternate; }
+  .hg .is-coached { box-shadow: 0 0 0 2px #f5b942, 0 0 22px rgba(245, 185, 66, 0.7) !important; animation: hg-coached 1s ease-in-out infinite alternate; }
   @keyframes hg-coached { to { box-shadow: 0 0 0 2px rgba(245, 185, 66, 0.5), 0 0 8px rgba(245, 185, 66, 0.3) !important; } }
   @media (max-width: 520px) {
     .hg-coach { padding: 0.6rem 0.75rem 0.65rem; }
     .hg-coach-t { font-size: 1.3rem; }
     .hg-coach-s { font-size: 0.76rem; }
   }
+  .hg .hg-heat.is-coached { animation-name: hg-heat-ask; } /* it's clipped to a cell, so it swells rather than glows */
+  @keyframes hg-heat-ask { from { transform: none; } to { transform: scale(1.14); } }
   @media (prefers-reduced-motion: reduce) { .hg-coach-mouse, .hg-coach-thumb::before, .hg .is-coached, .hg-coach.is-done .hg-coach-t { animation: none; } }
   /* riding a dance's trail: speed lines in from the edges */
   .hg-speed {
@@ -494,6 +497,7 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-rad-hex { position: relative; display: grid; place-items: center; width: 3.1rem; height: 3.55rem; clip-path: var(--hexp); background: var(--edge); transition: transform 0.2s cubic-bezier(0.3, 1.4, 0.5, 1), background 0.2s; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.5)); }
   .hg-rad-hex::before { content: ''; position: absolute; inset: 2px; clip-path: var(--hexp); background: radial-gradient(120% 80% at 50% 20%, rgba(255, 220, 150, 0.1), transparent 60%), var(--fill); }
   .hg-rad-hex svg { position: relative; width: 2rem; height: 2rem; }
+  .hg-rad-opt em { position: absolute; z-index: 1; top: -0.35rem; left: 50%; transform: translateX(-50%); padding: 0.1rem 0.42rem; border-radius: 999px; background: #f5b942; color: #0a0a0e; font-style: normal; font-size: 0.5rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
   .hg-rad-hex kbd { position: absolute; top: 0.25rem; left: 50%; transform: translateX(-50%); font-family: var(--font-mono); font-size: 0.48rem; color: #8d8a94; }
   .hg-rad-cost { display: inline-flex; align-items: center; gap: 0.22rem; padding: 0.08rem 0.4rem; border-radius: 999px; background: rgba(9, 8, 10, 0.85); font-family: var(--font-mono); font-size: 0.72rem; line-height: 1.2; color: #f5b942; }
   .hg-rad-cost .hg-hex { width: 0.55rem; height: 0.64rem; }
@@ -585,7 +589,6 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-foes b { display: block; font-weight: 600; font-size: 0.92rem; line-height: 1.2; }
   .hg-foes small { display: block; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.1em; color: #ff8a6a; margin-top: 0.15rem; }
   .hg-foes-note { margin-top: 0.6rem; font-size: 0.8rem; line-height: 1.45; color: #e4e0e8; }
-  .hg-foes-note.is-heat { padding: 0.55rem 0.65rem; border-radius: 10px; background: rgba(255, 138, 60, 0.12); border: 1px solid rgba(255, 138, 60, 0.45); }
   .hg-foes-note b { display: inline; font-size: inherit; color: #ffb27a; }
   .hg-foes kbd { padding: 0.02rem 0.32rem; border-radius: 4px; border: 1px solid rgba(245, 185, 66, 0.6); font-family: var(--font-mono); font-size: 0.66rem; }
   @media (prefers-reduced-motion: reduce) { .hg-foes { transition: none; } }
