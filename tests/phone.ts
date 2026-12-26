@@ -33,7 +33,7 @@ const AUDIT = `(() => {
     if (s) { const q = s.getBoundingClientRect(); if (r.bottom < q.top + 4 || r.top > q.bottom - 4 || r.right < q.left + 4 || r.left > q.right - 4) continue; }
     if (!s && (r.left < -1 || r.top < -1 || r.right > W + 1 || r.bottom > H + 1) && (r.right < 0 || r.left > W || topmost(b))) bad.push('off the screen: ' + name(b) + ' ' + [r.left, r.top, r.right, r.bottom].map(Math.round));
     if (!topmost(b)) continue;
-    if (!s && !at(b, r.left + r.width / 2, Math.min(H - 1, r.top + r.height / 2))) bad.push('covered: ' + name(b));
+    if (!s && !at(b, r.left + r.width / 2, Math.min(H - 1, r.top + r.height / 2))) bad.push('covered: ' + name(b) + ' by ' + String(document.elementFromPoint(r.left + r.width / 2, Math.min(H - 1, r.top + r.height / 2))?.className));
     if (Math.min(r.width, r.height) < 39.5 && !b.matches('[type=range]')) bad.push('small: ' + name(b) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height));
   }
   for (const e of all) {
@@ -50,7 +50,7 @@ window.wait = (ms) => new Promise((r) => setTimeout(r, ms));
 window.tap = async (sel, ms = 700) => { let e; for (let i = 0; i < 40 && !e; i++) { e = [...document.querySelectorAll(sel)].find((x) => x.checkVisibility({ visibilityProperty: true })); if (!e) await wait(100); } if (!e) throw new Error('nothing to tap: ' + sel); e.click(); await wait(ms); };`;
 
 const dir = mkdtempSync(join(tmpdir(), 'hive-phone-'));
-const chrome = Bun.spawn([CHROME, '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--hide-scrollbars', '--mute-audio', '--no-first-run', 'about:blank'], { stderr: 'pipe', stdout: 'ignore' });
+const chrome = Bun.spawn([CHROME, '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--hide-scrollbars', '--mute-audio', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--no-first-run', 'about:blank'], { stderr: 'pipe', stdout: 'ignore' });
 const wsUrl = await (async () => { let s = ''; for await (const c of chrome.stderr as unknown as AsyncIterable<Uint8Array>) { s += new TextDecoder().decode(c); const m = s.match(/ws:\/\/\S+/); if (m) return m[0]; } throw new Error('Chrome did not start'); })();
 const ws = new WebSocket(wsUrl);
 await new Promise((r) => (ws.onopen = r));
@@ -81,7 +81,7 @@ const run = async ([w, h]: [number, number], flow: (typeof FLOWS)[number], n: nu
       wrong += bad.length;
       out.push(`${bad.length ? 'x' : 'ok'} ${w}x${h} ${name}${bad.map((b) => `\n     ${b}`).join('')}`);
     }
-  } catch (e) { wrong++; out.push(`x ${w}x${h} flow ${n}: ${(e as Error).message.split('\n')[0]}`); }
+  } catch (e) { wrong++; if (process.env.SHOTS) { const { data } = await send('Page.captureScreenshot', { format: 'png' }, s); await Bun.write(join(process.env.SHOTS, `fail-${w}-${n}.png`), Buffer.from(data, 'base64')); } out.push(`x ${w}x${h} flow ${n}: ${(e as Error).message.split('\n')[0]}`); }
   console.log(out.join('\n'));
   await send('Target.disposeBrowserContext', { browserContextId });
 };

@@ -58,7 +58,7 @@ test('back always gets out: apiary, inside a hive, and Esc', async () => {
   for (let i = 0; i < 3 && !probe.views.at.sheet; i++) esc();
   expect(probe.views.at).toEqual({ height: 'apiary', sheet: 'menu' });
   // everything else at home comes back to it too
-  for (const sel of ['[data-ap3-book]', '[data-ap3-saves]', '[data-ap3-new]', '[data-ap3-guide]']) {
+  for (const sel of ['[data-ap3-book]', '[data-ap3-saves]', '.hg-ap3-tag.is-plot']) {
     click('[data-start]');
     click(sel);
     expect(probe.views.at.sheet).toBeDefined();
@@ -317,7 +317,7 @@ test('giving a hive up is asked first, and only that one goes', async () => {
   click('[data-ap3-give="ask"]');
   click('[data-ap3-give="yes"]');
   expect(cols()).toBe(1);
-  expect(root.querySelectorAll('.hg-ap3-tag').length).toBe(1);
+  expect(root.querySelectorAll('.hg-ap3-tag:not(.is-plot)').length).toBe(1);
 });
 
 test('looking inside a hive buys upgrades, and changes nothing else about it', async () => {

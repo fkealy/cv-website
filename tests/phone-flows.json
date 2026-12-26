@@ -107,7 +107,7 @@
   "steps": [
    [
     "setup bees",
-    "await tap('[data-start]', 900); await tap('[data-ap3-new]', 1600);"
+    "await tap('[data-start]', 900); await tap('.hg-ap3-tag.is-plot', 1600);"
    ],
    [
     "setup hive",
@@ -128,11 +128,28 @@
   "steps": [
    [
     "guide",
-    "await tap('[data-start]', 900); await tap('[data-ap3-guide]', 700);"
+    "await tap('[data-start]', 900); await tap('[data-ap3-book]', 500); await tap('[data-tab=guide]', 500);"
    ],
    [
     "guide entry",
     "await tap('.hg-gtile[data-g]', 500);"
+   ]
+  ]
+ },
+ {
+  "save": "two",
+  "steps": [
+   [
+    "settings",
+    "await tap('[data-start]', 900); await tap('[data-ap3-saves]', 700);"
+   ],
+   [
+    "queens",
+    "await tap('[data-saves-back]', 700); await tap('[data-ap3-book]', 500); await tap('[data-tab=line]', 900);"
+   ],
+   [
+    "records",
+    "await tap('[data-tab=hive]', 500);"
    ]
   ]
  }
