@@ -1984,6 +1984,29 @@ export function createHiveGame(o: Opts) {
   let dive = 0, diveTo = 0;
   const diveAt = new THREE.Vector3(), diveQ = new THREE.Quaternion(), diveM = new THREE.Matrix4();
   const HIVE_MID = new THREE.Vector3(0, 0.55, 0), HIVE_NEAR = new THREE.Vector3(0, 0.95, 1.5);
+  // Every move between two scenes goes through here: the way out plays on what
+  // you're leaving, the dark closes over its end, and the next scene opens out
+  // of it. Nothing answers on the way. It's a timer, not the frame loop, so a
+  // stalled page still gets there. still: only if you haven't left meanwhile
+  let going = false;
+  const seam = (el: HTMLElement, cls: string, ms: number, still: () => boolean, then: () => void, dark = true) => {
+    if (going) return;
+    if (o.reduceMotion) { then(); return; }
+    going = true;
+    el.classList.add(cls);
+    el.inert = true;
+    elDoor.classList.remove('is-opening');
+    if (dark) { elDoor.style.setProperty('--wait', `${Math.max(0, ms - 400)}ms`); elDoor.classList.add('is-closing'); }
+    setTimeout(() => {
+      going = false;
+      el.classList.remove(cls);
+      el.inert = false;
+      elDoor.classList.remove('is-closing');
+      if (!active || !still()) return;
+      then();
+      if (dark) elDoor.classList.add('is-opening');
+    }, ms);
+  };
   const arrive = (now: Spot, was: Spot) => {
     for (const [k, el] of Object.entries(SHEETS)) el.hidden = k !== now.sheet;
     elAp3.hidden = now.height !== 'apiary';
@@ -1993,11 +2016,10 @@ export function createHiveGame(o: Opts) {
     else {
       diveTo = 0;
       if (now.sheet || o.reduceMotion) dive = 0;
-      if (was.sheet === 'night') {
-        nightComb.clear();
-        if (!now.sheet && !o.reduceMotion) { elDoor.classList.remove('is-opening'); void elDoor.offsetWidth; elDoor.classList.add('is-opening'); }
-      }
+      else if (was.height === 'apiary' && now.height === 'meadow') dive = 1; // down from the apiary: come up out of this hive
+      if (was.sheet === 'night') nightComb.clear();
     }
+    elAp3.classList.remove('is-rising');
     hud.classList.toggle('is-ap3', now.height === 'apiary');
     if (now.sheet || now.height !== 'meadow') { elCard.classList.remove('is-on'); cardT = 0; reading = false; }
     elBuild.hidden = true;
@@ -2721,10 +2743,7 @@ export function createHiveGame(o: Opts) {
     sh.querySelectorAll<HTMLDetailsElement>('[data-sec]').forEach((dd) => dd.addEventListener('toggle', () => { if (dd.open) apOpen.add(dd.dataset.sec!); else apOpen.delete(dd.dataset.sec!); apFit(); ap3.select(apSel); }));
     sh.querySelectorAll<HTMLElement>('[data-play]').forEach((b) => b.addEventListener('click', (e) => {
       e.stopPropagation();
-      const ww = loadWorld();
-      ww.active = b.dataset.play!;
-      storeWorld(ww);
-      startDays(false);
+      visit(b.dataset.play!);
     }));
     sh.querySelector<HTMLElement>('[data-ap3-def]')?.addEventListener('click', (e) => { e.stopPropagation(); apDef = true; stockRing = -1; apDefDraw(); });
     sh.querySelector<HTMLElement>('[data-ap3-line]')?.addEventListener('click', (e) => { e.stopPropagation(); openLine((e.currentTarget as HTMLElement).dataset.ap3Line ?? ''); });
@@ -2821,12 +2840,21 @@ export function createHiveGame(o: Opts) {
   apSocket = (i: number) => { stockRing = stockRing === i ? -1 : i; apDefDraw(); d3Focus(); };
   const apBack = () => { if (apDef) apDefEnd(); else if (apSel) apPick(''); else closeBook(); };
   const goInside = (id: string) => {
-    const go = () => {
-      if (!apOn()) return;
-      openBook('comb', id); // the island stays behind the comb, at the hive's door
-    };
+    if (going) return;
     ap3.dive(id);
-    if (o.reduceMotion) go(); else setTimeout(go, 650);
+    // no dark for this one: the island stays behind the comb, at the hive's door
+    seam(elAp3, 'is-looking', 650, apOn, () => openBook('comb', id), false);
+  };
+  // off to spend the day at a hive: down to its door, and up out of it into its meadow
+  const visit = (id: string) => {
+    if (going) return;
+    ap3.drop(id, 1.1);
+    seam(elAp3, 'is-diving', 1050, apOn, () => {
+      const w = loadWorld();
+      w.active = id;
+      storeWorld(w);
+      startDays(false);
+    });
   };
   const openApiary = (at = '') => {
     apDef = false;
@@ -4286,20 +4314,22 @@ export function createHiveGame(o: Opts) {
   };
   const nightNext = () => {
     const st = nightSteps(), i = st.indexOf(step);
-    if (step === 'roll' && !rolled) return;
+    if (going || (step === 'roll' && !rolled)) return;
     if (i >= st.length - 1) endNight();
     else showStep(st[i + 1]);
   };
   // The night's over. With other colonies, they have their day now, and the
   // keeper picks where to go tomorrow from the board. A swarm takes the keeper
   // with it, so that one goes straight on to its new home
-  const endNight = () => {
+  const endNight = () => seam(elNight, 'is-leaving', 420, () => phase === 'night', dawn);
+  const dawn = () => {
     if (!loadWorld().cols.some((c) => c.id !== colId)) { morning(); return; }
     awayDays();
     if (moveNext) { morning(); return; }
     storeRun(snapshot());
     menu();
     openBook('map');
+    if (!o.reduceMotion) { ap3.rise(1.9); elAp3.classList.add('is-rising'); }
   };
   const gameOver = () => {
     if (phase !== 'defend' && phase !== 'forage') return;
@@ -4992,6 +5022,7 @@ export function createHiveGame(o: Opts) {
   const onKey = (e: KeyboardEvent, down: boolean) => {
     if (!active) return;
     if ((e.target as HTMLElement).closest?.('input[type="text"], textarea')) return;
+    if (going && down) return; // between two places
     const k = e.code;
     if (k === 'KeyL' || (k === 'Escape' && reading)) {
       if (down) { e.preventDefault(); if (reading) closeCard(); else if (tagNew && !elTagNew.hidden) readTag(); else openCard(); }

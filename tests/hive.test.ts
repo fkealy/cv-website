@@ -73,3 +73,33 @@ test('inside the hive at night: the lost are named, and honey spent leaves the c
   expect(probe.save.bank).toBe(470);
   expect(probe.save.up.stings).toBe(1);
 });
+
+test('from one hive to the next, by way of the apiary', async () => {
+  seed(5);
+  const bees = { breed: 'amm', hive: 'national', keeper: { hair: 0, face: 0, suit: 0, looks: 50, name: '' } } as const;
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const open = await openGame(undefined, false), { root, probe } = open;
+  const click = (sel: string) => (root.querySelector(sel) as HTMLElement).click();
+  const esc = () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
+  probe.beginDays(true, false, bees);
+  probe.beginDays(true, true, bees); // a second colony, so the night ends at the apiary
+  play(open, { days: 1, aim: true, build: false, stopAtNight: true });
+  expect(probe.phase).toBe('night');
+  for (let i = 0; i < 8 && !root.querySelector('.hg-nightin.is-leaving'); i++) {
+    if ((root.querySelector('[data-morning]') as HTMLButtonElement).disabled) { click('[data-roll-go]'); await wait(1000); }
+    click('[data-morning]');
+  }
+  click('[data-morning]'); // a second tap on the way out changes nothing
+  expect(probe.phase).toBe('night');
+  await wait(500);
+  expect(probe.views.at.height).toBe('apiary');
+  (root.querySelector('.hg-ap3-tag:not(.is-active)') as HTMLElement).click();
+  click('[data-play]');
+  click('[data-play]');
+  esc(); // too late to turn round
+  expect(probe.views.at.height).toBe('apiary');
+  await wait(1150);
+  expect(probe.views.at).toEqual({ height: 'meadow' });
+  expect(probe.phase as string).toBe('forage');
+  expect(root.querySelectorAll('[inert], .is-diving, .is-leaving').length).toBe(0);
+}, 20000); // the animations run here, so it's slower than the rest

@@ -1067,7 +1067,7 @@ import V2Layout from '../layouts/V2Layout.astro';
   /* the apiary in 3D: the island fills the screen, the names float over the
      hives, a bar along the top and a sheet along the bottom */
   .hg-ap3 { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
-  .hg.is-ap3 > :not(.hg-ap3) { visibility: hidden; }
+  .hg.is-ap3 > :not(.hg-ap3, .hg-door) { visibility: hidden; }
   .hg-ap3[hidden] { display: none; }
   .hg-ap3-layer { position: absolute; inset: 0; container-type: size; pointer-events: auto; touch-action: none; cursor: grab; overflow: hidden; }
   .hg-ap3-layer:active { cursor: grabbing; }
@@ -1490,6 +1490,13 @@ import V2Layout from '../layouts/V2Layout.astro';
     .hg-nightin.is-arriving .hg-story li { animation: hg-say 0.5s ease-out var(--t) backwards; }
     .hg-nightin.is-arriving :is(.hg-nmeet, .hg-night-actions) { animation: hg-in 0.5s ease 1.1s backwards; }
     .hg-door.is-opening { animation: hg-dark-out 1.1s ease-out; }
+    .hg-door.is-closing { animation: hg-dark-shut 0.4s ease-in var(--wait, 0ms) both; }
+    /* drawing back from the comb on the way out */
+    .hg-nightin.is-leaving .hg-ncomb-wrap { animation: hg-back-off 0.42s ease-in both; }
+    .hg-nightin.is-leaving :is(.hg-nsay, .hg-petals) { opacity: 0; transition: opacity 0.2s; }
+    /* the apiary's words keep out of the way of its camera */
+    .hg-ap3.is-diving > * { opacity: 0; transition: opacity 0.3s; }
+    .hg-ap3.is-rising > * { animation: hg-in 0.6s ease 1.2s backwards; }
     .hg-ncomb-wrap:not(.is-still) + .hg-petals .hg-petal { animation: hg-hatch 0.4s cubic-bezier(0.2, 1.3, 0.4, 1) backwards; }
     .hg .hg-petals:is(:hover, :focus-within) .hg-petal { animation: none; }
   }
@@ -1502,8 +1509,11 @@ import V2Layout from '../layouts/V2Layout.astro';
   /* the dark closes in on the door, then the comb comes up out of it */
   @keyframes hg-dark-in { from { clip-path: inset(0); opacity: 0; } 70%, to { opacity: 1; } }
   @keyframes hg-through { from { opacity: 0; transform: scale(1.7); } }
+  /* its own name, not hg-dark-out in reverse: a shared name wouldn't start again */
+  @keyframes hg-dark-shut { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes hg-back-off { to { transform: scale(0.72); } }
   @keyframes hg-dark-out { from { opacity: 1; } to { opacity: 0; } }
-  .hg-door { position: absolute; inset: 0; z-index: 29; background: #0b0705; opacity: 0; pointer-events: none; }
+  .hg-door { position: absolute; inset: 0; z-index: 31; background: #0b0705; opacity: 0; pointer-events: none; }
   /* the words, down one side, with no box round them */
   .hg-nsay { position: absolute; left: 0; top: 0; bottom: 0; width: max(25rem, 34%); max-width: 34rem; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; padding: 2rem 2rem 2rem clamp(1.5rem, 4vw, 4rem); background: linear-gradient(90deg, rgba(8, 5, 4, 0.94) 55%, rgba(8, 5, 4, 0)); }
   .hg-nsay-in { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding-right: 0.5rem; }

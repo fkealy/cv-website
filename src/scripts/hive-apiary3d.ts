@@ -301,9 +301,11 @@ export function createApiary3D(d: ApDeps) {
     if (!sel) Object.assign(goal, { x: over.x, z: over.z, dist: overDist, pitch: 0.95 });
   };
   const over = { x: 0, z: 0.6 };
+  let ride: { from: { x: number; z: number; dist: number; pitch: number }; t: number; dur: number } | null = null;
 
   const select = (id: string, now = false) => {
     sel = id;
+    ride = null; // picked something on the way: go there instead
     const p = placed.find((pp) => pp.h.id === id);
     if (p && sockFor === p) Object.assign(goal, { x: p.x, z: p.z + DEF_VIEW.dz, dist: defDist(), pitch: DEF_VIEW.pitch });
     else if (p) {
@@ -325,6 +327,19 @@ export function createApiary3D(d: ApDeps) {
     const p = placed.find((pp) => pp.h.id === id);
     if (!p || d.reduceMotion) return;
     Object.assign(cur, { x: p.x, z: p.z + 0.4, dist: 2.2, pitch: 0.35 });
+  };
+  // The two moves with the dark at one end of them: up from the hive you've
+  // spent the night in, and down into the one you've picked. They take a set
+  // time, slow at both ends, so nothing much is missed behind the dark
+  const rise = (secs: number) => {
+    const p = placed.find((pp) => pp.h.active) ?? placed[0];
+    if (!p || d.reduceMotion) return;
+    leave(p.h.id);
+    ride = { from: { ...cur }, t: 0, dur: secs };
+  };
+  const drop = (id: string, secs: number) => {
+    dive(id);
+    if (!d.reduceMotion) ride = { from: { ...cur }, t: 0, dur: secs };
   };
   // in from the meadow: start low by the hive you're on, then rise
   const enter = () => {
@@ -357,10 +372,20 @@ export function createApiary3D(d: ApDeps) {
 
   const update = (dt: number, t: number) => {
     const k = d.reduceMotion ? 1 : 1 - Math.exp(-dt * 2.6);
-    cur.x += (goal.x - cur.x) * k;
-    cur.z += (goal.z - cur.z) * k;
-    cur.dist += (goal.dist - cur.dist) * k;
-    cur.pitch += (goal.pitch - cur.pitch) * k;
+    if (ride) {
+      ride.t = Math.min(1, ride.t + dt / ride.dur);
+      const f = ride.from, e = ride.t * ride.t * (3 - 2 * ride.t);
+      cur.x = f.x + (goal.x - f.x) * e;
+      cur.z = f.z + (goal.z - f.z) * e;
+      cur.dist = f.dist * (goal.dist / f.dist) ** e; // by ratio, so near and far feel the same speed
+      cur.pitch = f.pitch + (goal.pitch - f.pitch) * e;
+      if (ride.t >= 1) ride = null;
+    } else {
+      cur.x += (goal.x - cur.x) * k;
+      cur.z += (goal.z - cur.z) * k;
+      cur.dist += (goal.dist - cur.dist) * k;
+      cur.pitch += (goal.pitch - cur.pitch) * k;
+    }
     cur.yaw = d.reduceMotion ? 0 : Math.sin(t * 0.07) * 0.06;
     if (!down && !d.reduceMotion) yawDrag *= 1 - Math.min(1, dt * 0.4);
     place(cur);
@@ -403,5 +428,5 @@ export function createApiary3D(d: ApDeps) {
   // where the tilt-shift's sharp band goes: on what the camera's looking at
   const focus = () => (v3.set(cur.x, 0.4, cur.z).project(camera).y + 1) / 2;
 
-  return { scene, camera, show, select, enter, dive, leave, update, resize, focus, sockets, restyle, clear: clearHives };
+  return { scene, camera, show, select, enter, dive, leave, rise, drop, update, resize, focus, sockets, restyle, clear: clearHives };
 }
