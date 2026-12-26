@@ -1584,15 +1584,25 @@ export function createHiveGame(o: Opts) {
   // hive, with the workers round her
   // and the workers go out without her. Either way the swarm is centred on
   const venomCap = () => VENOM0 + save.up.stings * VENOM_UP + venomBonus;
-  const REACH = () => (phase === 'forage' ? 14 : 30);
+  // short enough in the afternoon that you see what's coming before it's stung
+  const REACH = () => (phase === 'forage' ? 14 : 15);
+  const AIM_OFF = 1.1;
   // the way the stings go, as a unit vector: to the pointer, or the way the swarm faces
   const aimV0 = { x: 0, z: -1 };
   const aimDir = (ux: number, uz: number) => {
     const dx = mouseAt.x - P.x, dz = mouseAt.z - P.z, d = Math.hypot(dx, dz);
-    if (mouseAt.on && d > 1.2) { aimV0.x = dx / d; aimV0.z = dz / d; } else { aimV0.x = ux; aimV0.z = uz; }
+    if (mouseAt.on && d > 1.2 && phase === 'defend') {
+      // out from the hive only: up to 63° either side of straight out from where the
+      // swarm is, easing back to straight out as the pointer goes round behind it, so
+      // it never cuts through the hive. And no further round than the swarm itself goes
+      const off = Math.atan2(dx, -dz) - P.a, d0 = Math.atan2(Math.sin(off), Math.cos(off)), k = Math.abs(d0);
+      const a = THREE.MathUtils.clamp(P.a + (k <= AIM_OFF ? d0 : (Math.sign(d0) * AIM_OFF * (Math.PI - k)) / (Math.PI - AIM_OFF)), -SWEEP, SWEEP);
+      aimV0.x = Math.sin(a); aimV0.z = -Math.cos(a);
+    } else if (mouseAt.on && d > 1.2) { aimV0.x = dx / d; aimV0.z = dz / d; } else { aimV0.x = ux; aimV0.z = uz; }
     return aimV0;
   };
   let aimLock: Enemy | null = null;
+  const inView = (e: Enemy) => { const p = project(e.x, FLY, e.z); return p.z < 1 && Math.abs(p.x) < 0.95; };
   const aimTarget = (): Enemy | null => {
     let tgt: Enemy | null = null, score = -Infinity;
     const reach = REACH();
@@ -1601,6 +1611,7 @@ export function createHiveGame(o: Opts) {
       const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz) || 1;
       const c = (dx * aimV0.x + dz * aimV0.z) / d;
       if (d > reach || c < AIM_COS) continue;
+      if (phase === 'defend' && !inView(e)) continue; // never sting what you can't see
       const sc = c - d * 0.004; // nearest the line, and nearer breaks a tie
       if (sc > score) { score = sc; tgt = e; }
     }
@@ -3264,12 +3275,12 @@ export function createHiveGame(o: Opts) {
   // each wave says what it is and where it's coming from, and a marker rides
   // over its front runner (or sits at the screen's edge, pointing) until it's close
   let waveMsg = '', waveMsgT = 0;
-  type Incoming = { e: Enemy; el: HTMLElement; w: number; h: number };
+  type Incoming = { e: Enemy; el: HTMLElement; w: number; h: number; meet?: Enemy[] }; // meet: a new kind's first wave, so its name stays with it all the way in
   const incoming: Incoming[] = [];
   const tagged = new Set<Enemy['kind']>(); // kinds that have had their 'after the honey' line this afternoon
   const AFTER_TAG: Partial<Record<Enemy['kind'], string>> = { wasp: 'After the honey', hornet: 'After your bees', euro: 'After the hive' };
   const dropIncoming = (i: number) => { incoming[i].el.remove(); incoming.splice(i, 1); };
-  const callWave = (es: Enemy[], where: string, leads: number[]) => {
+  const callWave = (es: Enemy[], where: string, leads: number[], meet = false) => {
     if (!es.length) return;
     const count = new Map<Enemy['kind'], number>();
     es.forEach((e) => count.set(e.kind, (count.get(e.kind) ?? 0) + 1));
@@ -3284,25 +3295,31 @@ export function createHiveGame(o: Opts) {
       const el = document.createElement('div');
       el.className = `hg-incoming is-${top}`;
       const g = !tagged.has(top) && AFTER_TAG[top] ? GUIDE.find((x) => x.key === top) : undefined;
-      el.innerHTML = `<span>${g ? photo(g) : ''}<b>${count.get(top)} ${WHO[top][count.get(top) === 1 ? 0 : 1]}${g ? `<small>${AFTER_TAG[top]}</small>` : ''}</b></span><i></i>`;
+      el.innerHTML = `<span>${g ? photo(g) : ''}<b>${meet && g ? g.name : `${count.get(top)} ${WHO[top][count.get(top) === 1 ? 0 : 1]}`}${g ? `<small>${AFTER_TAG[top]}</small>` : ''}</b></span><i></i>`;
       if (g) el.classList.add('is-rich');
       elWorld.appendChild(el);
       const sp = el.firstElementChild as HTMLElement;
-      incoming.push({ e, el, w: sp.offsetWidth, h: sp.offsetHeight });
+      incoming.push({ e, el, w: sp.offsetWidth, h: sp.offsetHeight, meet: meet ? es : undefined });
     }
     if (leads.length) tagged.add(top);
   };
+  // a kind you've not faced before (going by the days you've held, in any
+  // colony) leads its first afternoon: one file near the middle, slow, by name
+  const FIRST_DAY: Record<Foe, number> = { wasp: 1, hornet: HORNET_DAY, euro: EURO_DAY };
+  const MEET_PACE = 0.6;
+  const newFoe = () => foesToday().find((k) => save.bestDay < FIRST_DAY[k] && !tagged.has(k));
   const formation = () => {
     wave++;
+    const meet = newFoe();
     const n0 = enemies.length;
     let where = '', leads: number[] = [];
     const n = Math.min(30, 1 + day + Math.floor(late() * 1.5) + wavesDone * 2);
     const kind = Math.random();
-    if (kind < 0.3 || wave < 2) {
+    if (meet || kind < 0.3 || wave < 2) {
       // a file down one line
-      const a = randA();
-      const f = foe();
-      for (let i = 0; i < n; i++) spawn(f, a + (Math.random() - 0.5) * 0.06, i * 1.5);
+      const a = randA(meet ? 0.4 : 1);
+      const f = meet ?? foe();
+      for (let i = 0; i < n; i++) { const e = spawn(f, a + (Math.random() - 0.5) * 0.06, i * 1.5); if (meet && e) e.v *= MEET_PACE; }
       where = Math.abs(a) < 0.2 ? 'straight down the meadow' : a < 0 ? 'from the left' : 'from the right';
       leads = [0];
     } else if (kind < 0.52) {
@@ -3322,9 +3339,10 @@ export function createHiveGame(o: Opts) {
       for (let i = 0; i < n + 3; i++) scout(randA(), Math.random() * 8);
       where = 'from all over';
     }
-    callWave(enemies.slice(n0), where, leads);
+    callWave(enemies.slice(n0), where, leads, !!meet);
     // later days, scouts slip in round the edges while the swarm's busy
     if (day >= 5) for (let i = 0; i < day - 3; i++) scout((i % 2 ? 1 : -1) * COME * (0.7 + Math.random() * 0.3), 3 + Math.random() * 6);
+    return !!meet;
   };
 
   // ---------------- effects ----------------
@@ -5313,9 +5331,9 @@ export function createHiveGame(o: Opts) {
       if (stageT <= 0) afternoon();
     } else if (phase === 'defend') {
       if (wavesDone < waves && (nextWave -= dt) <= 0) {
-        formation();
+        const met = formation();
         wavesDone++;
-        nextWave = Math.max(3, 8 - day * 0.45);
+        nextWave = Math.max(3, 8 - day * 0.45) + (met ? 5 : 0); // time to look at a new one
         if (wavesDone === waves && nextBoss < 999) { spawn('giant', randA(0.5)); toast('Giant hornet', false, true); nextBoss = 999; }
       }
       // the sun goes down as the waves go by
@@ -5931,7 +5949,10 @@ export function createHiveGame(o: Opts) {
       // nose down, swooping in: from above that shows the striped back as well as the face. Wasps' wings beat faster
       // far off they'd be a few pixels against the hedge, so they're drawn bigger out there and true size by the time they're close
       const far = THREE.MathUtils.clamp(camera.position.distanceTo(v3.set(e.x, y, e.z)) / 16, 1, 2.2);
-      putInsect(set, i, e.x, y, e.z, e.scale * 1.35 * far, yawOf(e.hx, e.hz), Math.sin(e.t * 5) * 0.12, Math.sin(t * (set === waspMesh ? 60 : 46) + e.t * 3), -0.22);
+      // and the first few days' wasps are drawn bigger all the way in, while you're learning what they look like
+      const early = e.kind === 'wasp' && phase === 'defend' ? 1 + Math.max(0, 4 - dd()) / 6 : 1;
+      const tall = phase === 'defend' && camera.aspect < 0.8 ? 1.35 : 1; // a phone's view takes in more, so everything on it is smaller
+      putInsect(set, i, e.x, y, e.z, e.scale * 1.35 * far * early * tall, yawOf(e.hx, e.hz), Math.sin(e.t * 5) * 0.12, Math.sin(t * (set === waspMesh ? 60 : 46) + e.t * 3), -0.22);
       col.set(e.kind === 'scout' ? '#ffd890' : '#ffffff');
       if (e.kind === 'prize') col.setScalar(1.5);
       if (e.sick) col.multiply(SICK); // sprayed: a sickly green, the spray's own colour
@@ -6283,7 +6304,7 @@ export function createHiveGame(o: Opts) {
     if (aimMesh.visible) {
       aimMesh.position.set(P.x, 0.03, P.z);
       aimMesh.rotation.y = -Math.atan2(aimV0.x, -aimV0.z);
-      aimMesh.scale.setScalar(phase === 'forage' ? 9 : 12);
+      aimMesh.scale.setScalar(phase === 'forage' ? 9 : REACH());
       aimMat.opacity = aimShow * (dry ? 0.05 : aimLock ? 0.26 : 0.12);
     }
     lockShow += ((aimLock ? 1 : 0) - lockShow) * Math.min(1, dtRaw * 10);
@@ -6411,8 +6432,11 @@ export function createHiveGame(o: Opts) {
     elArrow.classList.toggle('is-on', arrowOn && !elMap.classList.contains('is-big')); // the big map shows the way itself
     // incoming waves: over the front runner while it's far off, pinned to the edge if it's off screen
     for (let i = incoming.length - 1; i >= 0; i--) {
-      const { e, el, w, h } = incoming[i];
-      if (!e.alive || phase !== 'defend' || Math.hypot(e.x, e.z) < ARC + 6) { dropIncoming(i); continue; }
+      const inc = incoming[i], { el, w, h, meet } = inc;
+      // the front one's gone: the name moves on to the next of them
+      if (meet && !inc.e.alive) inc.e = meet.filter((m) => m.alive).sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0] ?? inc.e;
+      const e = inc.e;
+      if (!e.alive || phase !== 'defend' || (!meet && Math.hypot(e.x, e.z) < ARC + 6)) { dropIncoming(i); continue; }
       const p = project(e.x, FLY + 1.1, e.z), W = o.root.clientWidth, H = o.root.clientHeight;
       const behind = p.z > 1, sx = ((behind ? -p.x : p.x) + 1) / 2 * W, sy = (1 - (behind ? -p.y : p.y)) / 2 * H;
       // the box the tag keeps to: below the clock and the wave's line, clear of the bottom bar
@@ -6420,6 +6444,14 @@ export function createHiveGame(o: Opts) {
       const edge = behind || sx < x0 || sx > x1 || sy < y0 || sy > y1;
       el.classList.toggle('is-edge', edge);
       if (!edge) { el.style.transform = `translate(${sx.toFixed(0)}px, ${sy.toFixed(0)}px)`; continue; }
+      // too high up for a tag over it, but in plain sight: the tag goes beside it, not on top
+      if (!behind && sy < y0 && sy > 0 && sx > x0 && sx < x1) {
+        const side = sx > W / 2 ? -1 : 1;
+        el.style.transform = `translate(${(sx + side * (w / 2 + 40)).toFixed(0)}px, ${Math.max(sy, 158).toFixed(0)}px)`;
+        el.style.setProperty('--a', `${(side < 0 ? -Math.PI / 2 : Math.PI / 2).toFixed(3)}rad`);
+        el.style.setProperty('--r', `${(w / 2 + 9).toFixed(1)}px`);
+        continue;
+      }
       // off screen: along the line from the middle towards them, to the box's edge, the arrow pointing their way
       const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, dx = sx - cx, dy = sy - cy;
       const k = Math.min(dx ? Math.abs((x1 - cx) / dx) : Infinity, dy ? Math.abs((y1 - cy) / dy) : Infinity);
@@ -6469,7 +6501,7 @@ export function createHiveGame(o: Opts) {
 
   // For tests/hive.test.ts only: the state a bot needs to see, and the moves it can make
   const probe = {
-    P, enemies, patches, towers, today, save, mouseAt, RING_ORDER, TOWERS,
+    P, enemies, patches, towers, today, save, mouseAt, aimV: aimV0, RING_ORDER, TOWERS,
     get phase() { return phase; }, get day() { return day; }, get bees() { return swarm.length; }, get base() { return base; },
     get hp() { return hiveHp; }, get honey() { return honey; }, get mites() { return mites; }, get queens() { return queens; },
     get reducer() { return reducer; }, get place() { return place; }, get moves() { return moves; }, get heat() { return heat; },

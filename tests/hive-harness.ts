@@ -79,3 +79,10 @@ export function play({ game, root, probe: g }: Open, o: { days: number; aim: boo
   }
   return rows;
 }
+
+// play a day and throw it away: the game keeps some things from the first time
+// it needs them, using random numbers, so without this a test plays differently
+// depending on whether another ran before it
+seed(1);
+play(await openGame(), { days: 1, aim: true, build: true });
+localStorage.clear();

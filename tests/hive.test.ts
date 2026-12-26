@@ -103,3 +103,51 @@ test('from one hive to the next, by way of the apiary', async () => {
   expect(probe.phase as string).toBe('forage');
   expect(root.querySelectorAll('[inert], .is-diving, .is-leaving').length).toBe(0);
 }, 20000); // the animations run here, so it's slower than the rest
+
+const BEES = { breed: 'amm', hive: 'national', keeper: { hair: 0, face: 0, suit: 0, looks: 50, name: '' } } as const;
+const TAUGHT = ['fly', 'spray', 'drink', 'dance', 'read', 'call', 'coach-am', 'coach-pm', 'coach-pa'];
+
+test('the first wasps you meet come slowly, by name, and are seen before they are stung', async () => {
+  const firstWave = async (held: number) => {
+    localStorage.clear();
+    seed(4);
+    const { game, root, probe } = await openGame();
+    probe.save.tips = [...TAUGHT];
+    probe.save.bestDay = held;
+    probe.beginDays(true, false, BEES);
+    probe.afternoon();
+    let t = 0;
+    while (!probe.enemies.length) game.update(1 / 30, (t += 1 / 30));
+    const v = Math.max(...probe.enemies.map((e) => e.v)), label = root.querySelector('.hg-incoming b')!.textContent;
+    // aim straight at the front one and see how near it gets
+    const e = probe.enemies[0];
+    let near = Infinity;
+    while (e.alive && t < 60) { near = Math.hypot(e.x, e.z); Object.assign(probe.mouseAt, { x: e.x, z: e.z, on: true }); game.update(1 / 30, (t += 1 / 30)); }
+    return { v, label, near };
+  };
+  const met = await firstWave(0), old = await firstWave(3);
+  expect(met.v).toBeLessThan(3);
+  expect(met.label).toContain('Common wasp');
+  expect(met.near).toBeLessThan(20);
+  expect(old.v).toBeGreaterThan(3.5);
+  expect(old.label).not.toContain('Common wasp');
+}, 20000);
+
+test('the aim never points back through the hive', async () => {
+  seed(4);
+  const { game, probe } = await openGame();
+  probe.save.tips = [...TAUGHT];
+  probe.beginDays(true, false, BEES);
+  probe.afternoon();
+  let t = 0;
+  for (const side of [-1.4, -0.7, 0, 0.7, 1.4]) {
+    for (let r = 0; r < 16; r++) {
+      const a = (r / 16) * Math.PI * 2;
+      probe.P.a = probe.P.ta = side;
+      Object.assign(probe.mouseAt, { x: Math.sin(a) * 9, z: -Math.cos(a) * 9, on: true });
+      game.update(1 / 30, (t += 1 / 30));
+      // away from the hive, from where the swarm is
+      expect(probe.aimV.x * Math.sin(side) - probe.aimV.z * Math.cos(side)).toBeGreaterThan(0.3);
+    }
+  }
+}, 20000);
