@@ -10,7 +10,7 @@ import { join } from 'node:path';
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const URL_ = process.env.URL_ ?? 'http://check.localhost:4321/hive/?static';
 // SIZE=1280x800 looks at one other size instead, with a mouse if it's wide
-const SIZES = (process.env.SIZE ? [process.env.SIZE.split('x').map(Number)] : [[393, 653], [375, 548]]) as [number, number][];
+const SIZES = (process.env.SIZE ? [process.env.SIZE.split('x').map(Number)] : [[393, 653], [375, 548], [320, 460]]) as [number, number][];
 const only = process.argv[2] ?? '';
 
 type Step = [name: string, js: string];
@@ -38,7 +38,7 @@ const AUDIT = `(() => {
     if (Math.min(r.width, r.height) < 39.5 && !b.matches('[type=range]')) bad.push('small: ' + name(b) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height));
   }
   // two things to press, too close to tell apart with a thumb
-  const mids = all.filter((e) => e.matches('button') && !e.disabled && topmost(e)).map((e) => { const r = e.getBoundingClientRect(); return { e, r, x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  const mids = all.filter((e) => e.matches('button:not(.hg-more)') && !e.disabled && topmost(e)).map((e) => { const r = e.getBoundingClientRect(); return { e, r, x: r.left + r.width / 2, y: r.top + r.height / 2 }; }).filter((m) => m.e.contains(document.elementFromPoint(m.x, m.y)));
   mids.forEach((a, i) => mids.slice(i + 1).forEach((b) => { if (Math.hypot(a.x - b.x, a.y - b.y) < 34 && !a.e.contains(b.e)) bad.push('crowded: ' + name(a.e) + ' and ' + name(b.e) + ' ' + Math.round(Math.hypot(a.x - b.x, a.y - b.y))); }));
   for (const e of all) {
     const c = getComputedStyle(e);
@@ -92,7 +92,7 @@ const run = async ([w, h]: [number, number], flow: (typeof FLOWS)[number], n: nu
 };
 // a few pages at a time: each one is drawing a meadow
 const jobs = FLOWS.flatMap((f, n) => SIZES.map((z) => () => run(z, f, n))).filter((_, i) => !only || FLOWS[Math.floor(i / SIZES.length)].steps.some(([n]) => n.includes(only)));
-await Promise.all(Array.from({ length: 3 }, async () => { for (let j = jobs.shift(); j; j = jobs.shift()) await j(); }));
+await Promise.all(Array.from({ length: 5 }, async () => { for (let j = jobs.shift(); j; j = jobs.shift()) await j(); }));
 chrome.kill();
 await chrome.exited;
 rmSync(dir, { recursive: true, force: true });

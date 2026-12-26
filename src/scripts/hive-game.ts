@@ -1769,7 +1769,6 @@ export function createHiveGame(o: Opts) {
     </div>
     <div class="hg-nightin" data-night hidden>
       <div class="hg-ncomb-wrap" data-night-comb></div>
-      <div class="hg-petals" data-petals role="group" aria-label="Things to spend honey on" hidden></div>
       <button type="button" class="hg-ap3-back hg-look-back" data-look-back aria-label="Back" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
       <div class="hg-nsay" data-night-say>
         <div class="hg-nsay-in">
@@ -1791,11 +1790,11 @@ export function createHiveGame(o: Opts) {
             <p data-flight-text></p>
           </section>
           <section data-step="spend" hidden>
-            <p class="hg-bank"><i class="hg-hex"></i>Honey banked <b data-bank>0</b></p>
-            <div class="hg-petal-say" data-petal-say aria-live="polite"></div>
+            <p class="hg-bank"><i class="hg-hex"></i><span>Honey banked</span> <b data-bank>0</b></p>
+            <ul class="hg-jobs" data-jobs></ul>
           </section>
         </div>
-        <div class="hg-actions hg-night-actions"><button type="button" class="hg-petal-buy" data-petal-buy hidden></button><button type="button" class="hg-primary hg-night-go" data-morning><span data-morning-t>Next</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>${coarse ? '' : '<kbd>Enter</kbd>'}</button><button type="button" class="hg-look-buy" data-look-buy hidden>Spend honey</button><ol class="hg-stepdots" data-night-dots aria-hidden="true"></ol></div>
+        <div class="hg-actions hg-night-actions"><button type="button" class="hg-primary hg-night-go" data-morning><span data-morning-t>Next</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>${coarse ? '' : '<kbd>Enter</kbd>'}</button><button type="button" class="hg-look-buy" data-look-buy hidden>Spend honey</button><ol class="hg-stepdots" data-night-dots aria-hidden="true"></ol></div>
       </div>
     </div>
     <div class="hg-door" data-door aria-hidden="true"></div>
@@ -2679,7 +2678,6 @@ export function createHiveGame(o: Opts) {
     const c = loadWorld().cols.find((x) => x.id === id);
     if (!c?.queen) return;
     look = c;
-    petal = '';
     views.open({ height: 'inside', sheet: 'look', hive: id });
     elNight.classList.toggle('is-arriving', !o.reduceMotion);
     const n = c.bees?.length ?? 0, skep = hiveOf(c) === 'skep', m = Math.round(c.mites ?? 4);
@@ -3921,12 +3919,11 @@ export function createHiveGame(o: Opts) {
     if (blind() || mites >= 10) beats.push([4, 'Mites', miteSay(r.mites0)]);
     return `<ol class="hg-story">${beats.map(([at, name, text]) => `<li style="--t:${BEATS[at]}s"><span class="hg-story-when">${name}</span><p>${text}</p></li>`).join('')}</ol><p class="hg-nmeet">${coarse ? 'Tap' : 'Click'} a bee to see her up close.</p>`;
   };
-  // What honey can buy, in the six cells round the queen. Touch one and it
-  // says what it does; buying it is a second touch, on its own button
+  // What honey can buy: a list with nothing hidden, each line saying what it
+  // does, with its price on the button that buys it
   type Job = { key: string; name: string; what: string; cost: number; lvl: number; max: number; done: string; buy: () => void };
-  const elPetals = $('[data-petals]'), elPetalSay = $('[data-petal-say]');
-  const PETAL_AT: Record<string, [number, number]> = { bees: [-0.5, -0.75], stings: [0.5, -0.75], heat: [1, 0], farmer: [0.5, 0.75], floor: [-0.5, 0.75], treat: [-1, 0] };
-  const PETAL_ART: Record<string, string> = {
+  const elJobs = $('[data-jobs]');
+  const JOB_ART: Record<string, string> = {
     bees: '<ellipse cx="12" cy="14.5" rx="4" ry="5.5"/><path d="M8.3 13h7.4M8.4 16.5h7.2"/><circle cx="12" cy="7" r="2.3"/><path d="M9 11C5 7 2.5 9 3 11s3.5 2 5.5 1.5M15 11c4-4 6.5-2 6 0s-3.5 2-5.5 1.5"/>',
     stings: '<path d="M12 3c4 5 5.5 7.5 5.5 10.5a5.5 5.5 0 0 1-11 0C6.5 10.5 8 8 12 3z"/><path d="M9.5 14a2.6 2.6 0 0 0 2.5 2.5"/>',
     heat: '<path d="M12 3c1 4 5 5.5 5 10.5a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5.3 1.5 1 2 1.7 2.2C10.5 8.5 10.5 6 12 3z"/>',
@@ -3934,12 +3931,11 @@ export function createHiveGame(o: Opts) {
     floor: '<path d="M3 9l9-5 9 5-9 5zM6 7.3l9 5M9 5.7l9 5M18 7.3l-9 5M15 5.7l-9 5"/><path d="M8 17v2M12 18v2M16 17v2"/>',
     treat: '<ellipse cx="12" cy="12" rx="6" ry="4.5"/><path d="M7 9 4.5 6.5M6 12H3M7 15l-2.5 2.5M17 9l2.5-2.5M18 12h3M17 15l2.5 2.5"/>',
   };
-  let petal = '';
   const afterBuy = (name: string, cost: number, was: number) => {
     store(save);
     hud.querySelectorAll('[data-bank]').forEach((x) => (x.textContent = String(save.bank)));
     if (name) toast(name);
-    drawPetals();
+    drawJobs();
     nightComb.spend(save.bank);
     spendFx(cost, was);
   };
@@ -3971,41 +3967,24 @@ export function createHiveGame(o: Opts) {
       },
     }]),
   ];
-  const drawPetals = () => {
-    const list = jobs(), held = (document.activeElement as HTMLElement | null)?.dataset?.petal, left = elPetals.scrollLeft;
-    if (small.matches && !petal) petal = (list.find((j) => !j.done && save.bank >= j.cost) ?? list[0]).key;
-    elPetals.innerHTML = list.map((j) => {
-      const [x, y] = PETAL_AT[j.key], can = !j.done && save.bank >= j.cost;
-      const pips = j.max ? `<span class="hg-up-lvl" aria-hidden="true">${Array.from({ length: j.max }, (_, i) => `<i${i < j.lvl ? ' class="on"' : ''}></i>`).join('')}</span>` : '';
-      return `<button type="button" class="hg-petal${can ? ' is-can' : ''}${j.done ? ' is-done' : ''}" data-petal="${j.key}" aria-pressed="${petal === j.key}" style="--x:${x};--y:${y}"><svg viewBox="0 0 24 24" aria-hidden="true">${PETAL_ART[j.key]}</svg><span class="hg-petal-n">${j.name}</span>${pips}<span class="hg-petal-c">${j.done ? 'Done' : `<i class="hg-hex"></i>${j.cost}`}</span></button>`;
+  const drawJobs = () => {
+    const held = (document.activeElement as HTMLElement | null)?.dataset?.job;
+    elJobs.innerHTML = jobs().map((j) => {
+      const short = j.cost - save.bank, pips = j.max ? `<span class="hg-up-lvl" role="img" aria-label="Level ${j.lvl} of ${j.max}">${Array.from({ length: j.max }, (_, i) => `<i${i < j.lvl ? ' class="on"' : ''}></i>`).join('')}</span>` : '';
+      const end = j.done ? '<span class="hg-job-done"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>Done</span>'
+        : `<button type="button" class="hg-job-buy" data-job="${j.key}" aria-label="${j.name}, ${j.cost} honey${short > 0 ? `, ${short} short` : ''}"${short > 0 ? ' disabled' : ''}><span><i class="hg-hex"></i>${j.cost}</span>${short > 0 ? `<small>${short} short</small>` : ''}</button>`;
+      return `<li class="hg-job${j.done ? ' is-done' : short > 0 ? '' : ' is-can'}"><svg viewBox="0 0 24 24" aria-hidden="true">${JOB_ART[j.key]}</svg><div><h3>${j.name}${pips}</h3><p>${j.done || j.what}</p></div>${end}</li>`;
     }).join('');
-    elPetals.querySelectorAll<HTMLElement>('[data-petal]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); petal = b.dataset.petal!; drawPetals(); }));
-    if (held) elPetals.querySelector<HTMLElement>(`[data-petal="${held}"]`)?.focus({ preventScroll: true });
-    const j = list.find((x) => x.key === petal), short = j ? j.cost - save.bank : 0;
-    elPetalSay.innerHTML = !j
-      ? `<p>You're ${cleanName(keeper.name) ? `${who()}, the beekeeper` : 'the beekeeper'}. Banked honey pays for the hive's upkeep, and upgrades that last between runs.</p>`
-      : `<h3>${j.name}</h3><p>${j.done || j.what}</p>${!j.done && short > 0 ? `<p class="hg-petal-short">${short} more honey and it's yours.</p>` : ''}`;
-    elPetals.scrollLeft = left;
-    drawBuy();
+    // bought it, and it's still there to buy again: the keyboard stays on it
+    if (held) (elJobs.querySelector<HTMLElement>(`[data-job="${held}"]:not(:disabled)`) ?? elNight.querySelector<HTMLElement>('.hg-night-actions button:not([hidden]):not(.hg-more)'))?.focus({ preventScroll: true });
   };
-  // its button, with the ones along the bottom, so it never scrolls away
-  const elPetalBuy = $<HTMLButtonElement>('[data-petal-buy]');
-  const drawBuy = () => {
-    const j = step === 'spend' ? jobs().find((x) => x.key === petal) : undefined;
-    elPetalBuy.hidden = !j || !!j.done || save.bank < j.cost;
-    if (j) elPetalBuy.innerHTML = `Spend <i class="hg-hex"></i>${j.cost}`;
-  };
-  const buyPetal = () => {
-    const j = jobs().find((x) => x.key === petal);
-    if (!j || j.done || step !== 'spend' || !(look || phase === 'night') || save.bank < j.cost) return;
-    j.buy();
-    elPetals.querySelector<HTMLElement>(`[data-petal="${petal}"]`)?.focus({ preventScroll: true });
-  };
-  // On a phone they're a row to swipe, between the heading and the words. With
-  // more room they're the six cells round the queen
-  const seatPetals = () => { if (small.matches) elPetalSay.before(elPetals); else $('[data-night-comb]').after(elPetals); };
-  small.addEventListener?.('change', seatPetals);
-  seatPetals();
+  elJobs.addEventListener('click', (e) => {
+    const b = (e.target as Element).closest<HTMLElement>('[data-job]');
+    if (!b) return;
+    e.stopPropagation();
+    const j = jobs().find((x) => x.key === b.dataset.job);
+    if (j && !j.done && step === 'spend' && (look || phase === 'night') && save.bank >= j.cost) j.buy();
+  });
   // The night's rules, with nothing about how it looks: bank the honey, raise
   // the young, let the old go, grow the mites, and move on to tomorrow
   const settleNight = (): NightReport => {
@@ -4064,7 +4043,6 @@ export function createHiveGame(o: Opts) {
     if (o.beatDays && r.day === o.beatDays + 1) toast(`Beaten: they held it for ${plural(o.beatDays, 'day')}`, true, true);
     $('[data-night-tally]').innerHTML = showStory(r);
     hud.querySelectorAll('[data-bank]').forEach((x) => (x.textContent = String(save.bank)));
-    petal = '';
     look = null;
     elRoll.hidden = !r.crowded;
     elRollMap.hidden = true;
@@ -4089,7 +4067,6 @@ export function createHiveGame(o: Opts) {
   let step = 'tally';
   const nightSteps = () => ['tally', ...(elRoll.hidden ? [] : ['roll']), ...(todayNew.length ? ['finds'] : []), 'spend', ...(moveNext ? ['flight'] : [])];
   const drawDots = () => {
-    drawBuy();
     $('[data-look-back]').hidden = !look;
     $('[data-look-buy]').hidden = !look || step === 'spend';
     $('[data-night-dots]').hidden = elMorningBtn.hidden = !!look;
@@ -4106,12 +4083,11 @@ export function createHiveGame(o: Opts) {
     elNight.querySelectorAll<HTMLElement>('[data-step]').forEach((s) => { if (s === elRoll) s.style.display = name === 'roll' ? '' : 'none'; else s.hidden = s.dataset.step !== name; });
     if (name !== 'tally' && name !== 'look') elNight.classList.remove('is-arriving');
     elNight.dataset.at = name;
-    elPetals.hidden = name !== 'spend';
     elNight.querySelector('.hg-nsay-in')!.scrollTop = 0;
     const title: Record<string, string> = { look: `Queen ${look?.queen?.n ?? ''}'s hive`, tally: `Day ${day - 1} held`, roll: 'A new queen', finds: 'Found today', spend: 'Spend honey', flight: save.places.includes(moveTo) ? 'Off they go' : 'Somewhere new' };
     $('[data-night-title]').innerHTML = `${title[name]}<span class="dot">.</span>`;
     if (name === 'finds') renderNew();
-    if (name === 'spend') drawPetals();
+    if (name === 'spend') drawJobs();
     if (name === 'flight') {
       // the swarm flies to its new home, and the fog lifts off it if it's new
       const fresh = !save.places.includes(moveTo), wind = moveTo === FAR[place] && !NEAR[place].includes(moveTo);
@@ -5015,7 +4991,6 @@ export function createHiveGame(o: Opts) {
   on('[data-morning]', nightNext);
   on('[data-look-buy]', () => showStep('spend'));
   on('[data-look-back]', closeLook);
-  on('[data-petal-buy]', buyPetal);
   on('[data-share]', share);
   on('[data-share2]', share);
 
@@ -6388,7 +6363,7 @@ export function createHiveGame(o: Opts) {
   const probe = {
     P, enemies, patches, towers, today, save, mouseAt, aimV: aimV0, RING_ORDER, TOWERS,
     get phase() { return phase; }, get day() { return day; }, set day(n: number) { day = n; }, get bees() { return swarm.length; }, get base() { return base; },
-    get hp() { return hiveHp; }, get honey() { return honey; }, get mites() { return mites; }, get queens() { return queens; },
+    get hp() { return hiveHp; }, get honey() { return honey; }, get mites() { return mites; }, set mites(v: number) { mites = v; }, get queens() { return queens; },
     get reducer() { return reducer; }, get place() { return place; }, get moves() { return moves; }, get heat() { return heat; },
     views, beginDays, fall: gameOver, canSpend, buyTower, buy, openRadial, afternoon, heatBall, found, get paused() { return paused; },
   };

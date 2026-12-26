@@ -94,11 +94,11 @@
    ],
    [
     "night",
-    "__hive.night(); await wait(2500);"
+    "__hive.probe.mites = 30; __hive.night(); await wait(2500);"
    ],
    [
     "night spend",
-    "for (let i = 0; i < 4 && document.querySelector('[data-petals]').offsetParent === null; i++) { if (document.querySelector('[data-morning]').disabled) await tap('[data-roll-go]', 1500); await tap('[data-morning]', 800); }"
+    "for (let i = 0; i < 4 && document.querySelector('[data-jobs]').offsetParent === null; i++) { if (document.querySelector('[data-morning]').disabled) await tap('[data-roll-go]', 1500); await tap('[data-morning]', 800); }"
    ]
   ]
  },

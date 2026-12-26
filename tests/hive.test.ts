@@ -79,9 +79,8 @@ test('inside the hive at night: the lost are named, and honey spent leaves the c
   const names = [...root.querySelectorAll('.hg-gone-name')].map((x) => x.textContent);
   expect(names.length).toBeGreaterThanOrEqual(probe.today.lost);
   probe.save.bank = 500;
-  for (let i = 0; i < 4 && (root.querySelector('[data-petals]') as HTMLElement).hidden; i++) (root.querySelector('[data-morning]') as HTMLElement).click();
-  (root.querySelector('[data-petal="stings"]') as HTMLElement).click();
-  (root.querySelector('[data-petal-buy]') as HTMLElement).click();
+  for (let i = 0; i < 4 && (root.querySelector('[data-step="spend"]') as HTMLElement).hidden; i++) (root.querySelector('[data-morning]') as HTMLElement).click();
+  (root.querySelector('[data-job="stings"]') as HTMLElement).click();
   expect(probe.save.bank).toBe(470);
   expect(probe.save.up.stings).toBe(1);
 });
@@ -332,12 +331,11 @@ test('looking inside a hive buys upgrades, and changes nothing else about it', a
   click('[data-start]');
   click('.hg-ap3-tag');
   click('[data-ap3-in]');
-  expect($('[data-petals]').hidden).toBe(true);
+  expect($('[data-step="spend"]').hidden).toBe(true);
   click('[data-look-buy]');
-  expect($('[data-petals]').hidden).toBe(false);
-  expect(root.querySelector('[data-petal="treat"]')).toBeNull(); // that's a job for the night
-  click('[data-petal="stings"]');
-  click('[data-petal-buy]');
+  expect($('[data-step="spend"]').hidden).toBe(false);
+  expect(root.querySelector('[data-job="treat"]')).toBeNull(); // that's a job for the night
+  click('[data-job="stings"]');
   expect(probe.save.up.stings).toBe(1);
   expect(probe.save.bank).toBeLessThan(500);
   esc(); esc();
