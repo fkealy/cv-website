@@ -2,7 +2,7 @@
 // The page comes from the network first (so a new build shows up), with the
 // last copy kept for when there's no signal. Astro's hashed files never
 // change, so they're served from the cache once fetched.
-const CACHE = 'hive-v2';
+const CACHE = 'hive-v3'; // a new name throws the old store away
 const SHELL = ['/hive/', '/hive-app/icon-192.png', '/hive-app/icon-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -27,7 +27,7 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(
       fetch(req)
         .then((res) => {
-          if (res.ok) caches.open(CACHE).then((c) => c.put('/hive/', res.clone()));
+          if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put('/hive/', copy)); }
           return res;
         })
         .catch(() => caches.match('/hive/')),
@@ -35,14 +35,15 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // Hashed build files, fonts and the game's own pictures: cache first.
+  // Hashed build files, fonts and the game's own pictures: cache first. A file
+  // that's missing comes back as the home page, marked OK: never keep that.
   const fixed =
-    (url.origin === location.origin && (url.pathname.startsWith('/_astro/') || url.pathname.startsWith('/hive-app/') || url.pathname.startsWith('/assets/hive/'))) ||
+    (url.origin === location.origin && (url.pathname.startsWith('/_site/') || url.pathname.startsWith('/hive-app/') || url.pathname.startsWith('/assets/hive/'))) ||
     url.hostname === 'fonts.gstatic.com';
   if (fixed) {
     e.respondWith(
       caches.match(req).then((hit) => hit || fetch(req).then((res) => {
-        if (res.ok || res.type === 'opaque') { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
+        if ((res.ok && !(res.headers.get('content-type') || '').includes('text/html')) || res.type === 'opaque') { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
         return res;
       })),
     );
