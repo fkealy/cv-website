@@ -1756,6 +1756,7 @@ import V2Layout from '../layouts/V2Layout.astro';
         requestAnimationFrame(frame);
         const dt = Math.min(0.1, clock.getDelta());
         game.update(dt, clock.elapsedTime);
+        if (game.covered()) return;
         const view = game.view(); // the meadow, or the apiary
         renderPass.scene = view.scene;
         renderPass.camera = view.camera;

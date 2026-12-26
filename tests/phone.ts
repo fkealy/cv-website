@@ -57,7 +57,7 @@ const AUDIT = `(() => {
   });
   return [...new Set(bad)];
 })()`;
-const HELP = `addEventListener('error', (e) => { window.__err = e.message; }); addEventListener('unhandledrejection', (e) => { window.__err = String(e.reason); });
+const HELP = `addEventListener('error', (e) => { window.__err = e.message + ' ' + (e.error?.stack || '').split('\\n').slice(1, 4).join(' '); }); addEventListener('unhandledrejection', (e) => { window.__err = String(e.reason); });
 window.wait = (ms) => new Promise((r) => setTimeout(r, ms));
 window.tap = async (sel, ms = 700) => { let e; for (let i = 0; i < 40 && !e; i++) { e = [...document.querySelectorAll(sel)].find((x) => x.checkVisibility({ visibilityProperty: true })); if (!e) await wait(100); } if (!e) throw new Error('nothing to tap: ' + sel); e.click(); await wait(ms); };`;
 
@@ -88,7 +88,7 @@ const run = async ([w, h]: [number, number], flow: (typeof FLOWS)[number], n: nu
     await js(`for (let i = 0; i < 200 && !(document.querySelector('.hv.is-in') && window.__hive); i++) await wait(100); if (!window.__hive) throw new Error('the game never started: ' + (window.__err || 'no error')); await wait(900); document.head.insertAdjacentHTML('beforeend', '<style>astro-dev-toolbar { display: none !important }</style>');`);
     for (const [name, step] of flow.steps) {
       await js(step);
-      const bad: string[] = await js(`return ${AUDIT}`);
+      const bad: string[] = await js(`const bad = ${AUDIT}; if (window.__err) bad.push('error: ' + window.__err); window.__err = ''; return bad;`);
       if (process.env.SHOTS) { const { data } = await send('Page.captureScreenshot', { format: 'png' }, s); await Bun.write(join(process.env.SHOTS, `${w}-${name.replace(/\W+/g, '-')}.png`), Buffer.from(data, 'base64')); }
       wrong += bad.length;
       out.push(`${bad.length ? 'x' : 'ok'} ${w}x${h} ${name}${bad.map((b) => `\n     ${b}`).join('')}`);

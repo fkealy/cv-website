@@ -4,12 +4,13 @@
 // Labels sit on the parts they name and fade as those parts turn away, so
 // there's nothing to cross-reference. A sheet beside it says who she is.
 //
-// The 3D is the same bee as everywhere else on the site (bee.ts), dressed
-// for her age and job: young ones pale and fuzzy, old ones dark and shiny
-// with worn wings, foragers with full pollen baskets, the queen long-bodied
-// with the beekeeper's paint dot.
+// She's the bee you pressed on the comb (beeModels in hive-models.ts, in her
+// own coat), with more hairs and rounder edges for being seen this close. Old
+// ones have lost some hair and have thin wings, and foragers carry pollen.
 import * as THREE from 'three';
-import { createBee } from './bee';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { bands, beeModels, type BeeSet } from './hive/hive-models';
+import type { Coat } from './hive/night-comb';
 
 export type Part = 'antennae' | 'eyes' | 'ocelli' | 'wings' | 'thorax' | 'headGlands' | 'waxGlands' | 'sting' | 'basket' | 'abdomen' | 'dot';
 export type Look = 'young' | 'adult' | 'old' | 'queen';
@@ -27,23 +28,27 @@ export type Sheet = {
   pins: [Part, string][];
 };
 
-// where each part is on the bee (bee.ts models it facing +z, about 2 long),
-// and which way that part faces, so its label can fade when it turns away
-const AT: Record<Part, [number, number, number, number, number, number]> = {
-  antennae: [0.22, 0.42, 0.86, 0.2, 0.6, 0.8],
-  eyes: [0.17, 0.08, 0.5, 1, 0, 0.35],
-  ocelli: [0, 0.23, 0.46, 0, 1, 0.2],
-  wings: [0.6, 0.26, -0.22, 0.3, 1, 0],
-  thorax: [0, 0.3, 0, 0, 1, 0],
-  headGlands: [0, 0.12, 0.6, 0, 0.3, 1],
-  waxGlands: [0, -0.34, -0.62, 0, -1, 0],
-  sting: [0, -0.1, -1.24, 0, 0, -1],
-  basket: [0.32, -0.42, -0.42, 1, -0.3, 0],
-  abdomen: [0.32, 0, -0.75, 1, 0.2, 0],
-  dot: [0, 0.31, 0.02, 0, 1, 0],
+// where each part is on the bee (nose to +x, up +z, as on the comb), and which
+// way that part faces, so its label can fade when it turns away
+type Spot = [number, number, number, number, number, number];
+const AT: Record<Part, Spot> = {
+  antennae: [0.92, 0.23, 0.12, 0.8, 0.2, 0.6],
+  eyes: [0.5, 0.26, 0.03, 0.35, 1, 0],
+  ocelli: [0.46, 0, 0.22, 0.2, 0, 1],
+  wings: [-0.72, 0.55, 0.38, 0, 0.3, 1],
+  thorax: [0, 0, 0.42, 0, 0, 1],
+  headGlands: [0.66, 0, 0, 1, 0, 0.3],
+  waxGlands: [-0.8, 0, -0.42, 0, 0, -1],
+  sting: [-1.5, 0, -0.14, -1, 0, 0],
+  basket: [-0.57, 0.84, 0, 0, 1, 0.2],
+  abdomen: [-0.85, 0.36, 0, 0, 1, 0.2],
+  dot: [0.02, 0, 0.4, 0, 0, 1],
 };
+// the queen's longer behind the waist
+const QUEEN_AT: Partial<Record<Part, Spot>> = { sting: [-2.27, 0, -0.13, -1, 0, 0], abdomen: [-1.35, 0.31, 0, 0, 1, 0.2] };
+const ONE = new THREE.Vector3(1, 1, 1);
 
-export function openBeeView(host: HTMLElement, o: { count: number; index: number; sheet: (i: number) => Sheet; reduceMotion: boolean; onClose: () => void }) {
+export function openBeeView(host: HTMLElement, o: { count: number; index: number; sheet: (i: number) => Sheet; coat: (i: number) => Coat; reduceMotion: boolean; onClose: () => void }) {
   const el = document.createElement('div');
   el.className = 'hg-beeview';
   el.setAttribute('role', 'dialog');
@@ -71,15 +76,26 @@ export function openBeeView(host: HTMLElement, o: { count: number; index: number
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMapping = THREE.NeutralToneMapping; // as on the comb
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene();
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.32;
+  pmrem.dispose();
   const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
   camera.position.set(0, 0, 6);
-  scene.add(new THREE.HemisphereLight('#fff4dc', '#2a1a10', 1.4));
-  const key = new THREE.DirectionalLight('#fff1d6', 2.6);
+  scene.add(new THREE.HemisphereLight('#fff4dc', '#2a1a10', 0.5));
+  const key = new THREE.DirectionalLight('#ffe0b8', 2.5);
   key.position.set(2, 3, 4);
+  key.castShadow = true;
+  key.shadow.mapSize.setScalar(1024);
+  key.shadow.normalBias = 0.02;
+  key.shadow.bias = -0.0006;
+  Object.assign(key.shadow.camera, { left: -1.8, right: 1.8, top: 1.8, bottom: -1.8, near: 1, far: 10 });
   scene.add(key);
-  const rim = new THREE.DirectionalLight('#ffb84a', 2.2);
+  const rim = new THREE.DirectionalLight('#ffb060', 1.7);
   rim.position.set(-3, 1, -4);
   scene.add(rim);
   const fill = new THREE.DirectionalLight('#9ab4ff', 0.5);
@@ -100,43 +116,54 @@ export function openBeeView(host: HTMLElement, o: { count: number; index: number
   ring(0, 0);
   ring(0, Math.PI / 2);
 
-  let made: ReturnType<typeof createBee> | null = null;
-  const extras: THREE.Object3D[] = [];
-  const dress = (s: Sheet) => {
-    if (made) { globe.remove(made.bee); made.bee.traverse((x: THREE.Object3D) => { const m = x as THREE.Mesh; m.geometry?.dispose(); }); }
-    extras.length = 0;
-    const b = createBee();
-    made = b;
-    b.bee.position.set(0, 0.05, 0.12); // her middle at the globe's middle
-    b.wings.forEach((w) => (w.pivot.rotation.z = 0.32 * w.side));
-    const thorax = b.body.children[0] as THREE.Mesh;
-    const fuzz = thorax.material as THREE.MeshPhysicalMaterial;
-    if (s.look === 'young') {
-      // just out of her cell: pale and very fuzzy
-      fuzz.color.set('#8a7450'); fuzz.sheenColor.set('#fff0c8'); fuzz.sheen = 1;
-      b.bee.scale.setScalar(0.95);
-    } else if (s.look === 'old') {
-      // the hair's worn off, so she's dark and shiny, and her wings are ragged
-      fuzz.color.set('#22160a'); fuzz.roughness = 0.35; fuzz.sheen = 0.25;
-      b.wingMat.opacity = 0.16;
-      b.wings.forEach((w) => w.pivot.scale.set(w.side * 0.85, 1, 0.9));
-    } else if (s.look === 'queen') {
-      // a longer body for laying, wings that stop short of its end, and the paint dot
-      b.abdo.scale.set(1, 1, 1.4);
-      b.abdo.position.z -= 0.22;
-      b.wings.forEach((w) => w.pivot.scale.set(w.side * 0.8, 1, 0.8));
-      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.07, 14, 10), new THREE.MeshStandardMaterial({ color: '#ff6fb1', roughness: 0.3 }));
-      dot.scale.set(1, 0.35, 1);
-      dot.position.set(0, 0.29, 0.02);
-      b.body.add(dot);
-    }
-    b.setPollen(s.pollen ? 1 : 0);
-    // the sting: barbed on a worker, smooth on a queen (both shown as a fine point)
-    const sting = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.16, 8), new THREE.MeshStandardMaterial({ color: '#2a1a0c', roughness: 0.4 }));
-    sting.rotation.x = -Math.PI / 2;
-    sting.position.set(0, -0.08, s.look === 'queen' ? -1.45 : -1.18);
-    b.body.add(sting);
-    globe.add(b.bee);
+  // one worker and one queen, each made the first time she's needed, and dressed for who she is
+  type Model = { set: BeeSet; g: THREE.Group; sting: THREE.Mesh };
+  const models: { worker?: Model; queen?: Model } = {};
+  const SHELLS = matchMedia('(max-width: 759px)').matches ? 20 : 30;
+  const model = (royal: boolean): Model => {
+    const set = beeModels(royal ? 'queen' : 'worker', 1, SHELLS, true), g = new THREE.Group();
+    // stood up out of the comb: her nose towards you, her back to the top
+    g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0)));
+    // both to the same scale, so the queen's as much longer than a worker here as she is on the comb
+    g.position.set(0, 0, royal ? 0.76 : 0.34); // her middle at the globe's middle
+    set.all.forEach((m) => (m.count = 1));
+    const sting = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.16, 16), new THREE.MeshStandardMaterial({ color: '#2a1a0c', roughness: 0.4 }));
+    sting.rotation.z = Math.PI / 2;
+    sting.position.set(-0.24 - set.long, 0, -0.13);
+    g.add(...set.all, sting);
+    globe.add(g);
+    return { set, g, sting };
+  };
+  let made: Model | null = null;
+  const M4 = new THREE.Matrix4(), QT = new THREE.Quaternion(), EU = new THREE.Euler(), VP = new THREE.Vector3(), HIDE = new THREE.Matrix4().makeScale(0, 0, 0);
+  const put = (ms: THREE.InstancedMesh[], x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => ms.forEach((m) => { m.setMatrixAt(0, M4.compose(VP.set(x, y, z), QT.setFromEuler(EU.set(rx, ry, rz)), ONE)); m.instanceMatrix.needsUpdate = true; });
+  // how she holds herself, as on the comb: she breathes, and looks about
+  const pose = (t: number) => {
+    const { set: s } = made!;
+    put([s.ab, ...s.abFur], -0.24, 0, 0, 0, (s.long > 1.5 ? -0.06 : -0.11) + Math.sin(t * 1.6) * 0.02);
+    put([s.head, ...s.face, ...s.eyes], 0.46, 0, -0.02, 0, 0.12 + Math.sin(t * 0.9) * 0.04, Math.sin(t * 1.3) * 0.1 * Math.sin(t * 0.5));
+  };
+  const dress = (s: Sheet, c: Coat) => {
+    if (made) made.g.visible = false;
+    const royal = s.look === 'queen', old = s.look === 'old';
+    made = royal ? (models.queen ??= model(true)) : (models.worker ??= model(false));
+    made.g.visible = true;
+    const b = made.set, tint = (ms: THREE.InstancedMesh[], hex: string) => ms.forEach((m) => { m.setColorAt(0, new THREE.Color(hex)); m.instanceColor!.needsUpdate = true; });
+    bands(b.skin, c.col, c.band, royal);
+    tint(b.thFur, c.fur);
+    tint(b.face, c.fur);
+    tint([b.pollen], c.pollen);
+    tint([b.dot], c.dot);
+    // an old bee's hair has worn short, so more of her shine shows, and her wings have thinned
+    b.thFur.forEach((m, i) => (m.visible = !old || i < b.thFur.length * 0.55));
+    b.abFur.forEach((m, i) => (m.visible = !old || i < b.abFur.length * 0.4));
+    (b.wings.material as THREE.MeshStandardMaterial).opacity = old ? 0.32 : 0.55;
+    put([b.th, ...b.thFur, b.dot], 0, 0, 0.02);
+    put([b.legsA, b.legsB, b.wings, b.pollen], 0, 0, 0);
+    if (!s.pollen) b.pollen.setMatrixAt(0, HIDE);
+    if (!royal) b.dot.setMatrixAt(0, HIDE);
+    if (c.mite) put([b.mite], 0.02, 0.02, 0.46, 0, 0, 0.6); else b.mite.setMatrixAt(0, HIDE);
+    pose(0);
   };
 
   // ---- turning her: drag rotates about the axis across the drag, like spinning a globe ----
@@ -198,7 +225,7 @@ export function openBeeView(host: HTMLElement, o: { count: number; index: number
   el.addEventListener('keydown', onKey);
 
   // ---- the sheet and the labels ----
-  type Pin = { part: Part; el: HTMLElement; at: THREE.Vector3; n: THREE.Vector3; w: number; left: boolean };
+  type Pin = { part: Part; el: HTMLElement; at: THREE.Vector3; n: THREE.Vector3; w: number; left: boolean; dy: number };
   const EDGE = 8; // px kept clear at each side of the screen
   const FOOT = 42; // and along the bottom, for the hint
   const STEPS = [0, 24, -24, 48, -48, 72, -72, 96, -96, 120, -120];
@@ -207,7 +234,7 @@ export function openBeeView(host: HTMLElement, o: { count: number; index: number
   const show = (i: number) => {
     index = (i + o.count) % o.count;
     const s = o.sheet(index);
-    dress(s);
+    dress(s, o.coat(index));
     sheetEl.innerHTML = `<p class="hg-bv-kicker">${s.kicker}</p><h3>${s.name}</h3><p class="hg-bv-meta">${s.meta}</p>
       ${s.life ? `<div class="hg-bv-life"><p><span>Life</span><b>${s.life.note}</b></p><i><s style="width:${Math.max(3, Math.min(100, (s.life.lived / s.life.total) * 100)).toFixed(0)}%"></s></i></div>` : ''}
       ${s.jobs ? `<ol class="hg-bv-jobs">${s.jobs.list.map((j, k) => `<li class="${k < s.jobs!.at ? 'is-done' : k === s.jobs!.at ? 'is-now' : ''}">${j}</li>`).join('')}</ol>` : ''}
@@ -219,9 +246,8 @@ export function openBeeView(host: HTMLElement, o: { count: number; index: number
       p.className = 'hg-bv-pin';
       p.innerHTML = `<i></i><span>${text}</span>`;
       pinsEl.appendChild(p);
-      const a = AT[part];
-      const queenShift = s.look === 'queen' && (part === 'sting' || part === 'abdomen' || part === 'waxGlands') ? -0.25 : 0;
-      return { part, el: p, w: p.offsetWidth, left: false, at: new THREE.Vector3(a[0], a[1], a[2] + queenShift), n: new THREE.Vector3(a[3], a[4], a[5]).normalize() };
+      const a = (s.look === 'queen' && QUEEN_AT[part]) || AT[part];
+      return { part, el: p, w: p.offsetWidth, left: false, dy: 0, at: new THREE.Vector3(a[0], a[1], a[2]), n: new THREE.Vector3(a[3], a[4], a[5]).normalize() };
     });
   };
   const go = (d: number) => show(index + d);
@@ -268,18 +294,14 @@ export function openBeeView(host: HTMLElement, o: { count: number; index: number
         turn(0.18 * dt, 0);
       }
     }
-    // a slow breath and the odd twitch of the wings, so she's alive
-    if (made && !o.reduceMotion) {
-      made.abdo.scale.y = 1 + Math.sin(now / 700) * 0.015;
-      made.wings.forEach((w) => (w.pivot.rotation.z = (0.32 + Math.max(0, Math.sin(now / 900)) ** 30 * 0.4) * w.side));
-    }
+    if (made && !o.reduceMotion) pose(now / 1000);
     renderer.render(scene, camera);
     // labels: on the part, faded as it turns away
     globe.updateMatrixWorld();
     const placed: { l: number; r: number; y: number }[] = [];
     for (const p of pins) {
-      wp.copy(p.at).applyMatrix4(made!.bee.matrixWorld);
-      wn.copy(p.n).transformDirection(made!.bee.matrixWorld);
+      wp.copy(p.at).applyMatrix4(made!.g.matrixWorld);
+      wn.copy(p.n).transformDirection(made!.g.matrixWorld);
       toCam.copy(camera.position).sub(wp).normalize();
       const face = p.part === 'wings' ? Math.abs(wn.dot(toCam)) : wn.dot(toCam);
       const vis = THREE.MathUtils.clamp((face - 0.05) / 0.35, 0, 1);
@@ -295,10 +317,11 @@ export function openBeeView(host: HTMLElement, o: { count: number; index: number
       // one that would sit on top of another already placed moves out of its way, on
       // a short line, up or down but inside the picture. With no room, it isn't shown
       const free = (dy: number) => y + dy > 16 && y + dy < H - FOOT && !placed.some((q) => l < q.r + 6 && l + p.w > q.l - 6 && Math.abs(q.y - (y + dy)) < 24);
-      const dy = vis > 0.05 ? STEPS.find((d) => (d || !dx) && free(d)) : 0;
+      const dy = vis > 0.05 ? STEPS.find((d) => (d || !dx) && free(d)) : p.dy; // on its way out, it stays where it was
       if (vis > 0.05 && dy !== undefined) placed.push({ l, r: l + p.w, y: y + dy });
       p.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
-      p.el.style.setProperty('--dy', `${dy ?? 0}px`);
+      p.dy = dy ?? p.dy;
+      p.el.style.setProperty('--dy', `${p.dy}px`);
       p.el.style.setProperty('--dx', `${dx.toFixed(1)}px`);
       p.el.style.opacity = dy === undefined ? '0' : vis.toFixed(2);
       p.el.classList.toggle('is-left', p.left);
@@ -322,6 +345,7 @@ export function openBeeView(host: HTMLElement, o: { count: number; index: number
       const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : [];
       mats.forEach((mm: THREE.Material) => mm.dispose());
     });
+    scene.environment?.dispose();
     renderer.dispose();
     renderer.forceContextLoss();
     el.remove();
