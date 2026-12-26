@@ -58,8 +58,27 @@ const AUDIT = `(() => {
   return [...new Set(bad)];
 })()`;
 const HELP = `addEventListener('error', (e) => { window.__err = e.message + ' ' + (e.error?.stack || '').split('\\n').slice(1, 4).join(' '); }); addEventListener('unhandledrejection', (e) => { window.__err = String(e.reason); });
+// Astro's own toolbar can turn up late, over the bottom of the screen
+document.addEventListener('DOMContentLoaded', () => document.head.insertAdjacentHTML('beforeend', '<style>astro-dev-toolbar { display: none !important }</style>'));
 window.wait = (ms) => new Promise((r) => setTimeout(r, ms));
 window.tap = async (sel, ms = 700) => { let e; for (let i = 0; i < 40 && !e; i++) { e = [...document.querySelectorAll(sel)].find((x) => x.checkVisibility({ visibilityProperty: true })); if (!e) await wait(100); } if (!e) throw new Error('nothing to tap: ' + sel); e.click(); await wait(ms); };`;
+
+// a guide card for every entry, new and at its top level: does its text stay in it?
+const CARDS = `window.cards = async () => {
+  const { probe } = window.__hive, out = [], was = JSON.stringify(probe.save.worked);
+  for (const top of [0, 1]) for (const key of probe.guideKeys) {
+    probe.save.worked[key] = top ? 99999 : 0;
+    probe.showCard(key);
+    await wait(30);
+    const card = document.querySelector('[data-card]'), c = card.getBoundingClientRect(), buttons = [...card.querySelectorAll('button')].filter((b) => !b.contains(document.elementFromPoint(0, 0)) && getComputedStyle(b).inset !== '0px').map((b) => b.getBoundingClientRect());
+    for (const e of card.querySelectorAll('p, h3')) {
+      const r = document.createRange(); r.selectNodeContents(e);
+      for (const q of r.getClientRects()) if (q.left < c.left || q.right > c.right || q.top < c.top || q.bottom > c.bottom || buttons.some((b) => q.right > b.left + 1 && q.left < b.right - 1 && q.bottom > b.top + 1 && q.top < b.bottom - 1)) { out.push(key + ': ' + e.textContent); break; }
+    }
+  }
+  Object.assign(probe.save.worked, JSON.parse(was));
+  if (out.length) window.__err = 'guide cards spill: ' + out.length + ', such as ' + out.slice(0, 3).join('; ');
+};`;
 
 const dir = mkdtempSync(join(tmpdir(), 'hive-phone-'));
 const chrome = Bun.spawn([CHROME, '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--hide-scrollbars', '--mute-audio', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--no-first-run', 'about:blank'], { stderr: 'pipe', stdout: 'ignore' });
@@ -81,7 +100,7 @@ const run = async ([w, h]: [number, number], flow: (typeof FLOWS)[number], n: nu
   await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 800 }, s);
   await send('Emulation.setTouchEmulationEnabled', { enabled: w < 800 }, s);
   await send('Page.enable', {}, s);
-  await send('Page.addScriptToEvaluateOnNewDocument', { source: `${HELP} if (!localStorage.getItem('fk-hive-world') && ${flow.save === 'two'}) { const o = ${JSON.stringify(SAVE)}; for (const k in o) localStorage.setItem(k, o[k]); }` }, s);
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: `${HELP} ${CARDS} if (!localStorage.getItem('fk-hive-world') && ${flow.save === 'two'}) { const o = ${JSON.stringify(SAVE)}; for (const k in o) localStorage.setItem(k, o[k]); }` }, s);
   await send('Page.navigate', { url: URL_ }, s);
   const out: string[] = [];
   try {
