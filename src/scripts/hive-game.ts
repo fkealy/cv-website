@@ -1451,6 +1451,7 @@ export function createHiveGame(o: Opts) {
   const resize = (w: number, h: number) => {
     viewW = w; viewH = h;
     if (apOn()) apFit();
+    nightComb.resize();
     aspect = w / h;
     camera.aspect = aspect;
     camera.fov = baseFov = aspect < 0.8 ? 64 : 48;
@@ -2677,9 +2678,9 @@ export function createHiveGame(o: Opts) {
     views.open({ height: 'inside', sheet: 'look', hive: id });
     elNight.classList.toggle('is-arriving', !o.reduceMotion);
     const n = c.bees?.length ?? 0, skep = hiveOf(c) === 'skep', m = Math.round(c.mites ?? 4);
-    $('[data-look-say]').innerHTML = `<p>${plural(n, 'daughter')} at home. The young ones stay by her; the foragers work out by the door.</p><p>${skep ? 'Mites: no telling, in a skep.' : `Mites at ${m}%.`}</p><p class="hg-nmeet">${coarse ? 'Tap' : 'Click'} a bee to see her up close.</p>`;
+    $('[data-look-say]').innerHTML = `<p>${plural(n, 'daughter')} at home. The young ones stay by her; the foragers work out by the door.</p><p>${skep ? 'Mites: no telling, in a skep.' : `Mites at ${m}%.`}</p><p class="hg-nmeet">${coarse ? 'Tap' : 'Click'} a bee to meet her. Drag to look round.</p>`;
     hud.querySelectorAll('[data-bank]').forEach((x) => (x.textContent = String(save.bank)));
-    nightComb.show({ still: true, ws: inside().ws, q: c.queen, d: c.day, gone: [], raised: 0, bank: save.bank, banked: 0, mites: skep ? null : m });
+    nightComb.show({ ...dress(c.breed ?? 'local', c.queen.id), settled: true, ws: inside().ws, q: c.queen, d: c.day, gone: [], raised: 0, bank: save.bank, banked: 0, mites: skep ? null : m });
     showStep('look');
   };
   const closeLook = () => { if (step === 'spend') showStep('look'); else seam(elNight, 'is-leaving', 420, () => views.at.sheet === 'look', () => views.back()); };
@@ -3920,10 +3921,15 @@ export function createHiveGame(o: Opts) {
     const ws = look ? look.bees ?? [] : swarm.map((b) => b.w);
     return { ws: [...ws].sort((a, b) => b.born - a.born), q: look?.queen ?? queen, d: look?.day ?? day, spare: look ? look.queens ?? 0 : queens };
   };
-  const nightComb = createNightComb($('[data-night-comb]'), (key) => {
+  const nightComb = createNightComb($('[data-night-comb]'), { env: o.env, reduceMotion: o.reduceMotion, onBee: (key) => {
     const { ws, q, d, spare } = inside(), { keys, sheet } = beePages(ws, q, d, spare);
     openBeeView(elNight, { count: keys.length, index: Math.max(0, keys.indexOf(key)), sheet, reduceMotion: o.reduceMotion, onClose: () => nightComb.focus(key) });
-  });
+  } });
+  // the family's own colours, and the queen's paint
+  const dress = (b: Breed, id: string | undefined) => {
+    const l = save.line.find((x) => x.id === id);
+    return { col: BREEDS[b].col, band: BREEDS[b].band, dot: DOTS[(l ? depthOf(l, save.line) : 0) % DOTS.length].col };
+  };
   const miteSay = (was: number) => {
     if (blind()) return "No telling, in a skep.";
     const m = Math.round(mites), up = m - Math.round(was);
@@ -3935,7 +3941,7 @@ export function createHiveGame(o: Opts) {
     const beats: [when: number, name: string, text: string][] = [[1, 'Honey', t.honey], [2, 'Attack', t.attack], [3, 'Bees', t.bees]];
     // mites only when there's something to be done about them
     if (blind() || mites >= 10) beats.push([4, 'Mites', miteSay(r.mites0)]);
-    return `<ol class="hg-story">${beats.map(([at, name, text]) => `<li style="--t:${BEATS[at]}s"><span class="hg-story-when">${name}</span><p>${text}</p></li>`).join('')}</ol>${r.record ? `<p class="hg-night-record">${ICON.line}<span>${r.record}</span></p>` : `<p class="hg-nmeet">${coarse ? 'Tap' : 'Click'} a bee to see her up close.</p>`}`;
+    return `<ol class="hg-story">${beats.map(([at, name, text]) => `<li style="--t:${BEATS[at]}s"><span class="hg-story-when">${name}</span><p>${text}</p></li>`).join('')}</ol>${r.record ? `<p class="hg-night-record">${ICON.line}<span>${r.record}</span></p>` : `<p class="hg-nmeet">${coarse ? 'Tap' : 'Click'} a bee to meet her. Drag to look round.</p>`}`;
   };
   // What honey can buy: a list with nothing hidden, each line saying what it
   // does, with its price on the button that buys it
@@ -4082,7 +4088,7 @@ export function createHiveGame(o: Opts) {
     tod = 1.4;
     views.go({ height: 'inside', sheet: 'night' });
     elNight.classList.toggle('is-arriving', !o.reduceMotion); // down through the door, once
-    nightComb.show({ still: o.reduceMotion, ws: inside().ws, q: queen, d: day, gone: [...r.lost, ...r.died], raised: r.raised, bank: r.bank, banked: r.banked, mites: blind() ? null : mites });
+    nightComb.show({ ...dress(breed, queen.id), ws: inside().ws, q: queen, d: day, gone: [...r.lost, ...r.died], raised: r.raised, bank: r.bank, banked: r.banked, mites: blind() ? null : mites });
     showStep('tally');
     hud.classList.remove('is-playing');
   };
@@ -5163,6 +5169,7 @@ export function createHiveGame(o: Opts) {
   };
 
   const update = (dtRaw: number, t: number) => {
+    if (views.at.height === 'inside') nightComb.update(Math.min(0.1, dtRaw), t);
     if (apOn()) { wind.value = o.reduceMotion ? 0 : t; ap3.update(Math.min(0.1, dtRaw), t); return; }
     if (!active) return;
     const dt = paused ? 0 : Math.min(0.05, dtRaw) * slow;
@@ -6393,5 +6400,5 @@ export function createHiveGame(o: Opts) {
   };
   // a way in for tests/phone.ts, on the dev server only
   if (import.meta.env.DEV) Object.assign(window, { __hive: { probe, midday, night } });
-  return { scene, camera, start, stop, update, resize, view: () => (apOn() ? ap3 : { scene, camera }), focus: () => (apOn() ? ap3.focus() : focusY), probe };
+  return { scene, camera, start, stop, update, resize, view: () => (nightComb.on() ? nightComb : apOn() ? ap3 : { scene, camera }), focus: () => (nightComb.on() ? nightComb.focusY() : apOn() ? ap3.focus() : focusY), blur: () => (nightComb.on() ? 0.32 : 1), probe };
 }
