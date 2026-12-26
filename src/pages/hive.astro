@@ -1011,7 +1011,7 @@ import V2Layout from '../layouts/V2Layout.astro';
     .hg .hg-ap3-link { min-height: 2.75rem; margin-bottom: -0.8rem; justify-self: center; }
     .hg-ap3-top { gap: 0.6rem; }
     .hg-ap3-top p { display: none; }
-    .hg-card .hg-card-kick { letter-spacing: 0; text-transform: none; white-space: nowrap; }
+    .hg-card .hg-card-kick { letter-spacing: 0; text-transform: none; }
     .hg .hg-ap3-back, .hg .hg-ap3-x, .hg .hg-ap3-guide { width: 2.75rem; height: 2.75rem; }
     .hg .hg-menub, .hg .hg-menu-more button, .hg .hg-cols button, .hg .hg-nudge button, .hg .hg-card button, .hg .hg-ap3-ask button, .hg .hg-coach button { min-height: 2.75rem; }
     .hg .hg-dismiss { width: 2.75rem; height: 2.75rem; top: 0.2rem; right: 0.2rem; background: none; }
@@ -1491,9 +1491,13 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-rollmap:not([hidden]) + .hg-roll-key { display: none; }
   @media (prefers-reduced-motion: reduce) { .hg-die.is-rolling, .hg-die.is-landed { animation: none; } }
   @media (max-width: 760px) {
-    .hg-card { grid-template-columns: 2.2rem minmax(0, 1fr) auto; padding: 0.4rem 0.45rem 0.4rem 0.45rem; width: min(15rem, calc(100% - 6.6rem)); }
+    /* the whole card opens the entry, so its words get the room a button would take */
+    .hg-card { grid-template-columns: 2.2rem minmax(0, 1fr); padding: 0.5rem 0.45rem; width: min(16rem, calc(100% - 6.6rem)); }
+    .hg-card { padding-right: 2.9rem !important; }
+    .hg-card h3::after { content: ' ›'; color: #f5b942; }
+    .hg .hg-card .hg-dismiss { top: 0; right: 0; width: 2.75rem; height: 2.75rem; background: none; }
     .hg-card .hg-photo, .hg-card > svg { width: 2.2rem; height: 2.2rem; }
-    .hg .hg-card .hg-card-more { grid-column: auto; padding: 0.5rem 0.7rem; }
+    .hg .hg-card .hg-card-more { position: absolute; inset: 0; padding: 0; border: 0; background: none; color: transparent; }
     .hg-card .hg-card-gift { font-size: 0.75rem !important; }
     .hg-toast { top: 30%; }
   }
