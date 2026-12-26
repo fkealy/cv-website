@@ -1750,7 +1750,7 @@ export function createHiveGame(o: Opts) {
     </div>
     <div class="hg-panel hg-guide hg-colony" data-colony hidden>
       <h2 data-book-title>Your colony<span class="dot">.</span></h2>
-      <div class="hg-tab-body" data-colony-body></div>
+      <div class="hg-tab-body" data-colony-body data-long></div>
       <div class="hg-actions"><button type="button" data-colony-back>Back</button></div>
     </div>
     <div class="hg-ap3" data-ap3 hidden>
@@ -2178,6 +2178,7 @@ export function createHiveGame(o: Opts) {
       </div>
     </div>`;
   };
+  let platesAt = 0; // how far down the plates you were
   const readGuide = (body: HTMLElement, key: string, scroll = false) => {
     const g = GUIDE.find((e) => e.key === key);
     const pane = body.querySelector<HTMLElement>('[data-gread]');
@@ -2194,9 +2195,15 @@ export function createHiveGame(o: Opts) {
     store(save);
     drawUnread();
     body.querySelector(`[data-g="${key}"]`)?.classList.toggle('is-new', !save.opened.includes(key));
-    pane.innerHTML = `${photo(g)}<div class="hg-gread-text"><p class="hg-card-kick">${todayNew.includes(key) ? 'New today' : KIND[g.kind]}${pips(g)}</p><h4>${g.name}</h4>${facts.map((f) => `<p>${f}</p>`).join('')}<p class="hg-gread-does">${g.does}${g.more && t >= 3 ? ' Known well: drunk 25% faster.' : ''}</p>${g.more && t < 3 ? '<p class="hg-gread-next">Work more of it to learn more.</p>' : ''}${gf ? `<p class="hg-card-gift">For reading it: ${gf.label}.</p>` : due ? `<p class="hg-gread-next">Read it out in the meadow for ${due.label}.</p>` : ''}</div>`;
+    body.classList.add('is-reading');
+    pane.innerHTML = `<button type="button" class="hg-gall" data-g-all><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>All entries</button>${photo(g)}<div class="hg-gread-text"><p class="hg-card-kick">${todayNew.includes(key) ? 'New today' : KIND[g.kind]}${pips(g)}</p><h4>${g.name}</h4>${facts.map((f) => `<p>${f}</p>`).join('')}<p class="hg-gread-does">${g.does}${g.more && t >= 3 ? ' Known well: drunk 25% faster.' : ''}</p>${g.more && t < 3 ? '<p class="hg-gread-next">Work more of it to learn more.</p>' : ''}${gf ? `<p class="hg-card-gift">For reading it: ${gf.label}.</p>` : due ? `<p class="hg-gread-next">Read it out in the meadow for ${due.label}.</p>` : ''}</div>`;
     body.querySelectorAll<HTMLElement>('[data-g]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.g === key)));
-    if (scroll && matchMedia('(max-width: 760px)').matches) body.scrollTo({ top: 0, behavior: o.reduceMotion ? 'auto' : 'smooth' });
+    pane.querySelector('[data-g-all]')!.addEventListener('click', (e) => {
+      e.stopPropagation();
+      body.classList.remove('is-reading');
+      body.scrollTop = platesAt;
+    });
+    if (scroll && small.matches) { platesAt = body.scrollTop; body.scrollTop = 0; }
   };
   // ---- the die, for a new queen ----
   const PIPS = [[4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
@@ -2835,6 +2842,9 @@ export function createHiveGame(o: Opts) {
     if (tab === 'guide') {
       body.innerHTML = guideHTML();
       body.querySelectorAll<HTMLElement>('[data-g]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); readGuide(body, b.dataset.g!, true); }));
+      // a phone has room for the plates or one entry, so it starts on the plates
+      body.classList.remove('is-reading');
+      if (small.matches && !guideKey) return;
       const first = save.guide.includes(guideSel) ? guideSel : unread().at(-1) ?? GUIDE.find((g) => save.guide.includes(g.key))?.key;
       if (first) readGuide(body, first);
       else body.querySelector('[data-gread]')!.innerHTML = '<p class="hg-small">Nothing found yet. Fly the meadow and it fills up.</p>';
@@ -2853,7 +2863,9 @@ export function createHiveGame(o: Opts) {
         ${fallenHTML()}`;
     }
   };
+  let guideKey = ''; // the entry you came to read, if you came for one
   const openBook = (tab: string, key = '') => {
+    guideKey = key;
     if (tab === 'guide') guideSel = key || unread().at(-1) || guideSel; // the newest thing you haven't read
     elColony.classList.toggle('is-records', tab === 'hive');
     views.open({ height: views.at.height, sheet: 'book' });
@@ -3894,15 +3906,17 @@ export function createHiveGame(o: Opts) {
     openBeeView(elNight, { count: keys.length, index: Math.max(0, keys.indexOf(key)), sheet, reduceMotion: o.reduceMotion, onClose: () => nightComb.focus(key) });
   });
   const miteSay = (was: number) => {
-    if (blind()) return "There's no telling in a skep. Treating now and then is a guess, but a fair one.";
+    if (blind()) return "No telling, in a skep.";
     const m = Math.round(mites), up = m - Math.round(was);
-    return `<b${m >= 25 ? ' class="is-bad"' : ''}>${m}%</b>${up > 0 ? `, up ${up}` : ''}. ${m >= 50 ? 'Bad. Bees are being born weak and dying young.' : m >= 25 ? "Getting high. They shorten every bee's life." : m >= 10 ? 'Some. Keep an eye on them.' : 'Hardly any.'}`;
+    return `<b${m >= 25 ? ' class="is-bad"' : ''}>${m}%</b>${up > 0 ? `, up ${up}` : ''}. ${m >= 50 ? 'Bad. Bees are dying young.' : m >= 25 ? "Getting high. They shorten every bee's life." : m >= 10 ? 'Some. Keep an eye on them.' : 'Hardly any.'}`;
   };
   // the day told back, each part as it happens in the comb
   const showStory = (r: NightReport) => {
     const t = storyOf(r, cleanName(keeper.name) ? who() : '');
-    const beats: [string, string][] = [['Morning', t.morning], ['Midday', t.midday], ['Afternoon', t.afternoon], ['Night', t.night], ['Mites', miteSay(r.mites0)]];
-    return `<ol class="hg-story">${beats.map(([when, text], i) => `<li style="--t:${BEATS[i]}s"><span class="hg-story-when">${when}</span><p>${text}</p></li>`).join('')}</ol><p class="hg-nmeet">${coarse ? 'Tap' : 'Click'} a bee to see her up close.</p>`;
+    const beats: [when: number, name: string, text: string][] = [[1, 'Honey', t.honey], [2, 'Attack', t.attack], [3, 'Bees', t.bees]];
+    // mites only when there's something to be done about them
+    if (blind() || mites >= 10) beats.push([4, 'Mites', miteSay(r.mites0)]);
+    return `<ol class="hg-story">${beats.map(([at, name, text]) => `<li style="--t:${BEATS[at]}s"><span class="hg-story-when">${name}</span><p>${text}</p></li>`).join('')}</ol><p class="hg-nmeet">${coarse ? 'Tap' : 'Click'} a bee to see her up close.</p>`;
   };
   // What honey can buy, in the six cells round the queen. Touch one and it
   // says what it does; buying it is a second touch, on its own button
@@ -4250,7 +4264,7 @@ export function createHiveGame(o: Opts) {
       <button type="button" data-kp="${r.key}" data-d="1" aria-label="Next ${r.label.toLowerCase()}">›</button></div>`).join('');
   const SETUP = [
     { kick: 'New colony · 1 of 3', title: 'Your bees', sub: 'Each kind is good at one thing.' },
-    { kick: 'New colony · 2 of 3', title: 'Your hive', sub: 'Each one is better at something and worse at something else. They all keep the rain off.' },
+    { kick: 'New colony · 2 of 3', title: 'Your hive', sub: 'They all keep the rain off. Each has a catch.' },
     { kick: 'New colony · 3 of 3', title: 'The beekeeper', sub: 'Make them your own.' },
   ];
   const drawSetup = () => {
@@ -4259,8 +4273,9 @@ export function createHiveGame(o: Opts) {
     $('[data-setup-kick]').textContent = st.kick;
     $('[data-setup-title]').innerHTML = `${st.title}<span class="dot">.</span>`;
     $('[data-setup-sub]').textContent = st.sub;
-    $('[data-setup-next]').textContent = setupStep === 2 ? 'Start day 1' : 'Next';
     const body = $('[data-setup-body]');
+    facing = setupStep === 0 ? choice.breed : setupStep === 1 ? choice.hive : '';
+    elSetup.dataset.at = String(setupStep);
     if (setupStep === 0) {
       body.innerHTML = `<div class="hg-picks" role="radiogroup" aria-label="Your bees">${BREED_PICKS.map((k, i) => { const B = BREEDS[k]; return `<button type="button" role="radio" aria-checked="${choice.breed === k}" data-pick="${k}"${coarse ? '' : ` aria-keyshortcuts="${i + 1}"`}>${beeArt(k)}<span class="hg-pick-text"><b>${B.name}</b><small>${B.latin}</small><span class="hg-pick-trait">${B.trait}</span><span class="hg-pick-fact">${B.fact}</span></span></button>`; }).join('')}</div>`;
     } else if (setupStep === 1) {
@@ -4294,6 +4309,34 @@ export function createHiveGame(o: Opts) {
         fig.classList.remove('is-redo'); void fig.offsetWidth; fig.classList.add('is-redo');
       });
     }
+    drawNext();
+    body.scrollTop = 0;
+    const row = body.querySelector<HTMLElement>('.hg-picks');
+    if (!row) return;
+    faceCard(facing, false);
+    row.addEventListener('scroll', () => {
+      const mid = row.scrollLeft + row.clientWidth / 2;
+      const off = (c: HTMLElement) => Math.abs(c.offsetLeft - row.offsetLeft + c.offsetWidth / 2 - mid);
+      const near = [...row.querySelectorAll<HTMLElement>('[data-pick]')].sort((a, b) => off(a) - off(b))[0]?.dataset.pick;
+      if (!small.matches || !near || near === facing) return;
+      facing = near;
+      setPick(near);
+      drawNext();
+    }, { passive: true });
+  };
+  // On a phone the picks are cards to swipe, and the one in the middle is the
+  // one you're choosing. A locked hive can be looked at, and the button says
+  // what it would take
+  let facing = '';
+  const faceCard = (k: string, smooth = true) => {
+    const row = elSetup.querySelector<HTMLElement>('.hg-picks'), c = row?.querySelector<HTMLElement>(`[data-pick="${k}"]`);
+    if (row && c && small.matches) row.scrollTo({ left: c.offsetLeft - row.offsetLeft - (row.clientWidth - c.offsetWidth) / 2, behavior: smooth && !o.reduceMotion ? 'smooth' : 'instant' });
+  };
+  const facingLocked = () => small.matches && setupStep === 1 && hiveLocked(facing as HiveKind);
+  const drawNext = () => {
+    const next = $<HTMLButtonElement>('[data-setup-next]'), locked = facingLocked(), H = HIVES[facing as HiveKind];
+    next.disabled = locked && save.bank < H.cost;
+    next.textContent = locked ? (next.disabled ? `${H.cost - save.bank} more honey` : `Unlock for ${H.cost}`) : setupStep === 2 ? 'Start day 1' : 'Next';
   };
   const setPick = (k: string) => {
     if (setupStep === 0 && k in BREEDS) choice.breed = k as Breed;
@@ -4324,6 +4367,11 @@ export function createHiveGame(o: Opts) {
     views.back();
   };
   const setupNext = () => {
+    if (facingLocked()) {
+      const k = facing as HiveKind;
+      if (unlockHive(k)) { choice.hive = k; setHiveLook(k); drawSetup(); }
+      return;
+    }
     if (setupStep < 2) { setupStep++; if (setupStep === 1) setHiveLook(choice.hive); drawSetup(); return; }
     choice.keeper.name = cleanName(choice.keeper.name);
     setupGo?.({ ...choice, keeper: { ...choice.keeper } });
@@ -4335,6 +4383,7 @@ export function createHiveGame(o: Opts) {
     e.stopPropagation();
     if (b.matches('[data-setup-next]')) setupNext();
     else if (b.matches('[data-setup-back]')) setupBack();
+    else if (b.dataset.pick && small.matches) faceCard(b.dataset.pick);
     else if (b.dataset.pick && b.classList.contains('is-locked')) {
       // a locked hive you can afford: the card says the price, and a click buys it
       const k = b.dataset.pick as HiveKind;
