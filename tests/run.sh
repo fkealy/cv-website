@@ -1,0 +1,21 @@
+#!/bin/sh
+# Every Hold the hive test, each scenario in its own process so they run at
+# once. They share nothing: each has its own page, storage and random seed.
+# To accept new numbers after a balance change: bun test tests -u
+cd "$(dirname "$0")/.." || exit 1
+out=$(mktemp -d)
+pids=""
+i=0
+for name in "aims and builds" "aims, builds nothing" "never touches the controls" "a colony is still there" "a save from before" "the night"; do
+  i=$((i + 1))
+  CI=1 bun test tests -t "$name" >"$out/$i" 2>&1 &
+  pids="$pids $!"
+done
+fail=0
+i=0
+for pid in $pids; do
+  i=$((i + 1))
+  if wait "$pid"; then grep -E '^\(pass\)|^ *[0-9]+ pass' "$out/$i"; else fail=1; cat "$out/$i"; fi
+done
+rm -r "$out"
+exit $fail

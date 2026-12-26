@@ -15,15 +15,17 @@ HTMLCanvasElement.prototype.getContext = (() => blank) as never;
 Element.prototype.animate = (() => ({ onfinish: null, cancel() {}, finished: Promise.resolve() })) as never;
 Element.prototype.scrollIntoView = () => {};
 
+// loaded up front: loading them uses random numbers too, and that must not depend on which test runs first
+const THREE: typeof THREE_NS = await import('three');
+const { createBee } = await import('../src/scripts/bee');
+const { createHiveGame } = await import('../src/scripts/hive-game');
+
 export const seed = (n: number) => {
   let s = n >>> 0;
   Math.random = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 };
 
 export async function openGame() {
-  const THREE: typeof THREE_NS = await import('three');
-  const { createBee } = await import('../src/scripts/bee');
-  const { createHiveGame } = await import('../src/scripts/hive-game');
   const root = document.createElement('section');
   document.body.replaceChildren(root);
   const texLoader = { load: () => new THREE.Texture() } as unknown as THREE_NS.TextureLoader;
@@ -73,7 +75,7 @@ export function play({ game, root, probe: g }: Open, o: { days: number; aim: boo
       click('[data-morning]');
     }
     // with other colonies the night ends at the apiary: stay with this one
-    if (g.phase === 'menu') g.beginDays(false, false, null);
+    if ((g.phase as string) === 'menu') g.beginDays(false, false, null);
   }
   return rows;
 }

@@ -6,7 +6,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "test": "bun test tests",
+    "test": "tests/run.sh",
     "astro": "astro",
     "deploy": "astro build && npx wrangler pages deploy dist"
   },

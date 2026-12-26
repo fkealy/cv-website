@@ -28,6 +28,7 @@ import { openBeeView, type Part, type Sheet } from './bee-view';
 import { createApiary3D, type ApHive } from './hive-apiary3d';
 import { queenStill, DOTS } from './hive-queen-still';
 import { KEEPER_ART } from './hive-keeper-art';
+import { WHO, cameTotal, listOf, plural, storyOf, type Gone, type NightReport } from './hive/night';
 
 type Opts = {
   bee: Bee;
@@ -2584,7 +2585,6 @@ export function createHiveGame(o: Opts) {
   let colonyFrom: HTMLElement = elMenu, bookTab = 'comb';
   let combFor = ''; // the hive whose comb is shown, when you've gone into one from the apiary
   const BOOK: Record<string, string> = { comb: 'Your colony', map: 'The apiary', guide: 'Field guide', hive: 'Records' };
-  const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`;
   // from the menu it's the saved run; during one, the bees flying now
   // how long she's got: her life, less what flying and mites have used up
   const lifeLeft = (w: Worker, age: number) => {
@@ -3605,7 +3605,7 @@ export function createHiveGame(o: Opts) {
     const came = Object.entries(tally.came).filter(([k, n]) => k in WHO && n > 0).sort((x, y) => y[1] - x[1]);
     const cameLine = came.length ? `${listOf(came.slice(0, 3).map(([k, n]) => `${n.toLocaleString('en-GB')} ${WHO[k as Enemy['kind']][n === 1 ? 0 : 1]}`))} came for the hive.` : 'Nothing much came for the hive.';
     const mine = save.fallen.filter((f) => f.col === colId);
-    const fell = mine.find((f) => f.how === 'Lost defending the hive') ?? mine[0];
+    const fell = mine.find((f) => f.how === LOST) ?? mine[0];
     const lost = tally.lost;
     return [
       { paper: '#efeae0', ink: '#141013', under: '#f7c21b', dim: '#6f6a64', art: '/hive-app/card/queen-hero.webp', tag: 'Your run', n: d, label: d === 1 ? 'Day held' : 'Days held', line: `Queen ${escHTML(queen.n)}'s colony, ${place === 1 ? 'on' : place === 3 ? 'at' : 'in'} ${PLACES[place].name}. The ${lastFoe} got in on day ${day}.`, fact: 'In summer a worker bee lives about six weeks, and works for most of them.' },
@@ -3845,7 +3845,6 @@ export function createHiveGame(o: Opts) {
   const bossToday = () => day >= HORNET_DAY && (day % 3 === 0 || day >= 7);
   // each wave says what it is and where it's coming from, and a marker rides
   // over its front runner (or sits at the screen's edge, pointing) until it's close
-  const WHO: Record<Enemy['kind'], [string, string]> = { wasp: ['wasp', 'wasps'], hornet: ['Asian hornet', 'Asian hornets'], euro: ['European hornet', 'European hornets'], scout: ['hornet scout', 'hornet scouts'], giant: ['giant hornet', 'giant hornets'], prize: ['glowing one', 'glowing ones'] };
   let waveMsg = '', waveMsgT = 0;
   type Incoming = { e: Enemy; el: HTMLElement; w: number; h: number };
   const incoming: Incoming[] = [];
@@ -3946,6 +3945,7 @@ export function createHiveGame(o: Opts) {
   };
   let queen: Queen = null as unknown as Queen;
   let reserve: Worker[] = []; // a saved roster, waiting to fly again
+  const LOST = 'Lost defending the hive';
   const remember = (w: Worker, how: string) => {
     save.fallen.unshift({ n: w.n, age: Math.max(0, day - w.born), day, how, at: place, col: colId });
     save.fallen.length = Math.min(save.fallen.length, 500);
@@ -3992,7 +3992,7 @@ export function createHiveGame(o: Opts) {
     const b = swarm.splice(bi, 1)[0];
     reslot();
     today.lost++;
-    remember(b.w, 'Lost defending the hive');
+    remember(b.w, LOST);
     burst(b.x, FLY, b.z, 12, '#e9a21a');
     P.inv = 0.3;
     shake = Math.max(shake, 0.2);
@@ -4714,48 +4714,25 @@ export function createHiveGame(o: Opts) {
   };
   // the day told back, one part at a time, under the same pictures as the menu's three steps
   const MOON = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M29 7a15 15 0 1 0 12 23A13 13 0 0 1 29 7z" fill="#f2efe8" opacity=".85"/><g fill="#f5b942"><circle cx="9" cy="10" r="1.2"/><circle cx="16" cy="5" r=".8"/><circle cx="40" cy="12" r=".9"/></g><path d="M15 46a9 9 0 0 1 18 0z" fill="#e0a24a"/></svg>';
-  const listOf = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0] ?? '');
-  const story = (born: number, died: Worker[], wear: number) => {
+  const showStory = (r: NightReport) => {
     const art = [...elMenu.querySelectorAll('.hg-steps svg')].map((x) => x.outerHTML);
-    const b = (n: number, bad = false) => `<b${bad ? ' class="is-bad"' : ''}>${n.toLocaleString('en-GB')}</b>`;
-    // morning
-    const nec = Math.round(today.gathered), fl = today.flowers.map((f) => f.toLowerCase());
-    const morning = nec > 0
-      ? `The swarm brought home ${b(nec)} nectar${fl.length ? `, from the ${listOf(fl.length > 3 ? [...fl.slice(0, 3), 'more'] : fl)}` : ''}.`
-      : 'No nectar came home this morning.';
-    // midday
-    const midday = `${today.made > 0 ? `Back at the hive it became ${b(today.made)} honey.` : 'There was no new honey.'} ${today.built ? `You spent ${b(today.cost)} on ${today.built === 1 ? 'a defence' : `${today.built} defences`}.` : 'Nothing new was built.'}`;
-    // afternoon: who came, what the swarm did, what got through, and who didn't come home
-    const came = Object.entries(today.came).filter(([k]) => k in WHO).sort((x, y) => y[1] - x[1]);
-    const total = came.reduce((a, [, n]) => a + n, 0);
-    const lostNames = save.fallen.filter((f) => f.day === day && f.how === 'Lost defending the hive').map((f) => f.n);
-    let afternoon = total
-      ? `${listOf(came.map(([k, n]) => `${b(n)} ${WHO[k as Enemy['kind']][n === 1 ? 0 : 1]}`))} came for the hive. The swarm brought down ${b(today.downPM)}.`
-      : 'Nothing came for the hive.';
-    if (total) afternoon += today.inside ? ` ${b(today.inside, true)} got in${today.stolen ? ` and took ${b(today.stolen, true)} honey` : ''}.` : ' None got in.';
-    if (lostNames.length) afternoon += lostNames.length <= 3 ? ` <em>${listOf(lostNames)}</em> died holding the line.` : ` ${b(lostNames.length, true)} bees died holding the line, <em>${listOf(lostNames.slice(0, 2))}</em> among them.`;
-    // night
-    const banked = today.made - today.spent;
-    let nightLine = `${cleanName(keeper.name) ? `<em>${who()}</em> shut the hive up for the night. ` : ''}Queen ${queen.n} laid: ${b(1 + born)} more ${1 + born === 1 ? 'bee' : 'bees'} in the morning${born ? ', raised on the pollen' : ''}.`;
-    if (died.length) nightLine += died.length === 1 ? ` <em>${died[0].n}</em> died of old age, at ${plural(day - died[0].born, 'day')}.` : ` ${b(died.length)} bees died of old age.`;
-    if (banked > 0) nightLine += ` ${b(banked)} honey went in the bank.`;
-    if (wear >= 1.4) nightLine += " A long morning's flying wore their wings.";
-    const beats: [string, string, string][] = [['Morning', art[0] ?? '', morning], ['Midday', art[1] ?? '', midday], ['Afternoon', art[2] ?? '', afternoon], ['Night', MOON, nightLine]];
+    const t = storyOf(r, cleanName(keeper.name) ? who() : '');
+    const beats: [string, string, string][] = [['Morning', art[0] ?? '', t.morning], ['Midday', art[1] ?? '', t.midday], ['Afternoon', art[2] ?? '', t.afternoon], ['Night', MOON, t.night]];
     return `<ol class="hg-story">${beats.map(([when, pic, text], i) => `<li style="--i:${i}"><span class="hg-story-hex">${pic}</span><div><span class="hg-story-when">${when}</span><p>${text}</p></div></li>`).join('')}</ol>`;
   };
   // the day in three numbers, big, in cells of comb: what it made, what it stopped, who's up tomorrow
-  const nightStats = (born: number) => {
-    const came = Object.values(today.came).reduce((a, n) => a + n, 0), banked = today.made - today.spent;
-    const tomorrow = Math.max(swarm.length, base) + 1;
+  const nightStats = (r: NightReport) => {
+    const came = cameTotal(r), banked = r.made - r.spent;
     const cell = (n: number, label: string, sub: string, tone = '') => `<div class="hg-nstat${tone}"><span class="hg-nstat-hex"><b data-to="${n}">0</b></span><span class="hg-nstat-l">${label}</span><small>${sub || '&nbsp;'}</small></div>`;
-    return cell(today.made, 'Honey made', banked > 0 ? `${banked} banked` : '')
-      + cell(today.downPM, 'Brought down', !came ? 'Quiet day' : today.inside ? `${today.inside} got in` : 'None got in', came && !today.inside ? ' is-clean' : today.inside ? ' is-hurt' : '')
-      + cell(tomorrow, 'Bees tomorrow', `${1 + born} new`);
+    return cell(r.made, 'Honey made', banked > 0 ? `${banked} banked` : '')
+      + cell(r.downed, 'Brought down', !came ? 'Quiet day' : r.inside ? `${r.inside} got in` : 'None got in', came && !r.inside ? ' is-clean' : r.inside ? ' is-hurt' : '')
+      + cell(r.tomorrow, 'Bees tomorrow', `${r.raised} new`);
   };
-  const night = () => {
-    phase = 'night';
-    clearField();
-    save.bank += honey - today.honey0;
+  // The night's rules, with nothing about how it looks: bank the honey, raise
+  // the young, let the old go, grow the mites, and move on to tomorrow
+  const settleNight = (): NightReport => {
+    const banked = honey - today.honey0;
+    save.bank += banked;
     save.bestDay = Math.max(save.bestDay, day);
     save.best = Math.max(save.best, honey);
     // pollen feeds the young: a new bee for every 3
@@ -4769,7 +4746,10 @@ export function createHiveGame(o: Opts) {
     const wear = flown / WEAR_DAY, miteWear = mites / 100;
     swarm.forEach((b) => { b.w.held++; b.w.worn = (b.w.worn ?? 0) + wear + miteWear; });
     const old = swarm.filter((b) => day - b.w.born + (b.w.worn ?? 0) >= b.w.life);
-    old.forEach((b) => remember(b.w, mites >= 40 ? 'Mites and worn wings' : (b.w.worn ?? 0) >= 4 ? 'Worn out with flying' : 'Old age'));
+    const howOf = (w: Worker): Gone['how'] => (mites >= 40 ? 'mites' : (w.worn ?? 0) >= 4 ? 'worn' : 'age');
+    const died = old.map((b): Gone => ({ n: b.w.n, age: day - b.w.born, how: howOf(b.w) }));
+    old.forEach((b) => remember(b.w, { mites: 'Mites and worn wings', worn: 'Worn out with flying', age: 'Old age', fight: '' }[howOf(b.w)]));
+    const lost = save.fallen.filter((f) => f.day === day && f.col === colId && f.how === LOST).map((f): Gone => ({ n: f.n, age: f.age, how: 'fight' }));
     const mites0 = mites;
     const miteK = breed === 'buckfast' ? 0.75 : 1; // Buckfast: bred to fight off disease
     mites = Math.min(100, mites * (1 + 0.16 * (1 - 0.3 * save.up.floor) * miteK) + 1.2 * miteK);
@@ -4780,31 +4760,46 @@ export function createHiveGame(o: Opts) {
     addTally(dayStats);
     today.honey0 = honey; // it's in the bank now
     store(save);
-    $('[data-night-title]').innerHTML = `Day ${day} held<span class="dot">.</span>`;
-    $('[data-spend-intro]').innerHTML = `You're ${cleanName(keeper.name) ? `${who()}, the beekeeper` : 'the beekeeper'}. Banked honey pays for the hive's upkeep, and upgrades that last between runs.`;
-    if (o.beatDays && day === o.beatDays + 1) toast(`Beaten: they held it for ${plural(o.beatDays, 'day')}`, true, true);
-    $('[data-night-stats]').innerHTML = nightStats(born);
-    $('[data-night-tally]').innerHTML = story(born, old.map((b) => b.w), wear);
-    $('[data-night-mites]').innerHTML = miteBar(mites0);
-    $('[data-night-more]').textContent = '';
+    const tomorrow = Math.max(swarm.length, base) + 1;
     // a crowded hive raises a new queen, and then it's down to the dice
-    const crowded = Math.max(swarm.length, base) + 1 >= CROWD;
-    elRoll.hidden = !crowded;
-    elRollMap.hidden = true;
+    const crowded = tomorrow >= CROWD;
     rolled = !crowded;
-    elRollGo.disabled = !crowded;
-    if (crowded) {
+    if (crowded) found('swarm');
+    nectar = 0;
+    day++;
+    return {
+      day: day - 1, queen: queen.n,
+      gathered: Math.round(today.gathered), flowers: [...today.flowers],
+      made: today.made, spent: today.spent, built: today.built, cost: today.cost,
+      came: Object.entries(today.came).filter(([k]) => k in WHO).sort((x, y) => y[1] - x[1]), downed: today.downPM, inside: today.inside, stolen: today.stolen,
+      banked, bank: save.bank,
+      raised: 1 + born, onPollen: born, tomorrow,
+      lost, died, wear, mites0, mites, crowded,
+    };
+  };
+  const night = () => {
+    phase = 'night';
+    clearField();
+    showNight(settleNight());
+  };
+  const showNight = (r: NightReport) => {
+    $('[data-spend-intro]').innerHTML = `You're ${cleanName(keeper.name) ? `${who()}, the beekeeper` : 'the beekeeper'}. Banked honey pays for the hive's upkeep, and upgrades that last between runs.`;
+    if (o.beatDays && r.day === o.beatDays + 1) toast(`Beaten: they held it for ${plural(o.beatDays, 'day')}`, true, true);
+    $('[data-night-stats]').innerHTML = nightStats(r);
+    $('[data-night-tally]').innerHTML = showStory(r);
+    $('[data-night-mites]').innerHTML = miteBar(r.mites0);
+    $('[data-night-more]').textContent = '';
+    elRoll.hidden = !r.crowded;
+    elRollMap.hidden = true;
+    elRollGo.disabled = !r.crowded;
+    if (r.crowded) {
       elDie.classList.remove('is-landed', 'is-rolling');
       setDie(6);
       elRollText.textContent = "The hive's crowded, so the workers have raised a new queen.";
       $('[data-roll-key]').textContent = blind()
         ? '1 or 2: she stays, as a spare queen. 3 to 5: a skep swarms easily, and you pick a new home next door. 6: high winds blow the swarm somewhere far.'
         : '1 to 3: she stays, as a spare queen. 4 or 5: the hive swarms and you pick a new home next door. 6: high winds blow the swarm somewhere far.';
-      found('swarm');
     }
-    drawUps($('[data-night-ups]'));
-    nectar = 0;
-    day++;
     tod = 1.4;
     panels(elNight);
     showStep('tally');
@@ -4920,7 +4915,7 @@ export function createHiveGame(o: Opts) {
       const l = save.line.find((x) => x.id === r.queen?.id);
       if (l) delete l.end;
       save.line = save.line.filter((x) => !(x.col === r.id && x.day === r.day && x.id !== r.queen?.id));
-      save.fallen = save.fallen.filter((f) => !(f.day === r.day && f.how === 'Lost defending the hive'));
+      save.fallen = save.fallen.filter((f) => !(f.day === r.day && f.how === LOST));
       store(save);
     }
     freshHive();
@@ -6376,7 +6371,7 @@ export function createHiveGame(o: Opts) {
           if ((e.x - b.x) ** 2 + (e.z - b.z) ** 2 < (e.r + 0.18) ** 2) {
             swarm.splice(i, 1);
             today.lost++;
-            remember(b.w, 'Lost defending the hive');
+            remember(b.w, LOST);
             reslot();
             burst(b.x, FLY, b.z, 10, '#e9a21a');
             e.hp -= 2;
