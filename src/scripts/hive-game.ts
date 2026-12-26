@@ -1428,6 +1428,14 @@ export function createHiveGame(o: Opts) {
   const camQ = new THREE.Quaternion(), qYaw = new THREE.Quaternion();
   let camYaw = 0; // the view's turn round the hive, following the swarm in a fight
   const camTurn = () => (o.reduceMotion ? 0 : CAM_TURN);
+  // With a mouse the view can't follow the swarm: the swarm follows the pointer,
+  // so each would chase the other. It holds still while you point at the middle
+  // of the screen, and looks round as you push towards an edge
+  const LOOK_FROM = 0.3, LOOK_MAX = 0.42;
+  const mouseLook = () => {
+    const r = o.root.getBoundingClientRect(), x = ((ptr.cx - r.left) / Math.max(1, r.width)) * 2 - 1;
+    return Math.sign(x) * THREE.MathUtils.clamp((Math.abs(x) - LOOK_FROM) / (0.95 - LOOK_FROM), 0, 1) * LOOK_MAX * (camTurn() / CAM_TURN);
+  };
   const camOff = new THREE.Vector3();
   // at midday the view pulls back along its own line until every ring fits, whatever the screen's shape
   const buildPull = new THREE.Vector3(), camPull = new THREE.Vector3(), v0 = new THREE.Vector3();
@@ -1570,6 +1578,9 @@ export function createHiveGame(o: Opts) {
   // it's flying in the morning). Only something inside the cone gets stung
   const AIM_COS = Math.cos(THREE.MathUtils.degToRad(18));
   const mouseAt = { x: 0, z: -10, on: false };
+  // the mouse itself, on the screen. The view moves under it, so where it is in
+  // the meadow is worked out again every frame, not only when it's moved
+  const ptr = { cx: 0, cy: 0, on: false, ui: false };
   let drinkK = 0, edgeT = 0, focusY = 0.3;
 
   // each bee's slot round the swarm's centre: across, and back behind it
@@ -3955,7 +3966,7 @@ export function createHiveGame(o: Opts) {
     keys.l = keys.r = keys.u = keys.d = false;
     stickOff();
     touch = null;
-    mouseAt.on = false;
+    mouseAt.on = ptr.on = false;
     hud.classList.add('is-paused');
   };
   const pause = () => {
@@ -4654,6 +4665,17 @@ export function createHiveGame(o: Opts) {
     ray.setFromCamera(ndc, camera);
     return ray.ray.intersectPlane(plane, v3) ? v3 : null;
   };
+  // where the mouse points in the meadow; above the horizon, a long way out in that direction
+  const SKY_AT = 60;
+  const mouseTick = () => {
+    if (!ptr.on || paused || (phase !== 'defend' && phase !== 'forage')) return;
+    const p = onPlane(ptr.cx, ptr.cy, flyPlane), c = camera.position, dir = ray.ray.direction;
+    if (p && Math.hypot(p.x - c.x, p.z - c.z) < SKY_AT) { mouseAt.x = p.x; mouseAt.z = p.z; }
+    else { const l = Math.hypot(dir.x, dir.z) || 1; mouseAt.x = c.x + (dir.x / l) * SKY_AT; mouseAt.z = c.z + (dir.z / l) * SKY_AT; }
+    mouseAt.on = true;
+    // close in to the hive a small move would be a big turn, so it's measured from further out
+    if (phase === 'defend') P.ta = Math.atan2(mouseAt.x, -Math.min(mouseAt.z, -2.5));
+  };
   // what's in the pot (the bank and today's honey), and how much of it the hive will spend today
   const purse = () => save.bank + honey - today.honey0;
   const canSpend = () => today.gift + Math.max(0, Math.min(purse(), today.made + FROM_BANK - today.spent));
@@ -5008,7 +5030,7 @@ export function createHiveGame(o: Opts) {
       return;
     }
     if (e.pointerType === 'mouse') return;
-    mouseAt.on = false;
+    mouseAt.on = ptr.on = false;
     e.preventDefault();
     if (phase === 'forage' && !paused) {
       if (stick) return;
@@ -5022,11 +5044,11 @@ export function createHiveGame(o: Opts) {
   const onMove = (e: PointerEvent) => {
     if (!active || paused || (phase !== 'defend' && phase !== 'forage')) return;
     if (e.pointerType === 'mouse') {
-      const p = onPlane(e.clientX, e.clientY, flyPlane);
-      if (!p) return;
-      mouseAt.x = p.x; mouseAt.z = p.z; mouseAt.on = true;
-      if (phase === 'defend') P.ta = Math.atan2(p.x, -Math.min(p.z, -0.6));
-      else { P.tx = p.x; P.tz = p.z; }
+      if (keys.l || keys.r || keys.u || keys.d) return; // flying with the keys: a knocked mouse doesn't take over
+      ptr.cx = e.clientX; ptr.cy = e.clientY; ptr.on = true;
+      // on the way to a button, the bees wait rather than fly off after it
+      ptr.ui = !!(e.target as HTMLElement).closest?.('button, a, .hg-card, .hg-coach, .hg-tag');
+      mouseTick();
     } else if (stick && e.pointerId === stick.id) {
       // the stick's origin follows a thumb that pushes past the rim, so it never runs out of travel
       let dx = e.clientX - stick.ox, dy = e.clientY - stick.oy;
@@ -5047,6 +5069,8 @@ export function createHiveGame(o: Opts) {
       e.preventDefault();
     }
   };
+  // the mouse has left the page: hover where they are in the morning, hold the line in a fight
+  const onOut = () => { if (ptr.on && phase !== 'defend') { ptr.on = mouseAt.on = false; P.tx = P.x + P.vx * 0.12; P.tz = P.z + P.vz * 0.12; } };
   const onUp = (e: PointerEvent) => {
     if (touch && e.pointerId === touch.id) touch = null;
     if (stick && e.pointerId === stick.id) {
@@ -5087,7 +5111,7 @@ export function createHiveGame(o: Opts) {
     }
     // at night the buttons and the bees answer Enter and Space themselves
     if (phase === 'night' && (k === 'Enter' || k === 'Space') && (e.target as HTMLElement).closest?.('button:not([data-morning]), [data-cell]')) return;
-    if (down && /^(Arrow(Left|Right|Up|Down)|Key[WASD])$/.test(k)) mouseAt.on = false;
+    if (down && /^(Arrow(Left|Right|Up|Down)|Key[WASD])$/.test(k)) mouseAt.on = ptr.on = false;
     if (k === 'ArrowLeft' || k === 'KeyA') { keys.l = down; e.preventDefault(); }
     else if (k === 'ArrowRight' || k === 'KeyD') { keys.r = down; e.preventDefault(); }
     else if (k === 'ArrowUp' || k === 'KeyW') { keys.u = down; e.preventDefault(); }
@@ -5373,6 +5397,7 @@ export function createHiveGame(o: Opts) {
     }
 
     // ---- moving the swarm ----
+    mouseTick();
     if (phase === 'defend') {
       if (keys.l) P.ta -= 2.6 * dt;
       if (keys.r) P.ta += 2.6 * dt;
@@ -5413,6 +5438,13 @@ export function createHiveGame(o: Opts) {
             P.tx = P.x + (dx / d) * push * 2.4 * fast;
             P.tz = P.z + (dy / d) * push * 2.4 * fast;
           } else { P.tx = P.x; P.tz = P.z; }
+        } else if (ptr.on) {
+          // the mouse: they fly towards it for as long as it's away from them, faster
+          // the further it is. On them, they stop, and over flowers it needn't be exact
+          const dx = mouseAt.x - P.x, dz = mouseAt.z - P.z, d = Math.hypot(dx, dz) || 1;
+          const still = drinkingNow ? 1.7 : 0.8, push = ptr.ui ? 0 : THREE.MathUtils.clamp((d - still) / 2, 0, 1);
+          P.tx = P.x + (dx / d) * push * 2.5 * fast;
+          P.tz = P.z + (dz / d) * push * 2.5 * fast;
         }
         P.tz += ((keys.d ? 1 : 0) - (keys.u ? 1 : 0)) * 9 * fast * dt;
         const d = Math.hypot(P.tx, P.tz);
@@ -6129,7 +6161,7 @@ export function createHiveGame(o: Opts) {
     for (const s of skies) s.position.x = camOff.x;
     // in a fight the view swings part way round the hive after the swarm, so
     // whatever it's turned to meet is in front of it, not at the edge
-    camYaw += ((phase === 'defend' ? P.a * camTurn() : 0) - camYaw) * (1 - Math.pow(0.08, dtRaw));
+    camYaw += ((phase !== 'defend' ? 0 : ptr.on ? mouseLook() : P.a * camTurn()) - camYaw) * (1 - Math.pow(0.08, dtRaw));
     qYaw.setFromAxisAngle(UP, -camYaw);
     camera.position.applyQuaternion(qYaw);
     camera.quaternion.copy(camQ).premultiply(qYaw);
@@ -6493,6 +6525,7 @@ export function createHiveGame(o: Opts) {
     window.addEventListener('pointerdown', onDown, { passive: false });
     window.addEventListener('pointermove', onMove, { passive: false });
     window.addEventListener('pointerup', onUp);
+    document.documentElement.addEventListener('pointerleave', onOut);
     window.addEventListener('pointercancel', onUp);
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
@@ -6506,6 +6539,7 @@ export function createHiveGame(o: Opts) {
     window.removeEventListener('keydown', onKeyFrom, true);
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', onUp);
+    document.documentElement.removeEventListener('pointerleave', onOut);
     window.removeEventListener('pointercancel', onUp);
     window.removeEventListener('keydown', onKeyDown);
     window.removeEventListener('keyup', onKeyUp);

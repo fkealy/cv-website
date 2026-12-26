@@ -236,3 +236,50 @@ test('nothing in an old save turns up as new', async () => {
   const { load } = await import('../src/scripts/hive/saves');
   expect(load().opened).toEqual(['queen', 'wasp', 'lavender']);
 });
+
+test('the mouse steers the same wherever the view has got to', async () => {
+  seed(3);
+  const { game, root, probe } = await openGame(() => {}, false);
+  root.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1440, height: 900, right: 1440, bottom: 900, x: 0, y: 0 }) as DOMRect;
+  game.resize(1440, 900);
+  probe.save.tips = [...TAUGHT];
+  probe.beginDays(true, false, BEES);
+  let t = 0;
+  const run = (s: number) => { for (let i = 0; i < s * 60; i++) game.update(1 / 60, (t += 1 / 60)); };
+  const point = (x: number, y: number) => window.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, pointerType: 'mouse' }));
+  const { P } = probe;
+  // held still, away from them, they keep flying; on them, they hover
+  run(1);
+  point(1100, 300);
+  run(1);
+  const x1 = P.x;
+  run(2);
+  expect(P.x - x1).toBeGreaterThan(4);
+  // the keys take over, and letting go stops them
+  window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyA' }));
+  window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyA' }));
+  run(1.5);
+  const x2 = P.x;
+  run(1);
+  expect(Math.abs(P.x - x2)).toBeLessThan(0.3);
+  // in a fight: the smallest nudge never makes it jump, in the grass or the sky, and it reaches both sides
+  probe.afternoon();
+  run(4);
+  for (const x of [40, 300, 600, 720, 900, 1150, 1400]) for (const y of [30, 300, 620]) {
+    if (y === 30) probe.afternoon();
+    point(x, y);
+    run(2);
+    expect(probe.phase).toBe('defend');
+    const a = P.ta;
+    point(x + 1, y);
+    expect(Math.abs(P.ta - a)).toBeLessThan(0.02);
+  }
+  probe.afternoon();
+  run(1);
+  point(1420, 300);
+  run(2);
+  expect(P.a).toBeGreaterThan(0.95);
+  point(20, 300);
+  run(2);
+  expect(P.a).toBeLessThan(-0.95);
+}, 20000);
