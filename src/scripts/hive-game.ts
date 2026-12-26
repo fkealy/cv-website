@@ -34,6 +34,7 @@ import { familyOf, type Kin } from './hive/family';
 import { CREDITS, type Entry, GUIDE, photo } from './hive/guide';
 import { type Gone, LOST, type NightReport, plural, storyOf, WHO } from './hive/night';
 import { addColony, type Away, load, loadRun, loadWorld, newId, peekSlot, type Queen, type Royal, type Run, SAVE_SLOTS, slot, slotEmpty, type Stats, store, storeRun, storeWorld, tally0, useSlot, wipeSlot, type Worker } from './hive/saves';
+import { addDay, deeds0, knownFor, newRecord, queenOf, recordsOf, type Reigned, reignStory } from './hive/deeds';
 import { BEATS, createNightComb } from './hive/night-comb';
 import { COVER_PICKS, createShare } from './hive/share';
 import { createViews, type Sheet as SheetName, type Spot } from './hive/views';
@@ -1640,11 +1641,11 @@ export function createHiveGame(o: Opts) {
   };
 
   // ---------------- HUD ----------------
+  const GUIDE_ART = '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 12c-3-2.4-7-3-12-2.6v18c5-.4 9 .2 12 2.6 3-2.4 7-3 12-2.6v-18c-5-.4-9 .2-12 2.6zM20 12v18" fill="none" stroke="#f5b942" stroke-width="2.2" stroke-linejoin="round"/></svg>';
   const ICON = {
     gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>',
     comb: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3.5l4 2.3v4.6l-4 2.3-4-2.3V5.8zM16 3.5l4 2.3v4.6l-4 2.3-4-2.3V5.8zM12 10.5l4 2.3v4.6l-4 2.3-4-2.3v-4.6z"/></svg>',
     guide: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4zM20 4h-6a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h6z"/></svg>',
-    records: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>',
     fresh: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9zM12 8.5v7M8.5 12h7"/></svg>',
     line: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18h16l1-10-5 3.5L12 5l-4 6.5L3 8z"/></svg>',
     saves: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM8.5 4v5h6V4M8.5 20v-6h7v6"/></svg>',
@@ -1698,7 +1699,7 @@ export function createHiveGame(o: Opts) {
     ${coarse
       ? '<button class="hg-heat" type="button" data-heat aria-label="Heat ball"><span class="hg-heat-fill"></span><span class="hg-heat-label">Heat ball</span></button>'
       : '<div class="hg-heatbar" data-heat aria-hidden="true"><span class="hg-heat-label">Heat ball</span><span class="hg-heatbar-track"><span class="hg-heat-fill"></span></span><kbd>Space</kbd></div>'}
-    <button class="hg-guideb" type="button" data-guide-open${coarse ? '' : ' aria-keyshortcuts="G"'}><span class="hg-guideb-hex"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 12c-3-2.4-7-3-12-2.6v18c5-.4 9 .2 12 2.6 3-2.4 7-3 12-2.6v-18c-5-.4-9 .2-12 2.6zM20 12v18" fill="none" stroke="#f5b942" stroke-width="2.2" stroke-linejoin="round"/></svg></span><em data-guide-n hidden></em>${coarse ? '' : '<kbd>G</kbd>'}<span class="hg-call-txt">Guide</span></button>
+    <button class="hg-guideb" type="button" data-guide-open${coarse ? '' : ' aria-keyshortcuts="G"'}><span class="hg-guideb-hex">${GUIDE_ART}</span><em data-guide-n hidden></em>${coarse ? '' : '<kbd>G</kbd>'}<span class="hg-call-txt">Guide</span></button>
     <p class="hg-toast" data-toast></p>
     <aside class="hg-card" data-card aria-live="polite" hidden></aside>
     <aside class="hg-foes" data-foes aria-live="polite" hidden></aside>
@@ -1753,9 +1754,8 @@ export function createHiveGame(o: Opts) {
     </div>
     <div class="hg-panel hg-guide hg-colony" data-colony hidden>
       <h2 data-book-title>Your colony<span class="dot">.</span></h2>
-      <div class="hg-tabs" data-book-tabs role="tablist" aria-label="Colony book" hidden></div>
       <div class="hg-tab-body" data-colony-body data-long></div>
-      <div class="hg-actions"><button type="button" data-colony-back>Back</button></div>
+      <div class="hg-actions"><button type="button" data-colony-back>Back</button><button type="button" data-q-best hidden>Records</button></div>
     </div>
     <div class="hg-ap3" data-ap3 hidden>
       <div class="hg-ap3-layer" data-ap3-layer></div>
@@ -1763,8 +1763,9 @@ export function createHiveGame(o: Opts) {
         <button type="button" class="hg-ap3-back" data-ap3-saves aria-label="Settings and saves">${ICON.gear}</button><button type="button" class="hg-ap3-back" data-ap3-back aria-label="Back" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
         <div><h2>The apiary<span class="dot">.</span></h2><p data-ap3-strip></p></div>
         <span class="hg-ap3-bank" data-ap3-bank title="Honey banked"></span>
-        <button type="button" class="hg-ap3-guide" data-ap3-book aria-label="Colony book">${ICON.guide}<span>Colony book</span><em data-guide-new hidden></em></button>
+        <button type="button" class="hg-ap3-guide" data-ap3-book aria-label="Your queens">${ICON.line}<span>Your queens</span></button>
       </div>
+      <button type="button" class="hg-guideb hg-ap3-guideb" data-ap3-guide${coarse ? '' : ' aria-keyshortcuts="G"'}><span class="hg-guideb-hex">${GUIDE_ART}</span><em data-guide-new hidden></em>${coarse ? '' : '<kbd>G</kbd>'}<span class="hg-call-txt">Guide</span></button>
       <div class="hg-ap3-sheet" data-ap3-sheet></div>
     </div>
     <div class="hg-nightin" data-night hidden>
@@ -1947,6 +1948,7 @@ export function createHiveGame(o: Opts) {
     // on the title, between the name and the button
     if (views.at.sheet === 'menu') ap3.resize(viewW, viewH, $('[data-title-name]').getBoundingClientRect().bottom - top, top + viewH - $('[data-title-go]').getBoundingClientRect().top);
     else ap3.resize(viewW, viewH, $('.hg-ap3-top').getBoundingClientRect().bottom - top + 8, elAp3Sheet.offsetHeight + 12);
+    elAp3.style.setProperty('--sheet', `${elAp3Sheet.offsetHeight}px`); // the guide sits on top of it
   };
   const elSetup = $('[data-setup]'), elSaves = $('[data-saves]'), elPause = $('[data-pause]');
   // where the player is, and the only way to move them (see hive/views.ts)
@@ -2266,17 +2268,7 @@ export function createHiveGame(o: Opts) {
   };
   // ---------------- the colony ----------------
   let bookTab = 'guide';
-  const BOOK: Record<string, string> = { line: 'Queens', guide: 'Field guide', hive: 'Records' };
-  // every bee lost, under the records
-  const fallenHTML = () => {
-    const fl = save.fallen;
-    if (!fl.length) return '';
-    const names = fl.map((f) => `<p><b>${f.n}</b><span>${plural(f.age, 'day')} old. ${f.how}${f.at !== undefined ? `, ${PLACES[f.at]?.short ?? ''}` : ''}, day ${f.day}.</span></p>`).join('');
-    const roll = fl.length > 7 && !o.reduceMotion;
-    return `<h3>Remembered</h3><div class="hg-memorial"><p class="hg-mem-count"><b>${fl.length.toLocaleString('en-GB')}</b>${fl.length === 1 ? 'bee' : 'bees'} remembered</p>
-      <div class="hg-names${roll ? ' is-rolling' : ''}"><div class="hg-names-track" style="--dur:${Math.max(18, fl.length * 2.4)}s">${names}${roll ? names : ''}</div></div>
-      <p class="hg-small hg-fact">In a real hive, undertaker bees carry the dead out and drop them well away from home.</p></div>`;
-  };
+  const BOOK: Record<string, string> = { line: 'Your queens', guide: 'Field guide' };
   // ---- the apiary: every colony at a glance, as cells of comb ----
   // Each colony is at its own day, so what's coming is that colony's own:
   // the hornets turn up on HORNET_DAY, the European ones on EURO_DAY, a giant
@@ -2364,9 +2356,15 @@ export function createHiveGame(o: Opts) {
   // weakened, loses bees, and only falls if it's overrun again while it's
   // weak. Then the night, as at home: the queen lays, old bees go, mites grow
   const AWAY_HONEY = 0.5;
+  // written on her page for good: how it ended, how long she had, how many she raised
+  const reignOver = (q: Queen | undefined | null, how: string, d: number) => {
+    const l = q && save.line.find((x) => x.id === q.id);
+    if (l) Object.assign(l, { end: how, endDay: d, days: Math.max(1, d - q.since + 1), raised: q.raised });
+  };
+  const wroteDay = (q: Queen | undefined | null, d: Parameters<typeof addDay>[1]) => { const l = q && save.line.find((x) => x.id === q.id); if (l) addDay(l, d); };
   const awayDay = (c: Run): Away & { gone: boolean } => {
     const fc = forecastOf(c), d = c.day, qn = `Queen ${c.queen?.n ?? 'unknown'}`;
-    const bees = [...(c.bees ?? [])];
+    const bees = [...(c.bees ?? [])], bees0 = bees.length;
     const avg = save.stats.days ? save.stats.honey / save.stats.days : 20;
     const made = Math.max(0, Math.round(avg * AWAY_HONEY * (breedOf(c) === 'ligustica' ? 1.1 : 1)));
     const stolen = Math.min(Math.round(fc.stolen), save.bank + made);
@@ -2375,7 +2373,7 @@ export function createHiveGame(o: Opts) {
     const fall = (n: number, how: string) => {
       for (let i = 0; i < n && bees.length; i++) {
         const w = bees.splice(Math.floor(Math.random() * bees.length), 1)[0];
-        save.fallen.unshift({ n: w.n, age: Math.max(0, d - w.born), day: d, how, at: c.place ?? 0, col: c.id });
+        save.fallen.unshift({ n: w.n, age: Math.max(0, d - w.born), day: d, how, at: c.place ?? 0, col: c.id, q: c.queen?.id });
       }
       save.fallen.length = Math.min(save.fallen.length, 500);
     };
@@ -2383,8 +2381,7 @@ export function createHiveGame(o: Opts) {
     if (overrun && c.weak) {
       // overrun twice: a spare queen takes the hive on, or it's lost
       if ((c.queens ?? 0) > 0 && c.queen) {
-        const l = save.line.find((x) => x.id === c.queen!.id);
-        if (l) l.end = 'Her hive fell while the keeper was away';
+        reignOver(c.queen, 'Her hive fell while the keeper was away', d);
         const q = newQueen(d, c.queen.id ?? null);
         q.since = d;
         enrol(q, c.id!, c.place ?? 0);
@@ -2394,8 +2391,7 @@ export function createHiveGame(o: Opts) {
         c.bees = bees; c.day = d + 1;
         return { id: c.id!, q: `Queen ${q.n}`, lvl: 2, say: `${qn}'s hive fell. Queen ${q.n}, a spare, has taken it on with the bees that were left.`, gone: false };
       }
-      const l = save.line.find((x) => x.id === c.queen?.id);
-      if (l) l.end = 'Her hive fell while the keeper was away';
+      reignOver(c.queen, 'Her hive fell while the keeper was away', d);
       if (c.queen) save.reigns.unshift({ n: c.queen.n, days: Math.max(1, d - c.queen.since + 1), raised: c.queen.raised, how: 'Fell while the keeper was away' });
       save.reigns.length = Math.min(save.reigns.length, 12);
       fall(bees.length, 'Lost when the hive fell');
@@ -2414,6 +2410,7 @@ export function createHiveGame(o: Opts) {
       lvl = harm < FC.holds ? 0 : 1;
       say = `${qn}'s hive held${lvl ? ', just' : ''}.${n ? ` ${plural(n, 'bee')} lost.` : ''}${honeyBit ? `${honeyBit}.` : ''}`;
     }
+    wroteDay(c.queen, { day: d, honey: made, stopped: 0, lost: bees0 - bees.length, away: true });
     // the night: one more bee (two in a top bar), the old ones go, mites grow
     const taken = new Set(bees.map((b) => b.n));
     const mt = c.mites ?? 4;
@@ -2427,7 +2424,7 @@ export function createHiveGame(o: Opts) {
     bees.forEach((b) => { b.worn = (b.worn ?? 0) + mt / 100; });
     const old = bees.filter((b) => d - b.born + (b.worn ?? 0) >= b.life);
     if (old.length) {
-      old.forEach((b) => save.fallen.unshift({ n: b.n, age: Math.max(0, d - b.born), day: d, how: mt >= 40 ? 'Mites and worn wings' : 'Old age', at: c.place ?? 0, col: c.id }));
+      old.forEach((b) => save.fallen.unshift({ n: b.n, age: Math.max(0, d - b.born), day: d, how: mt >= 40 ? 'Mites and worn wings' : 'Old age', at: c.place ?? 0, col: c.id, q: c.queen?.id }));
       save.fallen.length = Math.min(save.fallen.length, 500);
     }
     const miteK = breedOf(c) === 'buckfast' ? 0.75 : 1;
@@ -2537,7 +2534,7 @@ export function createHiveGame(o: Opts) {
       ${act}${more}
       ${apAsk ? `<div class="hg-ap3-ask"><p>Give up Queen ${sel.queen?.n ?? 'unknown'}'s hive? The bees and their defences go for good.</p><button type="button" data-ap3-give="yes">Give it up</button><button type="button" data-ap3-give="no">Keep it</button></div>` : '<button type="button" class="hg-ap3-link" data-ap3-give="ask">Give up this hive</button>'}`;
   };
-  const guideNew = () => { const n = unread().length, el = $('[data-guide-new]'); el.textContent = String(n); el.hidden = !n; };
+  const guideNew = () => { $('[data-ap3-guide]').setAttribute('aria-label', `Field guide${unread().length ? `: ${unread().length} new` : ''}`); const n = unread().length, el = $('[data-guide-new]'); el.textContent = String(n); el.hidden = !n; };
   const apDraw = () => {
     const w = loadWorld();
     elAp3.querySelector('[data-ap3-strip]')!.textContent = `${plural(w.cols.length, 'colony', 'colonies')} · ${plural(save.places.length, 'place')} reached`;
@@ -2599,8 +2596,7 @@ export function createHiveGame(o: Opts) {
   const giveUp = (id: string) => {
     const w = loadWorld(), c = w.cols.find((x) => x.id === id);
     if (!c) return;
-    const l = save.line.find((x) => x.id === c.queen?.id);
-    if (l && !l.end) l.end = 'Her hive was given up';
+    if (!save.line.find((x) => x.id === c.queen?.id)?.end) reignOver(c.queen, 'Her hive was given up', c.day);
     store(save);
     w.cols = w.cols.filter((x) => x !== c);
     if (w.active === id) w.active = w.cols[0]?.id ?? '';
@@ -2714,6 +2710,7 @@ export function createHiveGame(o: Opts) {
   // ---- the queen line: every queen there's been, as a family tree of portraits ----
   // Each queen is a still of the 3D queen in her breed's colours, with her
   // paint dot in the beekeepers' colour for her generation.
+  const BEST = 'best'; // the records' card, in among the queens
   let lineSel = '';
   const QUEEN_FACTS = [
     "Beekeepers paint a dot on her so she's easy to find, in a colour for the year she was born: white, yellow, red, green, blue, then round again. Here each generation takes the next.",
@@ -2754,24 +2751,42 @@ export function createHiveGame(o: Opts) {
   const KIN_BACK: Record<string, string> = { daughter: 'mother', sister: 'sister', aunt: 'niece', 'great-aunt': 'great-niece' };
   const KIN_PATH = (k: Kin) => (k === 'daughter' ? 'M0 30C30 42 70 42 100 30' : 'M0 30C12 -4 88 -4 100 30');
   let lineTo: (d: number) => void = () => {};
+  let reading = ''; // whose reign you're reading
+  const elBest = $('[data-q-best]');
+  let toBest = () => {};
+  elBest.addEventListener('click', (e) => { e.stopPropagation(); toBest(); });
+  // every queen, in the order she came, with what's known of her. at: leave that hive's run to the caller
+  const reignsOf = (at = ''): Reigned[] => {
+    const line = at ? save.line : lineOf(), alive = reigningIn();
+    return line.map((l) => {
+      const c = alive.get(l.id), q = c?.queen, old = save.reigns.find((r) => r.n === l.n);
+      return { l, days: c && q ? Math.max(1, c.day - q.since + 1) : l.days ?? old?.days, raised: q?.raised ?? l.raised ?? old?.raised };
+    });
+  };
+  const inPlace = (at: number) => `${at === 3 ? 'at' : at === 1 ? 'on' : 'in'} ${PLACES[at]?.name ?? 'the meadow'}`;
   const drawLine = (body: HTMLElement) => {
-    const line = lineOf(), alive = reigningIn(), fam = familyOf(line);
+    reading = '';
+    const line = lineOf(), alive = reigningIn(), fam = familyOf(line), all = reignsOf(), of = new Map(all.map((r) => [r.l.id, r] as const));
     if (!fam.length) { body.innerHTML = '<p class="hg-small">No queens yet. Start day 1.</p>'; lineTo = () => {}; return; }
-    if (!fam.some((k) => k.l.id === lineSel)) lineSel = (fam.find((k) => alive.has(k.l.id)) ?? fam[0]).l.id;
-    const cards = fam.map(({ l, kin }, i) => {
-      const c = alive.get(l.id), q = c?.queen, reign = c ? undefined : save.reigns.find((r) => r.n === l.n);
-      const days = c && q ? Math.max(1, c.day - q.since + 1) : reign?.days, raised = q?.raised ?? reign?.raised;
+    if (lineSel !== BEST && !fam.some((k) => k.l.id === lineSel)) lineSel = (fam.find((k) => alive.has(k.l.id)) ?? fam[0]).l.id;
+    // the records come first: swipe back past the first queen
+    const best = recordsOf(all), st = save.stats;
+    const records = `<li class="hg-q hg-q-best" data-q="${BEST}" aria-label="The records"><h3>The records</h3>
+      ${best.map((b) => `<button type="button" data-q-of-best="${b.l.id}">${lineFace(b.l, line)}<span><small>${b.name}</small><b>Queen ${b.l.n}</b></span><em>${b.say}</em></button>`).join('')}
+      <p class="hg-q-all">In all: ${plural(st.days, 'day')} held, ${st.honey.toLocaleString('en-GB')} honey, ${plural(st.down, 'raider')} stopped, ${plural(st.raised, 'bee')} raised and ${st.lost.toLocaleString('en-GB')} lost.</p></li>`;
+    const cards = records + fam.map(({ l, kin }, i) => {
+      const c = alive.get(l.id), r = of.get(l.id)!, known = knownFor(r, all, !!c);
       const mum = line.find((x) => x.id === l.mum);
-      const story = `${mum ? `Daughter of Queen ${mum.n}.` : 'The first of her family.'} ${c ? 'She reigns now.' : `${l.end ?? 'Her hive was given up'}.`}`;
-      const fact = (name: string, v: string) => `<div><dt>${name}</dt><dd>${v}</dd></div>`;
+      const facts = [r.days && !known.includes('eign') ? `${c ? 'Reigning' : 'Reigned'} ${plural(r.days, 'day')}` : c ? 'Reigning now' : '', mum ? `daughter of Queen ${mum.n}` : ''].filter(Boolean).join(', ');
       const next = fam[i + 1];
       const thread = !next ? '' : `<span class="hg-q-thread${next.kin ? ` is-${next.kin}` : ' is-new'}" aria-hidden="true">${next.kin ? `<svg viewBox="0 0 100 60" preserveAspectRatio="none"><path d="${KIN_PATH(next.kin)}"/></svg><svg class="is-honey" viewBox="0 0 100 60" preserveAspectRatio="none"><path d="${KIN_PATH(next.kin)}"/></svg>` : ''}<em>${next.kin ? `Her ${next.kin}` : 'New family'}</em></span>`;
       return `<li class="hg-q${c ? ' is-alive' : ' is-gone'}" data-q="${l.id}" aria-label="Queen ${l.n}${kin ? `, ${kin} of Queen ${fam[i - 1].l.n}` : ''}">
         ${thread}${lineFace(l, line, 'is-big')}
         <h3>Queen ${l.n}</h3>
         <p class="hg-q-breed">${BREEDS[breedOfRoyal(l, line)].name}</p>
-        <dl>${fact('Reigned', days ? plural(days, 'day') : 'Not known')}${fact('Raised', raised === undefined ? 'Not known' : plural(raised, 'bee'))}${fact('Where', PLACES[l.at]?.short ?? 'Meadow')}</dl>
-        <p>${story}</p></li>`;
+        <p class="hg-q-known">${known}</p>
+        ${facts ? `<p class="hg-q-facts">${facts[0].toUpperCase()}${facts.slice(1)}.</p>` : ''}
+        <button type="button" class="hg-q-read" data-q-read="${l.id}">Her story</button></li>`;
     }).join('');
     // the whole family, small, along the bottom: the way you swipe is the way it runs
     const at = new Map<string, { x: number; y: number }>();
@@ -2782,9 +2797,9 @@ export function createHiveGame(o: Opts) {
     const links = fam.filter((k) => k.gen > 0).map(({ l }) => { const a = px(l.mum!), b = px(l.id); return `<path d="M${a.x} ${a.y}V${b.y}H${b.x}"/>`; }).join('');
     const nodes = fam.map(({ l, gen }) => { const p = px(l.id); return `<path data-ln="${l.id}" class="${alive.has(l.id) ? 'is-alive' : ''}" style="--dot:${DOTS[gen % DOTS.length].col}" d="M${p.x} ${p.y - 7}l6 3.5v7l-6 3.5l-6-3.5v-7z"/>`; }).join('');
     const w = wide * X + 20, h = row * Y + 20;
-    const tree = fam.length > 1 ? `<div class="hg-q-tree"><svg viewBox="0 0 ${w} ${h}" style="width:${w * 1.3}px" aria-hidden="true">${links}${nodes}</svg><p data-q-of></p></div>` : '';
+    const tree = `<div class="hg-q-tree"><svg viewBox="0 0 ${w} ${h}" style="width:${w * 1.3}px" aria-hidden="true">${links}${nodes}</svg><p data-q-of></p></div>`;
     const arrow = (d: number, name: string, p: string) => `<button type="button" class="hg-q-go" data-q-go="${d}" aria-label="${name}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg></button>`;
-    body.innerHTML = `<div class="hg-qs"><ul class="hg-q-row" data-q-row tabindex="-1">${cards}</ul>${fam.length > 1 ? arrow(-1, 'The queen before', 'M15 5l-7 7 7 7') + arrow(1, 'The next queen', 'M9 5l7 7-7 7') : ''}</div>${tree}`;
+    body.innerHTML = `<div class="hg-qs"><ul class="hg-q-row" data-q-row tabindex="-1">${cards}</ul>${arrow(-1, 'The queen before', 'M15 5l-7 7 7 7')}${arrow(1, 'The next queen', 'M9 5l7 7-7 7')}</div>${tree}`;
     const strip = body.querySelector<HTMLElement>('[data-q-row]')!, els = [...strip.children] as HTMLElement[];
     const honey = els.map((e) => e.querySelector<SVGElement>('.is-honey'));
     const goTo = (i: number, smooth = true) => { const e = els[i]; if (e) strip.scrollTo({ left: e.offsetLeft - (strip.clientWidth - e.offsetWidth) / 2, behavior: smooth && !o.reduceMotion ? 'smooth' : 'instant' }); };
@@ -2792,17 +2807,17 @@ export function createHiveGame(o: Opts) {
     const mark = (i: number) => {
       if (i === on) return;
       on = i;
-      const k = fam[i];
-      lineSel = k.l.id;
+      const k = fam[i - 1]; // nobody, on the records
+      lineSel = k?.l.id ?? BEST;
       els.forEach((e, n) => {
         e.classList.toggle('is-on', n === i);
-        const kin = fam[n + 1]?.kin, em = e.querySelector('.hg-q-thread em');
+        const kin = n ? fam[n]?.kin : null, em = e.querySelector('.hg-q-thread em');
         if (kin && em) em.textContent = `Her ${n < i ? KIN_BACK[kin] : kin}`;
       });
       body.querySelectorAll<SVGElement>('[data-ln]').forEach((n) => n.classList.toggle('is-sel', n.dataset.ln === lineSel));
-      const kin = fam.filter((x) => x.root === k.root);
-      const say = body.querySelector('[data-q-of]');
-      if (say) say.textContent = `Queen ${k.root.n}'s family, ${kin.indexOf(k) + 1} of ${kin.length}`;
+      const kin = k ? fam.filter((x) => x.root === k.root) : [];
+      body.querySelector('[data-q-of]')!.textContent = k ? `Queen ${k.root.n}'s family, ${kin.indexOf(k) + 1} of ${kin.length}` : plural(fam.length, 'queen');
+      elBest.setAttribute('aria-pressed', String(!k));
       body.querySelectorAll<HTMLButtonElement>('[data-q-go]').forEach((b) => { b.disabled = !els[i + Number(b.dataset.qGo)]; });
     };
     const flow = () => {
@@ -2814,30 +2829,45 @@ export function createHiveGame(o: Opts) {
     strip.addEventListener('scroll', flow, { passive: true });
     lineTo = (d) => goTo(THREE.MathUtils.clamp(on + d, 0, els.length - 1));
     body.querySelectorAll<HTMLElement>('[data-q-go]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); lineTo(Number(b.dataset.qGo)); }));
-    body.querySelectorAll<SVGElement>('[data-ln]').forEach((n) => n.addEventListener('click', (e) => { e.stopPropagation(); goTo(fam.findIndex((k) => k.l.id === n.dataset.ln)); }));
-    const first = fam.findIndex((k) => k.l.id === lineSel);
+    body.querySelectorAll<SVGElement>('[data-ln]').forEach((n) => n.addEventListener('click', (e) => { e.stopPropagation(); goTo(1 + fam.findIndex((k) => k.l.id === n.dataset.ln)); }));
+    body.querySelectorAll<HTMLElement>('[data-q-of-best]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); goTo(1 + fam.findIndex((k) => k.l.id === b.dataset.qOfBest)); }));
+    elBest.hidden = false;
+    toBest = () => goTo(0);
+    body.querySelectorAll<HTMLElement>('[data-q-read]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); drawReign(body, b.dataset.qRead!); }));
+    const first = 1 + fam.findIndex((k) => k.l.id === lineSel);
     goTo(first, false);
     flow();
     mark(first);
+  };
+  // one queen's reign, in the order it happened, and the bees who served her
+  const drawReign = (body: HTMLElement, id: string) => {
+    const line = lineOf(), all = reignsOf(), r = all.find((x) => x.l.id === id);
+    if (!r) return;
+    reading = lineSel = id;
+    elBest.hidden = true;
+    const { l } = r, hers = save.fallen.filter((f) => queenOf(f, line) === id);
+    body.classList.add('is-reign');
+    body.scrollTop = 0;
+    const now = reigningIn().has(id) ? '<li class="is-now"><span>Now</span><p>She reigns.</p></li>' : '';
+    body.innerHTML = `<div class="hg-reign"><header>${lineFace(l, line)}<div><h3 tabindex="-1">Queen ${l.n}</h3><p class="hg-q-known">${knownFor(r, all, !!now)}</p></div></header>
+      <ol>${reignStory(r, all, inPlace, hers).map((m) => `<li><span>Day ${m.day}</span><p>${m.text}</p></li>`).join('')}${now}</ol>
+      ${hers.length ? `<h4>Her bees, remembered</h4><ul>${hers.map((f) => `<li><b>${f.n}</b><span>${plural(f.age, 'day')} old, day ${f.day}. ${f.how}.</span></li>`).join('')}</ul>` : ''}</div>`;
+    body.querySelector<HTMLElement>('h3')!.focus({ preventScroll: true });
   };
   const drawColony = (tab: string) => {
     bookTab = tab;
     $('[data-book-title]').innerHTML = `${BOOK[tab]}<span class="dot">.</span>`;
     const body = $('[data-colony-body]');
     body.scrollTop = 0;
-    body.classList.remove('is-reading');
+    body.classList.remove('is-reading', 'is-reign');
+    reading = '';
+    elBest.hidden = true;
     elColony.dataset.tab = tab;
-    // at the apiary it's the whole book. Mid-day it's only the guide
-    const tabs = $('[data-book-tabs]');
-    tabs.hidden = views.at.height !== 'apiary';
-    elColony.classList.toggle('has-tabs', !tabs.hidden);
-    tabs.innerHTML = Object.entries(BOOK).map(([k, name]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${k === tab}">${name}${k === 'guide' && tab !== k && unread().length ? `<em>${unread().length}</em>` : ''}</button>`).join('');
-    tabs.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); guideKey = ''; drawColony(b.dataset.tab!); tabs.querySelector<HTMLElement>('[aria-selected="true"]')?.focus({ preventScroll: true }); }));
     if (tab === 'line') {
       drawLine(body);
       return;
     }
-    if (tab === 'guide') {
+    {
       body.innerHTML = guideHTML();
       body.querySelectorAll<HTMLElement>('[data-g]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); readGuide(body, b.dataset.g!, true); }));
       // a phone has room for the plates or one entry, so it starts on the plates
@@ -2845,19 +2875,6 @@ export function createHiveGame(o: Opts) {
       const first = save.guide.includes(guideSel) ? guideSel : unread().at(-1) ?? GUIDE.find((g) => save.guide.includes(g.key))?.key;
       if (first) readGuide(body, first);
       else body.querySelector('[data-gread]')!.innerHTML = '<p class="hg-small">Nothing found yet. Fly the meadow and it fills up.</p>';
-      return;
-    }
-    {
-      const st = save.stats;
-      body.innerHTML = `<dl class="hg-records hg-records-big">
-          <div><dt>Honey made</dt><dd>${st.honey.toLocaleString('en-GB')}</dd></div>
-          <div><dt>Wasps and hornets downed</dt><dd>${st.down.toLocaleString('en-GB')}</dd></div>
-          <div><dt>Bees raised</dt><dd>${st.raised.toLocaleString('en-GB')}</dd></div>
-          <div><dt>Bees lost</dt><dd>${st.lost.toLocaleString('en-GB')}</dd></div>
-          <div><dt>Days held</dt><dd>${st.days.toLocaleString('en-GB')}</dd></div>
-          <div><dt>Longest run</dt><dd>${plural(save.bestDay, 'day')}</dd></div>
-        </dl>
-        ${fallenHTML()}`;
     }
   };
   let guideKey = ''; // the entry you came to read, if you came for one
@@ -2869,6 +2886,7 @@ export function createHiveGame(o: Opts) {
   };
   // out of the book, the apiary or a hive, a step at a time, the way you came
   const closeBook = () => {
+    if (reading) { drawColony('line'); elColony.querySelector<HTMLElement>('.hg-q.is-on [data-q-read]')?.focus({ preventScroll: true }); return; }
     const to = views.back();
     if (to.height === 'apiary') { guideNew(); apFocus(); }
     else if (paused && !to.sheet) unpause(); // opened from the meadow with the Guide button: straight back to it
@@ -3114,7 +3132,7 @@ export function createHiveGame(o: Opts) {
   // into the family tree, once she's really reigning somewhere
   const enrol = (q: Queen, col: string, at = place) => {
     if (!q.id || save.line.some((l) => l.id === q.id)) return;
-    save.line.push({ id: q.id, n: q.n, mum: q.mum ?? null, at, day, col, br: breed });
+    save.line.push({ id: q.id, n: q.n, mum: q.mum ?? null, at, day, col, br: breed, deeds: deeds0(day, true) });
   };
   let colId = '', moveTo = 0;
   let tally = tally0();
@@ -3126,15 +3144,14 @@ export function createHiveGame(o: Opts) {
   let queen: Queen = null as unknown as Queen;
   let reserve: Worker[] = []; // a saved roster, waiting to fly again
   const remember = (w: Worker, how: string) => {
-    save.fallen.unshift({ n: w.n, age: Math.max(0, day - w.born), day, how, at: place, col: colId });
+    save.fallen.unshift({ n: w.n, age: Math.max(0, day - w.born), day, how, at: place, col: colId, q: queen?.id });
     save.fallen.length = Math.min(save.fallen.length, 500);
   };
   const endReign = (how: string) => {
     if (!queen) return;
     save.reigns.unshift({ n: queen.n, days: Math.max(1, day - queen.since + 1), raised: queen.raised, how });
     save.reigns.length = Math.min(save.reigns.length, 12);
-    const l = save.line.find((x) => x.id === queen.id);
-    if (l) l.end = how;
+    reignOver(queen, how, day);
   };
   const setSwarm = (n: number, how = '') => {
     n = Math.max(0, Math.min(MAX_SWARM, Math.round(n)));
@@ -3758,6 +3775,7 @@ export function createHiveGame(o: Opts) {
       addColony(home);
       store(save);
       place = moveTo;
+      { const l = save.line.find((x) => x.id === queen.id); if (l) (l.moved ??= []).push([day, place]); }
       moves++;
       clearTowers();
       reducer = false;
@@ -3917,7 +3935,7 @@ export function createHiveGame(o: Opts) {
     const beats: [when: number, name: string, text: string][] = [[1, 'Honey', t.honey], [2, 'Attack', t.attack], [3, 'Bees', t.bees]];
     // mites only when there's something to be done about them
     if (blind() || mites >= 10) beats.push([4, 'Mites', miteSay(r.mites0)]);
-    return `<ol class="hg-story">${beats.map(([at, name, text]) => `<li style="--t:${BEATS[at]}s"><span class="hg-story-when">${name}</span><p>${text}</p></li>`).join('')}</ol><p class="hg-nmeet">${coarse ? 'Tap' : 'Click'} a bee to see her up close.</p>`;
+    return `<ol class="hg-story">${beats.map(([at, name, text]) => `<li style="--t:${BEATS[at]}s"><span class="hg-story-when">${name}</span><p>${text}</p></li>`).join('')}</ol>${r.record ? `<p class="hg-night-record">${ICON.line}<span>${r.record}</span></p>` : `<p class="hg-nmeet">${coarse ? 'Tap' : 'Click'} a bee to see her up close.</p>`}`;
   };
   // What honey can buy: a list with nothing hidden, each line saying what it
   // does, with its price on the button that buys it
@@ -4015,6 +4033,12 @@ export function createHiveGame(o: Opts) {
     const dayStats = { honey: honey - today.honey0 + today.spent, down: today.down, lost: today.lost, raised: 1 + born, days: 1 };
     Object.entries(dayStats).forEach(([k, v]) => { save.stats[k as keyof Stats] += v; });
     addTally(dayStats);
+    const was = reignsOf(colId).map((x) => ({ ...x, l: { ...x.l, deeds: x.l.deeds && { ...x.l.deeds } } }));
+    wroteDay(queen, { day, honey: dayStats.honey, stopped: today.downPM, lost: today.lost, away: false });
+    const kept = reignsOf(colId);
+    // up to last night for the queens as they were, tonight included for her
+    [was, kept].forEach((all, k) => { const me = all.find((x) => x.l.id === queen.id); if (me) { me.days = Math.max(1, day - queen.since + k); me.raised = queen.raised - (k ? 0 : 1 + born); } });
+    const record = newRecord(was, kept, queen.id ?? '');
     today.honey0 = honey; // it's in the bank now
     store(save);
     const tomorrow = Math.max(swarm.length, base) + 1;
@@ -4031,7 +4055,7 @@ export function createHiveGame(o: Opts) {
       came: Object.entries(today.came).filter(([k]) => k in WHO).sort((x, y) => y[1] - x[1]), downed: today.downPM, inside: today.inside, stolen: today.stolen,
       banked, bank: save.bank,
       raised: 1 + born, onPollen: born, tomorrow,
-      lost, died, wear, mites0, mites, crowded,
+      lost, died, wear, mites0, mites, crowded, record,
     };
   };
   const night = () => {
@@ -4162,7 +4186,7 @@ export function createHiveGame(o: Opts) {
   const undoDay = (r: Run) => {
     if (r.queen && save.reigns[0]?.n === r.queen.n) save.reigns.shift();
     const l = save.line.find((x) => x.id === r.queen?.id);
-    if (l) delete l.end;
+    if (l) { delete l.end; delete l.endDay; delete l.days; delete l.raised; }
     save.line = save.line.filter((x) => !(x.col === r.id && x.day === r.day && x.id !== r.queen?.id));
     save.fallen = save.fallen.filter((f) => !(f.day === r.day && f.how === LOST));
     store(save);
@@ -4201,8 +4225,7 @@ export function createHiveGame(o: Opts) {
     }
     if (fresh) {
       const old = loadRun();
-      const l = save.line.find((x) => x.id === old?.queen?.id);
-      if (l && !l.end) { l.end = 'Her hive was given up'; store(save); }
+      if (old && !save.line.find((x) => x.id === old.queen?.id)?.end) { reignOver(old.queen, 'Her hive was given up', old.day); store(save); }
     }
     const r = fresh ? null : loadRun();
     if (r) restore(r);
@@ -4923,7 +4946,7 @@ export function createHiveGame(o: Opts) {
     // the book is open: Esc or Back closes it
     if (sheet === 'book') {
       if (!down) return;
-      if (bookTab === 'line' && (k === 'ArrowLeft' || k === 'ArrowRight')) { e.preventDefault(); lineTo(k === 'ArrowLeft' ? -1 : 1); }
+      if (bookTab === 'line' && !reading && (k === 'ArrowLeft' || k === 'ArrowRight')) { e.preventDefault(); lineTo(k === 'ArrowLeft' ? -1 : 1); }
       else if (k === 'Escape' || k === 'Backspace' || (k === 'KeyG' && bookTab === 'guide')) { e.preventDefault(); closeBook(); }
       return;
     }
@@ -4972,7 +4995,8 @@ export function createHiveGame(o: Opts) {
   elGuideB.addEventListener('click', (e) => { e.stopPropagation(); elGuideB.blur(); openGuide(); }); // or Space would press it again
   on('[data-exit]', o.onExit);
   on('[data-start]', titleGo);
-  on('[data-ap3-book]', () => { lineSel = ''; openBook(unread().length ? 'guide' : 'line'); });
+  on('[data-ap3-book]', () => { lineSel = ''; openBook('line'); });
+  on('[data-ap3-guide]', () => openBook('guide'));
   on('[data-ap3-saves]', () => openSaves());
   on('[data-saves-menu]', () => menu());
   on('[data-saves-exit]', () => o.onExit());

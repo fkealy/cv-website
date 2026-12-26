@@ -58,7 +58,7 @@ test('back always gets out: apiary, inside a hive, and Esc', async () => {
   for (let i = 0; i < 3 && !probe.views.at.sheet; i++) esc();
   expect(probe.views.at).toEqual({ height: 'apiary', sheet: 'menu' });
   // everything else at home comes back to it too
-  for (const sel of ['[data-ap3-book]', '[data-ap3-saves]', '.hg-ap3-tag.is-plot']) {
+  for (const sel of ['[data-ap3-book]', '[data-ap3-guide]', '[data-ap3-saves]', '.hg-ap3-tag.is-plot']) {
     click('[data-start]');
     click(sel);
     expect(probe.views.at.sheet).toBeDefined();
@@ -81,6 +81,8 @@ test('inside the hive at night: the lost are named, and honey spent leaves the c
   probe.save.bank = 500;
   for (let i = 0; i < 4 && (root.querySelector('[data-step="spend"]') as HTMLElement).hidden; i++) (root.querySelector('[data-morning]') as HTMLElement).click();
   (root.querySelector('[data-job="stings"]') as HTMLElement).click();
+  // the day's on her page, for the records
+  expect(probe.save.line[0].deeds).toMatchObject({ full: true, last: 1, lost: probe.today.lost });
   expect(probe.save.bank).toBe(470);
   expect(probe.save.up.stings).toBe(1);
 });

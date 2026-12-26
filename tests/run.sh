@@ -11,6 +11,10 @@ for name in "aims and builds" "aims, builds nothing" "never touches the controls
   CI=1 bun test tests --timeout 30000 -t "$name" >"$out/$i" 2>&1 &
   pids="$pids $!"
 done
+# the rules with no page to them, quick enough to share one
+i=$((i + 1))
+CI=1 bun test tests/deeds.test.ts tests/family.test.ts >"$out/$i" 2>&1 &
+pids="$pids $!"
 fail=0
 i=0
 for pid in $pids; do

@@ -23,6 +23,8 @@ export type NightReport = {
   mites0: number; mites: number;
   /** there's a new queen, and she has to go or stay */
   crowded: boolean;
+  /** the queen did something no queen had before her */
+  record?: string;
 };
 
 export const WHO: Record<string, [one: string, many: string]> = {
