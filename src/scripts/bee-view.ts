@@ -53,9 +53,9 @@ export function openBeeView(host: HTMLElement, o: { count: number; index: number
     <div class="hg-bv-stage">
       <canvas aria-hidden="true"></canvas>
       <div class="hg-bv-pins" aria-hidden="true"></div>
-      <p class="hg-bv-help">Drag to turn her any way. Double-click to set her straight.</p>
+      <p class="hg-bv-help">Drag to turn her any way<span>. Double-click to set her straight</span>.</p>
     </div>
-    <div class="hg-bv-sheet" aria-live="polite"></div>
+    <div class="hg-bv-sheet" data-long aria-live="polite"></div>
     <div class="hg-bv-nav">
       <button type="button" data-bv-prev aria-label="Previous bee">‹</button>
       <button type="button" class="hg-bv-back" data-bv-close>Back to the comb</button>
@@ -198,7 +198,10 @@ export function openBeeView(host: HTMLElement, o: { count: number; index: number
   el.addEventListener('keydown', onKey);
 
   // ---- the sheet and the labels ----
-  type Pin = { part: Part; el: HTMLElement; at: THREE.Vector3; n: THREE.Vector3 };
+  type Pin = { part: Part; el: HTMLElement; at: THREE.Vector3; n: THREE.Vector3; w: number; left: boolean };
+  const EDGE = 8; // px kept clear at each side of the screen
+  const FOOT = 42; // and along the bottom, for the hint
+  const STEPS = [0, 24, -24, 48, -48, 72, -72, 96, -96, 120, -120];
   let pins: Pin[] = [];
   let index = o.index;
   const show = (i: number) => {
@@ -218,7 +221,7 @@ export function openBeeView(host: HTMLElement, o: { count: number; index: number
       pinsEl.appendChild(p);
       const a = AT[part];
       const queenShift = s.look === 'queen' && (part === 'sting' || part === 'abdomen' || part === 'waxGlands') ? -0.25 : 0;
-      return { part, el: p, at: new THREE.Vector3(a[0], a[1], a[2] + queenShift), n: new THREE.Vector3(a[3], a[4], a[5]).normalize() };
+      return { part, el: p, w: p.offsetWidth, left: false, at: new THREE.Vector3(a[0], a[1], a[2] + queenShift), n: new THREE.Vector3(a[3], a[4], a[5]).normalize() };
     });
   };
   const go = (d: number) => show(index + d);
@@ -273,7 +276,7 @@ export function openBeeView(host: HTMLElement, o: { count: number; index: number
     renderer.render(scene, camera);
     // labels: on the part, faded as it turns away
     globe.updateMatrixWorld();
-    const placed: { x: number; y: number }[] = [];
+    const placed: { l: number; r: number; y: number }[] = [];
     for (const p of pins) {
       wp.copy(p.at).applyMatrix4(made!.bee.matrixWorld);
       wn.copy(p.n).transformDirection(made!.bee.matrixWorld);
@@ -282,16 +285,23 @@ export function openBeeView(host: HTMLElement, o: { count: number; index: number
       const vis = THREE.MathUtils.clamp((face - 0.05) / 0.35, 0, 1);
       wp.project(camera);
       const x = (wp.x * 0.5 + 0.5) * W, y = (1 - (wp.y * 0.5 + 0.5)) * H;
-      // a label that would sit on top of one already placed moves down out of its way, on a short line
-      let dy = 0;
-      if (vis > 0.05) {
-        for (let tries = 0; tries < 6 && placed.some((q) => Math.abs(q.x - x) < 150 && Math.abs(q.y - (y + dy)) < 24); tries++) dy += 24;
-        placed.push({ x, y: y + dy });
-      }
+      // it reads rightwards from its dot, or leftwards if that's the side it fits,
+      // and stays on the side it's on while it can. One too long for either slides
+      // back onto the screen, a line below its dot so it doesn't cover it
+      const fitsR = x + p.w <= W - EDGE, fitsL = x - p.w >= EDGE;
+      if (p.left ? !fitsL : !fitsR) p.left = fitsL || (!fitsR && x > W / 2);
+      const from = p.left ? x - p.w : x;
+      const dx = Math.max(EDGE, Math.min(W - EDGE - p.w, from)) - from, l = from + dx;
+      // one that would sit on top of another already placed moves out of its way, on
+      // a short line, up or down but inside the picture. With no room, it isn't shown
+      const free = (dy: number) => y + dy > 16 && y + dy < H - FOOT && !placed.some((q) => l < q.r + 6 && l + p.w > q.l - 6 && Math.abs(q.y - (y + dy)) < 24);
+      const dy = vis > 0.05 ? STEPS.find((d) => (d || !dx) && free(d)) : 0;
+      if (vis > 0.05 && dy !== undefined) placed.push({ l, r: l + p.w, y: y + dy });
       p.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
-      p.el.style.setProperty('--dy', `${dy}px`);
-      p.el.style.opacity = vis.toFixed(2);
-      p.el.classList.toggle('is-left', x > W * 0.62); // labels near the right edge read leftwards
+      p.el.style.setProperty('--dy', `${dy ?? 0}px`);
+      p.el.style.setProperty('--dx', `${dx.toFixed(1)}px`);
+      p.el.style.opacity = dy === undefined ? '0' : vis.toFixed(2);
+      p.el.classList.toggle('is-left', p.left);
     }
     raf = requestAnimationFrame(frame);
   };
