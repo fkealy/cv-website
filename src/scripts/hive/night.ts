@@ -29,6 +29,8 @@ export const WHO: Record<string, [one: string, many: string]> = {
   wasp: ['wasp', 'wasps'], hornet: ['Asian hornet', 'Asian hornets'], euro: ['European hornet', 'European hornets'],
   scout: ['hornet scout', 'hornet scouts'], giant: ['giant hornet', 'giant hornets'], prize: ['glowing one', 'glowing ones'],
 };
+/** how a bee's death reads in the book, when it was the hornets */
+export const LOST = 'Lost defending the hive';
 export const listOf = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0] ?? '');
 export const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`;
 export const cameTotal = (r: NightReport) => r.came.reduce((a, [, n]) => a + n, 0);
