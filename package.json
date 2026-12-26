@@ -6,6 +6,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
+    "test": "bun test tests",
     "astro": "astro",
     "deploy": "astro build && npx wrangler pages deploy dist"
   },
@@ -15,6 +16,9 @@
     "three": "^0.184.0"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261203.1"
+    "@cloudflare/workers-types": "^5.20261203.1",
+    "@happy-dom/global-registrator": "^21.0.4",
+    "@types/bun": "^1.5.0",
+    "happy-dom": "^21.0.4"
   }
 }

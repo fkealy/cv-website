@@ -1,0 +1,79 @@
+// Runs Hold the hive with no browser: happy-dom for the page, and a canvas
+// that takes every call and draws nothing. Math.random is seeded, so the same
+// seed always plays out the same way.
+import { GlobalRegistrator } from '@happy-dom/global-registrator';
+import type * as THREE_NS from 'three';
+
+if (!('document' in globalThis)) GlobalRegistrator.register({ url: 'http://localhost/hive/', width: 1200, height: 900 });
+
+const blank: unknown = new Proxy(function () {}, {
+  get: (_t, k) => (k === Symbol.toPrimitive ? () => 0 : k === 'data' ? new Uint8ClampedArray(4) : k === 'width' ? 10 : blank),
+  set: () => true,
+  apply: () => blank,
+});
+HTMLCanvasElement.prototype.getContext = (() => blank) as never;
+Element.prototype.animate = (() => ({ onfinish: null, cancel() {}, finished: Promise.resolve() })) as never;
+Element.prototype.scrollIntoView = () => {};
+
+export const seed = (n: number) => {
+  let s = n >>> 0;
+  Math.random = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+};
+
+export async function openGame() {
+  const THREE: typeof THREE_NS = await import('three');
+  const { createBee } = await import('../src/scripts/bee');
+  const { createHiveGame } = await import('../src/scripts/hive-game');
+  const root = document.createElement('section');
+  document.body.replaceChildren(root);
+  const texLoader = { load: () => new THREE.Texture() } as unknown as THREE_NS.TextureLoader;
+  const game = createHiveGame({ bee: createBee(), env: new THREE.Texture(), texLoader, root, reduceMotion: true, exitLabel: 'Out', onExit: () => {} });
+  game.resize(1200, 900);
+  game.start();
+  return { game, root, probe: game.probe };
+}
+
+type Open = Awaited<ReturnType<typeof openGame>>;
+export type Row = { day: number; bees: number; made: number; towers: number; came: number; downed: number; inside: number; lost: number; hp: number; mites: number; bank: number; place: number; end: string };
+
+/** Plays whole days. aim: steer at whatever reaches the hive soonest. build: fill the rings with guard posts */
+export function play({ game, root, probe: g }: Open, o: { days: number; aim: boolean; build: boolean }) {
+  const DT = 1 / 30, rows: Row[] = [];
+  let t = 0;
+  const step = () => game.update(DT, (t += DT));
+  const click = (sel: string) => (root.querySelector(sel) as HTMLElement).click();
+  g.save.tips = ['fly', 'spray', 'drink', 'dance', 'read', 'call', 'coach-am', 'coach-pm', 'coach-pa'];
+  g.beginDays(true, false, { breed: 'amm', hive: 'national', keeper: { hair: 0, face: 0, suit: 0, looks: 50, name: '' } });
+  for (let d = 0; d < o.days; d++) {
+    let n = 0, at: (typeof g.patches)[number] | null = null;
+    while ((g.phase === 'forage' || g.phase === 'home') && n++ < 6000) {
+      if (!at || at.n <= 0.05) at = g.patches.filter((p) => p.n > 0.05 && !p.watch).sort((a, b) => b.n / (3 + Math.hypot(b.x - g.P.x, b.z - g.P.z)) - a.n / (3 + Math.hypot(a.x - g.P.x, a.z - g.P.z)))[0] ?? null;
+      if (at && g.phase === 'forage') { g.P.tx = at.x; g.P.tz = at.z; }
+      step();
+    }
+    if (o.build) {
+      if (!g.reducer && g.day > 1 && g.canSpend() >= 50) g.buy('reducer');
+      for (const ring of g.RING_ORDER) if (g.canSpend() >= g.TOWERS.guard.cost[0] && !g.towers.some((x) => x.slot === ring)) g.buyTower(ring, 'guard');
+    }
+    g.afternoon();
+    const day = g.day;
+    for (let k = 0; g.phase === 'defend' && k < 9000; k++) {
+      if (o.aim && k % 8 === 0) {
+        const e = g.enemies.filter((x) => x.alive).sort((a, b) => Math.hypot(a.x, a.z) / a.v - Math.hypot(b.x, b.z) / b.v)[0];
+        if (e) { g.P.ta = Math.max(-1.4, Math.min(1.4, Math.atan2(e.x, -e.z))); Object.assign(g.mouseAt, { x: e.x, z: e.z, on: true }); }
+        if (g.heat >= 1) g.heatBall();
+      }
+      step();
+    }
+    rows.push({ day, bees: g.bees, made: g.today.made, towers: g.towers.length, came: Object.values(g.today.came).reduce((a, b) => a + b, 0), downed: g.today.downPM, inside: g.today.inside, lost: g.today.lost, hp: Math.round(g.hp * 10) / 10, mites: Math.round(g.mites * 10) / 10, bank: g.save.bank, place: g.place, end: g.phase });
+    if (g.phase !== 'night') break;
+    // through the night the way a player goes, rolling when there's a queen to roll for
+    for (let k = 0; g.phase === 'night' && k < 12; k++) {
+      if ((root.querySelector('[data-morning]') as HTMLButtonElement).disabled) click('[data-roll-go]');
+      click('[data-morning]');
+    }
+    // with other colonies the night ends at the apiary: stay with this one
+    if (g.phase === 'menu') g.beginDays(false, false, null);
+  }
+  return rows;
+}

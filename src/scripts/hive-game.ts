@@ -7022,5 +7022,13 @@ export function createHiveGame(o: Opts) {
     window.removeEventListener('keyup', onKeyUp);
   };
 
-  return { scene, camera, start, stop, update, resize, view: () => (apOn ? ap3 : { scene, camera }), focus: () => (apOn ? ap3.focus() : focusY) };
+  // For tests/hive.test.ts only: the state a bot needs to see, and the moves it can make
+  const probe = {
+    P, enemies, patches, towers, today, save, mouseAt, RING_ORDER, TOWERS,
+    get phase() { return phase; }, get day() { return day; }, get bees() { return swarm.length; }, get base() { return base; },
+    get hp() { return hiveHp; }, get honey() { return honey; }, get mites() { return mites; }, get queens() { return queens; },
+    get reducer() { return reducer; }, get place() { return place; }, get moves() { return moves; }, get heat() { return heat; },
+    beginDays, canSpend, buyTower, buy, afternoon, heatBall,
+  };
+  return { scene, camera, start, stop, update, resize, view: () => (apOn ? ap3 : { scene, camera }), focus: () => (apOn ? ap3.focus() : focusY), probe };
 }
