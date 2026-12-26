@@ -316,5 +316,5 @@ export function createShare({ hud, reduceMotion, run, places: PLACES }: Deps) {
   elWrap.addEventListener('keyup', (e) => e.stopPropagation());
   $('[data-wrap-open]').addEventListener('click', (e) => { e.stopPropagation(); openWrap(); });
 
-  return { share, openWrap, daysHeld };
+  return { share, daysHeld };
 }

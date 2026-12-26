@@ -345,3 +345,31 @@ test('looking inside a hive buys upgrades, and changes nothing else about it', a
   expect($('[data-ap3-in]')).toBeTruthy(); // back on the same hive's sheet
   expect(localStorage.getItem('fk-hive-world')).toBe(was);
 });
+
+test('a first game goes straight to its first morning; a fallen hive can be gone back to', async () => {
+  seed(5);
+  const { root, probe } = await openGame();
+  const $ = (sel: string) => root.querySelector(sel) as HTMLElement, click = (sel: string) => $(sel).click();
+  const world = () => JSON.parse(localStorage.getItem('fk-hive-world')!);
+  click('[data-start]');
+  expect(probe.phase).toBe('forage');
+  expect(world().cols[0]).toMatchObject({ day: 1, breed: 'amm', hiveKind: 'national' });
+  probe.afternoon();
+  probe.fall();
+  await new Promise((r) => setTimeout(r, 1000));
+  expect(probe.views.at.sheet).toBe('over');
+  expect([...root.querySelectorAll<HTMLElement>('[data-over] button')].filter((b) => !b.hidden).length).toBe(3); // again, home, share
+  expect(probe.save.line[0].end).toBeDefined();
+  click('[data-over-home]');
+  expect(probe.views.at).toEqual({ height: 'apiary' });
+  expect(world().cols.length).toBe(1);
+  expect(probe.save.line[0].end).toBeUndefined(); // she reigns again
+  click('[data-play]');
+  expect(probe.phase as string).toBe('forage');
+  expect(probe.day).toBe(1);
+  probe.afternoon();
+  probe.fall();
+  await new Promise((r) => setTimeout(r, 1000));
+  click('[data-again]');
+  expect(probe.phase as string).toBe('forage');
+}, 20000);

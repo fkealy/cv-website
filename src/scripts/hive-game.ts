@@ -1650,7 +1650,7 @@ export function createHiveGame(o: Opts) {
   const coarse = matchMedia('(pointer: coarse)').matches;
   const hud = document.createElement('div');
   hud.className = 'hg';
-  // a score someone sent: the menu leads with it
+  // a score someone sent: the title says so
   // a name off the list, maybe with a number after it: Cecily, or Cecily II
   const fromQ = o.from?.q && /^[A-Za-z]+( [IVXLC]{1,6})?$/.test(o.from.q) && QUEEN_NAMES.includes(o.from.q.split(' ')[0]) ? o.from.q : '';
   const fromP = o.from?.p != null && PLACES[o.from.p] ? o.from.p : -1;
@@ -1801,10 +1801,13 @@ export function createHiveGame(o: Opts) {
       </div>
     </div>
     <div class="hg-door" data-door aria-hidden="true"></div>
-    <div class="hg-panel" data-over hidden>
+    <div class="hg-panel hg-over" data-over hidden>
+      <p class="hg-over-when" data-over-when></p>
       <h2 data-over-title>The hornets got in<span class="dot">.</span></h2>
-      <p class="hg-score" data-over-score></p>
-      <div class="hg-actions"><button type="button" data-again>Again</button><button type="button" data-world-over hidden>Another colony</button><button type="button" data-wrap-open hidden>Your run</button><button type="button" data-share>Share</button><button type="button" data-leave>${o.exitLabel}</button></div>
+      <p data-over-say></p>
+      <p data-over-next></p>
+      <div class="hg-actions"><button type="button" data-again>Try the day again</button><button type="button" data-over-home>Back to the apiary</button></div>
+      <div class="hg-menu-more"><button type="button" data-wrap-open hidden>Your run</button><button type="button" data-share>Share</button></div>
     </div>
     <div class="hg-sheet" data-sheet hidden role="dialog" aria-modal="true" aria-labelledby="hg-sheet-h">
       <div class="hg-sheet-box">
@@ -2029,7 +2032,6 @@ export function createHiveGame(o: Opts) {
     requestAnimationFrame(check);
   };
   moreCue(elNight.querySelector<HTMLElement>('.hg-nsay-in')!, elNight.querySelector<HTMLElement>('.hg-night-actions')!, true);
-  moreCue(elOver, elOver.querySelector<HTMLElement>(':scope > .hg-actions')!, false);
   moreCue(elSetup.querySelector<HTMLElement>('[data-setup-body]')!, elSetup.querySelector<HTMLElement>(':scope > .hg-actions')!, true);
   { const col = hud.querySelector<HTMLElement>('[data-colony]')!; moreCue(col.querySelector<HTMLElement>('[data-colony-body]')!, col.querySelector<HTMLElement>(':scope > .hg-actions')!, true); }
   const elShop = $('[data-shop]'), elShopTip = $('[data-shop-tip]'), elNudge = $('[data-nudge]');
@@ -2547,7 +2549,7 @@ export function createHiveGame(o: Opts) {
       e.stopPropagation();
       visit(b.dataset.play!);
     }));
-    sh.querySelectorAll<HTMLElement>('[data-ap3-new]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); seam(elAp3, 'is-diving', 420, apOn, () => startDays(true, true)); }));
+    sh.querySelectorAll<HTMLElement>('[data-ap3-new]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); seam(elAp3, 'is-diving', 420, apOn, newColony); }));
     sh.querySelector('[data-ap3-book]')?.addEventListener('click', (e) => { e.stopPropagation(); openBook('hive'); });
     sh.querySelector('[data-ap3-saves]')?.addEventListener('click', (e) => { e.stopPropagation(); openSaves(); });
     sh.querySelector<HTMLElement>('[data-ap3-def]')?.addEventListener('click', (e) => { e.stopPropagation(); apDef = true; stockRing = -1; apDefDraw(); });
@@ -2691,7 +2693,7 @@ export function createHiveGame(o: Opts) {
       const w = loadWorld();
       w.active = id;
       storeWorld(w);
-      startDays(false);
+      beginDays(false, false, null);
     });
   };
   // the island drawn afresh. In from the meadow, up from the hive you're on;
@@ -2868,7 +2870,7 @@ export function createHiveGame(o: Opts) {
     openBook('guide', key);
   };
 
-  const { share, openWrap, daysHeld } = createShare({ hud, reduceMotion: o.reduceMotion, places: PLACES, run: () => ({ day, queen, place, peak, keeper, breed, hiveKind, tally, lastFoe, colId, save }) });
+  const { share, daysHeld } = createShare({ hud, reduceMotion: o.reduceMotion, places: PLACES, run: () => ({ day, queen, place, peak, keeper, breed, hiveKind, tally, lastFoe, colId, save }) });
 
   // ---------------- prizes: what a glowing hornet carries ----------------
   const prizes = (): Prize[] => [
@@ -3633,9 +3635,11 @@ export function createHiveGame(o: Opts) {
     $('[data-start-t]').textContent = firstGame() ? 'Start day 1' : 'To the apiary';
     views.go({ height: 'apiary', sheet: 'menu' });
   };
-  const titleGo = () => { if (firstGame()) startDays(false); else home(); };
+  const titleGo = () => { if (firstGame()) seam(elMenu, 'is-leaving', 420, () => views.at.sheet === 'menu', firstDay); else home(); };
   // home is the apiary: every night away from a hive ends here, and every day starts here
   const home = () => {
+    const r = phase === 'over' ? loadRun() : null;
+    if (r) undoDay(r); // the hive fell, but that morning's still there to go back to
     const here = views.at.height === 'apiary', stale = views.at.sheet !== 'menu';
     endDay();
     views.go({ height: 'apiary' });
@@ -3669,7 +3673,7 @@ export function createHiveGame(o: Opts) {
       fn(Number(b.dataset[k]));
     }));
     btn('[data-save-play]', (n) => { switchSlot(n); home(); });
-    btn('[data-save-new]', (n) => { switchSlot(n); home(); startDays(true); });
+    btn('[data-save-new]', (n) => { switchSlot(n); home(); firstDay(); });
     btn('[data-save-del]', (n) => { savesAsk = n; savesList(); list.querySelector<HTMLElement>('[data-save-no]')?.focus(); });
     list.querySelector('[data-save-no]')?.addEventListener('click', (e) => { e.stopPropagation(); savesAsk = 0; savesList(); });
     btn('[data-save-yes]', (n) => {
@@ -4134,34 +4138,35 @@ export function createHiveGame(o: Opts) {
     setTimeout(() => {
       if (!active) return;
       $('[data-over-title]').innerHTML = `The ${lastFoe} got in<span class="dot">.</span>`;
-      $('[data-over-score]').innerHTML = `<span>Day <b>${day}</b></span><span><b>${honey}</b> honey</span><span>Most days held <b>${save.bestDay}</b></span>`;
-      $('[data-again]').textContent = `Try day ${day} again`;
-      $('[data-world-over]').hidden = loadWorld().cols.length < 2;
-      views.go({ height: 'meadow', sheet: 'over' });
+      const came = Object.values(today.came).reduce((a, b) => a + b, 0);
+      $('[data-over-when]').textContent = `Day ${day}, ${PLACES[place].short}`;
+      $('[data-over-say]').textContent = `${plural(came, 'raider')} came for Queen ${queen.n}'s hive. You brought down ${today.downPM}, and ${today.inside} got in.${today.lost ? ` ${plural(today.lost, 'bee')} didn't come home.` : ''}`;
+      $('[data-over-next]').textContent = towers.length ? 'The hive is as you left it this morning, if you want the day back.' : 'There was nothing built in front of the hive. The rings are there for that, at midday.';
       $('[data-wrap-open]').hidden = daysHeld() < 1;
-      if (daysHeld() >= 1) openWrap();
+      views.go({ height: 'meadow', sheet: 'over' });
+      $('[data-again]').focus({ preventScroll: true });
     }, 900);
+  };
+  // the day the hive fell, taken back: the queen and the bees lost in it never happened
+  const undoDay = (r: Run) => {
+    if (r.queen && save.reigns[0]?.n === r.queen.n) save.reigns.shift();
+    const l = save.line.find((x) => x.id === r.queen?.id);
+    if (l) delete l.end;
+    save.line = save.line.filter((x) => !(x.col === r.id && x.day === r.day && x.id !== r.queen?.id));
+    save.fallen = save.fallen.filter((f) => !(f.day === r.day && f.how === LOST));
+    store(save);
   };
   const again = () => {
     const r = loadRun();
-    // trying the day again: the queen and the bees lost in it never happened
-    if (r) {
-      if (r.queen && save.reigns[0]?.n === r.queen.n) save.reigns.shift();
-      const l = save.line.find((x) => x.id === r.queen?.id);
-      if (l) delete l.end;
-      save.line = save.line.filter((x) => !(x.col === r.id && x.day === r.day && x.id !== r.queen?.id));
-      save.fallen = save.fallen.filter((f) => !(f.day === r.day && f.how === LOST));
-      store(save);
-    }
+    if (r) undoDay(r);
     freshHive();
     if (r) restore(r);
     morning();
   };
-  // a new colony gets its bees, hive and beekeeper picked first
-  const startDays = (fresh: boolean, keep = false) => {
-    if (fresh || !loadRun()) { openSetup((c) => beginDays(fresh, keep, c)); return; }
-    beginDays(false, false, null);
-  };
+  // a first game goes straight to its first morning, with British bees in a
+  // National. The bees, the hive and the beekeeper are yours to pick from the second on
+  const firstDay = () => beginDays(true, false, { breed: 'amm', hive: 'national', keeper: { ...KEEPER0 } });
+  const newColony = () => openSetup((c) => beginDays(true, true, c));
   const beginDays = (fresh: boolean, keep: boolean, c: Choice | null) => {
     // off to a hive: last night's news from the others has been read
     const w0 = loadWorld();
@@ -4874,7 +4879,7 @@ export function createHiveGame(o: Opts) {
       e.preventDefault();
       if (phase === 'night' && k === 'Enter') { if (step === 'roll' && !rolled) roll(); else if (!elMorningBtn.disabled) nightNext(); }
       else if (phase === 'build' && k === 'Enter') { unnudge(); afternoon(); }
-      else if (phase === 'over' && k === 'Enter') again();
+      else if (phase === 'over' && k === 'Enter') { if ((e.target as HTMLElement).closest?.('button:not([data-again])')) (e.target as HTMLElement).click(); else again(); }
       else heatBall();
     } else if (k === 'KeyG') {
       e.preventDefault();
@@ -4888,6 +4893,7 @@ export function createHiveGame(o: Opts) {
       if (d <= 3) buildKey(d - 1); else buy(d === 4 ? 'reducer' : 'dance');
     } else if (k === 'Escape') {
       if (nudgeOn()) unnudge();
+      else if (views.at.sheet === 'over') home();
       else if (!elPop.hidden) elPop.hidden = true;
       else if (radialSlot >= 0) { closeRadial(); drawTip(); }
       else pause();
@@ -4905,8 +4911,6 @@ export function createHiveGame(o: Opts) {
   elCall.addEventListener('click', (e) => { e.stopPropagation(); callDance(); });
   elGuideB.addEventListener('click', (e) => { e.stopPropagation(); elGuideB.blur(); openGuide(); }); // or Space would press it again
   on('[data-exit]', o.onExit);
-  on('[data-leave]', o.onExit);
-  on('[data-leave2]', o.onExit);
   on('[data-start]', titleGo);
   on('[data-ap3-guide]', () => openBook('guide'));
   on('[data-pause-open]', pause);
@@ -4915,7 +4919,7 @@ export function createHiveGame(o: Opts) {
   on('[data-pause-leave]', o.onExit);
   on('[data-map]', () => elMap.classList.toggle('is-big'));
   on('[data-saves-back]', savesBack);
-  on('[data-world-over]', home);
+  on('[data-over-home]', home);
   on('[data-colony-back]', closeBook);
   // back from a hive to the whole apiary, then out
   on('[data-ap3-back]', apBack);
@@ -6298,7 +6302,7 @@ export function createHiveGame(o: Opts) {
     get phase() { return phase; }, get day() { return day; }, set day(n: number) { day = n; }, get bees() { return swarm.length; }, get base() { return base; },
     get hp() { return hiveHp; }, get honey() { return honey; }, get mites() { return mites; }, get queens() { return queens; },
     get reducer() { return reducer; }, get place() { return place; }, get moves() { return moves; }, get heat() { return heat; },
-    views, beginDays, canSpend, buyTower, buy, openRadial, afternoon, heatBall, found, get paused() { return paused; },
+    views, beginDays, fall: gameOver, canSpend, buyTower, buy, openRadial, afternoon, heatBall, found, get paused() { return paused; },
   };
   return { scene, camera, start, stop, update, resize, view: () => (apOn() ? ap3 : { scene, camera }), focus: () => (apOn() ? ap3.focus() : focusY), probe };
 }
