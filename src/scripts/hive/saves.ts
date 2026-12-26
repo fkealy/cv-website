@@ -1,3 +1,4 @@
+import type { Deeds } from './deeds';
 import { type Breed, habit, type HiveKind, type Keeper, type TowerKind } from './catalogue';
 
 // ---------------- saved between visits ----------------
@@ -33,12 +34,16 @@ export const SAVE = 'fk-hive-game';
 export type Worker = { n: string; t: number; born: number; life: number; held: number; worn?: number };
 export type Queen = { n: string; born: number; since: number; raised: number; id?: string; mum?: string | null };
 // every queen there's been, so the colonies have a family tree
-export type Royal = { id: string; n: string; mum: string | null; at: number; day: number; col: string; end?: string; br?: Breed };
-export type Fallen = { n: string; age: number; day: number; how: string; at?: number; col?: string };
+export type Royal = { id: string; n: string; mum: string | null; at: number; day: number; col: string; end?: string; br?: Breed;
+  /** how long she reigned, how many she raised and her last day, once it's over */
+  days?: number; raised?: number; endDay?: number;
+  /** where the swarm took her, and when */
+  moved?: [day: number, at: number][]; deeds?: Deeds };
+export type Fallen = { n: string; age: number; day: number; how: string; at?: number; col?: string; /** the queen she served */ q?: string };
 export type Reign = { n: string; days: number; raised: number; how: string };
-export type Stats = { honey: number; down: number; lost: number; raised: number; days: number };
+export type Stats = { honey: number; down: number; lost: number; raised: number; days: number; /** honey, as if every day had the flowers to itself */ alone?: number };
 export type Save = { best: number; bestDay: number; bank: number; up: { bees: number; stings: number; heat: number; floor: number; farmer: number }; guide: string[]; worked: Record<string, number>; read: string[]; opened: string[]; fallen: Fallen[]; reigns: Reign[]; stats: Stats; places: number[]; line: Royal[]; bought: string[]; tips: string[]; hives: string[] };
-export const STATS0: Stats = { honey: 0, down: 0, lost: 0, raised: 0, days: 0 };
+export const STATS0 = { honey: 0, down: 0, lost: 0, raised: 0, days: 0 };
 // one run's own numbers, for the wrap-up at the end of it: the stats, and who came
 export type Tally = Stats & { came: Record<string, number> };
 export const tally0 = (): Tally => ({ ...STATS0, came: {} });
