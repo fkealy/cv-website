@@ -3883,7 +3883,7 @@ export function createHiveGame(o: Opts) {
   // the menu leads with the colony you're on, and one big button to carry on
   const menuCard = () => {
     const rr = loadRun(), nc = loadWorld().cols.length, going = !!(rr && rr.day > 1);
-    $('[data-guide-n]').textContent = String(GUIDE.filter((g) => save.guide.includes(g.key)).length);
+    elMenu.querySelector('[data-guide-n]')!.textContent = unread().length ? String(unread().length) : '';
     $('[data-world-n]').textContent = nc > 1 ? String(nc) : '';
     menuUps();
     $('[data-start-t]').textContent = going ? 'Carry on' : 'Start day 1';

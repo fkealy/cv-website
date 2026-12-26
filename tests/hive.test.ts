@@ -235,6 +235,10 @@ test('nothing in an old save turns up as new', async () => {
   localStorage.setItem('fk-hive-game', JSON.stringify({ guide: ['queen', 'wasp', 'lavender'], bestDay: 5 }));
   const { load } = await import('../src/scripts/hive/saves');
   expect(load().opened).toEqual(['queen', 'wasp', 'lavender']);
+  // and the title's own count is on the title, not the button in the meadow
+  localStorage.setItem('fk-hive-game', JSON.stringify({ guide: ['queen', 'wasp', 'lavender'], opened: ['queen'] }));
+  const { root } = await openGame();
+  expect(root.querySelector('[data-menu] [data-guide-n]')!.textContent).toBe('2');
 });
 
 test('the mouse steers the same wherever the view has got to', async () => {
