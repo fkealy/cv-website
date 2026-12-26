@@ -2846,6 +2846,7 @@ export function createHiveGame(o: Opts) {
       body.querySelectorAll<HTMLButtonElement>('[data-q-go]').forEach((b) => { b.disabled = !els[i + Number(b.dataset.qGo)]; });
     };
     const flow = () => {
+      if (!strip.isConnected) return; // still gliding when the page was turned
       const step = els.length > 1 ? els[1].offsetLeft - els[0].offsetLeft : 1;
       const at = step ? strip.scrollLeft / step : 0;
       honey.forEach((p, i) => p?.style.setProperty('--left', `${100 - THREE.MathUtils.clamp(at - i, 0, 1) * 110}%`));

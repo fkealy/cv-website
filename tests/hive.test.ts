@@ -408,3 +408,24 @@ test('a first game goes straight to its first morning; a fallen hive can be gone
   click('[data-again]');
   expect(probe.phase as string).toBe('forage');
 }, 20000);
+
+test("the queens' book ignores a scroll that lands after its list has gone", async () => {
+  seed(5);
+  const save: Record<string, string> = await Bun.file(`${import.meta.dir}/phone-save.json`).json();
+  for (const k in save) localStorage.setItem(k, save[k]);
+  const { root } = await openGame();
+  const $ = (sel: string) => root.querySelector(sel) as HTMLElement;
+  $('[data-start]').click();
+  $('[data-ap3-book]').click();
+  const strip = $('[data-q-row]'), queen = () => $('.hg-q.is-on [data-q-read]')?.dataset.qRead, was = queen();
+  expect(was).toBeDefined();
+  $('.hg-q.is-on [data-q-read]').click(); // her story takes the list's place
+  expect(strip.isConnected).toBe(false);
+  const errors: string[] = [], catchIt = (e: Event) => { errors.push(String((e as ErrorEvent).message)); };
+  window.addEventListener('error', catchIt);
+  try { strip.dispatchEvent(new Event('scroll')); } catch (e) { errors.push(String(e)); }
+  window.removeEventListener('error', catchIt);
+  expect(errors).toEqual([]);
+  window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
+  expect(queen()).toBe(was); // and back to her, not to the records
+});

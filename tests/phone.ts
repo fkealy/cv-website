@@ -85,7 +85,7 @@ const run = async ([w, h]: [number, number], flow: (typeof FLOWS)[number], n: nu
   await send('Page.navigate', { url: URL_ }, s);
   const out: string[] = [];
   try {
-    await js(`for (let i = 0; i < 200 && !(document.querySelector('.hv.is-in') && window.__hive); i++) await wait(100); if (!window.__hive) throw new Error('the game never started: ' + (window.__err || 'no error')); await wait(900); document.querySelector('astro-dev-toolbar')?.remove();`);
+    await js(`for (let i = 0; i < 200 && !(document.querySelector('.hv.is-in') && window.__hive); i++) await wait(100); if (!window.__hive) throw new Error('the game never started: ' + (window.__err || 'no error')); await wait(900); document.head.insertAdjacentHTML('beforeend', '<style>astro-dev-toolbar { display: none !important }</style>');`);
     for (const [name, step] of flow.steps) {
       await js(step);
       const bad: string[] = await js(`return ${AUDIT}`);

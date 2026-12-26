@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.." || exit 1
 out=$(mktemp -d)
 pids=""
 i=0
-for name in "aims and builds" "aims, builds nothing" "never touches the controls" "a colony is still there" "a save from before" "back" "the night" "changing tabs" "inside the hive at night" "from one hive" "labels" "the first wasps" "the aim" "a new thing" "the guide opens" "nothing in an old save" "the mouse steers" "giving a hive up" "a hive is split" "looking inside a hive" "a first game goes"; do
+for name in "aims and builds" "aims, builds nothing" "never touches the controls" "a colony is still there" "a save from before" "back" "the night" "changing tabs" "inside the hive at night" "from one hive" "labels" "the first wasps" "the aim" "a new thing" "the guide opens" "nothing in an old save" "the mouse steers" "giving a hive up" "a hive is split" "looking inside a hive" "a first game goes" "the queens"; do
   i=$((i + 1))
   CI=1 bun test tests --timeout 30000 -t "$name" >"$out/$i" 2>&1 &
   pids="$pids $!"
