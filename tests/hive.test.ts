@@ -46,15 +46,26 @@ test('back always gets out: apiary, inside a hive, and Esc', async () => {
   const esc = () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
   probe.beginDays(true, false, null);
   game.stop(); game.start(); // leave and come back: a colony on the go, at the menu
-  click('.hg-menu [data-book="map"]');
+  expect(probe.views.at).toEqual({ height: 'apiary', sheet: 'menu' });
+  click('[data-start]');
   expect(probe.views.at.height).toBe('apiary');
   click('.hg-ap3-tag');
   click('[data-ap3-in]');
   expect(probe.views.at).toMatchObject({ height: 'inside', sheet: 'book' });
   click('[data-colony-back]');
   expect(probe.views.at.height).toBe('apiary');
-  for (let i = 0; i < 3 && probe.views.at.height === 'apiary'; i++) esc();
-  expect(probe.views.at).toEqual({ height: 'meadow', sheet: 'menu' });
+  for (let i = 0; i < 3 && !probe.views.at.sheet; i++) esc();
+  expect(probe.views.at).toEqual({ height: 'apiary', sheet: 'menu' });
+  // everything else at home comes back to it too
+  for (const sel of ['[data-ap3-book]', '[data-ap3-saves]', '[data-ap3-new]', '[data-ap3-guide]']) {
+    click('[data-start]');
+    click(sel);
+    expect(probe.views.at.sheet).toBeDefined();
+    esc();
+    expect(probe.views.at).toEqual({ height: 'apiary' });
+    esc();
+    expect(probe.views.at).toEqual({ height: 'apiary', sheet: 'menu' });
+  }
   expect(left).toBe(false);
 });
 
@@ -235,10 +246,10 @@ test('nothing in an old save turns up as new', async () => {
   localStorage.setItem('fk-hive-game', JSON.stringify({ guide: ['queen', 'wasp', 'lavender'], bestDay: 5 }));
   const { load } = await import('../src/scripts/hive/saves');
   expect(load().opened).toEqual(['queen', 'wasp', 'lavender']);
-  // and the title's own count is on the title, not the button in the meadow
+  // and the apiary's own count is in the apiary, not the button in the meadow
   localStorage.setItem('fk-hive-game', JSON.stringify({ guide: ['queen', 'wasp', 'lavender'], opened: ['queen'] }));
   const { root } = await openGame();
-  expect(root.querySelector('[data-menu] [data-guide-n]')!.textContent).toBe('2');
+  expect(root.querySelector('[data-guide-new]')!.textContent).toBe('2');
 });
 
 test('the mouse steers the same wherever the view has got to', async () => {
@@ -296,7 +307,7 @@ test('giving a hive up is asked first, and only that one goes', async () => {
   probe.beginDays(true, false, BEES);
   probe.beginDays(true, true, BEES);
   game.stop(); game.start();
-  click('.hg-menu [data-book="map"]');
+  click('[data-start]');
   click('.hg-ap3-tag');
   click('[data-ap3-give="ask"]');
   expect(cols()).toBe(2);

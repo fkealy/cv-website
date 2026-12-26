@@ -623,40 +623,19 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-bank b { font-family: var(--font-mono); color: #f5b942; letter-spacing: 0; }
   .hg-panel { pointer-events: auto; }
   .hg-actions { flex-wrap: wrap; }
-  .hg-panel[data-menu] .hg-actions { margin-top: 1.4rem; }
-  /* the menu: the day in 3 pictures, and the controls */
-  /* the menu: dressed like the midday shop. A warm dock, the day as 3 cells of comb on a thread, one big amber way in */
-  .hg .hg-menu {
-    --hexp: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
-    width: min(31rem, calc(100% - 1rem)); box-sizing: border-box; padding: clamp(1.3rem, 4vw, 2rem) clamp(1rem, 4vw, 1.8rem) 0.8rem; border-radius: 24px;
-    background: radial-gradient(90% 60% at 50% 0%, rgba(245, 185, 66, 0.1), transparent 70%), linear-gradient(180deg, rgba(20, 16, 10, 0.93), rgba(8, 7, 9, 0.95));
-    backdrop-filter: blur(10px); border: 1px solid rgba(245, 185, 66, 0.16);
-    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 220, 150, 0.07);
-    animation: hg-menu-in 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.1);
-  }
-  @keyframes hg-menu-in { from { opacity: 0; transform: translate(-50%, calc(-50% + 1.2rem)) scale(0.97); } }
-  .hg-menu-kick { margin: 0 0 0.35rem; font-size: 0.64rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.22em; color: #f5b942 !important; }
-  .hg .hg-menu h1 { margin-bottom: 1.1rem; font-size: clamp(3rem, 11vw, 4.6rem); line-height: 0.86; letter-spacing: 0.005em; text-shadow: 0 4px 30px rgba(245, 185, 66, 0.18); }
-  .hg-steps { position: relative; list-style: none; margin: 0.2rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; }
-  /* the thread through the day, behind the cells */
-  .hg-steps::before { content: ''; position: absolute; top: 2.3rem; left: 16.7%; right: 16.7%; height: 2px; background: repeating-linear-gradient(90deg, rgba(245, 185, 66, 0.55) 0 4px, transparent 4px 9px); }
-  .hg-steps li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.2rem; }
-  .hg-step-hex { position: relative; display: grid; place-items: center; width: 4rem; height: 4.6rem; margin-bottom: 0.35rem; clip-path: var(--hexp); background: rgba(245, 185, 66, 0.55); }
-  .hg-step-hex::before { content: ''; position: absolute; inset: 2px; clip-path: var(--hexp); background: radial-gradient(120% 80% at 50% 20%, rgba(255, 220, 150, 0.1), transparent 60%), rgba(36, 27, 12, 0.97); }
-  .hg-steps li:last-child .hg-step-hex { background: rgba(255, 122, 100, 0.6); }
-  .hg-steps li:last-child .hg-step-hex::before { background: radial-gradient(120% 80% at 50% 20%, rgba(255, 150, 120, 0.12), transparent 60%), rgba(40, 18, 14, 0.97); }
-  .hg-step-hex svg { position: relative; width: 2.7rem; height: 2.7rem; }
-  .hg-step-when { font-size: 0.58rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.2em; color: #f5b942; }
-  .hg-steps li:last-child .hg-step-when { color: #ff8a6a; }
-  .hg-step-what { font-size: 0.86rem; font-weight: 600; line-height: 1.15; color: #f2efe8; }
-  .hg-keys { display: flex; justify-content: center; flex-wrap: wrap; gap: 0.5rem 1.2rem; margin-top: 1.1rem; font-size: 0.74rem; color: #a9a5b0 !important; }
-  .hg-keys span { display: inline-flex; align-items: center; gap: 0.35rem; }
-  .hg-keys kbd { font-family: var(--font-mono); font-size: 0.68rem; padding: 0.15rem 0.45rem; border-radius: 4px; border: 1px solid rgba(242, 239, 232, 0.3); color: #f2efe8; }
-  .hg-keys .hg-hex { width: 0.9rem; height: 1rem; }
-  .hg-drag { width: 1.6rem; height: 0.9rem; border-radius: 999px; border: 1px solid rgba(242, 239, 232, 0.5); position: relative; }
-  .hg-drag::after { content: ''; position: absolute; top: 50%; left: 0.15rem; width: 0.5rem; height: 0.5rem; margin-top: -0.25rem; border-radius: 50%; background: #f5b942; animation: hg-drag 1.4s ease-in-out infinite alternate; }
-  @keyframes hg-drag { to { transform: translateX(0.75rem); } }
-  @media (prefers-reduced-motion: reduce) { .hg-drag::after { animation: none; } }
+  /* the title: the name and one button, with the island between them */
+  .hg-title { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: max(clamp(1.6rem, 6vh, 3.5rem), env(safe-area-inset-top)) 1.2rem max(clamp(1.6rem, 6vh, 3.2rem), env(safe-area-inset-bottom)); text-align: center; background: linear-gradient(rgba(7, 7, 11, 0.8), transparent 45%, transparent 70%, rgba(7, 7, 11, 0.75)); }
+  .hg-title[hidden] { display: none; }
+  .hg-title > .hg-ap3-back { position: absolute; top: max(0.9rem, env(safe-area-inset-top)); left: clamp(0.9rem, 3vw, 1.6rem); pointer-events: auto; }
+  .hg-title-name { animation: hg-title-in 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+  .hg-title-name p { margin: 0 0 0.5rem; font-size: 0.85rem; color: #f5b942; }
+  .hg-title-name h1 { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: clamp(3.6rem, 12vw, 8.5rem); line-height: 0.84; text-transform: uppercase; color: #f2efe8; }
+  .hg-title-name .dot { color: #f5b942; }
+  .hg-title-go { display: grid; gap: 0.8rem; justify-items: center; width: min(22rem, 100%); pointer-events: auto; animation: hg-title-in 0.7s 0.15s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+  .hg-title-go .hg-challenge { width: 100%; box-sizing: border-box; margin: 0; background: rgba(20, 15, 8, 0.9); }
+  @keyframes hg-title-in { from { opacity: 0; transform: translateY(0.8rem); } }
+  @media (max-width: 640px) { .hg-title { padding-top: max(4.4rem, calc(env(safe-area-inset-top) + 3.6rem)); } }
+  @media (prefers-reduced-motion: reduce) { .hg-title-name, .hg-title-go { animation: none; } }
   /* Long panels scroll, but their buttons don't: they stay pinned to the bottom
      edge, over a fade, so Next is always in reach on a phone */
   .hg-panel[data-over] { max-height: calc(100% - 2rem); overflow-y: auto; }
@@ -791,7 +770,7 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-panel {
     position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
     width: min(32rem, calc(100% - 2rem)); padding: clamp(1.4rem, 4vw, 2.2rem);
-    border-radius: 14px; background: rgba(7, 7, 11, 0.86); backdrop-filter: blur(6px);
+    border-radius: 18px; background: rgba(10, 9, 11, 0.93); backdrop-filter: blur(6px);
     text-align: center;
   }
   .hg-panel[hidden] { display: none; }
@@ -988,7 +967,12 @@ import V2Layout from '../layouts/V2Layout.astro';
   /* the apiary in 3D: the island fills the screen, the names float over the
      hives, a bar along the top and a sheet along the bottom */
   .hg-ap3 { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
-  .hg.is-ap3 > :not(.hg-ap3, .hg-door) { visibility: hidden; }
+  .hg.is-ap3 > :not(.hg-ap3, .hg-door, .hg-panel, .hg-title, .hg-toast) { visibility: hidden; }
+  .hg.is-ap3 > :is(.hg-panel, .hg-title, .hg-toast) { z-index: 7; }
+  /* something open over the island: its names and buttons step back */
+  .hg-ap3 > * { transition: opacity 0.35s ease, visibility 0.35s; }
+  .hg.has-sheet .hg-ap3 > * { opacity: 0; visibility: hidden; }
+  @media (prefers-reduced-motion: reduce) { .hg-ap3 > * { transition: none; } }
   .hg-ap3[hidden] { display: none; }
   .hg-ap3-layer { position: absolute; inset: 0; container-type: size; pointer-events: auto; touch-action: none; cursor: grab; overflow: hidden; }
   .hg-ap3-layer:active { cursor: grabbing; }
@@ -1017,6 +1001,14 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg .hg-ap3-back, .hg .hg-ap3-x { flex: none; display: grid; place-items: center; width: 2.6rem; height: 2.6rem; padding: 0; border-radius: 50%; border: 1px solid rgba(245, 185, 66, 0.4); background: rgba(14, 11, 7, 0.8); color: #f5b942; cursor: pointer; }
   .hg-ap3-back svg, .hg-ap3-x svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .hg-ap3-bank { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.35rem 0.75rem; border-radius: 999px; border: 1px solid rgba(245, 185, 66, 0.35); background: rgba(14, 11, 7, 0.8); font-family: var(--font-mono); font-size: 0.85rem; color: #f5b942; }
+  .hg .hg-ap3-guide { position: relative; flex: none; display: inline-flex; align-items: center; gap: 0.4rem; height: 2.6rem; padding: 0 1rem 0 0.8rem; border-radius: 999px; border: 1px solid rgba(245, 185, 66, 0.4); background: rgba(14, 11, 7, 0.8); color: #f5b942; font-size: 0.8rem; font-weight: 600; }
+  .hg-ap3-guide svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
+  .hg-ap3-guide em { position: absolute; top: -0.35rem; right: -0.2rem; min-width: 1.2rem; box-sizing: border-box; padding: 0.1rem 0.3rem; border-radius: 999px; background: #f5b942; color: #0a0a0e; font-style: normal; font-size: 0.72rem; line-height: 1rem; text-align: center; }
+  .hg-ap3-guide em[hidden] { display: none; }
+  @media (hover: hover) { .hg .hg-ap3-guide:hover { border-color: #f5b942; } }
+  @media (max-width: 520px) { .hg .hg-ap3-guide { width: 2.6rem; padding: 0; justify-content: center; } .hg-ap3-guide span { display: none; } }
+  .hg-ap3-sheet .hg-dock { margin: 0.2rem 0 0; padding-top: 0.5rem; }
+  .hg .hg-dock button:disabled { opacity: 0.4; cursor: default; }
   .hg-ap3-bank .hg-hex { width: 0.7rem; height: 0.8rem; }
   .hg-ap3-sheet { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: min(100%, 36rem); max-height: 46%; overflow-y: auto; overscroll-behavior: contain; pointer-events: auto; padding: 1rem 1.1rem calc(1rem + env(safe-area-inset-bottom)); border-radius: 18px 18px 0 0; border: 1px solid rgba(245, 185, 66, 0.25); border-bottom: 0; background: rgba(16, 12, 8, 0.94); backdrop-filter: blur(8px); display: grid; gap: 0.7rem; align-content: start; }
   .hg-ap3-sheet.is-hive { max-height: 58%; }
@@ -1188,13 +1180,6 @@ import V2Layout from '../layouts/V2Layout.astro';
     .hg-gplates { grid-row: 2; }
     .hg-gtiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.35rem; }
   }
-  /* the menu: your colony first, one big button, the rest smaller */
-  .hg-colcard { display: grid; grid-template-columns: 4.4rem 1fr; gap: 0.9rem; align-items: center; margin: 0.4rem 0 0; padding: 0.8rem 0.9rem; border-radius: 12px; text-align: left; border: 1px solid rgba(245, 185, 66, 0.35); background: rgba(245, 185, 66, 0.06); }
-  .hg-colcard[hidden], .hg-panel[data-menu].has-run .hg-steps { display: none; }
-  .hg-colcard .hg-photo { width: 4.4rem; height: 4.4rem; border-radius: 10px; }
-  .hg-colcard h3 { margin: 0.1rem 0 0.15rem; font-family: var(--font-display); font-size: 1.7rem; font-weight: 700; line-height: 1; text-transform: uppercase; }
-  .hg-colcard p:not(.hg-card-kick) { font-size: 0.8rem; color: #a9a5b0; }
-  .hg-menu-go { display: grid; gap: 0.6rem; margin-top: 1.2rem; pointer-events: auto; }
   /* the way in, built like midday's Afternoon button */
   .hg .hg-big.hg-start {
     position: relative; display: grid; grid-template-columns: auto auto; justify-content: center; align-items: center; column-gap: 0.75rem;
@@ -1203,15 +1188,11 @@ import V2Layout from '../layouts/V2Layout.astro';
     box-shadow: 0 10px 28px rgba(245, 185, 66, 0.3), inset 0 -4px 0 rgba(120, 70, 0, 0.38), inset 0 1px 0 rgba(255, 245, 210, 0.7);
     transition: transform 0.15s ease, box-shadow 0.2s ease;
   }
-  .hg-start-sun { width: 2rem; height: 2rem; animation: hg-sun-up 2.4s ease-in-out infinite alternate; }
   @keyframes hg-sun-up { from { transform: translateY(2px); } to { transform: translateY(-1px); } }
-  .hg-start-txt { display: grid; line-height: 1; }
-  .hg-start-txt b { font-family: var(--font-display); font-weight: 800; font-size: 1.75rem; text-transform: uppercase; letter-spacing: 0.03em; }
-  .hg-start-txt small { margin-top: 0.15rem; font-size: 0.66rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.7; }
   .hg-start kbd { position: absolute; top: 50%; right: 0.9rem; transform: translateY(-50%); padding: 0.1rem 0.35rem; border-radius: 4px; border: 1px solid rgba(26, 18, 6, 0.35); font-family: var(--font-mono); font-size: 0.56rem; opacity: 0.6; }
   @media (hover: hover) { .hg .hg-big.hg-start:hover { background: linear-gradient(180deg, #ffd477, #ffc24a 55%, #f0ad36); transform: translateY(-2px); box-shadow: 0 14px 34px rgba(245, 185, 66, 0.42), inset 0 -4px 0 rgba(120, 70, 0, 0.38), inset 0 1px 0 rgba(255, 245, 210, 0.7); } }
   .hg .hg-big.hg-start:active { transform: translateY(1px); box-shadow: 0 4px 12px rgba(245, 185, 66, 0.3), inset 0 -1px 0 rgba(120, 70, 0, 0.38); }
-  @media (prefers-reduced-motion: reduce) { .hg-start-sun, .hg .hg-menu { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .hg .hg-menu { animation: none; } }
   .hg .hg-big { width: 100%; padding: 1.05rem 1.3rem; border-radius: 999px; border: 0; background: #f5b942; color: #0a0a0e; font-size: 0.9rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.16em; }
   .hg .hg-big:hover { background: #ffc95a; }
   .hg-menu-more { display: flex; justify-content: center; gap: 0.5rem; }
@@ -1232,12 +1213,12 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-dock span:not(:empty) { position: absolute; z-index: 1; top: 0.3rem; left: calc(50% + 0.55rem); min-width: 1.15rem; padding: 0.1rem 0.35rem; border-radius: 999px; background: #f5b942; color: #0a0a0e; font-family: var(--font-body); font-weight: 700; font-size: 0.56rem; letter-spacing: 0.02em; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); }
   /* the book: tabs and Back stay put, the page scrolls */
   .hg-panel.hg-colony { display: flex; flex-direction: column; height: min(46rem, calc(100% - 2rem)); overflow: hidden; }
+  .hg .hg-panel.hg-colony.is-records { height: auto; max-height: calc(100% - 1.5rem); }
   .hg-colony[hidden] { display: none; }
   .hg-colony h2 { flex: none; }
   .hg-colony .hg-tab-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 0.2rem; }
   .hg-colony > .hg-actions { flex: none; margin-top: 1rem; }
   .hg-cols em { font-style: normal; font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.12em; color: #f5b942; }
-  .hg-colcard p.hg-colcard-kind { margin-top: 0.1rem; color: #f5b942; font-size: 0.74rem; }
   .hg-cols span + span { display: block; color: #f5b942; }
   .hg-saves .hg-cols span + span { color: #a9a5b0; }
   .hg-save-btns { display: flex; align-items: center; gap: 0.4rem; flex-shrink: 0; }
@@ -1514,12 +1495,6 @@ import V2Layout from '../layouts/V2Layout.astro';
     .hg-cells s { width: 0.9rem; }
     .hg-toast { font-size: 1.5rem; line-height: 1; }
     .hg-toast.is-long { font-size: 1.15rem; }
-    .hg-steps { gap: 0.3rem; }
-    .hg-steps::before { top: 2rem; }
-    .hg-step-hex { width: 3.5rem; height: 4rem; }
-    .hg-step-hex svg { width: 2.3rem; height: 2.3rem; }
-    .hg-step-what { font-size: 0.76rem; }
-    .hg-start-txt b { font-size: 1.5rem; }
     .hg-hint { font-size: 0.72rem; }
   }
 </style>
