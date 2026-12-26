@@ -290,7 +290,7 @@ export function createHiveGame(o: Opts) {
   // anything drawn on the ground shows through the grass, not under it: it's
   // drawn as if it were a bit nearer, which still leaves it behind the bees
   const onGrass = <T extends THREE.Object3D>(x: T) => {
-    x.traverse((m) => { const mat = (m as THREE.Mesh).material as THREE.Material | undefined; if (mat) { mat.polygonOffset = true; mat.polygonOffsetUnits = -9000; } });
+    x.traverse((m: { material?: unknown }) => { const mat = (m as THREE.Mesh).material as THREE.Material | undefined; if (mat) { mat.polygonOffset = true; mat.polygonOffsetUnits = -9000; } });
     return x;
   };
 
@@ -2074,6 +2074,9 @@ export function createHiveGame(o: Opts) {
     return at.length ? `Found in: ${at.join(', ')}` : g.kind === 'bee' ? 'Keep playing' : "Somewhere you haven't been";
   };
 
+  // On a phone there's one place for words in the air, under the clock: news, or else the
+  // flowers you're at. Nothing pops up over the meadow, so the bees are never covered
+  const oneSlot = matchMedia('(max-width: 760px), (pointer: coarse)');
   const cardQ: string[] = [];
   let cardT = 0, cardGap = 0;
   // Some cards pay for reading, once per save, and the gift follows from the
@@ -2146,7 +2149,8 @@ export function createHiveGame(o: Opts) {
     note(key);
   };
   const note = (key: string) => {
-    if (phase === 'forage' && !cardQ.includes(key) && cardQ.length < 3) cardQ.push(key);
+    if (phase === 'forage' && oneSlot.matches) { const t = tierOf(key), name = GUIDE.find((e) => e.key === key)?.name; if (name) toast(`${name}: ${t > 1 ? `level ${t}` : 'new'} in the guide`); }
+    else if (phase === 'forage' && !cardQ.includes(key) && cardQ.length < 3) cardQ.push(key);
     drawUnread();
     renderNew();
   };
@@ -6132,13 +6136,15 @@ export function createHiveGame(o: Opts) {
     const bees = swarm.length + 1;
     // the label over the patch you're on: what it is, what's left, what you've had, and how close the next bee is
     const showTag = onStage && phase === 'forage' && tagPatch && tagT > 0;
-    elTag.classList.toggle('is-on', !!showTag);
+    const slot = oneSlot.matches;
+    elTag.classList.toggle('is-slot', slot);
+    elTag.classList.toggle('is-on', !!showTag && !(slot && elHint.textContent));
     if (showTag && tagPatch) {
       const pt = tagPatch, spc = SPECIES[pt.sp], g = GUIDE.find((x) => x.key === spc.key);
       const q = at(pt.x, 2.2, pt.z);
       const tw = elTag.offsetWidth / 2 + 8, tx = THREE.MathUtils.clamp(q.x, tw, rr.width - tw);
       const ty = Math.max(q.y, elTag.offsetHeight + 112); // under the clock, however close the flowers are
-      elTag.style.transform = `translate(${tx}px, ${ty}px) translate(-50%, -100%)`;
+      elTag.style.transform = slot ? '' : `translate(${tx}px, ${ty}px) translate(-50%, -100%)`;
       elTag.style.setProperty('--nub', `${THREE.MathUtils.clamp(q.x - tx, -tw + 18, tw - 18).toFixed(0)}px`);
       const dry = pt.at.every((f) => f.n <= 0.01);
       elTagName.textContent = g?.name ?? spc.name;
@@ -6475,6 +6481,7 @@ export function createHiveGame(o: Opts) {
 
   // For tests/hive.test.ts only: the state a bot needs to see, and the moves it can make
   const probe = {
+    scene,
     P, enemies, patches, towers, today, save, mouseAt, aimV: aimV0, RING_ORDER, TOWERS,
     get phase() { return phase; }, get day() { return day; }, set day(n: number) { day = n; }, get bees() { return swarm.length; }, get base() { return base; },
     get hp() { return hiveHp; }, get honey() { return honey; }, get mites() { return mites; }, set mites(v: number) { mites = v; }, get queens() { return queens; },

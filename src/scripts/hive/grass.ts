@@ -54,7 +54,7 @@ export function createGrass(o: Opts) {
 
     const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
     const uAt = { value: new THREE.Vector2() };
-    mat.onBeforeCompile = (sh) => {
+    mat.onBeforeCompile = (sh: any) => {
       Object.assign(sh.uniforms, { uWind: o.wind, uCloud: o.cloud, uAt, uRoot: root, uTip: tip, uRings: rings });
       sh.vertexShader = `
         uniform float uWind; uniform vec2 uAt; uniform vec2 uRings[${o.rings.length}];
@@ -97,11 +97,14 @@ export function createGrass(o: Opts) {
       sh.fragmentShader = `uniform vec3 uRoot; uniform vec3 uTip; varying vec3 vBlade;\n` + o.clouds + sh.fragmentShader
         .replace('#include <color_fragment>', `
           float shade = cloudShade(vGround);
-          vec3 grass = mix(uRoot, uTip * (0.72 + 0.5 * vBlade.z), pow(clamp(vBlade.x, 0.0, 1.0), 1.15));
-          grass = mix(grass, uTip * 1.35 + 0.05, vBlade.y * vBlade.x * 0.4); // silver where the wind lays it over
+          // a blade can be thinner than a pixel, and then these are read from off the end of
+          // it, in the thousands. A phone can't hold that: it blacks the screen for a frame
+          vec3 bl = clamp(vBlade, 0.0, 1.0);
+          vec3 grass = mix(uRoot, uTip * (0.72 + 0.5 * bl.z), pow(bl.x, 1.15));
+          grass = mix(grass, uTip * 1.35 + 0.05, bl.y * bl.x * 0.4); // silver where the wind lays it over
           diffuseColor.rgb = grass * shade;`)
         // the sun's low and ahead, so the tips are lit through
-        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += grass * shade * vBlade.x * vBlade.x * 0.22;');
+        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += grass * shade * bl.x * bl.x * 0.22;');
       // both sides of a blade take the light the way the ground does
       sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;');
     };

@@ -744,6 +744,10 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-patchtag b { font-size: 0.9rem; font-weight: 600; color: #f2efe8; }
   .hg-patchtag span { font-size: 0.75rem; color: rgba(242, 239, 232, 0.7); }
   .hg-patchtag.is-dry span { color: #f5b942; }
+  /* on a phone it takes the message slot under the clock, one line of it, and gives way to news */
+  .hg-patchtag.is-slot { left: 50%; top: calc(max(0.9rem, env(safe-area-inset-top)) + 5.5rem); z-index: 1; transform: translateX(-50%); flex-flow: row wrap; justify-content: center; column-gap: 0.5rem; box-sizing: border-box; width: max-content; max-width: calc(100% - 1.5rem); padding: 0.3rem 0.8rem 0.4rem; backdrop-filter: none; }
+  .hg-patchtag.is-slot::after { display: none; }
+  .hg-patchtag.is-slot .hg-pt-bar { margin-top: 0.15rem; }
   /* how much is left in the patch: it drains while the bees drink */
   .hg-pt-bar { display: block; width: 100%; min-width: 6.5rem; height: 4px; margin-top: 0.3rem; border-radius: 2px; background: rgba(242, 239, 232, 0.14); overflow: hidden; }
   .hg-pt-bar s { display: block; height: 100%; background: #f5b942; transform-origin: 0 50%; transition: transform 0.2s linear; }
@@ -1532,6 +1536,7 @@ import V2Layout from '../layouts/V2Layout.astro';
     .hg-clock { font-size: 0.75rem; letter-spacing: 0.08em; }
     .hg-hint { top: calc(max(0.9rem, env(safe-area-inset-top)) + 2.7rem); font-size: 0.8rem; }
     .hg-time.is-on ~ .hg-hint { top: calc(max(0.9rem, env(safe-area-inset-top)) + 4.65rem); }
+    .hg-patchtag.is-slot { top: calc(max(0.9rem, env(safe-area-inset-top)) + 4.65rem); }
     /* a small map in the corner; tap it for a big one */
     .hg-map { width: 6.6rem; padding: 0.35rem 0.4rem 0.3rem; left: 0.75rem; }
     .hg-map:not(.is-big) span { display: none; }
@@ -1698,6 +1703,9 @@ import V2Layout from '../layouts/V2Layout.astro';
       renderPass.clearAlpha = 1;
       composer.addPass(renderPass);
       const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.35, 0.4, 1.35); // only the stings and the heat glow
+      // one broken pixel would be blurred over the whole screen: nothing gets into the glow that isn't a sane brightness
+      const pick = bloom.materialHighPassFilter;
+      pick.fragmentShader = pick.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );', 'vec4 texel = min( max( texture2D( tDiffuse, vUv ), 0.0 ), 64.0 );');
       composer.addPass(bloom);
       composer.addPass(new OutputPass());
       // The look: a model meadow on a summer evening. A tilt-shift blur, so
@@ -1749,13 +1757,14 @@ import V2Layout from '../layouts/V2Layout.astro';
         for (const p of [tiltH, tiltV]) p.uniforms.uRes.value.set(w * pr, h * pr);
         grade.uniforms.uAspect.value = w / h;
         game.resize(w, h);
+        if (!first) composer.render(); // a new size wipes the canvas, and this runs after the frame's been drawn
       };
+      let first = true;
       new ResizeObserver(resize).observe(section);
       resize();
       game.start();
 
       const clock = new THREE.Clock();
-      let first = true;
       const frame = () => {
         requestAnimationFrame(frame);
         const dt = Math.min(0.1, clock.getDelta());

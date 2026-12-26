@@ -77,7 +77,7 @@ const furGeo = () => {
 /** cuts the shells into hairs. Give it the fur's own material */
 export const furry = (mat: THREE.MeshStandardMaterial) => {
   const before = mat.onBeforeCompile;
-  mat.onBeforeCompile = (sh, r) => {
+  mat.onBeforeCompile = (sh: any, r: any) => {
     before.call(mat, sh, r);
     sh.vertexShader = 'attribute float shell; varying float vShell; varying vec2 vHair;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vShell = shell; vHair = uv;');
     sh.fragmentShader = 'varying float vShell; varying vec2 vHair;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
