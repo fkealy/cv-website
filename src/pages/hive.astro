@@ -823,10 +823,6 @@ import V2Layout from '../layouts/V2Layout.astro';
   @media (prefers-reduced-motion: reduce) { .hg-card { transition: none; } }
   .hg-tab-body { text-align: left; }
   .hg-tab-body h3 { margin: 1.4rem 0 0.6rem; font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.14em; color: #a9a5b0; }
-  .hg-tab-body .hg-bee-top { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
-  .hg-bee-top b { font-size: 0.95rem; font-weight: 600; color: #f2efe8; }
-  .hg-bee-top span { font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.12em; color: #f5b942; }
-  .hg-tab-body .hg-bee-meta { margin: 0.15rem 0 0.3rem; font-size: 0.68rem; color: #a9a5b0; }
   .hg-fact { margin-top: 0.9rem; padding: 0.6rem 0.75rem; border-left: 2px solid #f5b942; background: rgba(245, 185, 66, 0.06); }
   .hg-queen { display: grid; grid-template-columns: 6rem 1fr; gap: 1rem; align-items: start; }
   .hg-queen .hg-photo { width: 6rem; height: 6rem; border-radius: 12px; }
@@ -836,8 +832,6 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-records dt { font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.12em; color: #a9a5b0; }
   .hg-records dd { margin: 0.2rem 0 0; font-family: var(--font-mono); font-size: 1rem; color: #f5b942; }
   .hg-records-big dd { font-size: 1.35rem; }
-  .hg-comb-wrap { margin: 0.6rem auto 0; width: min(100%, 34rem); border-radius: 18px; padding: 0.6rem; overflow: hidden; background: radial-gradient(circle at 50% 45%, #3a2610, #170f06 75%); }
-  .hg-comb { display: block; width: 100%; height: auto; max-height: 52vh; margin: 0 auto; overflow: hidden; border-radius: 12px; }
   .hg-wall { fill: #8a5d1c; stroke: #c99a4a; stroke-width: 0.8; }
   .hg-pit { fill: url(#hg-pitfill); }
   .hg-cell.is-capped .hg-pit, .hg-cell.is-brood .hg-pit { fill: #3a2610; }
@@ -897,19 +891,9 @@ import V2Layout from '../layouts/V2Layout.astro';
     .hg-bv-sheet { padding: 0.6rem 1rem 0.6rem; }
   }
   @media (prefers-reduced-motion: reduce) { .hg-beeview, .hg-bv-pin { transition: none; } }
-  .hg-who .hg-hint-tap { margin-top: 0.5rem; font-size: 0.7rem; color: #8a8690; }
-  .hg-who p + p { margin-top: 0.35rem; }
   .hg-wig { animation: hg-wig 2.6s ease-in-out infinite alternate; }
   @keyframes hg-wig { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
   @media (prefers-reduced-motion: reduce) { .hg-wig { animation: none; } }
-  .hg-jobs { list-style: none; margin: 0.7rem 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.35rem 0.9rem; font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.12em; color: #a9a5b0; }
-  .hg-jobs li::before { content: ''; display: inline-block; width: 0.6rem; height: 0.6rem; margin-right: 0.35rem; border-radius: 2px; border: 2px solid currentColor; vertical-align: -1px; }
-  .hg-jobs .is-cleaner::before { color: #c9c5ce; } .hg-jobs .is-nurse::before { color: #e9a6c4; } .hg-jobs .is-builder::before { color: #f2efe8; } .hg-jobs .is-guard::before { color: #ff7a64; } .hg-jobs .is-forager::before { color: #7cc36a; }
-  .hg-who { margin-top: 0.9rem; padding: 0.8rem 0.9rem; min-height: 6.5rem; border-radius: 12px; background: rgba(242, 239, 232, 0.05); border: 1px solid rgba(242, 239, 232, 0.08); }
-  .hg-who p { margin: 0; font-size: 0.8rem; line-height: 1.45; color: #c9c5ce; }
-  .hg-who .hg-bee-top b { font-size: 1.05rem; }
-  .hg-who details { margin-top: 0.6rem; font-size: 0.78rem; }
-  .hg-who summary { cursor: pointer; font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.12em; color: #a9a5b0; margin-bottom: 0.35rem; }
   /* the map */
   .hg-world-map { display: block; width: 100%; max-width: 36rem; height: auto; margin: 0.4rem auto 0; overflow: hidden; border-radius: 14px; background: #100f14; box-shadow: 0 0 0 1px rgba(245, 185, 66, 0.14); }
   .hg-hx-fog { fill: none; stroke: #f5b942; stroke-width: 0.6; pointer-events: none; }
@@ -1367,6 +1351,9 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg .hg-nsay section[hidden] { display: none; }
   .hg-nsay .hg-bank { transform-origin: 0 50%; display: flex; align-items: center; gap: 0.4rem; text-align: left; }
   .hg-nsay .hg-bank b { font-size: 1.1rem; }
+  .hg .hg-look-buy { padding: 0.75rem 1.2rem; border-radius: 999px; border: 1px solid rgba(245, 185, 66, 0.5); background: transparent; color: #f5b942; font-size: 0.86rem; font-weight: 600; }
+  .hg-look-buy[hidden] { display: none; }
+  .hg-stepdots[hidden] { display: none; }
   .hg-petal-say { min-height: 9.5rem; }
   .hg-petal-say > p:first-child { margin-top: 1rem; }
   .hg-nsay .hg-petal-short { margin-top: 0.7rem; font-size: 0.86rem; color: #a9a5b0; }

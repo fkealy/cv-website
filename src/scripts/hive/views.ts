@@ -5,11 +5,11 @@
 // This is the only thing that knows, and the only way to move. Everything
 // else asks `views.at`, and the one `arrive` callback puts what's shown right.
 export type Height = 'apiary' | 'meadow' | 'inside';
-export type Sheet = 'menu' | 'setup' | 'saves' | 'pause' | 'book' | 'night' | 'over';
+export type Sheet = 'menu' | 'setup' | 'saves' | 'pause' | 'book' | 'night' | 'look' | 'over';
 export type Spot = {
   height: Height;
   sheet?: Sheet;
-  /** inside: whose hive, by colony id. Empty is the one you're playing */
+  /** inside: whose hive, by colony id */
   hive?: string;
 };
 

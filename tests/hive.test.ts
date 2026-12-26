@@ -51,8 +51,9 @@ test('back always gets out: apiary, inside a hive, and Esc', async () => {
   expect(probe.views.at.height).toBe('apiary');
   click('.hg-ap3-tag');
   click('[data-ap3-in]');
-  expect(probe.views.at).toMatchObject({ height: 'inside', sheet: 'book' });
-  click('[data-colony-back]');
+  expect(probe.views.at).toMatchObject({ height: 'inside', sheet: 'look' });
+  expect(root.querySelectorAll('[data-night] [data-cell]').length).toBe(probe.bees + 1); // her and every daughter
+  click('[data-morning]');
   expect(probe.views.at.height).toBe('apiary');
   for (let i = 0; i < 3 && !probe.views.at.sheet; i++) esc();
   expect(probe.views.at).toEqual({ height: 'apiary', sheet: 'menu' });
@@ -317,4 +318,30 @@ test('giving a hive up is asked first, and only that one goes', async () => {
   click('[data-ap3-give="yes"]');
   expect(cols()).toBe(1);
   expect(root.querySelectorAll('.hg-ap3-tag').length).toBe(1);
+});
+
+test('looking inside a hive buys upgrades, and changes nothing else about it', async () => {
+  seed(5);
+  const { root, probe, game } = await openGame();
+  const $ = (sel: string) => root.querySelector(sel) as HTMLElement, click = (sel: string) => $(sel).click();
+  const esc = () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
+  probe.beginDays(true, false, BEES);
+  game.stop(); game.start();
+  probe.save.bank = 500;
+  const was = localStorage.getItem('fk-hive-world');
+  click('[data-start]');
+  click('.hg-ap3-tag');
+  click('[data-ap3-in]');
+  expect($('[data-petals]').hidden).toBe(true);
+  click('[data-look-buy]');
+  expect($('[data-petals]').hidden).toBe(false);
+  expect(root.querySelector('[data-petal="treat"]')).toBeNull(); // that's a job for the night
+  click('[data-petal="stings"]');
+  click('[data-petal-buy]');
+  expect(probe.save.up.stings).toBe(1);
+  expect(probe.save.bank).toBeLessThan(500);
+  esc(); esc();
+  expect(probe.views.at).toEqual({ height: 'apiary' });
+  expect($('[data-ap3-in]')).toBeTruthy(); // back on the same hive's sheet
+  expect(localStorage.getItem('fk-hive-world')).toBe(was);
 });
