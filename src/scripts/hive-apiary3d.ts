@@ -7,6 +7,7 @@
 // every door, fewer from a weak one. The names float over the hives as
 // buttons, so a hive can be picked by tapping it, its name, or the keyboard.
 import * as THREE from 'three';
+import { spread, type Spot } from './hive/labels';
 
 export type ApHive = {
   id: string;
@@ -117,7 +118,7 @@ export function createApiary3D(d: ApDeps) {
   const hornetGeo = new THREE.SphereGeometry(0.14, 8, 6);
   hornetGeo.scale(1, 0.9, 1.7);
   const hornetMat = new THREE.MeshStandardMaterial({ color: '#c8741e', roughness: 0.5, emissive: new THREE.Color('#5a1e04'), emissiveIntensity: 0.6 });
-  type Placed = { h: ApHive; x: number; y: number; z: number; ring: THREE.Mesh; sel: THREE.Mesh; hornets: THREE.Mesh[]; tag: HTMLButtonElement; pick: THREE.Object3D };
+  type Placed = { h: ApHive; x: number; y: number; z: number; ring: THREE.Mesh; sel: THREE.Mesh; hornets: THREE.Mesh[]; tag: HTMLButtonElement; line: HTMLElement; w: number; h2: number; off: Spot | null; to: Spot | null; pick: THREE.Object3D };
   let placed: Placed[] = [];
   // bees: points that loop out from each door and back
   const BEES = 160;
@@ -168,9 +169,15 @@ export function createApiary3D(d: ApDeps) {
     Object.assign(goal, { x: p.x, z: p.z + DEF_VIEW.dz, dist: defDist(), pitch: DEF_VIEW.pitch });
     if (!keep && d.reduceMotion) Object.assign(cur, goal);
   };
+  // how big each name is, kept so the frame loop never has to ask the page
+  const sizes = new ResizeObserver((list) => list.forEach((e) => {
+    const p = placed.find((pp) => pp.tag === e.target);
+    if (p) { p.w = p.tag.offsetWidth; p.h2 = p.tag.offsetHeight; }
+  }));
   const clearHives = () => {
     clearSocks();
-    placed.forEach((p) => p.tag.remove());
+    sizes.disconnect();
+    placed.forEach((p) => { p.tag.remove(); p.line.remove(); });
     hives.children.slice().forEach((c: THREE.Object3D) => { hives.remove(c); c.traverse((m: THREE.Object3D) => { if (m instanceof THREE.Mesh && m.geometry !== ringGeo && m.geometry !== selGeo && m.geometry !== hornetGeo && m.geometry !== sockGeo) m.geometry.dispose(); }); });
     placed = [];
   };
@@ -245,8 +252,12 @@ export function createApiary3D(d: ApDeps) {
       tag.innerHTML = `${h.active ? '<em>Playing</em>' : ''}<b>${h.name}</b><small>${h.say}</small>${h.news ? `<i class="is-n${h.news.lvl}" style="--k:${n}">${h.news.say}</i>` : ''}`;
       tag.setAttribute('aria-label', `${h.name}: ${h.say}${h.news ? `. ${h.news.say}` : ''}${h.active ? ', the one you are playing' : ''}`);
       tag.addEventListener('click', (e) => { e.stopPropagation(); d.onPick(h.id); });
+      const line = document.createElement('span'); // from a name to its hive, when it can't sit right over it
+      line.className = 'hg-ap3-lead';
+      d.layer.prepend(line);
       d.layer.appendChild(tag);
-      placed.push({ h, x, y, z, ring, sel: selRing, hornets, tag, pick: g });
+      placed.push({ h, x, y, z, ring, sel: selRing, hornets, tag, line, w: tag.offsetWidth, h2: tag.offsetHeight, off: null, to: null, pick: g });
+      sizes.observe(tag);
     }));
     // bees, shared out: more from a strong hive, a trickle from a weak one
     beeOf = [];
@@ -261,6 +272,7 @@ export function createApiary3D(d: ApDeps) {
   };
 
   // ---- the camera: the whole island, or close on one hive ----
+  let layW = 1, layH = 1, spreadIn = 0;
   let aspect = 1, padTop = 0.1, padBottom = 0.1;
   const cur = { x: 0, z: 0.6, dist: 30, pitch: 0.95, yaw: 0 };
   const goal = { x: 0, z: 0.6, dist: 30, pitch: 0.95 };
@@ -283,6 +295,8 @@ export function createApiary3D(d: ApDeps) {
   };
   const resize = (w: number, h: number, top: number, bottom: number) => {
     aspect = w / h;
+    layW = d.layer.clientWidth || w;
+    layH = d.layer.clientHeight || h;
     camera.aspect = aspect;
     camera.fov = aspect < 0.8 ? 44 : 34;
     padTop = top / h;
@@ -305,6 +319,7 @@ export function createApiary3D(d: ApDeps) {
 
   const select = (id: string, now = false) => {
     sel = id;
+    d.layer.classList.toggle('is-close', !!id); // close on one: the others are just names
     ride = null; // picked something on the way: go there instead
     const p = placed.find((pp) => pp.h.id === id);
     if (p && sockFor === p) Object.assign(goal, { x: p.x, z: p.z + DEF_VIEW.dz, dist: defDist(), pitch: DEF_VIEW.pitch });
@@ -370,6 +385,46 @@ export function createApiary3D(d: ApDeps) {
     d.onPick(p ? p.h.id : '');
   });
 
+  // the names, over their hives, or beside them where hives stand close
+  const names = (dt: number) => {
+    const seen = placed.map((p) => {
+      const s = v3.set(p.x, p.y + (p.h.kind === 'topbar' ? 1.6 : 2.0), p.z).project(camera);
+      const x = ((s.x + 1) / 2) * layW, y = ((1 - s.y) / 2) * layH, vis = s.z < 1 && Math.abs(s.x) < 1 && Math.abs(s.y) < 1;
+      const foot = ((1 - v3.set(p.x, p.y, p.z).project(camera).y) / 2) * layH;
+      return { p, x, y, foot, vis };
+    });
+    spreadIn -= dt;
+    if (spreadIn <= 0 || d.reduceMotion || placed.some((p) => !p.off)) {
+      spreadIn = 0.15;
+      // the picked one gets its place first, then the one you're playing, then front to back
+      const rank = (p: Placed) => (p.h.id === sel ? 2 : p.h.active ? 1 : 0);
+      const list = seen.filter((k) => k.vis).sort((a, b) => rank(b.p) - rank(a.p) || b.p.z - a.p.z || a.p.x - b.p.x);
+      const at = spread(
+        list.map((k) => ({ x: k.x, y: k.y, w: k.p.w, h: k.p.h2 })),
+        { l: 6, t: padTop * layH, r: layW - 6, b: (1 - padBottom) * layH - 6 },
+        list.map((k) => { const r = (k.foot - k.y) * 0.4; return { l: k.x - r, r: k.x + r, t: k.y + 2, b: k.foot }; }),
+        list.map((k) => k.p.to),
+      );
+      list.forEach((k, i) => { k.p.to = { x: at[i].x - k.x, y: at[i].y - k.y }; });
+    }
+    const e = d.reduceMotion ? 1 : 1 - Math.exp(-dt * 9);
+    seen.forEach(({ p, x, y, vis }) => {
+      if (vis && p.to) p.off = p.off ? { x: p.off.x + (p.to.x - p.off.x) * e, y: p.off.y + (p.to.y - p.off.y) * e } : { ...p.to };
+      const o = p.off ?? { x: 0, y: 0 }, tx = x + o.x, ty = y + o.y;
+      p.tag.style.transform = `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px) translate(-50%, -100%)`;
+      p.tag.style.visibility = vis ? '' : 'hidden';
+      // the line runs from the name's nearest edge
+      const moved = vis && Math.hypot(o.x, o.y) > 5;
+      p.tag.classList.toggle('is-moved', moved);
+      p.line.style.visibility = moved ? '' : 'hidden';
+      if (!moved) return;
+      const half = Math.max(0, p.w / 2 - 10);
+      const fx = THREE.MathUtils.clamp(x, tx - half, tx + half), fy = THREE.MathUtils.clamp(y, ty - p.h2, ty);
+      p.line.style.width = `${Math.hypot(x - fx, y - fy).toFixed(1)}px`;
+      p.line.style.transform = `translate(${fx.toFixed(1)}px, ${fy.toFixed(1)}px) rotate(${Math.atan2(y - fy, x - fx).toFixed(3)}rad)`;
+    });
+  };
+
   const update = (dt: number, t: number) => {
     const k = d.reduceMotion ? 1 : 1 - Math.exp(-dt * 2.6);
     if (ride) {
@@ -403,12 +458,8 @@ export function createApiary3D(d: ApDeps) {
         h.position.set(p.x + Math.cos(a) * 1.7, p.y + 1.7 + Math.sin(t * 3 + i) * 0.18, p.z + Math.sin(a) * 1.7);
         h.rotation.y = -a;
       });
-      // the name, over the hive
-      const s = v3.set(p.x, p.y + (p.h.kind === 'topbar' ? 1.6 : 2.0), p.z).project(camera);
-      const vis = s.z < 1 && Math.abs(s.x) < 1.1 && Math.abs(s.y) < 1.1;
-      p.tag.style.transform = `translate(${((s.x + 1) / 2) * 100}cqw, ${((1 - s.y) / 2) * 100}cqh) translate(-50%, -100%)`;
-      p.tag.style.visibility = vis ? '' : 'hidden';
     });
+    names(dt);
     // the sockets, on their rings
     if (sockFor) {
       const p = sockFor;

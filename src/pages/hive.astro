@@ -1073,6 +1073,11 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-ap3-layer:active { cursor: grabbing; }
   .hg .hg-ap3-tag { position: absolute; left: 0; top: 0; display: grid; justify-items: center; gap: 0.05rem; padding: 0.3rem 0.65rem 0.35rem; border-radius: 10px; border: 1px solid rgba(245, 185, 66, 0.35); background: rgba(14, 11, 7, 0.82); color: #f2efe8; font: inherit; line-height: 1.15; white-space: nowrap; cursor: pointer; will-change: transform; transition: border-color 0.15s, background 0.15s; }
   .hg-ap3-tag::after { content: ''; position: absolute; left: 50%; bottom: -5px; width: 8px; height: 8px; margin-left: -4px; background: inherit; border-right: 1px solid; border-bottom: 1px solid; border-color: inherit; transform: rotate(45deg); }
+  .hg-ap3-layer.is-close .hg-ap3-tag:not(.is-sel) :is(small, i, em) { display: none; }
+  .hg-ap3-tag.is-moved::after { display: none; }
+  .hg-ap3-lead { position: absolute; left: 0; top: -0.75px; height: 1.5px; background: #ffe2a0; transform-origin: 0 50%; pointer-events: none; }
+  .hg-ap3-lead::after { content: ''; position: absolute; right: -3px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: inherit; }
+  .hg-ap3-layer.is-def .hg-ap3-lead { display: none; }
   .hg-ap3-tag b { font-size: 0.78rem; font-weight: 600; }
   .hg-ap3-tag small { font-size: 0.66rem; letter-spacing: 0.04em; }
   .hg-ap3-tag em { font-style: normal; font-size: 0.56rem; letter-spacing: 0.14em; text-transform: uppercase; color: #f5b942; }
