@@ -19,9 +19,9 @@ const ball = (r: number, at: number[], s: number[] = [1, 1, 1], seg = 14) => { c
 
 export const beeArt = () => {
   // plump at the waist end, drawn in to a blunt tip, and hanging a little
-  const ab = new THREE.LatheGeometry([[0, -0.5], [0.045, -0.485], [0.1, -0.43], [0.15, -0.34], [0.188, -0.2], [0.2, -0.05], [0.186, 0.08], [0.14, 0.18], [0.07, 0.23], [0, 0.24]].map(([r, y]) => new THREE.Vector2(r, y)), 16);
+  const ab = new THREE.LatheGeometry([[0, -0.45], [0.06, -0.44], [0.13, -0.39], [0.19, -0.3], [0.228, -0.17], [0.236, -0.04], [0.216, 0.08], [0.165, 0.18], [0.08, 0.23], [0, 0.24]].map(([r, y]) => new THREE.Vector2(r, y)), 16);
   const uv = ab.attributes.uv as THREE.BufferAttribute, p = ab.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getY(i) + 0.5) / 0.74, uv.getX(i)); // along the body, then round it
+  for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getY(i) + 0.45) / 0.69, uv.getX(i)); // along the body, then round it
   ab.rotateZ(-Math.PI / 2);
   ab.scale(1, 0.94, 1);
   ab.rotateZ(0.1);
@@ -53,7 +53,7 @@ export const beeArt = () => {
     g.translate(0.05, y, 0);
     return g;
   };
-  const wing = mergeGeometries([wingOf(0.84, 0.3, 0.42, 0.125), wingOf(0.55, 0.23, 0.92, 0.115)])!;
+  const wing = mergeGeometries([wingOf(0.86, 0.34, 0.2, 0.135), wingOf(0.56, 0.26, 0.68, 0.125)])!;
   return { ab, front: mergeGeometries(parts)!, wing, fur: furGeo() };
 };
 
@@ -62,10 +62,10 @@ const furGeo = () => {
   const out: THREE.BufferGeometry[] = [];
   for (let s = 0; s < SHELLS; s++) {
     const k = s / (SHELLS - 1);
-    for (const [r, at, grow] of [[0.155, [0.06, 0.03, 0], 0.075], [0.1, [0.262, 0.045, 0], 0.024]] as [number, number[], number][]) {
+    for (const [r, at, grow] of [[0.17, [0.06, 0.035, 0], 0.095], [0.105, [0.262, 0.045, 0], 0.035], [0.17, [-0.13, 0.0, 0], 0.07]] as [number, number[], number][]) {
       const g = ball(r + grow * k, at, [1, 1, 1], 14);
       const n = g.attributes.position.count, a = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++) { const c = 0.62 + 0.38 * k; a.set([c, c, c], i * 3); }
+      for (let i = 0; i < n; i++) { const c = 0.74 + 0.26 * k; a.set([c, c, c], i * 3); }
       g.setAttribute('color', new THREE.BufferAttribute(a, 3));
       g.setAttribute('shell', new THREE.BufferAttribute(new Float32Array(n).fill(k), 1));
       out.push(g);
@@ -84,8 +84,9 @@ export const furry = (mat: THREE.MeshStandardMaterial) => {
       vec2 hp = vHair * vec2(58.0, 30.0);
       hp.x += 0.5 * mod(floor(hp.y), 2.0);
       vec2 hc = floor(hp), off = fract(sin(vec2(dot(hc, vec2(127.1, 311.7)), dot(hc, vec2(269.5, 183.3)))) * 43758.5453);
-      if (vShell > 0.01 && (off.x < vShell * 0.6 || length(fract(hp) - 0.3 - off * 0.4) > mix(0.75, 0.3, vShell))) discard;`)
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * 0.22;');
+      if (vShell > 0.01 && (off.x < vShell * 0.6 || length(fract(hp) - 0.3 - off * 0.4) > mix(0.75, 0.3, vShell))) discard;
+      diffuseColor.rgb = clamp(diffuseColor.rgb, 0.0, 1.5);`)
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * 0.34;');
   };
   mat.customProgramCacheKey = () => 'bee-fur';
   return mat;

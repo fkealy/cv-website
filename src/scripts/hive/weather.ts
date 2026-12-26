@@ -40,14 +40,14 @@ export const WEATHER: Record<WeatherKey, Weather> = {
   // dark sky, bright grass: rain's on its way and never quite gets here
   heavy: {
     morning: "Rain's about",
-    am: look({ sky: '#7f8896', hemi: '#c3cede', hemiI: 0.92, sun: '#ffe2a8', sunI: 0.62, haze: '#5f6873', hazeK: 0.8, near: 18, far: 170, veil: 0.5, cloud: 0.5, wind: 1.4, gust: 1.35, grass: '#c6d3a4' }),
+    am: look({ sky: '#7f8896', hemi: '#c3cede', hemiI: 0.92, sun: '#ffe2a8', sunI: 0.62, haze: '#5f6873', hazeK: 0.8, near: 18, far: 170, veil: 0.5, cloud: 0.5, wind: 1.4, gust: 1.35, grass: '#c3cfba' }),
     pm: look({ sky: '#8d8794', hemi: '#c9c6d6', hemiI: 0.95, sun: '#ffc68c', sunI: 0.8, haze: '#4b454e', hazeK: 0.6, near: 20, far: 200, veil: 0.35, cloud: 0.5, wind: 1.5, gust: 1.4, grass: '#eceec0' }),
   },
   // low sun all day, everything lit from behind
   golden: {
     morning: 'A golden morning',
-    am: look({ sky: '#ffe2b4', hemi: '#ffe8c4', hemiI: 0.95, sun: '#ffc878', sunI: 1.35, high: 0.5, haze: '#e8b878', hazeK: 0.65, near: 16, far: 190, veil: 0.5, cloud: 0.4, wind: 0.7, gust: 0.8, grass: '#fff0c0' }),
-    pm: look({ sky: '#ffdcb0', sun: '#ffb868', sunI: 1.3, high: 0.7, haze: '#b06a3c', hazeK: 0.5, near: 20, far: 230, veil: 0.3, cloud: 0.5, wind: 0.7, gust: 0.8, grass: '#ffeac0' }),
+    am: look({ sky: '#ffe2b4', hemi: '#ffe8c4', hemiI: 0.95, sun: '#ffc878', sunI: 1.35, high: 0.5, haze: '#e8b878', hazeK: 0.65, near: 16, far: 190, veil: 0.5, cloud: 0.4, wind: 0.7, gust: 0.8, grass: '#f0f0e6' }),
+    pm: look({ sky: '#ffdcb0', sun: '#ffb868', sunI: 1.3, high: 0.7, haze: '#b06a3c', hazeK: 0.5, near: 20, far: 230, veil: 0.3, cloud: 0.5, wind: 0.7, gust: 0.8, grass: '#f2ede2' }),
   },
 };
 

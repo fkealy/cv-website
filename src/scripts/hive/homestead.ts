@@ -79,7 +79,7 @@ export function createHomestead(o: Opts) {
   group.add(solid(wood));
 
   // ---- cushions of green, and roses on the arch ----
-  const LUMPS = 130, lump = new THREE.InstancedMesh(o.bush, o.windy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), 0.1), LUMPS);
+  const LUMPS = 26, lump = new THREE.InstancedMesh(o.bush, o.windy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), 0.1), LUMPS);
   lump.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(LUMPS * 3), 3);
   const spots: [number, number, number][] = [[6.4, -15.6, 1.1], [8, -16.8, 1.1], [-6.4, -18.4, 1.1]];
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0);
@@ -87,7 +87,7 @@ export function createHomestead(o: Opts) {
   for (let i = 0; i < LUMPS; i++) {
     const rose = i < 26;
     let x = 0, y = 0, z = 0, w = 0, h = 0;
-    if (rose) { const a = (i / 25) * Math.PI; x = cx - Math.cos(a) * 1.65; y = i % 13 === 0 ? r(0.2, 1.8) : 1.85 + Math.sin(a) * 1.55; z = -D - 0.4 + r(-0.3, 0.3); w = r(0.38, 0.6); h = w * 0.9; } else {
+    if (rose) { const a = (i / 25) * Math.PI; const foot = i % 13 === 0; x = foot ? cx + (i ? 1.65 : -1.65) : cx - Math.cos(a) * 1.65; y = foot ? 0.2 : 1.85 + Math.sin(a) * 1.55; z = -D - 0.4 + r(-0.3, 0.3); w = r(0.38, 0.6); h = w * 0.9; } else {
       for (let k = 0; k < 20; k++) { const d = r(7, 44), side = rnd() < 0.5 ? -1 : 1; z = -d; x = pathAt(d) + side * (1.3 + Math.pow(rnd(), 1.6) * 15); if (clear(x, z)) break; }
       w = r(0.5, 1.15); h = w * r(0.35, 0.6); y = -0.05;
       spots.push([x, z, w * 1.25]);
