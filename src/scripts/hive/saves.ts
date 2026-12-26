@@ -41,9 +41,9 @@ export type Royal = { id: string; n: string; mum: string | null; at: number; day
   moved?: [day: number, at: number][]; deeds?: Deeds };
 export type Fallen = { n: string; age: number; day: number; how: string; at?: number; col?: string; /** the queen she served */ q?: string };
 export type Reign = { n: string; days: number; raised: number; how: string };
-export type Stats = { honey: number; down: number; lost: number; raised: number; days: number };
+export type Stats = { honey: number; down: number; lost: number; raised: number; days: number; /** honey, as if every day had the flowers to itself */ alone?: number };
 export type Save = { best: number; bestDay: number; bank: number; up: { bees: number; stings: number; heat: number; floor: number; farmer: number }; guide: string[]; worked: Record<string, number>; read: string[]; opened: string[]; fallen: Fallen[]; reigns: Reign[]; stats: Stats; places: number[]; line: Royal[]; bought: string[]; tips: string[]; hives: string[] };
-export const STATS0: Stats = { honey: 0, down: 0, lost: 0, raised: 0, days: 0 };
+export const STATS0 = { honey: 0, down: 0, lost: 0, raised: 0, days: 0 };
 // one run's own numbers, for the wrap-up at the end of it: the stats, and who came
 export type Tally = Stats & { came: Record<string, number> };
 export const tally0 = (): Tally => ({ ...STATS0, came: {} });

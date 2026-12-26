@@ -106,8 +106,12 @@
     "save": "two",
     "steps": [
       [
+        "empty apiary",
+        "await tap('[data-start]', 900); for (let i = 0; i < 2; i++) { await tap('.hg-ap3-tag', 700); await tap('[data-ap3-give=\"ask\"]', 300); await tap('[data-ap3-give=\"yes\"]', 700); }"
+      ],
+      [
         "setup bees",
-        "await tap('[data-start]', 900); await tap('.hg-ap3-tag.is-plot', 1600);"
+        "await tap('[data-ap3-new]', 1600);"
       ],
       [
         "setup hive",
@@ -120,6 +124,23 @@
       [
         "setup keeper",
         "document.querySelector('.hg-picks').scrollLeft = 0; await wait(600); await tap('[data-setup-next]', 600);"
+      ]
+    ]
+  },
+  {
+    "save": "two",
+    "steps": [
+      [
+        "split needs",
+        "await tap('[data-start]', 900); await tap('.hg-ap3-tag:not(.is-active)', 900); await tap('[data-ap3-split=\"ask\"]', 600);"
+      ],
+      [
+        "split",
+        "await tap('[data-ap3-split=\"no\"]', 300); await tap('[data-ap3-pick=\"\"]', 700); await tap('.hg-ap3-tag.is-active', 900); await tap('[data-ap3-split=\"ask\"]', 600);"
+      ],
+      [
+        "split setup",
+        "await tap('[data-ap3-split=\"go\"]', 1600);"
       ]
     ]
   },

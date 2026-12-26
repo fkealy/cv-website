@@ -58,7 +58,7 @@ test('back always gets out: apiary, inside a hive, and Esc', async () => {
   for (let i = 0; i < 3 && !probe.views.at.sheet; i++) esc();
   expect(probe.views.at).toEqual({ height: 'apiary', sheet: 'menu' });
   // everything else at home comes back to it too
-  for (const sel of ['[data-ap3-book]', '[data-ap3-guide]', '[data-ap3-saves]', '.hg-ap3-tag.is-plot']) {
+  for (const sel of ['[data-ap3-book]', '[data-ap3-guide]', '[data-ap3-saves]']) {
     click('[data-start]');
     click(sel);
     expect(probe.views.at.sheet).toBeDefined();
@@ -318,7 +318,42 @@ test('giving a hive up is asked first, and only that one goes', async () => {
   click('[data-ap3-give="ask"]');
   click('[data-ap3-give="yes"]');
   expect(cols()).toBe(1);
-  expect(root.querySelectorAll('.hg-ap3-tag:not(.is-plot)').length).toBe(1);
+  expect(root.querySelectorAll('.hg-ap3-tag').length).toBe(1);
+});
+
+test('a hive is split with a spare queen and half its bees, and two in one place share the flowers', async () => {
+  seed(5);
+  const { root, probe, game } = await openGame();
+  const $ = (sel: string) => root.querySelector(sel) as HTMLElement, click = (sel: string) => $(sel).click();
+  const world = () => JSON.parse(localStorage.getItem('fk-hive-world')!);
+  const nectar = () => probe.patches.reduce((a, p) => a + p.max, 0);
+  const ask = () => { click('.hg-ap3-tag'); click('[data-ap3-split="ask"]'); };
+  probe.beginDays(true, false, BEES);
+  game.stop(); game.start();
+  click('[data-start]');
+  ask();
+  expect($('[data-ap3-split="go"]')).toBeNull(); // no spare queen, so it only says what's needed
+  const w = world(), bee = w.cols[0].bees[0];
+  Object.assign(w.cols[0], { queens: 1, base: 12, day: 9, breed: 'buckfast', bees: Array.from({ length: 11 }, (_, i) => ({ ...bee, n: `Bee ${i}`, born: 9 - i })) });
+  localStorage.setItem('fk-hive-world', JSON.stringify(w));
+  click('[data-ap3-split="no"]'); click('[data-ap3-pick=""]');
+  ask();
+  click('[data-ap3-split="go"]');
+  for (let i = 0; i < 2; i++) click('[data-setup-next]');
+  const [was, is] = world().cols;
+  expect([was.bees.length, was.queens, was.base, was.day]).toEqual([6, 0, 6, 9]);
+  expect([is.day, is.place, is.breed, is.queen.mum]).toEqual([1, 0, 'buckfast', was.queen.id]);
+  expect(is.bees.slice(0, 5).map((b: { n: string; born: number }) => [b.n, b.born])).toEqual([1, 3, 5, 7, 9].map((i) => [`Bee ${i}`, 1 - i]));
+  expect(world().active).toBe(is.id);
+  // out of the new hive, it's her own sheet and not the split still being asked
+  probe.views.go({ height: 'inside', hive: is.id }); probe.views.go({ height: 'apiary' });
+  expect($('[data-play]').dataset.play).toBe(is.id);
+  // the same morning, with the other hive there and without it
+  const morning = () => { seed(8); probe.beginDays(false, false, null); return nectar(); };
+  const two = morning(), left = world();
+  left.cols = [left.cols[1]];
+  localStorage.setItem('fk-hive-world', JSON.stringify(left));
+  expect(two / morning()).toBeCloseTo(Math.SQRT1_2, 1);
 });
 
 test('looking inside a hive buys upgrades, and changes nothing else about it', async () => {
