@@ -9,7 +9,8 @@ import { join } from 'node:path';
 
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const URL_ = process.env.URL_ ?? 'http://check.localhost:4321/hive/?static';
-const SIZES: [number, number][] = [[393, 653], [375, 548]];
+// SIZE=1280x800 looks at one other size instead, with a mouse if it's wide
+const SIZES = (process.env.SIZE ? [process.env.SIZE.split('x').map(Number)] : [[393, 653], [375, 548]]) as [number, number][];
 const only = process.argv[2] ?? '';
 
 type Step = [name: string, js: string];
@@ -41,6 +42,7 @@ const AUDIT = `(() => {
     if (/auto|scroll/.test(c.overflowY) && e.scrollHeight > e.clientHeight + 6 && e.clientHeight > 40 && topmost(e) && !e.matches('.hg-names, [data-long]')) bad.push('scrolls: ' + String(e.className).slice(0, 30) + ' shows ' + Math.round(100 * e.clientHeight / e.scrollHeight) + '%');
     if (![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) || !topmost(e)) continue;
     if (parseFloat(c.fontSize) < 11.9 && !e.closest('svg')) bad.push('tiny text: ' + name(e) + ' ' + parseFloat(c.fontSize).toFixed(1));
+    for (let p = e.parentElement; p && p !== root; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowY)) break; else if (/hidden|clip/.test(getComputedStyle(p).overflowY) && e.getBoundingClientRect().bottom > p.getBoundingClientRect().bottom + 3) { bad.push('cut off: ' + name(e)); break; }
     if (e.scrollWidth > e.clientWidth + 2 && c.overflowX === 'hidden') bad.push('cut short: ' + name(e));
   }
   return [...new Set(bad)];
@@ -66,8 +68,8 @@ const run = async ([w, h]: [number, number], flow: (typeof FLOWS)[number], n: nu
   const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId });
   const { sessionId: s } = await send('Target.attachToTarget', { targetId, flatten: true });
   const js = async (expression: string) => { const r = await send('Runtime.evaluate', { expression: `(async () => { ${expression} })()`, awaitPromise: true, returnByValue: true }, s); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? 'failed'); return r.result?.value; };
-  await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: true }, s);
-  await send('Emulation.setTouchEmulationEnabled', { enabled: true }, s);
+  await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 800 }, s);
+  await send('Emulation.setTouchEmulationEnabled', { enabled: w < 800 }, s);
   await send('Page.enable', {}, s);
   await send('Page.addScriptToEvaluateOnNewDocument', { source: `${HELP} if (!localStorage.getItem('fk-hive-world') && ${flow.save === 'two'}) { const o = ${JSON.stringify(SAVE)}; for (const k in o) localStorage.setItem(k, o[k]); }` }, s);
   await send('Page.navigate', { url: URL_ }, s);

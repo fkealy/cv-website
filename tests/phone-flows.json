@@ -86,7 +86,7 @@
    ],
    [
     "defence built",
-    "await tap('[data-build]', 300); await tap('[data-build-go]', 900);"
+    "await tap('[data-build]', 300); if (document.querySelector('[data-build-go]')) await tap('[data-build-go]', 900);"
    ],
    [
     "afternoon",
@@ -146,6 +146,22 @@
    [
     "queens",
     "await tap('[data-saves-back]', 700); await tap('[data-ap3-book]', 500); await tap('[data-tab=line]', 900);"
+   ],
+   [
+    "queens daughter",
+    "const r = document.querySelector('[data-q-row]'); r.scrollLeft = 1 * (r.children[1].offsetLeft - r.children[0].offsetLeft); await wait(500);"
+   ],
+   [
+    "queens gone",
+    "const r = document.querySelector('[data-q-row]'); r.scrollLeft = 2 * (r.children[1].offsetLeft - r.children[0].offsetLeft); await wait(500);"
+   ],
+   [
+    "queens aunt",
+    "const r = document.querySelector('[data-q-row]'); r.scrollLeft = 3 * (r.children[1].offsetLeft - r.children[0].offsetLeft); await wait(500);"
+   ],
+   [
+    "queens other family",
+    "const r = document.querySelector('[data-q-row]'); r.scrollLeft = 4 * (r.children[1].offsetLeft - r.children[0].offsetLeft); await wait(500);"
    ],
    [
     "records",
