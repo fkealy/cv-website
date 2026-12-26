@@ -1404,7 +1404,9 @@ import V2Layout from '../layouts/V2Layout.astro';
     .hg-story { gap: 0.6rem; }
     .hg-story p { font-size: 0.9rem; }
     .hg-night-actions { margin-top: 0.8rem; }
-    .hg .hg-night-go { flex: 1; }
+    .hg [data-look-buy] { flex: 1 1 auto; }
+    .hg .hg-night-go { flex: 1; white-space: nowrap; }
+    .hg .hg-night-go:has(~ [data-look-buy]:not([hidden])) { padding-inline: 0.9rem; font-size: 1.15rem; }
     .hg-petals { --pw: min(6.4rem, 28vw); }
     .hg-petal svg { width: 1.3rem; height: 1.3rem; }
     .hg-petal-n, .hg-petal-c { font-size: 0.7rem; }
