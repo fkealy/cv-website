@@ -1,0 +1,172 @@
+[
+ {
+  "save": "none",
+  "steps": [
+   [
+    "title new",
+    ""
+   ],
+   [
+    "first morning",
+    "await tap('[data-start]', 1500); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click()); await wait(400);"
+   ],
+   [
+    "midday",
+    "__hive.midday(); await wait(1200); document.querySelectorAll('.hg-coach-skip, .hg-nudge .hg-dismiss').forEach((b) => b.click()); await wait(3200);"
+   ],
+   [
+    "game over",
+    "__hive.probe.afternoon(); await wait(300); __hive.probe.fall(); await wait(1600);"
+   ]
+  ]
+ },
+ {
+  "save": "two",
+  "steps": [
+   [
+    "title",
+    ""
+   ],
+   [
+    "apiary",
+    "await tap('[data-start]', 1500);"
+   ],
+   [
+    "hive sheet",
+    "await tap('.hg-ap3-tag:not(.is-active)', 900);"
+   ],
+   [
+    "send defences",
+    "await tap('[data-ap3-def]', 2500);"
+   ],
+   [
+    "send defences ring",
+    "await tap('.hg-ap3-sock', 700);"
+   ],
+   [
+    "look inside",
+    "await tap('[data-ap3-done]', 500); await tap('[data-ap3-in]', 1800);"
+   ],
+   [
+    "look spend",
+    "await tap('[data-look-buy]', 700);"
+   ]
+  ]
+ },
+ {
+  "save": "two",
+  "steps": [
+   [
+    "morning",
+    "await tap('[data-start]', 900); await tap('.hg-ap3-tag', 700); await tap('[data-play]', 2200); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click()); await wait(300);"
+   ],
+   [
+    "pause",
+    "await tap('[data-pause-open]', 600);"
+   ],
+   [
+    "midday later",
+    "await tap('[data-resume]', 300); __hive.midday(); await wait(1200); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click()); await wait(3200);"
+   ],
+   [
+    "ring far left",
+    "__hive.probe.openRadial(7); await wait(600);"
+   ],
+   [
+    "ring far right",
+    "__hive.probe.openRadial(8); await wait(600);"
+   ],
+   [
+    "ring picked",
+    "await tap('[data-build]', 500);"
+   ],
+   [
+    "ring near",
+    "__hive.probe.openRadial(0); await wait(600);"
+   ],
+   [
+    "defence built",
+    "await tap('[data-build]', 300); if (document.querySelector('[data-build-go]')) await tap('[data-build-go]', 900);"
+   ],
+   [
+    "afternoon",
+    "__hive.probe.afternoon(); await wait(900);"
+   ],
+   [
+    "night",
+    "__hive.night(); await wait(2500);"
+   ],
+   [
+    "night spend",
+    "for (let i = 0; i < 4 && document.querySelector('[data-petals]').offsetParent === null; i++) { if (document.querySelector('[data-morning]').disabled) await tap('[data-roll-go]', 1500); await tap('[data-morning]', 800); }"
+   ]
+  ]
+ },
+ {
+  "save": "two",
+  "steps": [
+   [
+    "setup bees",
+    "await tap('[data-start]', 900); await tap('.hg-ap3-tag.is-plot', 1600);"
+   ],
+   [
+    "setup hive",
+    "await tap('[data-setup-next]', 600);"
+   ],
+   [
+    "setup hive locked",
+    "document.querySelector('.hg-picks .is-locked').scrollIntoView({ inline: 'center' }); await wait(600);"
+   ],
+   [
+    "setup keeper",
+    "document.querySelector('.hg-picks').scrollLeft = 0; await wait(600); await tap('[data-setup-next]', 600);"
+   ]
+  ]
+ },
+ {
+  "save": "two",
+  "steps": [
+   [
+    "guide",
+    "await tap('[data-start]', 900); await tap('[data-ap3-book]', 500); await tap('[data-tab=guide]', 500);"
+   ],
+   [
+    "guide entry",
+    "await tap('.hg-gtile[data-g]', 500);"
+   ]
+  ]
+ },
+ {
+  "save": "two",
+  "steps": [
+   [
+    "settings",
+    "await tap('[data-start]', 900); await tap('[data-ap3-saves]', 700);"
+   ],
+   [
+    "queens",
+    "await tap('[data-saves-back]', 700); await tap('[data-ap3-book]', 500); await tap('[data-tab=line]', 900);"
+   ],
+   [
+    "queens daughter",
+    "const r = document.querySelector('[data-q-row]'); r.scrollLeft = 1 * (r.children[1].offsetLeft - r.children[0].offsetLeft); await wait(500);"
+   ],
+   [
+    "queens gone",
+    "const r = document.querySelector('[data-q-row]'); r.scrollLeft = 2 * (r.children[1].offsetLeft - r.children[0].offsetLeft); await wait(500);"
+   ],
+   [
+    "queens aunt",
+    "const r = document.querySelector('[data-q-row]'); r.scrollLeft = 3 * (r.children[1].offsetLeft - r.children[0].offsetLeft); await wait(500);"
+   ],
+   [
+    "queens other family",
+    "const r = document.querySelector('[data-q-row]'); r.scrollLeft = 4 * (r.children[1].offsetLeft - r.children[0].offsetLeft); await wait(500);"
+   ],
+   [
+    "records",
+    "await tap('[data-tab=hive]', 500);"
+   ]
+  ]
+ }
+]

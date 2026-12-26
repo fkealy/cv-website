@@ -5,14 +5,14 @@ const quiet: NightReport = { day: 1, queen: 'Maud', gathered: 0, flowers: [], ma
 
 test('the night tells a quiet day plainly', () => {
   const s = storyOf(quiet, '');
-  expect(s.morning).toBe('No nectar came home this morning.');
-  expect(s.afternoon).toBe('Nothing came for the hive.');
-  expect(s.night).toContain('Queen Maud laid: <b>1</b> more bee in the morning.');
+  expect(s.honey).toBe('None made today.');
+  expect(s.attack).toBe('Nothing came for the hive.');
+  expect(s.bees).toBe('Queen Maud laid <b>1</b> more for the morning.');
 });
 
-test('the night names the bees who died, and counts them past three', () => {
+test('the night names the bees who died, and counts them past two', () => {
   const lost = ['Enid', 'Hester', 'Mags', 'Dot'].map((n) => ({ n, age: 20, how: 'fight' as const }));
   const day = { ...quiet, came: [['wasp', 9]] as [string, number][], downed: 5, inside: 4, stolen: 12 };
-  expect(storyOf({ ...day, lost: lost.slice(0, 2) }, '').afternoon).toContain('<em>Enid and Hester</em> died holding the line.');
-  expect(storyOf({ ...day, lost }, '').afternoon).toContain('4</b> bees died holding the line, <em>Enid and Hester</em> among them.');
+  expect(storyOf({ ...day, lost: lost.slice(0, 2) }, '').attack).toContain('<em>Enid and Hester</em> died holding the line.');
+  expect(storyOf({ ...day, lost }, '').attack).toContain('4</b> bees died holding the line, <em>Enid</em> among them.');
 });

@@ -35,24 +35,19 @@ export const listOf = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join
 export const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`;
 export const cameTotal = (r: NightReport) => r.came.reduce((a, [, n]) => a + n, 0);
 
-/** The day told back, a part at a time, in HTML. keeper: their name, already safe, or nothing */
+/** The day told back in 3 short parts, in HTML. keeper: their name, already safe, or nothing */
 export function storyOf(r: NightReport, keeper: string) {
   const b = (n: number, bad = false) => `<b${bad ? ' class="is-bad"' : ''}>${n.toLocaleString('en-GB')}</b>`;
-  const fl = r.flowers.map((f) => f.toLowerCase());
-  const morning = r.gathered > 0
-    ? `The swarm brought home ${b(r.gathered)} nectar${fl.length ? `, from the ${listOf(fl.length > 3 ? [...fl.slice(0, 3), 'more'] : fl)}` : ''}.`
-    : 'No nectar came home this morning.';
-  const midday = `${r.made > 0 ? `Back at the hive it became ${b(r.made)} honey.` : 'There was no new honey.'} ${r.built ? `You spent ${b(r.cost)} on ${r.built === 1 ? 'a defence' : `${r.built} defences`}.` : 'Nothing new was built.'}`;
+  // what came in, and what's left of it
+  const honey = [r.made > 0 ? `${b(r.made)} made from the morning's nectar.` : 'None made today.'];
+  if (r.built) honey.push(`You spent ${b(r.cost)} on ${r.built === 1 ? 'a defence' : `${r.built} defences`}.`);
+  if (r.stolen) honey.push(`${b(r.stolen, true)} was stolen.`);
+  // who came, and who didn't come back
   const names = r.lost.map((x) => x.n);
-  let afternoon = cameTotal(r)
-    ? `${listOf(r.came.map(([k, n]) => `${b(n)} ${WHO[k][n === 1 ? 0 : 1]}`))} came for the hive. The swarm brought down ${b(r.downed)}.`
-    : 'Nothing came for the hive.';
-  if (cameTotal(r)) afternoon += r.inside ? ` ${b(r.inside, true)} got in${r.stolen ? ` and took ${b(r.stolen, true)} honey` : ''}.` : ' None got in.';
-  if (names.length) afternoon += names.length <= 3 ? ` <em>${listOf(names)}</em> died holding the line.` : ` ${b(names.length, true)} bees died holding the line, <em>${listOf(names.slice(0, 2))}</em> among them.`;
-  const banked = r.made - r.spent;
-  let night = `${keeper ? `<em>${keeper}</em> shut the hive up for the night. ` : ''}Queen ${r.queen} laid: ${b(r.raised)} more ${r.raised === 1 ? 'bee' : 'bees'} in the morning${r.onPollen ? ', raised on the pollen' : ''}.`;
-  if (r.died.length) night += r.died.length === 1 ? ` <em>${r.died[0].n}</em> died of old age, at ${plural(r.died[0].age, 'day')}.` : ` ${b(r.died.length)} bees died of old age.`;
-  if (banked > 0) night += ` ${b(banked)} honey went in the bank.`;
-  if (r.wear >= 1.4) night += " A long morning's flying wore their wings.";
-  return { morning, midday, afternoon, night };
+  let attack = cameTotal(r) ? `${listOf(r.came.map(([k, n]) => `${b(n)} ${WHO[k][n === 1 ? 0 : 1]}`))}. ${r.inside ? `${b(r.inside, true)} got in.` : 'None got in.'}` : 'Nothing came for the hive.';
+  if (names.length) attack += names.length <= 2 ? ` <em>${listOf(names)}</em> died holding the line.` : ` ${b(names.length, true)} bees died holding the line, <em>${names[0]}</em> among them.`;
+  let bees = `Queen ${r.queen} laid ${b(r.raised)} more for the morning${r.onPollen ? ', raised on the pollen' : ''}.`;
+  if (r.died.length) bees += r.died.length === 1 ? ` <em>${r.died[0].n}</em> died of old age, at ${plural(r.died[0].age, 'day')}.` : ` ${b(r.died.length)} died of old age.`;
+  else if (keeper) bees += ` <em>${keeper}</em> shut them in for the night.`;
+  return { honey: honey.join(' '), attack, bees };
 }

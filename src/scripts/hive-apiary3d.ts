@@ -18,6 +18,7 @@ export type ApHive = {
   say: string; // a word or two under the name: "holds", "falls today"
   active: boolean; // the one the keeper's playing
   bees: number;
+  plot?: boolean; // not a hive yet: room for one, and a way to start it
   news?: { lvl: number; say: string }; // what happened to it last night, while the keeper was elsewhere
 };
 type Model = () => { g: THREE.Group };
@@ -42,7 +43,8 @@ const ISLAND = 13.5;
 // the 2D map's spots, centred and brought down to the model's size
 const toWorld = (at: readonly [number, number]) => [(at[0] - 204) / 11, (at[1] - 137) / 11] as const;
 // where the hives in one place stand, round its middle
-const SPOTS = [[0, 0], [2.5, 0.9], [-2.5, 0.9], [0, 2.7], [2.5, -1.7], [-2.5, -1.7], [0, -2.8]];
+export const SPOTS = [[0, 0], [2.5, 0.9], [-2.5, 0.9], [0, 2.7], [2.5, -1.7], [-2.5, -1.7], [0, -2.8]];
+const PLOT_COL = new THREE.Color(0.75, 0.68, 0.5);
 const RING_COL = [new THREE.Color(0.45, 0.9, 0.35), new THREE.Color(1.6, 1.05, 0.25), new THREE.Color(3.2, 0.55, 0.3)];
 
 export function createApiary3D(d: ApDeps) {
@@ -144,7 +146,7 @@ export function createApiary3D(d: ApDeps) {
   };
   const DEF_VIEW = { dist: 12.5, pitch: 1.1, dz: 1.1 };
   // far enough back that the hive and all its rings (about 8 wide) fit across the screen
-  const defDist = () => Math.max(10, 4.3 / (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect));
+  const defDist = () => Math.max(camera.aspect < 0.8 ? 5 : 10, (camera.aspect < 0.8 ? 2.5 : 4.3) / (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect));
   const sockets = (id: string, list: ApSocket[] | null) => {
     const keep = sockFor?.h.id === id;
     clearSocks();
@@ -235,12 +237,13 @@ export function createApiary3D(d: ApDeps) {
       const [x, z] = hiveSpots[n++];
       const y = TOPS.known;
       void pl; void i;
-      const { g } = (d.models[h.kind] ?? d.models.skep)();
+      const g = h.plot ? new THREE.Group() : (d.models[h.kind] ?? d.models.skep)().g;
       g.scale.multiplyScalar(h.kind === 'skep' ? 1 : 0.8);
       g.rotation.y = Math.PI; // the door to the front
       g.position.set(x, y, z);
+      if (h.plot) g.add(new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.3, 6), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.12, color: '#f5b942', depthWrite: false })));
       hives.add(g);
-      const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: RING_COL[h.lvl], toneMapped: false, transparent: true }));
+      const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: h.plot ? PLOT_COL : RING_COL[h.lvl], toneMapped: false, transparent: true }));
       ring.position.set(x, y + 0.02, z);
       const selRing = new THREE.Mesh(selGeo, selMat);
       selRing.position.copy(ring.position);
@@ -249,8 +252,9 @@ export function createApiary3D(d: ApDeps) {
       const tag = document.createElement('button');
       tag.type = 'button';
       tag.className = `hg-ap3-tag is-${h.lvl}${h.active ? ' is-active' : ''}`;
-      tag.innerHTML = `${h.active ? '<em>Last visited</em>' : ''}<b>${h.name}</b><small>${h.say}</small>${h.news ? `<i class="is-n${h.news.lvl}" style="--k:${n}">${h.news.say}</i>` : ''}`;
-      tag.setAttribute('aria-label', `${h.name}: ${h.say}${h.news ? `. ${h.news.say}` : ''}${h.active ? ', the last one you visited' : ''}`);
+      if (h.plot) { tag.className = 'hg-ap3-tag is-plot'; tag.innerHTML = `<b>+ ${h.name}</b>`; tag.setAttribute('aria-label', h.name); }
+      else tag.innerHTML = `${h.active ? '<em>Last visited</em>' : ''}<b>${h.name}</b><small>${h.say}</small>${h.news ? `<i class="is-n${h.news.lvl}" style="--k:${n}">${h.news.say}</i>` : ''}`;
+      if (!h.plot) tag.setAttribute('aria-label', `${h.name}: ${h.say}${h.news ? `. ${h.news.say}` : ''}${h.active ? ', the last one you visited' : ''}`);
       tag.addEventListener('click', (e) => { e.stopPropagation(); d.onPick(h.id); });
       const line = document.createElement('span'); // from a name to its hive, when it can't sit right over it
       line.className = 'hg-ap3-lead';
@@ -264,7 +268,7 @@ export function createApiary3D(d: ApDeps) {
     const total = placed.reduce((a, p) => a + Math.min(14, Math.ceil(p.h.bees / (p.h.lvl === 2 ? 3 : 1.5))), 0);
     const per = total > BEES ? BEES / total : 1;
     placed.forEach((p) => {
-      const c = Math.floor(Math.min(14, Math.ceil(p.h.bees / (p.h.lvl === 2 ? 3 : 1.5))) * per);
+      const c = p.h.plot ? 0 : Math.floor(Math.min(14, Math.ceil(p.h.bees / (p.h.lvl === 2 ? 3 : 1.5))) * per);
       for (let i = 0; i < c; i++) beeOf.push({ p, ph: rnd() * 6.3, r: 1.3 + rnd() * 2.6, sp: 0.35 + rnd() * 0.35, tilt: rnd() * 6.3 });
     });
     beeGeo.setDrawRange(0, beeOf.length);
@@ -328,7 +332,7 @@ export function createApiary3D(d: ApDeps) {
       const dist = Math.max(11, overDist * 0.45);
       Object.assign(goal, { x: p.x, z: p.z, dist, pitch: 0.82 });
     } else Object.assign(goal, { x: over.x, z: over.z, dist: overDist, pitch: 0.95 });
-    placed.forEach((pp) => { pp.sel.visible = pp.h.id === id; pp.tag.classList.toggle('is-sel', pp.h.id === id); pp.tag.setAttribute('aria-pressed', String(pp.h.id === id)); });
+    placed.forEach((pp) => { if (pp.h.plot) pp.ring.visible = pp.pick.visible = !id; pp.sel.visible = pp.h.id === id; pp.tag.classList.toggle('is-sel', pp.h.id === id); pp.tag.setAttribute('aria-pressed', String(pp.h.id === id)); });
     if (now || d.reduceMotion) Object.assign(cur, goal);
   };
   // into a hive: down to its door. Out of one: start at its door, rise to it
@@ -397,7 +401,7 @@ export function createApiary3D(d: ApDeps) {
     if (spreadIn <= 0 || d.reduceMotion || placed.some((p) => !p.off)) {
       spreadIn = 0.15;
       // the picked one gets its place first, then the one you're playing, then front to back
-      const rank = (p: Placed) => (p.h.id === sel ? 2 : p.h.active ? 1 : 0);
+      const rank = (p: Placed) => (p.h.id === sel ? 2 : p.h.active ? 1 : p.h.plot ? -1 : 0);
       const list = seen.filter((k) => k.vis).sort((a, b) => rank(b.p) - rank(a.p) || b.p.z - a.p.z || a.p.x - b.p.x);
       const at = spread(
         list.map((k) => ({ x: k.x, y: k.y, w: k.p.w, h: k.p.h2 })),
