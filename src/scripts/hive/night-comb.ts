@@ -40,6 +40,9 @@ const ease = (k: number) => 1 - (1 - clamp(k, 0, 1)) ** 3;
 const turn = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const FOV = 30, STEP = 0.866;
 
+/** how one bee's dressed */
+export type Coat = { col: string; band: string; fur: string; pollen: string; mite: boolean; dot: string };
+
 type Cell = { x: number; y: number; k: number; kind: 'honey' | 'sealed' | 'brood' | 'larva' | 'pollen' | 'none'; z: number; to: number; at: number; hatch?: number };
 type Bug = {
   key: string; x: number; y: number; z: number; h: number; pitch: number;
@@ -333,10 +336,19 @@ export function createNightComb(el: HTMLElement, o: { env: THREE.Texture; reduce
     } else s.mite.setMatrixAt(i, HIDE);
     if (s.long > 1.5) put(s.dot, at(L, 0, 0, 0.02)); else s.dot.setMatrixAt(i, HIDE);
   };
+  // what she's wearing: the comb and the close-up both go by this, so she's the same bee in each
+  const coat = (key: string): Coat => {
+    const f = now!, b = bugs.find((x) => x.key === key);
+    return b
+      ? { col: f.col, band: f.band, fur: `#${b.fur.getHexString()}`, pollen: pollenOf(b.k), mite: b.mite && treated < 0, dot: f.dot }
+      : { col: royalCol(f.col), band: f.band, fur: '#b5742c', pollen: '#f2b01e', mite: false, dot: f.dot };
+  };
+  const pollenOf = (k: number) => ['#f2b01e', '#e8781e', '#f4d64a'][Math.floor(rnd(k + 8) * 3)];
+  const royalCol = (col: string) => `#${new THREE.Color(col).lerp(new THREE.Color('#d9771c'), 0.55).getHexString()}`;
   const paintBees = () => {
     const g = made!, f = now!;
-    for (const s of [g.workers, g.queen]) bands(s.skin, s === g.queen ? `#${new THREE.Color(f.col).lerp(new THREE.Color('#d9771c'), 0.55).getHexString()}` : f.col, f.band, s === g.queen);
-    bugs.forEach((b, i) => { g.workers.thFur.forEach((m) => m.setColorAt(i, b.fur)); g.workers.pollen.setColorAt(i, C.set(['#f2b01e', '#e8781e', '#f4d64a'][Math.floor(rnd(b.k + 8) * 3)])); });
+    for (const s of [g.workers, g.queen]) bands(s.skin, s === g.queen ? royalCol(f.col) : f.col, f.band, s === g.queen);
+    bugs.forEach((b, i) => { g.workers.thFur.forEach((m) => m.setColorAt(i, b.fur)); g.workers.pollen.setColorAt(i, C.set(pollenOf(b.k))); });
     g.workers.thFur.forEach((m) => (m.instanceColor!.needsUpdate = true));
     g.workers.pollen.instanceColor!.needsUpdate = true;
     g.queen.thFur.forEach((m) => { m.setColorAt(0, C.set('#b5742c')); m.instanceColor!.needsUpdate = true; });
@@ -463,6 +475,7 @@ export function createNightComb(el: HTMLElement, o: { env: THREE.Texture; reduce
   };
 
   return {
+    coat,
     show(f: NightFrame) { now = f; clock = 0; treated = -1; w = el.clientWidth || w; h = el.clientHeight || h; Object.assign(look, { yaw: 0, pitch: 0, zoom: 1 }); Object.assign(want, look); draw(false); if (f.settled && moving) { levels(true); fill(made!.comb, cells); } },
     /** honey spent: that much of it drains out of the comb */
     spend(bank: number) {

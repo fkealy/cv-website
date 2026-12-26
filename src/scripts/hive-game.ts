@@ -2840,7 +2840,7 @@ export function createHiveGame(o: Opts) {
     const goTo = (i: number, smooth = true) => { const e = els[i]; if (e) strip.scrollTo({ left: e.offsetLeft - (strip.clientWidth - e.offsetWidth) / 2, behavior: smooth && !o.reduceMotion ? 'smooth' : 'instant' }); };
     let on = -1;
     const mark = (i: number) => {
-      if (i === on) return;
+      if (i === on || !strip.isConnected) return; // a last scroll can land after the page has moved on
       on = i;
       const k = fam[i - 1]; // nobody, on the records
       lineSel = k?.l.id ?? BEST;
@@ -3955,9 +3955,11 @@ export function createHiveGame(o: Opts) {
     const ws = look ? look.bees ?? [] : swarm.map((b) => b.w);
     return { ws: [...ws].sort((a, b) => b.born - a.born), q: look?.queen ?? queen, d: look?.day ?? day, spare: look ? look.queens ?? 0 : queens };
   };
+  let closeUp = 0; // when a bee's close-up went up: it covers everything, so there's nothing behind it to draw
   const nightComb = createNightComb($('[data-night-comb]'), { env: o.env, reduceMotion: o.reduceMotion, onBee: (key) => {
     const { ws, q, d, spare } = inside(), { keys, sheet } = beePages(ws, q, d, spare);
-    openBeeView(elNight, { count: keys.length, index: Math.max(0, keys.indexOf(key)), sheet, reduceMotion: o.reduceMotion, onClose: () => nightComb.focus(key) });
+    closeUp = performance.now();
+    openBeeView(elNight, { count: keys.length, index: Math.max(0, keys.indexOf(key)), sheet, coat: (i) => nightComb.coat(keys[i]), reduceMotion: o.reduceMotion, onClose: () => { closeUp = 0; nightComb.focus(key); } });
   } });
   // the family's own colours, and the queen's paint
   const dress = (b: Breed, id: string | undefined) => {
@@ -6460,5 +6462,5 @@ export function createHiveGame(o: Opts) {
   };
   // a way in for tests/phone.ts, on the dev server only
   if (import.meta.env.DEV) Object.assign(window, { __hive: { probe, midday, night } });
-  return { scene, camera, start, stop, update, resize, view: () => (nightComb.on() ? nightComb : apOn() ? ap3 : { scene, camera }), focus: () => (nightComb.on() ? nightComb.focusY() : apOn() ? ap3.focus() : focusY), blur: () => (nightComb.on() ? 0.32 : 1), probe };
+  return { scene, camera, start, stop, update, resize, covered: () => closeUp > 0 && performance.now() - closeUp > 500, view: () => (nightComb.on() ? nightComb : apOn() ? ap3 : { scene, camera }), focus: () => (nightComb.on() ? nightComb.focusY() : apOn() ? ap3.focus() : focusY), blur: () => (nightComb.on() ? 0.32 : 1), probe };
 }
