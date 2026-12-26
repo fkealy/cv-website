@@ -30,7 +30,10 @@ import { queenStill, DOTS } from './hive-queen-still';
 import { KEEPER_ART } from './hive-keeper-art';
 import { type Breed, BREED_PICKS, breedOf, BREEDS, BUILD_DAY, cleanName, DANCE_COST, DANCE_MAX, DANCE_PACK, escHTML, EURO_DAY, FROM_BANK, HIVE_PICKS, type HiveKind, hiveOf, HIVES, HORNET_DAY, type Keeper, KEEPER0, KEEPER_NAMES, KEEPER_ROWS, kindLine, NAME_MAX, NAMES, NUMERALS, QUEEN_NAMES, REDUCER_COST, SLOTS, STARTER, type TowerKind, TOWERS, TRAITS, UPGRADES, VENOM0, VENOM_FILL, VENOM_UP, WBC_NO_RING } from './hive/catalogue';
 import { beePages } from './hive/comb';
+import { beeArt as flyingBee, drawBands, furry } from './hive/bee-art';
 import { familyOf, type Kin } from './hive/family';
+import { bell, bloom, eye, leaf, place as placeParts, type Petal } from './hive/flower-art';
+import { createGrass } from './hive/grass';
 import { CREDITS, type Entry, GUIDE, photo } from './hive/guide';
 import { type Gone, LOST, type NightReport, plural, storyOf, WHO } from './hive/night';
 import { addColony, type Away, load, loadRun, loadWorld, newId, peekSlot, type Queen, type Royal, type Run, SAVE_SLOTS, slot, slotEmpty, type Stats, store, storeRun, storeWorld, tally0, useSlot, wipeSlot, type Worker } from './hive/saves';
@@ -122,13 +125,13 @@ export function createHiveGame(o: Opts) {
     const c = document.createElement('canvas');
     c.width = c.height = 1024;
     const g = c.getContext('2d')!;
-    g.fillStyle = '#3d4a1f';
+    g.fillStyle = '#48591f';
     g.fillRect(0, 0, 1024, 1024);
     let s = 7;
     const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
     for (let i = 0; i < 9000; i++) {
       const x = rnd() * 1024, y = rnd() * 1024;
-      g.strokeStyle = `hsl(${70 + rnd() * 35}, ${30 + rnd() * 25}%, ${16 + rnd() * 22}%)`;
+      g.strokeStyle = `hsl(${74 + rnd() * 22}, ${30 + rnd() * 18}%, ${19 + rnd() * 10}%)`;
       g.lineWidth = 1 + rnd() * 2;
       g.beginPath();
       g.moveTo(x, y);
@@ -136,11 +139,11 @@ export function createHiveGame(o: Opts) {
       g.stroke();
     }
     const petals = ['#f4f0e6', '#e9a6c4', '#b98ad8', '#f2c94c', '#f6e7a8', '#e7798f'];
-    for (let i = 0; i < 500; i++) {
+    for (let i = 0; i < 160; i++) {
       g.fillStyle = petals[Math.floor(rnd() * petals.length)];
       g.globalAlpha = 0.3 + rnd() * 0.35;
       g.beginPath();
-      g.arc(rnd() * 1024, rnd() * 1024, 1.5 + rnd() * 3.5, 0, Math.PI * 2);
+      g.arc(rnd() * 1024, rnd() * 1024, 1 + rnd() * 1.6, 0, Math.PI * 2);
       g.fill();
     }
     g.globalAlpha = 1;
@@ -201,7 +204,8 @@ export function createHiveGame(o: Opts) {
       return mix(1.0, 0.6, smoothstep(0.3, 1.3, n) * uCloud);
     }
   `;
-  const windy = <M extends THREE.Material>(mat: M, k = 1) => {
+  // glow: how much light comes through, for petals with the low sun behind them
+  const windy = <M extends THREE.Material>(mat: M, k = 1, glow = 0) => {
     mat.onBeforeCompile = (sh: { uniforms: Record<string, unknown>; vertexShader: string; fragmentShader: string }) => {
       sh.uniforms.uWind = wind;
       sh.uniforms.uCloud = cloud;
@@ -222,9 +226,10 @@ export function createHiveGame(o: Opts) {
           #else
             vGround = (modelMatrix * vec4(transformed, 1.0)).xz;
           #endif`);
-      sh.fragmentShader = CLOUDS + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= cloudShade(vGround);');
+      sh.fragmentShader = CLOUDS + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= cloudShade(vGround);')
+        .replace('#include <emissivemap_fragment>', glow ? `#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * ${glow.toFixed(2)};` : '#include <emissivemap_fragment>');
     };
-    mat.customProgramCacheKey = () => `meadow-${k}`;
+    mat.customProgramCacheKey = () => `meadow-${k}-${glow}`;
     return mat;
   };
   windy(ground.material as THREE.Material, 0);
@@ -241,19 +246,19 @@ export function createHiveGame(o: Opts) {
     return g;
   };
   const solid = (parts: THREE.BufferGeometry[]) => {
-    const m = mergeGeometries(parts.map((g) => { g.deleteAttribute('normal'); return g.index ? g.toNonIndexed() : g; }))!;
-    m.computeVertexNormals();
-    return m;
+    return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)))!; // each part keeps its own smooth shading
   };
   // ---- the grass: tufts of blades, thick everywhere the camera goes ----
   const TUFTS = 4000;
   const tuftGeo = (() => {
+    // tall stalks that stand up out of the grass, each arching over, with seed at the end
     const pos: number[] = [], cols: number[] = [];
     for (let k = 0; k < 6; k++) {
       const a = (k / 6) * Math.PI * 2 + rand(-0.4, 0.4);
-      const lean = rand(0.15, 0.4), w = 0.03, cx = Math.cos(a), cz = Math.sin(a), h = rand(0.6, 1);
-      pos.push(-cz * w, 0, cx * w, cz * w, 0, -cx * w, cx * lean, h, cz * lean);
-      cols.push(0.16, 0.2, 0.07, 0.16, 0.2, 0.07, 0.55, 0.62, 0.26);
+      const lean = rand(0.15, 0.4), h = rand(0.6, 1), cx = Math.cos(a), cz = Math.sin(a), N = 4;
+      const at = (t: number, side: number) => { const w = 0.011 * (1 - t * 0.55) + (t > 0.7 ? 0.014 * Math.sin((t - 0.7) * 10.4) : 0), out = lean * 1.5 * t * t; return [cx * out - cz * w * side, h * t * (1 - lean * 0.35 * t), cz * out + cx * w * side]; };
+      const tint = (t: number) => [0.2 + t * 0.55, 0.26 + t * 0.44, 0.1 + t * 0.26];
+      for (let n = 0; n < N; n++) for (const [t, side] of [[n, -1], [n, 1], [n + 1, -1], [n, 1], [n + 1, 1], [n + 1, -1]]) { pos.push(...at(t / N, side)); cols.push(...tint(t / N)); }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -261,7 +266,7 @@ export function createHiveGame(o: Opts) {
     g.computeVertexNormals();
     return g;
   })();
-  const tuftMesh = new THREE.InstancedMesh(tuftGeo, windy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), 0.8), TUFTS);
+  const tuftMesh = new THREE.InstancedMesh(tuftGeo, windy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), 0.8, 0.15), TUFTS);
   tuftMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(TUFTS * 3), 3);
   for (let i = 0; i < TUFTS; i++) {
     let x = 0, z = 0;
@@ -271,29 +276,33 @@ export function createHiveGame(o: Opts) {
     }
     const near = Math.hypot(x, z) < ARC + 1.5;
     q.setFromAxisAngle(UP, rand(0, 6.3));
-    const w = rand(0.5, 0.9);
+    const w = rand(0.5, 0.9) * (near ? 0.3 : 1); // by the hive they'd lie flat
     m4.compose(v3.set(x, 0, z), q, s3.set(w, near ? rand(0.07, 0.14) : rand(0.16, 0.42), w));
     tuftMesh.setMatrixAt(i, m4);
     tuftMesh.setColorAt(i, col.setHSL(rand(0.17, 0.25), rand(0.35, 0.6), rand(0.32, 0.55)));
   }
   tuftMesh.frustumCulled = false;
+  const light = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  tuftMesh.count = light ? TUFTS * 0.35 : TUFTS * 0.6;
   scene.add(tuftMesh);
+  const grass = createGrass({ wind, cloud, clouds: CLOUDS, rings: SLOTS, light });
+  scene.add(grass.group);
+  // anything drawn on the ground shows through the grass, not under it: it's
+  // drawn as if it were a bit nearer, which still leaves it behind the bees
+  const onGrass = <T extends THREE.Object3D>(x: T) => {
+    x.traverse((m) => { const mat = (m as THREE.Mesh).material as THREE.Material | undefined; if (mat) { mat.polygonOffset = true; mat.polygonOffsetUnits = -9000; } });
+    return x;
+  };
 
   // ---- wild flowers, everywhere, for colour. The nectar's in the patches ----
   const FLOWERS = 340;
-  const petalHead = (r: number, n: number, y: number, petal: string, eye: string) => {
-    const ps: THREE.BufferGeometry[] = [];
-    for (let i = 0; i < n; i++) {
-      const p = new THREE.CircleGeometry(r * 0.32, 5);
-      p.scale(1, 1.9, 1);
-      p.translate(0, r * 0.55, 0);
-      p.rotateZ((i / n) * Math.PI * 2);
-      p.rotateX(-Math.PI / 2 + 0.25);
-      ps.push(paintGeo(p, petal));
-    }
-    const c = new THREE.SphereGeometry(r * 0.3, 6, 4);
-    c.scale(1, 0.6, 1);
-    ps.push(paintGeo(c, eye));
+  const petalHead = (r: number, n: number, y: number, petal: string, eyeCol: string) => {
+    // darker towards the middle: the mark that shows a bee the way in
+    const deep = '#' + new THREE.Color(petal).lerp(new THREE.Color(eyeCol), 0.4).multiplyScalar(0.72).getHexString();
+    const many = n > 9, one: Petal = { long: r * 1.2, wide: r * (many ? 0.34 : 5.2 / n), tip: petal, base: deep, lift: 0.28, curl: 0.42, segs: many ? [3, 2] : [4, 2] };
+    const ps = bloom(n, one);
+    if (many) ps.push(...bloom(n - 3, { ...one, long: r * 0.95, lift: 0.5 }, 0.5, 2));
+    ps.push(...placeParts([eye(r * 0.3, eyeCol, '#' + new THREE.Color(eyeCol).multiplyScalar(0.45).getHexString())], 0, r * 0.05, 0));
     ps.forEach((g) => g.translate(0, y, 0));
     return ps;
   };
@@ -304,8 +313,8 @@ export function createHiveGame(o: Opts) {
     s.rotateZ(lean);
     return paintGeo(s, '#4f6a2a');
   };
-  const flowerGeo = solid([stemGeo(1), ...petalHead(0.13, 7, 1.0, '#e8e4d6', '#e8a92a')]);
-  const flowerMesh = new THREE.InstancedMesh(flowerGeo, windy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide })), FLOWERS);
+  const flowerGeo = solid([stemGeo(1, 0, 0.011), leaf(0.3, 0.05, 0.6, 1.1), leaf(0.24, 0.045, 3.4, 1), ...petalHead(0.17, 7, 1.0, '#f4f0e4', '#f0b02c')]);
+  const flowerMesh = new THREE.InstancedMesh(flowerGeo, windy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }), 1, 0.28), FLOWERS);
   flowerMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(FLOWERS * 3), 3);
   flowerMesh.frustumCulled = false;
   scene.add(flowerMesh);
@@ -478,7 +487,7 @@ export function createHiveGame(o: Opts) {
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: puffTex, color: '#000000', transparent: true, opacity: 0.3, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2;
   shadow.renderOrder = 1;
-  scene.add(shadow);
+  scene.add(onGrass(shadow));
 
   // ---- the flower patches: where the nectar is. New ones each morning ----
   type Species = { key: string; name: string; geo: THREE.BufferGeometry; h: [number, number]; mote: string; head?: number; per?: number; nectar: number; sip: number; pollen: number; pb?: number; refill?: boolean; fade?: boolean };
@@ -499,22 +508,19 @@ export function createHiveGame(o: Opts) {
       const lean = (k - 1.5) * 0.08;
       const parts = [stemGeo(0.62, lean, 0.012)];
       for (let i = 0; i < 9; i++) {
-        const b = new THREE.SphereGeometry(0.045 * (1 - i / 14), 5, 4);
-        b.scale(1, 1.4, 1);
-        b.translate(0, 0.6 + i * 0.05, 0);
-        b.rotateZ(lean);
-        parts.push(paintGeo(b, i % 2 ? '#8a70d6' : '#7b5fc9'));
+        const z = 1 - i / 13, ring = bloom(5, { long: 0.062 * z, wide: 0.05 * z, tip: i % 2 ? '#b09af2' : '#977fe6', base: '#4c3a94', lift: 0.95, curl: 0.5, segs: [2, 2] }, i * 0.5, i);
+        placeParts(ring, 0, 0.58 + i * 0.05, 0).forEach((g) => { g.rotateZ(lean); parts.push(g); });
       }
       return parts;
     }) },
     { key: 'foxgloves', name: 'foxgloves', h: [1.2, 1.6], mote: '#ffb3d1', head: 0.72, ...NORMAL, pb: 0.08, sip: 0.45, geo: clump(2, () => {
       const parts = [stemGeo(1, 0, 0.018)];
       for (let i = 0; i < 8; i++) {
-        const bell = new THREE.ConeGeometry(0.06, 0.15, 7, 1, true);
-        bell.rotateZ(Math.PI + 0.5);
-        bell.translate(0.06, 0.42 + i * 0.07, 0);
-        bell.rotateY(i * 2.4);
-        parts.push(paintGeo(bell, i % 3 ? '#d8679c' : '#c9558c'));
+        const z = 1 - i * 0.075, b = bell(0.06 * z, 0.17 * z, i % 3 ? '#cf5a94' : '#bd4a84', '#f8d3e4');
+        b.rotateZ(0.85);
+        b.translate(0.025, 0.46 + i * 0.07, 0);
+        b.rotateY(i * 2.4);
+        parts.push(b);
       }
       const bud = new THREE.ConeGeometry(0.025, 0.1, 5);
       bud.translate(0, 1.02, 0);
@@ -529,30 +535,29 @@ export function createHiveGame(o: Opts) {
       const cup = new THREE.SphereGeometry(0.05, 6, 4);
       cup.translate(0, 0.95, 0);
       cup.rotateZ(lean);
-      return [stemGeo(0.95, lean, 0.012), paintGeo(head, '#b0479c'), paintGeo(cup, '#3e5422')];
+      return [stemGeo(0.95, lean, 0.012), paintGeo(head.scale(0.55, 0.55, 0.55).translate(Math.sin(-lean) * 0.45, 0.45 * Math.cos(lean), 0), '#7d2f78'), paintGeo(cup, '#3e5422'),
+        ...[...bloom(13, { long: 0.15, wide: 0.034, tip: '#d873c6', base: '#8a3186', lift: 0.5, curl: 0.35, point: 1, segs: [3, 1] }, 0, k), ...bloom(9, { long: 0.1, wide: 0.03, tip: '#c45ab4', base: '#7d2f78', lift: 1.05, curl: 0.3, point: 1, segs: [2, 1] }, 0.5, k + 5)].map((g) => g.translate(0, 0.99, 0).rotateZ(lean))];
     }) },
     { key: 'daisies', name: 'ox-eye daisies', h: [0.55, 0.8], mote: '#fff1b0', ...NORMAL, pb: 0.12, nectar: 0.8, sip: 1.6, geo: clump(5, (k) => {
       const lean = Math.sin(k * 1.7) * 0.14;
-      const ps = [stemGeo(1, lean, 0.012), ...petalHead(0.16, 12, 1, '#e6e1cf', '#e8a92a')];
+      const ps = [stemGeo(1, lean, 0.012), ...petalHead(0.19, 13, 1, '#f3eee0', '#f2b42c')];
       ps.slice(1).forEach((g) => g.rotateZ(lean));
       return ps;
     }) },
     { key: 'poppies', name: 'poppies', h: [0.6, 0.85], mote: '#ffc2a0', ...NORMAL, nectar: 0.6, pollen: 1, geo: clump(3, (k) => {
       const lean = Math.sin(k * 2.3) * 0.18;
-      const cup = new THREE.CylinderGeometry(0.13, 0.05, 0.11, 9, 1, true);
-      cup.translate(0, 1.0, 0);
-      cup.rotateZ(lean);
-      const eye = new THREE.SphereGeometry(0.04, 6, 4);
-      eye.translate(0, 1.0, 0);
-      eye.rotateZ(lean);
-      return [stemGeo(0.96, lean, 0.012), paintGeo(cup, '#d63b26'), paintGeo(eye, '#1c1410')];
+      const silk: Petal = { long: 0.2, wide: 0.27, tip: '#ea4a2c', base: '#2a0d0c', line: '#b52a1a', lines: 0.25, lift: 0.75, curl: 0.55, reach: 0.22, crumple: 0.03, segs: [4, 4] };
+      const cup = [...bloom(3, silk, 0, k), ...bloom(3, { ...silk, long: 0.17, lift: 0.95, tip: '#f25c38' }, 0.5, k + 4), eye(0.045, '#8f9a5a', '#17100e', 0.9)];
+      placeParts(cup, 0, 0.96, 0).forEach((g) => g.rotateZ(lean));
+      return [stemGeo(0.96, lean, 0.01), leaf(0.3, 0.07, k * 2.1, 1), ...cup];
     }) },
     { key: 'clover', name: 'white clover', h: [0.3, 0.42], mote: '#f3e9f0', ...NORMAL, pb: 0.08, nectar: 1.4, geo: clump(6, (k) => {
       const lean = Math.sin(k * 1.9) * 0.2;
       const head = jitter(new THREE.IcosahedronGeometry(0.075, 1), 0.12);
       head.translate(0, 1, 0);
       head.rotateZ(lean);
-      const parts = [stemGeo(0.95, lean, 0.014), paintGeo(head, k % 2 ? '#f1ece4' : '#eedde2')];
+      const parts = [stemGeo(0.95, lean, 0.014), paintGeo(head.scale(0.8, 0.8, 0.8).translate(-Math.sin(lean) * 0.2, 0.2 * Math.cos(lean), 0), '#d9cdbb')];
+      for (let ring = 0; ring < 4; ring++) placeParts(bloom(9 - ring, { long: 0.085, wide: 0.04, tip: k % 2 ? '#fbf7ee' : '#f7dfe8', base: '#d8b7c0', lift: 0.15 + ring * 0.42, curl: 0.35, segs: [2, 1] }, ring * 0.5, ring + k), 0, 0.985 + ring * 0.012, 0).forEach((g) => { g.rotateZ(lean); parts.push(g); });
       for (let i = 0; i < 3; i++) {
         const leaf = new THREE.CircleGeometry(0.07, 6);
         leaf.translate(0, 0.06, 0);
@@ -595,11 +600,9 @@ export function createHiveGame(o: Opts) {
       const lean = (k - 1) * 0.06;
       const parts = [stemGeo(1, lean, 0.016)];
       for (let i = 0; i < 11; i++) {
-        const f = new THREE.SphereGeometry(0.05 * (1 - i / 16), 5, 4);
-        f.scale(1, 0.7, 1);
-        f.translate(Math.cos(i * 2.4) * 0.05, 0.6 + i * 0.04, Math.sin(i * 2.4) * 0.05);
-        f.rotateZ(lean);
-        parts.push(paintGeo(f, i > 8 ? '#a5406e' : i % 2 ? '#d35a9c' : '#e070ad'));
+        if (i > 8) { const bud = new THREE.SphereGeometry(0.024, 5, 4); bud.scale(1, 1.8, 1); bud.translate(Math.cos(i * 2.4) * 0.03, 0.6 + i * 0.045, Math.sin(i * 2.4) * 0.03); bud.rotateZ(lean); parts.push(paintGeo(bud, '#a5406e')); continue; }
+        const f = bloom(4, { long: 0.085 * (1 - i / 18), wide: 0.075, tip: i % 2 ? '#ea78b6' : '#f08fc4', base: '#a33672', lift: 0.3, curl: 0.4, segs: [2, 2] }, 0, i);
+        placeParts(f, 0, 0, 0, -0.95).forEach((g) => { g.translate(0.035, 0.52 + i * 0.05, 0); g.rotateY(i * 2.4); g.rotateZ(lean); parts.push(g); });
       }
       return parts;
     }) },
@@ -628,11 +631,9 @@ export function createHiveGame(o: Opts) {
       const lean = (k - 1) * 0.07;
       const parts = [stemGeo(0.9, lean, 0.016)];
       for (let i = 0; i < 12; i++) {
-        const b = new THREE.SphereGeometry(0.04, 5, 4);
-        const r = 0.02 + (i % 4) * 0.025;
-        b.translate(Math.cos(i * 2.4) * r, 0.88 + Math.floor(i / 4) * 0.06, Math.sin(i * 2.4) * r);
-        b.rotateZ(lean);
-        parts.push(paintGeo(b, i % 2 ? '#f4d71f' : '#f9e449'));
+        const r = 0.03 + (i % 4) * 0.026;
+        const f = bloom(4, { long: 0.055, wide: 0.05, tip: i % 2 ? '#f8de2c' : '#fcec5a', base: '#b99a12', lift: 0.35, curl: 0.4, segs: [2, 2] }, 0, i);
+        placeParts(f, r, 0.88 + Math.floor(i / 4) * 0.06, 0, -0.5).forEach((g) => { g.rotateY(i * 2.4); g.rotateZ(lean); parts.push(g); });
       }
       return parts;
     }) },
@@ -641,6 +642,10 @@ export function createHiveGame(o: Opts) {
       trunk.translate(0, 0.4, 0);
       const parts = [paintGeo(trunk, '#4a3424')];
       lumps(6, 0.35, 0.26, 0.85, 1).forEach((b, i) => { b.scale(1, 0.75, 1); parts.push(paintGeo(b, i % 3 === 2 ? '#7d9a4e' : i % 2 ? '#f3e2e7' : '#eec9d4')); });
+      for (let i = 0; i < 34; i++) {
+        const a = i * 2.39996, y = 1 - (i / 34) * 1.25, out = Math.sqrt(1 - Math.min(1, y * y));
+        placeParts(bloom(5, { long: 0.085, wide: 0.085, tip: i % 3 ? '#fff4f6' : '#fbdbe5', base: '#e58aa8', lift: 0.3, curl: 0.4, segs: [2, 2] }, 0, i), 0, 0, 0, -Math.acos(y)).forEach((g) => { g.rotateY(a); g.translate(Math.cos(a) * out * 0.5, 0.86 + y * 0.3, -Math.sin(a) * out * 0.5); parts.push(g); });
+      }
       return parts;
     }) },
     { key: 'bramble', name: 'bramble', h: [0.7, 1], mote: '#ffd6e6', ...NORMAL, pb: 0.1, nectar: 1.25, geo: clump(3, (k) => {
@@ -669,7 +674,9 @@ export function createHiveGame(o: Opts) {
   const PATCHES = 6;
   const workedIn = new Float32Array(SPECIES.length);
   const PER = 22; // clumps in a patch
-  const patchMat = windy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide }));
+  // drawn bigger than the bees by enough to look like something to land on. The tall ones are over their heads already
+  const bloomSize = (s: Species) => (s.h[1] > 1.2 ? 1.12 : 1.28);
+  const patchMat = windy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide }), 1, 0.26);
   const speciesMesh = SPECIES.map((s) => {
     const m = new THREE.InstancedMesh(s.geo, patchMat, PER * 2);
     m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(PER * 2 * 3).fill(1), 3);
@@ -846,6 +853,7 @@ export function createHiveGame(o: Opts) {
     leafMat.color.set(pl.leaf);
     for (let i = 0; i < TUFTS; i++) tuftMesh.setColorAt(i, col.setHSL(rand(pl.grass[0], pl.grass[1]), rand(pl.grass[2], pl.grass[3]), rand(pl.grass[4], pl.grass[5])));
     tuftMesh.instanceColor!.needsUpdate = true;
+    grass.dress(pl.grass, pl.ground);
     for (let i = 0; i < FLOWERS; i++) flowerMesh.setColorAt(i, col.set(pl.wild[i % pl.wild.length]));
     flowerMesh.instanceColor!.needsUpdate = true;
     sceneryFor(place);
@@ -888,8 +896,8 @@ export function createHiveGame(o: Opts) {
       for (let i = 0; i < (s.per ?? PER) && sm.count < PER * 2; i++) {
         const a = rand(0, 6.3), rr = pt.r * Math.sqrt(Math.random()) * (i ? 1 : 0);
         q.setFromAxisAngle(UP, rand(0, 6.3));
-        const w = rand(0.85, 1.2);
-        const fx = x + Math.cos(a) * rr, fz = z + Math.sin(a) * rr, h = rand(s.h[0], s.h[1]) * (1 - (rr / pt.r) * 0.3);
+        const big = bloomSize(s), w = rand(0.85, 1.2) * big;
+        const fx = x + Math.cos(a) * rr, fz = z + Math.sin(a) * rr, h = rand(s.h[0], s.h[1]) * (1 - (rr / pt.r) * 0.3) * big;
         const mat = new THREE.Matrix4().compose(v3.set(fx, 0, fz), q, s3.set(w, h, w));
         sm.setMatrixAt(sm.count, mat);
         sm.setColorAt(sm.count, col.setRGB(1, 1, 1));
@@ -1070,7 +1078,7 @@ export function createHiveGame(o: Opts) {
     const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.6, 0.6), transparent: true, opacity: 0, depthWrite: false, toneMapped: false, fog: false }));
     m.position.set(s.x, 0.04, s.z);
     m.rotation.y = Math.PI / 6;
-    scene.add(m);
+    scene.add(onGrass(m));
     return m;
   });
   // at midday an empty ring is a socket of comb with a + in it, so it reads as
@@ -1094,7 +1102,7 @@ export function createHiveGame(o: Opts) {
     fill.rotation.y = Math.PI / 6;
     const plus = new THREE.Mesh(plusGeo, new THREE.MeshBasicMaterial({ map: plusTex, color: new THREE.Color(2, 1.5, 0.6), transparent: true, opacity: 0, depthWrite: false, toneMapped: false, fog: false }));
     plus.position.set(s.x, 0.05, s.z);
-    scene.add(fill, plus);
+    scene.add(onGrass(fill), onGrass(plus));
     return { fill, plus };
   });
   // how far the defence you're looking at reaches, drawn round its ring
@@ -1105,7 +1113,7 @@ export function createHiveGame(o: Opts) {
   reachLine.position.y = 0.07; reachFill.position.y = 0.06;
   reach.add(reachFill, reachLine);
   reach.visible = false;
-  scene.add(reach);
+  scene.add(onGrass(reach));
 
   // ---------------- insects, instanced ----------------
   const stripes = (bands: string[]) => {
@@ -1173,42 +1181,7 @@ export function createHiveGame(o: Opts) {
     m.customProgramCacheKey = () => `rim-${rim}-${k}`;
     return m;
   };
-  type Geo = { ab: THREE.BufferGeometry; front: THREE.BufferGeometry; wing: THREE.BufferGeometry; eyes?: THREE.BufferGeometry };
-  // a honeybee, nose to +x, about 1 unit long
-  const beeGeo = (): Geo => {
-    const ab = new THREE.SphereGeometry(0.22, 16, 12);
-    ab.scale(0.5 / 0.22, 0.82, 0.82);
-    ab.translate(-0.28, -0.02, 0);
-    stripeUV(ab);
-    const th = new THREE.SphereGeometry(0.17, 14, 10);
-    th.translate(0.06, 0.02, 0);
-    const hd = new THREE.SphereGeometry(0.13, 14, 10);
-    hd.translate(0.3, 0, 0);
-    const parts = [paintGeo(th, '#5a3a16'), paintGeo(hd, '#16110b')];
-    [-1, 1].forEach((k) => {
-      // big dark eyes, feelers, and legs folded under with pollen on the back pair
-      const eye = new THREE.SphereGeometry(0.07, 10, 8);
-      eye.scale(0.7, 1.2, 0.6);
-      eye.translate(0.33, 0.03, 0.09 * k);
-      parts.push(paintGeo(eye, '#050407'));
-      parts.push(paintGeo(tube([[0.4, 0.06, 0.04 * k], [0.47, 0.2, 0.08 * k], [0.6, 0.22, 0.14 * k]], 0.012), '#16110b'));
-      for (let l = 0; l < 3; l++) {
-        const x0 = 0.12 - l * 0.1;
-        parts.push(paintGeo(tube([[x0, -0.1, 0.05 * k], [x0 - 0.02, -0.2, 0.16 * k], [x0 - 0.1 - l * 0.06, -0.3, 0.13 * k]], 0.016), '#1e150c'));
-      }
-      const pollen = new THREE.SphereGeometry(0.05, 8, 6);
-      pollen.translate(-0.12, -0.28, 0.12 * k);
-      parts.push(paintGeo(pollen, '#f2b330'));
-    });
-    const front = mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)))!;
-    const s = new THREE.Shape();
-    s.absellipse(0, 0.4, 0.16, 0.42, 0, Math.PI * 2, false, 0);
-    const wing = wingUV(new THREE.ShapeGeometry(s, 12));
-    wing.rotateZ(0.5); // swept back
-    wing.rotateX(Math.PI / 2); // flat, out to +z
-    wing.translate(0.04, 0.12, 0);
-    return { ab, front, wing };
-  };
+  type Geo = { ab: THREE.BufferGeometry; front: THREE.BufferGeometry; wing: THREE.BufferGeometry; eyes?: THREE.BufferGeometry; fur?: THREE.BufferGeometry };
   // the Asian hornet, the one after British bees, and nothing cuddly about
   // it: a long tapered body that ends in a sting, a hunched black thorax, a
   // wide orange face with big eyes, splayed jaws, elbowed feelers and long
@@ -1316,25 +1289,28 @@ export function createHiveGame(o: Opts) {
     // bees are furry; a wasp is hard and shiny
     const skin = glossy ? { roughness: 0.28, sheen: 0, clearcoat: 0.8, clearcoatRoughness: 0.2 } : { roughness: 0.6, sheen: 1, sheenRoughness: 0.45 };
     const fuzz = (opts: THREE.MeshPhysicalMaterialParameters) => rimmed(new THREE.MeshPhysicalMaterial({ ...skin, sheenColor: new THREE.Color(rim), ...opts }), rim, rimK);
-    const ab = new THREE.InstancedMesh(geo.ab, fuzz({ map: abdoTex }), cap);
+    const ab = new THREE.InstancedMesh(geo.ab, fuzz({ map: abdoTex, ...(geo.fur ? { emissive: new THREE.Color('#ffffff'), emissiveMap: abdoTex, emissiveIntensity: 0.3 } : {}) }), cap);
     const front = new THREE.InstancedMesh(geo.front, fuzz({ vertexColors: true }), cap);
     const wings = new THREE.InstancedMesh(geo.wing, new THREE.MeshBasicMaterial({ map: wingTex, color: wingTint, transparent: true, opacity: wingOpacity, side: THREE.DoubleSide, depthWrite: false }), cap * 2);
     // a glint of red in the eyes: they read as eyes, and as unfriendly, even small
     const eyes = geo.eyes ? new THREE.InstancedMesh(geo.eyes, new THREE.MeshStandardMaterial({ color: '#1a0402', emissive: new THREE.Color('#ff2a0c'), emissiveIntensity: 0.2, roughness: 0.15 }), cap) : null;
-    for (const m of [ab, front, wings, eyes]) { if (!m) continue; m.count = 0; m.frustumCulled = false; scene.add(m); }
-    return { ab, front, wings, eyes };
+    const fur = geo.fur ? new THREE.InstancedMesh(geo.fur, furry(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })), cap) : null;
+    for (const m of [ab, front, wings, eyes, fur]) { if (!m) continue; m.count = 0; m.frustumCulled = false; scene.add(m); }
+    return { ab, front, wings, eyes, fur };
   };
   const swarmTex = stripes(['#1a1208', '#e9a21a', '#1a1208', '#f0b02a', '#1a1208', '#e09a18', '#1a1208', '#e9a21a']);
-  const swarmMesh = insectSet(beeGeo(), swarmTex, MAX_SWARM + MAX_GUARDS + 1, '#ffffff', 1, '#ffc865', 0.9); // + 1 for the dancer
+  const swarmMesh = insectSet(flyingBee(), swarmTex, MAX_SWARM + MAX_GUARDS + 1, '#ffffff', 0.85, '#ffc865', 0.4); // + 1 for the dancer
   // the swarm wears the colours of the bees picked for the colony: a black bee
   // colony really is dark, an Italian one golden. A local mix is the old amber
   const paintSwarm = (b: Breed) => {
-    const B = BREEDS[b], c = swarmTex.image as HTMLCanvasElement, x = c.getContext('2d')!;
+    const B = BREEDS[b], c = swarmTex.image as HTMLCanvasElement;
     const lift = (hex: string, k: number) => '#' + new THREE.Color(hex).multiplyScalar(k).getHexString();
     const bands = b === 'local'
       ? ['#1a1208', '#e9a21a', '#1a1208', '#f0b02a', '#1a1208', '#e09a18', '#1a1208', '#e9a21a']
       : [B.band, B.col, B.band, lift(B.col, 1.08), B.band, lift(B.col, 0.94), B.band, B.col];
-    bands.forEach((col, i) => { x.fillStyle = col; x.fillRect((i * c.width) / bands.length, 0, c.width / bands.length + 1, c.height); });
+    if (c.height < 64) c.height = 64;
+    drawBands(c, bands);
+    swarmMesh.fur!.material.color.set(b === 'local' ? '#f0b850' : B.col).lerp(col.set('#ffd98a'), b === 'amm' ? 0.35 : 0.45);
     swarmTex.needsUpdate = true;
   };
   // tail to waist: a dark tip, the wide orange band, then black with thin yellow edges
@@ -1356,6 +1332,7 @@ export function createHiveGame(o: Opts) {
     set.ab.setMatrixAt(i, m4);
     set.front.setMatrixAt(i, m4);
     set.eyes?.setMatrixAt(i, m4);
+    set.fur?.setMatrixAt(i, m4);
     const a = 0.15 + (flap * 0.5 + 0.5) * 0.9;
     m4b.makeRotationX(-a);
     set.wings.setMatrixAt(i * 2, m4b.premultiply(m4));
@@ -1398,7 +1375,7 @@ export function createHiveGame(o: Opts) {
   const venomBack = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, VENOM_SEG).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#f2efe8', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false }));
   venomRing.renderOrder = venomBack.renderOrder = 2;
   venomRing.visible = venomBack.visible = false;
-  scene.add(venomBack, venomRing);
+  scene.add(onGrass(venomBack), onGrass(venomRing));
   let venomShow = 0;
   // the aim: a faint wedge on the grass the width of the cone, fading out
   // with distance, and a ring under whatever it's locked on to
@@ -1421,6 +1398,7 @@ export function createHiveGame(o: Opts) {
   const lockMesh = new THREE.Mesh(lockGeo, lockMat);
   aimMesh.renderOrder = lockMesh.renderOrder = 2;
   aimMesh.visible = lockMesh.visible = false;
+  onGrass(aimMesh); onGrass(lockMesh);
   scene.add(aimMesh, lockMesh);
   let aimShow = 0, lockShow = 0;
 
@@ -1431,6 +1409,13 @@ export function createHiveGame(o: Opts) {
   let aspect = 1, viewW = 1, viewH = 1;
   const camBase = new THREE.Vector3();
   const camQ = new THREE.Quaternion(), qYaw = new THREE.Quaternion();
+  // at midday on a narrow screen the outer rings are off the sides, so the view
+  // swings round the hive to them, the way it does in a fight: drag, or press an
+  // arrow at the edge. panMax is how far that goes, 0 when every ring fits
+  let panMax = 0, panTo = 0;
+  const panBy = (d: number) => { panTo = THREE.MathUtils.clamp(panTo + d, -panMax, panMax); };
+  // swing round far enough to have a ring, and room for its menu, on the screen
+  const panToRing = (i: number) => { if (panMax) panTo = THREE.MathUtils.clamp(SLOTS[i].a, -panMax, panMax); };
   let camYaw = 0; // the view's turn round the hive, following the swarm in a fight
   const camTurn = () => (o.reduceMotion ? 0 : CAM_TURN);
   // With a mouse the view can't follow the swarm: the swarm follows the pointer,
@@ -1477,13 +1462,16 @@ export function createHiveGame(o: Opts) {
     camBase.copy(camera.position);
     const back = camera.getWorldDirection(new THREE.Vector3()).negate();
     let pull = 0;
+    const narrow = aspect < 0.8; // the flanks are a drag away instead: closer in, and bigger to tap
+    panMax = narrow ? Math.max(...SLOTS.map((sl) => Math.abs(sl.a))) : 0;
+    panBy(0);
     // every ring above the strip along the bottom (and a build menu's height
     // clear of it), and under the clock along the top
     const yLo = Math.min(0.2, -1 + (2 * ((w < 520 ? 92 : 100) + 64)) / h), yHi = Math.max(yLo + 0.4, 1 - (2 * 96) / h);
     for (; pull < 30; pull += 0.25) {
       camera.position.copy(camBase).addScaledVector(back, pull);
       camera.updateMatrixWorld();
-      if (SLOTS.every((sl) => { const q = project(sl.x, 0, sl.z); return Math.abs(q.x) < 0.9 && q.y > yLo && q.y < yHi; })) break;
+      if (SLOTS.every((sl) => { const q = project(sl.x, 0, sl.z); return (Math.abs(q.x) < 0.9 || (narrow && Math.abs(sl.a) > 0.5)) && q.y > yLo && q.y < yHi; })) break;
     }
     buildPull.copy(back).multiplyScalar(pull);
     camera.position.copy(camBase);
@@ -1727,6 +1715,8 @@ export function createHiveGame(o: Opts) {
       <div class="hg-nudge" data-nudge hidden role="note"><p data-nudge-text></p><button type="button" data-nudge-ok>Got it</button></div>
     </div>
     <div class="hg-pop" data-pop hidden></div>
+    <button type="button" class="hg-pan is-left" data-pan="-1" aria-label="Look left" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button type="button" class="hg-pan is-right" data-pan="1" aria-label="Look right" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
     <div class="hg-radial" data-radial role="group" aria-label="Build on this ring" hidden></div>
     <div class="hg-title" data-menu>
       <button type="button" class="hg-ap3-back" data-exit aria-label="${o.exitLabel}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
@@ -3396,7 +3386,7 @@ export function createHiveGame(o: Opts) {
   const laneGeo = new THREE.PlaneGeometry(1, 1);
   laneGeo.rotateX(-Math.PI / 2);
   laneGeo.translate(0, 0, -0.5); // from its start, out along -z
-  const lane = new THREE.Mesh(laneGeo, laneMat);
+  const lane = new THREE.Mesh(laneGeo, laneMat); onGrass(lane);
   lane.visible = false;
   lane.renderOrder = 3;
   scene.add(lane);
@@ -3592,7 +3582,7 @@ export function createHiveGame(o: Opts) {
   const beaconRingGeo = new THREE.RingGeometry(0.92, 1, 48);
   beaconRingGeo.rotateX(-Math.PI / 2);
   const beaconRings = [0, 1].map(() => new THREE.Mesh(beaconRingGeo, new THREE.MeshBasicMaterial({ color: '#ffc865', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
-  beacon.add(beaconPillar, ...beaconRings);
+  beacon.add(beaconPillar, ...beaconRings.map(onGrass));
   beacon.visible = false;
   scene.add(beacon);
   let beaconFade = 0;
@@ -3912,7 +3902,7 @@ export function createHiveGame(o: Opts) {
     tod = 0.45;
     views.go({ height: 'meadow' });
     elBuild.hidden = false;
-    closeRadial(); peek = null;
+    closeRadial(); peek = null; panTo = 0;
     // home: the nectar's made into honey, and that's what defences cost
     today.made = Math.floor(nectar * (trait('topbar') ? 0.9 : 1) + 1e-6); // a top bar's bees spend more on building comb
     today.gathered = Math.max(today.gathered, today.made); // per-frame rounding can slip past the running count
@@ -4528,7 +4518,7 @@ export function createHiveGame(o: Opts) {
     c.half = Math.asin(Math.min(1, c.r / Math.hypot(tx, tz))) + 0.1;
     mark.position.set(tx, 0.06, tz);
     mark.scale.setScalar(c.r);
-    scene.add(mark);
+    scene.add(onGrass(mark));
     for (let i = 0; i < 8; i++) {
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: '#a7b88a', transparent: true, opacity: 0.5, depthWrite: false }));
       s.userData.o = { x: (Math.random() - 0.5) * c.r * 1.4, y: Math.random() * 0.8, z: (Math.random() - 0.5) * c.r * 1.4, s: c.r * (1.2 + Math.random()), p: Math.random() * 6 };
@@ -4630,11 +4620,17 @@ export function createHiveGame(o: Opts) {
       elPop.hidden = true;
       if (t) toast(`${TOWERS[t.kind].name}, level ${t.lvl + 1}`);
     }));
-    // above the ring, its tail pointing down at it
-    const p = project(s.x, 0.5, s.z);
-    const r = o.root.getBoundingClientRect();
     elPop.hidden = false;
     hideFoes(); // one card at a time
+    popSlot = slot;
+    panToRing(slot);
+    placePop();
+  };
+  // the card sits above its ring, its tail pointing down at it, and stays there as the view swings
+  let popSlot = 0;
+  const placePop = () => {
+    const s = SLOTS[popSlot], p = project(s.x, 0.5, s.z);
+    const r = o.root.getBoundingClientRect();
     const pw = elPop.offsetWidth, ph = elPop.offsetHeight;
     const rx = ((p.x + 1) / 2) * r.width, ry = ((1 - p.y) / 2) * r.height;
     const left = THREE.MathUtils.clamp(rx - pw / 2, 8, r.width - pw - 8);
@@ -4674,6 +4670,8 @@ export function createHiveGame(o: Opts) {
   const shopCost = (k: ShopKey) => (k === 'reducer' ? REDUCER_COST : k === 'dance' ? DANCE_COST : TOWERS[k].cost[0]);
   const isTower = (k: ShopKey): k is TowerKind => k !== 'reducer' && k !== 'dance';
   const wantReducer = () => !reducer && foesToday().includes('wasp');
+  const elPans = [...hud.querySelectorAll<HTMLButtonElement>('[data-pan]')];
+  for (const b of elPans) b.addEventListener('click', (e) => { e.stopPropagation(); panBy(Number(b.dataset.pan) * 0.55); });
   const nudgeOn = () => !elNudge.hidden;
   // choosing what to build, or reading about what's there: midday waits
   const choosing = () => radialSlot >= 0 || !elPop.hidden;
@@ -4706,7 +4704,7 @@ export function createHiveGame(o: Opts) {
     const done = (k === 'reducer' && reducer) || (k === 'dance' && waggles >= DANCE_MAX);
     const how = !it ? '' : done ? (k === 'dance' ? ` You've ${waggles} saved, which is plenty.` : ' Fitted.') : shopCost(it.key) > n ? ` ${shopCost(it.key) - n} more honey for this one.` : it.key === 'dance' && waggles ? ` You've ${waggles} saved.` : '';
     // until the first thing's built, the line says where building happens
-    const hint = !it && !towers.length && radialSlot < 0 && !coach ? `${coarse ? 'Tap' : 'Click'} a glowing ring to build on it.` : '';
+    const hint = !it && !towers.length && radialSlot < 0 && !coach ? `${coarse ? 'Tap' : 'Click'} a glowing ring to build on it.${panMax ? ' Drag to look round.' : ''}` : '';
     elShopTip.innerHTML = it ? `<b>${it.key === 'reducer' ? 'Entrance reducer' : it.name}</b> ${it.does}.${how}` : hint;
     elShopTip.hidden = !elShopTip.innerHTML;
     const cost = it && !done ? shopCost(it.key) : radialPeek ? TOWERS[radialPeek].cost[0] : 0;
@@ -4749,6 +4747,7 @@ export function createHiveGame(o: Opts) {
     elPop.hidden = true;
     hideFoes(); // one card at a time
     radialSlot = slot; radialPick = null;
+    panToRing(slot);
     const n = canSpend();
     // the fan's spokes: up-left, up and up-right (or the same, down), or as many as there are so far
     const ks = builds(), angs = [[-90], [-125, -55], [-150, -90, -30]][ks.length - 1];
@@ -4913,19 +4912,21 @@ export function createHiveGame(o: Opts) {
   let stick: { id: number; ox: number; oy: number; x: number; y: number } | null = null;
   const STICK_R = 46; // px of push for full speed
   const stickOff = () => { stick = null; elStick.classList.remove('is-on'); };
+  let pan: { id: number; x: number; from: number; moved: boolean } | null = null;
+  const tapRing = (cx: number, cy: number) => {
+    const g = onPlane(cx, cy, groundPlane);
+    let best = -1, bd = 2.2 * 2.2;
+    if (g) SLOTS.forEach((s, i) => { if (!ringOpen(i)) return; const d = (s.x - g.x) ** 2 + (s.z - g.z) ** 2; if (d < bd) { bd = d; best = i; } });
+    unnudge();
+    // the same ring again shuts its menu; anywhere else on the grass shuts both
+    if (best >= 0 && best === radialSlot) closeRadial();
+    else if (best >= 0) openSlot(best);
+    else { elPop.hidden = true; closeRadial(); drawTip(); }
+  };
   const onDown = (e: PointerEvent) => {
     if (!active || paused || (e.target as HTMLElement).closest('button, a, .hg-pop, .hg-radial, .hg-panel, .hg-nightin, .hg-shop, .hg-card')) return;
-    if (phase === 'build') {
-      const g = onPlane(e.clientX, e.clientY, groundPlane);
-      let best = -1, bd = 2.2 * 2.2;
-      if (g) SLOTS.forEach((s, i) => { if (!ringOpen(i)) return; const d = (s.x - g.x) ** 2 + (s.z - g.z) ** 2; if (d < bd) { bd = d; best = i; } });
-      unnudge();
-      // the same ring again shuts its menu; anywhere else on the grass shuts both
-      if (best >= 0 && best === radialSlot) closeRadial();
-      else if (best >= 0) openSlot(best);
-      else { elPop.hidden = true; closeRadial(); drawTip(); }
-      return;
-    }
+    // a press at midday is a tap on a ring or the start of a drag round the hive: which, is settled when it moves or lifts
+    if (phase === 'build') { if (!pan || e.isPrimary) pan = { id: e.pointerId, x: e.clientX, from: e.clientX, moved: false }; return; }
     if (e.pointerType === 'mouse') return;
     mouseAt.on = ptr.on = false;
     e.preventDefault();
@@ -4939,6 +4940,12 @@ export function createHiveGame(o: Opts) {
     } else touch = { id: e.pointerId, x: e.clientX, y: e.clientY };
   };
   const onMove = (e: PointerEvent) => {
+    if (pan && e.pointerId === pan.id && phase === 'build' && !paused) {
+      if (Math.abs(e.clientX - pan.from) > 8) pan.moved = true;
+      if (pan.moved && panMax) { panBy(((e.clientX - pan.x) / o.root.getBoundingClientRect().width) * 1.5); e.preventDefault(); } // the way a drag goes in the fight
+      pan.x = e.clientX;
+      return;
+    }
     if (!active || paused || (phase !== 'defend' && phase !== 'forage')) return;
     if (e.pointerType === 'mouse') {
       if (keys.l || keys.r || keys.u || keys.d) return; // flying with the keys: a knocked mouse doesn't take over
@@ -4969,6 +4976,11 @@ export function createHiveGame(o: Opts) {
   // the mouse has left the page: hover where they are in the morning, hold the line in a fight
   const onOut = () => { if (ptr.on && phase !== 'defend') { ptr.on = mouseAt.on = false; P.tx = P.x + P.vx * 0.12; P.tz = P.z + P.vz * 0.12; } };
   const onUp = (e: PointerEvent) => {
+    if (pan && e.pointerId === pan.id) {
+      const tap = !pan.moved && e.type === 'pointerup';
+      pan = null;
+      if (tap && active && !paused && phase === 'build') tapRing(e.clientX, e.clientY);
+    }
     if (touch && e.pointerId === touch.id) touch = null;
     if (stick && e.pointerId === stick.id) {
       stickOff();
@@ -5894,7 +5906,7 @@ export function createHiveGame(o: Opts) {
       const k = Math.min(1, dance.t / 0.45);
       putInsect(swarmMesh, gi++, dancer.x, FLY + (0.13 - FLY) * k, dancer.z, 0.55, yawOf(dancer.hx, dancer.hz), dancer.run ? dancer.lat * 5 : 0, dancer.run ? Math.sin(t * 90) * 0.5 + 0.5 : -0.6 + Math.sin(t * 30) * 0.2);
     }
-    swarmMesh.ab.count = swarmMesh.front.count = gi;
+    swarmMesh.ab.count = swarmMesh.front.count = swarmMesh.fur!.count = gi;
     swarmMesh.wings.count = gi * 2;
     // each kind in its own model: wasps, European hornets, and the Asian hornet for the rest
     const used = new Map(foeSets.map((m) => [m, 0]));
@@ -5937,6 +5949,7 @@ export function createHiveGame(o: Opts) {
       set.front.instanceMatrix.needsUpdate = true;
       set.wings.instanceMatrix.needsUpdate = true;
       if (set.eyes) set.eyes.instanceMatrix.needsUpdate = true;
+      if (set.fur) set.fur.instanceMatrix.needsUpdate = true;
     }
     shots.forEach((s, i) => {
       q.setFromAxisAngle(UP, yawOf(s.vx, s.vz));
@@ -6024,6 +6037,12 @@ export function createHiveGame(o: Opts) {
       reach.scale.set(k, 1, k);
     } else reach.scale.set(0.5, 1, 0.5);
     if (!elRadial.hidden) placeRadial();
+    if (panMax && phase === 'build' && !elPop.hidden) placePop();
+    // an arrow at each edge there's a ring past
+    for (const b of elPans) {
+      const side = Number(b.dataset.pan);
+      b.hidden = !(phase === 'build' && panMax > 0 && !coach && radialSlot < 0 && elPop.hidden && elNudge.hidden && SLOTS.some((s, i) => ringOpen(i) && project(s.x, 0, s.z).x * side > 0.86));
+    }
 
     // the first day's coach, its beam of light, and the dance's trail
     coachTick(dt);
@@ -6066,10 +6085,11 @@ export function createHiveGame(o: Opts) {
     for (const s of skies) s.position.x = camOff.x;
     // in a fight the view swings part way round the hive after the swarm, so
     // whatever it's turned to meet is in front of it, not at the edge
-    camYaw += ((phase !== 'defend' ? 0 : ptr.on ? mouseLook() : P.a * camTurn()) - camYaw) * (1 - Math.pow(0.08, dtRaw));
+    camYaw += ((phase === 'build' ? panTo : phase !== 'defend' ? 0 : ptr.on ? mouseLook() : P.a * camTurn()) - camYaw) * (1 - Math.pow(0.08, dtRaw));
     qYaw.setFromAxisAngle(UP, -camYaw);
     camera.position.applyQuaternion(qYaw);
     camera.quaternion.copy(camQ).premultiply(qYaw);
+    grass.update(camera, dtRaw);
     if (dive !== diveTo) dive = o.reduceMotion ? diveTo : diveTo > dive ? Math.min(1, dive + dtRaw / 1.1) : Math.max(0, dive - dtRaw / 1.5);
     if (dive > 0 && !o.reduceMotion) {
       const e = dive * dive * (3 - 2 * dive);
@@ -6456,6 +6476,7 @@ export function createHiveGame(o: Opts) {
     get phase() { return phase; }, get day() { return day; }, set day(n: number) { day = n; }, get bees() { return swarm.length; }, get base() { return base; },
     get hp() { return hiveHp; }, get honey() { return honey; }, get mites() { return mites; }, set mites(v: number) { mites = v; }, get queens() { return queens; },
     get reducer() { return reducer; }, get place() { return place; }, get moves() { return moves; }, get heat() { return heat; },
+    ringsAt: () => { const r = o.root.getBoundingClientRect(); return SLOTS.map((s, i) => { const p = project(s.x, 0, s.z); return { i, x: Math.round(((p.x + 1) / 2) * r.width), y: Math.round(((1 - p.y) / 2) * r.height) }; }); },
     views, beginDays, fall: gameOver, canSpend, buyTower, buy, openRadial, afternoon, heatBall, found, get paused() { return paused; },
   };
   // a way in for tests/phone.ts, on the dev server only

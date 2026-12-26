@@ -22,7 +22,10 @@ const { createHiveGame } = await import('../src/scripts/hive-game');
 
 export const seed = (n: number) => {
   let s = n >>> 0;
-  Math.random = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const next = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  // three.js draws an id for everything it makes. Those stay out of the game's
+  // numbers, so a new petal or blade of grass doesn't change how a day plays
+  Math.random = () => ((new Error().stack ?? '').includes('generateUUID') ? 0.5 : next());
 };
 
 export async function openGame(onExit = () => {}, reduceMotion = true) {

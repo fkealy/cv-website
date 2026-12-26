@@ -518,6 +518,18 @@ import V2Layout from '../layouts/V2Layout.astro';
   /* the build menu: the three defences fanned out round the ring you tapped,
      each a cell of comb with its price, and a line under (or over) the ring
      saying what the one you're on does */
+  /* midday on a phone: there are more rings round this way */
+  .hg .hg-pan { position: absolute; top: 36%; z-index: 5; width: 2.75rem; height: 3.5rem; display: grid; place-items: center; padding: 0; border: 1px solid rgba(245, 185, 66, 0.55); background: rgba(10, 10, 14, 0.78); cursor: pointer; }
+  .hg .hg-pan[hidden] { display: none; }
+  .hg .hg-pan.is-left { left: 0; border-left: 0; border-radius: 0 14px 14px 0; }
+  .hg .hg-pan.is-right { right: 0; border-right: 0; border-radius: 14px 0 0 14px; }
+  .hg-pan svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: #f5b942; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  /* a short phone: the arrows and the guide go up into the sky, off the rings */
+  @media (max-width: 900px) and (max-height: 600px) {
+    .hg .hg-pan { top: 8.2rem; height: 3rem; }
+    .hg:has(.hg-shop:not([hidden])) .hg-guideb { top: 4.1rem; bottom: auto; }
+    .hg:has(.hg-shop:not([hidden])) .hg-guideb > :not(.hg-guideb-hex, em) { display: none; }
+  }
   .hg-radial { position: absolute; width: 0; height: 0; z-index: 6; pointer-events: none; --hexp: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
   .hg-radial[hidden] { display: none; }
   .hg .hg-rad-opt {
