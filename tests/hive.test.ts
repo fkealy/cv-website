@@ -287,3 +287,23 @@ test('the mouse steers the same wherever the view has got to', async () => {
   run(2);
   expect(P.a).toBeLessThan(-0.95);
 }, 20000);
+
+test('giving a hive up is asked first, and only that one goes', async () => {
+  seed(5);
+  const { root, probe, game } = await openGame();
+  const click = (sel: string) => (root.querySelector(sel) as HTMLElement).click();
+  const cols = () => JSON.parse(localStorage.getItem('fk-hive-world')!).cols.length;
+  probe.beginDays(true, false, BEES);
+  probe.beginDays(true, true, BEES);
+  game.stop(); game.start();
+  click('.hg-menu [data-book="map"]');
+  click('.hg-ap3-tag');
+  click('[data-ap3-give="ask"]');
+  expect(cols()).toBe(2);
+  click('[data-ap3-give="no"]');
+  expect(cols()).toBe(2);
+  click('[data-ap3-give="ask"]');
+  click('[data-ap3-give="yes"]');
+  expect(cols()).toBe(1);
+  expect(root.querySelectorAll('.hg-ap3-tag').length).toBe(1);
+});

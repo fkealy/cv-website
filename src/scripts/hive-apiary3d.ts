@@ -249,8 +249,8 @@ export function createApiary3D(d: ApDeps) {
       const tag = document.createElement('button');
       tag.type = 'button';
       tag.className = `hg-ap3-tag is-${h.lvl}${h.active ? ' is-active' : ''}`;
-      tag.innerHTML = `${h.active ? '<em>Playing</em>' : ''}<b>${h.name}</b><small>${h.say}</small>${h.news ? `<i class="is-n${h.news.lvl}" style="--k:${n}">${h.news.say}</i>` : ''}`;
-      tag.setAttribute('aria-label', `${h.name}: ${h.say}${h.news ? `. ${h.news.say}` : ''}${h.active ? ', the one you are playing' : ''}`);
+      tag.innerHTML = `${h.active ? '<em>Last visited</em>' : ''}<b>${h.name}</b><small>${h.say}</small>${h.news ? `<i class="is-n${h.news.lvl}" style="--k:${n}">${h.news.say}</i>` : ''}`;
+      tag.setAttribute('aria-label', `${h.name}: ${h.say}${h.news ? `. ${h.news.say}` : ''}${h.active ? ', the last one you visited' : ''}`);
       tag.addEventListener('click', (e) => { e.stopPropagation(); d.onPick(h.id); });
       const line = document.createElement('span'); // from a name to its hive, when it can't sit right over it
       line.className = 'hg-ap3-lead';
