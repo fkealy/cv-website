@@ -193,5 +193,35 @@
         "await tap('[data-q-of-best]', 900); await tap('.hg-q.is-on [data-q-read]', 700);"
       ]
     ]
+  },
+  {
+    "save": "two",
+    "steps": [
+      [
+        "bee queen",
+        "await tap('[data-start]', 900); await tap('.hg-ap3-tag.is-active', 900); await tap('[data-ap3-in]', 1800); document.querySelector('.hg-nb.is-queen').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await wait(1200);"
+      ],
+      [
+        "bee queen turned",
+        "for (let i = 0; i < 5; i++) document.querySelector('.hg-beeview').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); await wait(400);"
+      ],
+      [
+        "bee worker",
+        "await tap('[data-bv-next]', 700);"
+      ]
+    ]
+  },
+  {
+    "save": "two",
+    "steps": [
+      [
+        "guide cards",
+        "await tap('[data-start]', 900); await tap('.hg-ap3-tag', 700); await tap('[data-play]', 2200); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click()); await wait(300); await cards(); __hive.probe.showCard('foxgloves'); await wait(500);"
+      ],
+      [
+        "guide card pressed",
+        "const card = document.querySelector('[data-card]'), r = card.getBoundingClientRect(), at = (x, y) => document.elementFromPoint(x, y).closest('button'); const x = card.querySelector('.hg-dismiss').getBoundingClientRect(); if (!at(x.left + x.width / 2, x.top + x.height / 2)?.matches('.hg-dismiss')) throw new Error('the card cannot be closed'); at(r.left + r.width / 2, r.top + r.height / 2).click(); await wait(700); if (__hive.probe.views.at.sheet !== 'book' || !document.querySelector('.hg-gread')?.textContent.includes('Foxgloves')) throw new Error('the card did not open its entry: ' + JSON.stringify(__hive.probe.views.at));"
+      ]
+    ]
   }
 ]
