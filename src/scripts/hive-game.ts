@@ -24,14 +24,16 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Bee } from './bee';
-import { openBeeView, type Part, type Sheet } from './bee-view';
+import { openBeeView } from './bee-view';
 import { createApiary3D, type ApHive } from './hive-apiary3d';
 import { queenStill, DOTS } from './hive-queen-still';
 import { KEEPER_ART } from './hive-keeper-art';
 import { type Breed, BREED_PICKS, breedOf, BREEDS, cleanName, DANCE_COST, DANCE_MAX, DANCE_PACK, escHTML, EURO_DAY, FROM_BANK, habit, HIVE_PICKS, type HiveKind, hiveOf, HIVES, HORNET_DAY, jobOf, type Keeper, KEEPER0, KEEPER_NAMES, KEEPER_ROWS, kindLine, NAME_MAX, NAMES, NUMERALS, pick, QUEEN_NAMES, REDUCER_COST, SLOTS, STARTER, type TowerKind, TOWERS, TRAITS, UPGRADES, VENOM0, VENOM_FILL, VENOM_UP, WBC_NO_RING } from './hive/catalogue';
+import { beeCell, beePages, cellAt, combDefs, DO, lifeLeft, placeAt, queenCell, rnd, S, wall } from './hive/comb';
 import { CREDITS, type Entry, GUIDE, photo } from './hive/guide';
 import { cameTotal, type Gone, LOST, type NightReport, plural, storyOf, WHO } from './hive/night';
 import { addColony, type Away, load, loadRun, loadWorld, newId, peekSlot, played, type Queen, type Royal, type Run, type Save, SAVE_SLOTS, slot, slotEmpty, type Stats, store, storeRun, storeWorld, tally0, useSlot, wipeSlot, type Worker } from './hive/saves';
+import { BEATS, createNightComb } from './hive/night-comb';
 import { COVER_PICKS, createShare } from './hive/share';
 import { createViews, type Sheet as SheetName, type Spot } from './hive/views';
 
@@ -1795,37 +1797,36 @@ export function createHiveGame(o: Opts) {
         <div class="hg-line-card" data-line-card aria-live="polite"></div>
       </div>
     </div>
-    <div class="hg-panel hg-nightp" data-night hidden>
-      <ol class="hg-stepdots" data-night-dots aria-hidden="true"></ol>
-      <p class="hg-menu-kick hg-night-kick" data-night-kick>Sundown</p>
-      <h2 data-night-title>Day 1 held<span class="dot">.</span></h2>
-      <section data-step="tally">
-        <div class="hg-nstats" data-night-stats></div>
-        <div data-night-tally></div>
-        <div data-night-mites></div>
-        <p class="hg-small" data-night-more></p>
-      </section>
-      <section class="hg-roll" data-step="roll" data-roll hidden>
-        <p data-roll-text></p>
-        <div class="hg-roll-row"><div class="hg-die" data-die aria-hidden="true"></div><button type="button" class="hg-primary" data-roll-go>Roll</button></div>
-        <div class="hg-rollmap" data-rollmap hidden></div>
-        <p class="hg-small hg-roll-key" data-roll-key></p>
-      </section>
-      <section data-step="finds" hidden>
-        <p class="hg-small">New in the field guide. ${coarse ? 'Tap' : 'Click'} one to read it.</p>
-        <div class="hg-finds" data-night-finds></div>
-      </section>
-      <section data-step="flight" hidden>
-        <div class="hg-flightmap" data-flightmap></div>
-        <p data-flight-text></p>
-      </section>
-      <section data-step="spend" hidden>
-        <p class="hg-small" data-spend-intro>You're the beekeeper. Banked honey pays for the hive's upkeep, and upgrades that last between runs.</p>
-        <div class="hg-ups hg-treat" data-night-treat hidden><button type="button" data-treat></button></div>
-        <div class="hg-ups" data-night-ups></div>
-      </section>
-      <div class="hg-actions hg-night-actions"><button type="button" class="hg-primary hg-night-go" data-morning><span data-morning-t>Next</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>${coarse ? '' : '<kbd>Enter</kbd>'}</button><button type="button" data-colony-night>Colony</button><button type="button" data-share2>Share</button><button type="button" data-leave2>${o.exitLabel}</button></div>
+    <div class="hg-nightin" data-night hidden>
+      <div class="hg-ncomb-wrap" data-night-comb></div>
+      <div class="hg-petals" data-petals role="group" aria-label="Things to spend honey on" hidden></div>
+      <div class="hg-nsay" data-night-say>
+        <div class="hg-nsay-in">
+          <h2 data-night-title>Day 1 held<span class="dot">.</span></h2>
+          <section data-step="tally"><div data-night-tally></div></section>
+          <section class="hg-roll" data-step="roll" data-roll hidden>
+            <p data-roll-text></p>
+            <div class="hg-roll-row"><div class="hg-die" data-die aria-hidden="true"></div><button type="button" class="hg-primary" data-roll-go>Roll</button></div>
+            <div class="hg-rollmap" data-rollmap hidden></div>
+            <p class="hg-small hg-roll-key" data-roll-key></p>
+          </section>
+          <section data-step="finds" hidden>
+            <p class="hg-small">New in the field guide. ${coarse ? 'Tap' : 'Click'} one to read it.</p>
+            <div class="hg-finds" data-night-finds></div>
+          </section>
+          <section data-step="flight" hidden>
+            <div class="hg-flightmap" data-flightmap></div>
+            <p data-flight-text></p>
+          </section>
+          <section data-step="spend" hidden>
+            <p class="hg-bank"><i class="hg-hex"></i>Honey banked <b data-bank>0</b></p>
+            <div class="hg-petal-say" data-petal-say aria-live="polite"></div>
+          </section>
+        </div>
+        <div class="hg-actions hg-night-actions"><button type="button" class="hg-primary hg-night-go" data-morning><span data-morning-t>Next</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>${coarse ? '' : '<kbd>Enter</kbd>'}</button><ol class="hg-stepdots" data-night-dots aria-hidden="true"></ol></div>
+      </div>
     </div>
+    <div class="hg-door" data-door aria-hidden="true"></div>
     <div class="hg-panel" data-over hidden>
       <h2 data-over-title>The hornets got in<span class="dot">.</span></h2>
       <p class="hg-score" data-over-score></p>
@@ -1974,14 +1975,29 @@ export function createHiveGame(o: Opts) {
   const elSetup = $('[data-setup]'), elSaves = $('[data-saves]'), elPause = $('[data-pause]');
   // where the player is, and the only way to move them (see hive/views.ts)
   const SHEETS: Record<SheetName, HTMLElement> = { menu: elMenu, setup: elSetup, saves: elSaves, pause: elPause, book: $('[data-colony]'), night: elNight, over: elOver };
+  const elDoor = $('[data-door]');
   const views = createViews((now, was) => arrive(now, was));
   const apOn = () => views.behind === 'apiary';
   let apWas = false;
-  const arrive = (now: Spot, _was: Spot) => {
+  // down to the hive's door at sundown, and up out of it in the morning. The
+  // dark is the seam: it closes over the meadow before the comb shows
+  let dive = 0, diveTo = 0;
+  const diveAt = new THREE.Vector3(), diveQ = new THREE.Quaternion(), diveM = new THREE.Matrix4();
+  const HIVE_MID = new THREE.Vector3(0, 0.55, 0), HIVE_NEAR = new THREE.Vector3(0, 0.95, 1.5);
+  const arrive = (now: Spot, was: Spot) => {
     for (const [k, el] of Object.entries(SHEETS)) el.hidden = k !== now.sheet;
     elAp3.hidden = now.height !== 'apiary';
     if (apWas && !apOn()) ap3.clear();
     apWas = apOn();
+    if (phase === 'night') diveTo = 1;
+    else {
+      diveTo = 0;
+      if (now.sheet || o.reduceMotion) dive = 0;
+      if (was.sheet === 'night') {
+        nightComb.clear();
+        if (!now.sheet && !o.reduceMotion) { elDoor.classList.remove('is-opening'); void elDoor.offsetWidth; elDoor.classList.add('is-opening'); }
+      }
+    }
     hud.classList.toggle('is-ap3', now.height === 'apiary');
     if (now.sheet || now.height !== 'meadow') { elCard.classList.remove('is-on'); cardT = 0; reading = false; }
     elBuild.hidden = true;
@@ -2011,7 +2027,7 @@ export function createHiveGame(o: Opts) {
     new MutationObserver(() => requestAnimationFrame(check)).observe(scroller, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
     requestAnimationFrame(check);
   };
-  moreCue(elNight, elNight.querySelector<HTMLElement>(':scope > .hg-actions')!, false);
+  moreCue(elNight.querySelector<HTMLElement>('.hg-nsay-in')!, elNight.querySelector<HTMLElement>('.hg-night-actions')!, true);
   moreCue(elOver, elOver.querySelector<HTMLElement>(':scope > .hg-actions')!, false);
   moreCue(elSetup.querySelector<HTMLElement>('[data-setup-body]')!, elSetup.querySelector<HTMLElement>(':scope > .hg-actions')!, true);
   { const col = hud.querySelector<HTMLElement>('[data-colony]')!; moreCue(col.querySelector<HTMLElement>('[data-colony-body]')!, col.querySelector<HTMLElement>(':scope > .hg-actions')!, true); }
@@ -2223,6 +2239,7 @@ export function createHiveGame(o: Opts) {
         queens = Math.min(3, queens + 1);
         base = Math.max(4, base - 3);
         setSwarm(swarm.length - 3);
+        nightComb.redraw({ ws: nightBees(), raised: 0, gone: [] }); // three of them go with her
         elRollText.textContent = `${v}. She stays, in a nuc beside the hive with a few bees of her own. If the hive falls, she takes over.`;
         found('nuc');
       } else if (v < 6) {
@@ -2332,11 +2349,6 @@ export function createHiveGame(o: Opts) {
   const combFor = () => views.at.hive ?? ''; // the hive whose comb is shown, when you've gone into one from the apiary
   const BOOK: Record<string, string> = { comb: 'Your colony', map: 'The apiary', guide: 'Field guide', hive: 'Records' };
   // from the menu it's the saved run; during one, the bees flying now
-  // how long she's got: her life, less what flying and mites have used up
-  const lifeLeft = (w: Worker, age: number) => {
-    const left = Math.round(w.life - age - (w.worn ?? 0));
-    return left <= 1 ? 'her last day or so' : `about ${plural(left, 'day')} left`;
-  };
   const colonyNow = () => {
     const look = combFor() ? loadWorld().cols.find((c) => c.id === combFor()) : undefined;
     if (look && (phase === 'menu' || phase === 'over' || look.id !== loadWorld().active)) return { bees: look.bees ?? [], q: look.queen ?? null, d: look.day ?? 1, spare: look.queens ?? 0, mt: look.mites ?? 4, sk: look.hiveKind === 'skep' };
@@ -3005,29 +3017,15 @@ export function createHiveGame(o: Opts) {
         let h: [number, number] = [DIRS[4][0] * k, DIRS[4][1] * k];
         for (let side = 0; side < 6; side++) for (let st = 0; st < k; st++) { at.push(h); h = [h[0] + DIRS[side][0], h[1] + DIRS[side][1]]; }
       }
-      const S = 24, SQ = Math.sqrt(3);
-      // the queen is long: lift her and shrink her so her body stays in her cell
-      const QDY = 4;
-      const QFIT = (k: number) => `translate(0 ${(-QDY * k).toFixed(1)}) scale(${k})`;
-      const hex = Array.from({ length: 6 }, (_, k) => { const a = (Math.PI / 180) * (60 * k - 30); return `${(Math.cos(a) * S * 0.97).toFixed(1)},${(Math.sin(a) * S * 0.97).toFixed(1)}`; }).join(' ');
-      const pos = at.map(([cq, cr]) => [S * SQ * (cq + cr / 2), S * 1.5 * cr]);
+      const pos = at.map(([cq, cr]) => cellAt(cq, cr));
       const ext = Math.max(...pos.map(([x, y]) => Math.max(Math.abs(x), Math.abs(y)))) + S + 4;
-      const rnd = (k: number) => { const x = Math.sin(k * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
       const honeyCells = Math.min(0.7, 0.2 + save.stats.honey / 400);
       const stores = pos.length - (ws.length + 1);
       const cells = pos.map(([x, y], k) => {
         const w = k > 0 ? ws[k - 1] : null;
-        const tr = `translate(${x.toFixed(1)} ${y.toFixed(1)})`;
-        const wall = `<polygon class="hg-wall" points="${hex}"/><polygon class="hg-pit" points="${hex}" transform="scale(.82)"/>`;
-        if (k === 0 && q) return `<g class="hg-cell is-queen" data-cell="q" tabindex="0" role="button" aria-label="Queen ${q.n}" transform="${tr}">${wall}<g class="hg-wig is-slow"><use href="#hg-queen" transform="rotate(${(rnd(k) * 30 - 15).toFixed(0)}) ${QFIT(0.8)}"/></g><text class="hg-cell-name" y="${(S * 0.82).toFixed(1)}">Queen ${q.n}</text></g>`;
-        if (w) {
-          const age = Math.max(0, d - w.born), job = jobOf(age);
-          // the queen's court: the ones next to her turn to face her
-          const face = k <= 6 && q ? (Math.atan2(-y, -x) * 180) / Math.PI + 90 : rnd(k + 9) * 360;
-          // young bees are fuzzy and pale; old foragers go shiny, with frayed wings
-          const look = age <= 3 ? 'young' : age + (w.worn ?? 0) >= 30 ? 'old' : 'adult';
-          return `<g class="hg-cell is-${job.toLowerCase()}" data-cell="${k - 1}" tabindex="0" role="button" aria-label="${w.n}, ${job.toLowerCase()}" transform="${tr}">${wall}<g class="hg-wig" style="animation-delay:-${(rnd(k) * 3).toFixed(2)}s"><use href="#hg-w-${look}" transform="rotate(${face.toFixed(0)}) scale(${(0.92 + rnd(k + 3) * 0.1).toFixed(2)})"/></g><text class="hg-cell-name" y="${(S * 0.82).toFixed(1)}">${w.n}</text></g>`;
-        }
+        if (k === 0 && q) return queenCell(q, x, y);
+        // the queen's court: the ones next to her turn to face her
+        if (w) return beeCell(w, d, k, k - 1, x, y, k <= 6 && q ? (Math.atan2(-y, -x) * 180) / Math.PI + 90 : rnd(k + 9) * 360);
         // a real frame: brood in the middle, a band of pollen round it, honey arched outside
         const f = (k - ws.length - 1) / Math.max(1, stores), v = rnd(k + 50);
         let inner = '', cls = 'is-empty';
@@ -3040,78 +3038,14 @@ export function createHiveGame(o: Opts) {
           cls = v < 0.1 + honeyCells * 0.6 ? 'is-capped' : 'is-honey';
           inner = cls === 'is-capped' ? '<use href="#hg-honeycap"/>' : '<use href="#hg-honey"/>';
         }
-        return `<g class="hg-cell ${cls}" transform="${tr}">${wall}${inner}</g>`;
+        return `<g class="hg-cell ${cls}" transform="${placeAt(x, y)}">${wall}${inner}</g>`;
       }).join('');
-      const legs = '<g stroke="#1a1208" stroke-width=".9" stroke-linecap="round" fill="none"><path d="M-2.4-3.6-5.6-6.8-6.6-6.6M2.4-3.6 5.6-6.8 6.6-6.6M-3-1.8-7.2-1.4-8-.2M3-1.8 7.2-1.4 8-.2M-2.6.4-6.4 4.4-6.8 5.8M2.6.4 6.4 4.4 6.8 5.8"/></g>';
-      const head = '<ellipse cy="-7.3" rx="2.7" ry="2.3" fill="#1a1208"/><ellipse cx="-1.75" cy="-7.5" rx="1.05" ry="1.6" fill="#2b2b34"/><ellipse cx="1.75" cy="-7.5" rx="1.05" ry="1.6" fill="#2b2b34"/><circle cx="-1.9" cy="-8" r=".35" fill="#cfd6e6"/><circle cx="1.6" cy="-8" r=".35" fill="#cfd6e6"/><path d="M-.9-9.2q-1.2-2.6-3.4-3.4M.9-9.2q1.2-2.6 3.4-3.4" stroke="#1a1208" stroke-width=".75" fill="none" stroke-linecap="round"/>';
-      const wing = (frayed: boolean) => `<g>${[-1, 1].map((sx) => `<g transform="scale(${sx} 1)"><path d="${frayed ? 'M-1.2-3.4C-5-6.5-10.5-5.6-11.2-2.4l-.9.5.6.9c-.5 1.6-1.6 1.8-.4 2.6l-1.6.4c-2 .4-5-.4-8.1-3.4' : 'M-1.2-3.4C-5-6.5-10.8-5.4-11.6-1.6-12 1.6-6 2.4-1.4-1z'}" fill="url(#hg-wingfill)" stroke="#e9eef8" stroke-width=".35" opacity=".85"/><path d="M-2-2.6-9.6-3.2M-3.2-2.2-7.8.2M-6-3.6-6.4.6" stroke="#c9d3e6" stroke-width=".3" fill="none" opacity=".7"/><path d="M-1.6.4C-4.2-.4-7.6 1-7.6 3.2-7.4 4.6-3.6 3.6-1.4 1.4z" fill="url(#hg-wingfill)" stroke="#e9eef8" stroke-width=".3" opacity=".7"/></g>`).join('')}</g>`;
-      const abd = (id: string, top: string, mid: string, ry: number, bands: number) => `<linearGradient id="hg-abd-${id}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${mid}"/><stop offset=".5" stop-color="${top}"/><stop offset="1" stop-color="${mid}"/></linearGradient><clipPath id="hg-clip-${id}"><ellipse cy="${(ry * 0.78).toFixed(1)}" rx="4.4" ry="${ry}"/></clipPath><g clip-path="url(#hg-clip-${id})"><ellipse cy="${(ry * 0.78).toFixed(1)}" rx="4.4" ry="${ry}" fill="url(#hg-abd-${id})"/>${Array.from({ length: bands }, (_, b) => `<rect x="-5" y="${(1.2 + b * ((ry * 1.5) / bands)).toFixed(1)}" width="10" height="${((ry * 0.55) / bands + 0.6).toFixed(1)}" fill="#1a1208" opacity=".9"/>`).join('')}<ellipse cx="-1.6" cy="${(ry * 0.5).toFixed(1)}" rx="1" ry="${(ry * 0.5).toFixed(1)}" fill="#fff" opacity=".18"/></g>`;
-      const thorax = (fur: string, dark: string, r: number, shiny: boolean) => `<circle cy="-2.7" r="${r}" fill="${dark}"/><circle cy="-2.7" r="${r}" fill="none" stroke="${fur}" stroke-width="${shiny ? 0.5 : 1.3}" stroke-dasharray=".5 .7" opacity="${shiny ? 0.5 : 0.95}"/><circle cx="-.8" cy="-3.6" r="${(r * 0.45).toFixed(1)}" fill="${fur}" opacity="${shiny ? 0.15 : 0.4}"/>`;
-      const pollens = [['#f2c21d', '#e0a417', '#f7d75a'], ['#e98a2a', '#d46e1c', '#f2a24d'], ['#b8c23a', '#9aa52a', '#d0d860']];
-      const defs = `<defs>
-          <radialGradient id="hg-pitfill" cx=".5" cy=".42" r=".6"><stop offset="0" stop-color="#140c04"/><stop offset=".8" stop-color="#2b1c0b"/><stop offset="1" stop-color="#4a3214"/></radialGradient>
-          <radialGradient id="hg-honeyfill" cx=".38" cy=".34" r=".7"><stop offset="0" stop-color="#ffe08a"/><stop offset=".45" stop-color="#f0a92a"/><stop offset="1" stop-color="#b8670e"/></radialGradient>
-          <radialGradient id="hg-capfill" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#fff4cf"/><stop offset="1" stop-color="#e3c47e"/></radialGradient>
-          <radialGradient id="hg-broodfill" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#e8b779"/><stop offset="1" stop-color="#a9703a"/></radialGradient>
-          <linearGradient id="hg-wingfill" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f8ff" stop-opacity=".55"/><stop offset="1" stop-color="#cfe0ff" stop-opacity=".25"/></linearGradient>
-          <symbol id="hg-honey" overflow="visible"><polygon points="${hex}" transform="scale(.8)" fill="url(#hg-honeyfill)"/><ellipse cx="-5" cy="-6" rx="4.5" ry="2.2" fill="#fff" opacity=".45" transform="rotate(-25 -5 -6)"/></symbol>
-          <symbol id="hg-honeycap" overflow="visible"><polygon points="${hex}" transform="scale(.82)" fill="url(#hg-capfill)"/><path d="M-9-2c3 1.5 6-1.5 9 0s6 1.5 9 0M-7 4c3 1.2 5-1 7 0s4 1 7 0" stroke="#cfa857" stroke-width=".6" fill="none" opacity=".55"/></symbol>
-          <symbol id="hg-cap" overflow="visible"><polygon points="${hex}" transform="scale(.8)" fill="url(#hg-broodfill)"/><circle r="3" fill="#8f5a2a" opacity=".35"/><circle cx="-3.5" cy="-4" r="2.4" fill="#fff" opacity=".18"/></symbol>
-          <symbol id="hg-larva" overflow="visible"><circle r="10" fill="#f6e7b8" opacity=".35"/><path d="M5.5 1.5A5.8 5.8 0 1 1 2-5.2" fill="none" stroke="#fbf6ea" stroke-width="4.6" stroke-linecap="round"/><path d="M4.2-1.8 3.4.6M.4-5.1l-.3 2.4M-3.6-3.6-2-2M-5 .8l2.4-.2M-2.6 4.6l1-2" stroke="#e4d8bd" stroke-width=".6"/></symbol>
-          ${pollens.map((c, n) => `<symbol id="hg-pollen-${n}" overflow="visible"><polygon points="${hex}" transform="scale(.78)" fill="${c[1]}"/>${Array.from({ length: 9 }, (_, g) => `<circle cx="${(Math.cos(g * 2.4) * (g * 1.3)).toFixed(1)}" cy="${(Math.sin(g * 2.4) * (g * 1.3)).toFixed(1)}" r="${(2.6 - g * 0.12).toFixed(1)}" fill="${c[g % 3]}"/>`).join('')}</symbol>`).join('')}
-          <symbol id="hg-w-young" overflow="visible">${legs}${abd('y', '#f2c060', '#c98a2a', 6.4, 3)}${wing(false)}${thorax('#efe2c0', '#8a744c', 3.6, false)}${head}</symbol>
-          <symbol id="hg-w-adult" overflow="visible">${legs}${abd('a', '#f0a92a', '#b8700e', 6.4, 3)}${wing(false)}${thorax('#d9b46a', '#4a3518', 3.5, false)}${head}</symbol>
-          <symbol id="hg-w-old" overflow="visible">${legs}${abd('o', '#d9921f', '#8f5208', 6.2, 3)}${wing(true)}${thorax('#8a6a3a', '#24180a', 3.4, true)}${head}</symbol>
-          <symbol id="hg-queen" overflow="visible"><g stroke="#1a1208" stroke-width="1" stroke-linecap="round" fill="none"><path d="M-2.6-3.6-6.4-7.4-7.4-7.2M2.6-3.6 6.4-7.4 7.4-7.2M-3.2-1.6-8.2-1.2-9-.2M3.2-1.6 8.2-1.2 9-.2M-2.8.6-7.4 5.6-7.8 7M2.8.6 7.4 5.6 7.8 7"/></g>${abd('q', '#e58f1c', '#9a5208', 11.5, 4)}<g transform="scale(.82) translate(0 -1)">${wing(false)}</g>${thorax('#c99a52', '#3a2410', 4.1, false)}<circle cy="-2.9" r="2" fill="#ff6fb1" stroke="#fff" stroke-width=".4"/><circle cx="-.6" cy="-3.5" r=".6" fill="#fff" opacity=".7"/>${head}</symbol>
-        </defs>`;
       body.innerHTML = `<p class="hg-small">${q ? `Queen ${q.n} and ${plural(ws.length, 'daughter')}` : plural(ws.length, 'worker')}. The young ones stay by her; the foragers work out by the door.${q ? (sk ? ' Mites: no telling, in a skep.' : ` Mites: ${Math.round(mt)}%.`) : ''}</p>
-        <div class="hg-comb-wrap"><svg class="hg-comb" viewBox="${-ext} ${-ext} ${ext * 2} ${ext * 2}" role="group" aria-label="The comb">${defs}${cells}</svg></div>
+        <div class="hg-comb-wrap"><svg class="hg-comb" viewBox="${-ext} ${-ext} ${ext * 2} ${ext * 2}" role="group" aria-label="The comb">${combDefs}${cells}</svg></div>
         <ul class="hg-jobs">${['Cleaner', 'Nurse', 'Builder', 'Guard', 'Forager'].map((j) => `<li class="is-${j.toLowerCase()}">${j}</li>`).join('')}</ul>
         <div class="hg-who" data-who aria-live="polite"></div>`;
       const who = $('[data-who]');
-      const DO: Record<string, string> = { Cleaner: 'Cleaning out cells so the queen can lay in them.', Nurse: 'Feeding the young.', Builder: 'Making wax and building comb.', Guard: 'Checking everyone who comes to the door.', Forager: 'Out in the meadow for nectar and pollen.' };
-      // up close: a few true things about the bee you're looking at
-      const MORE: Record<string, string[]> = {
-        Cleaner: ["She's too young to fly and hasn't been outside yet.", 'A cell has to be polished clean before the queen will lay an egg in it.'],
-        Nurse: ['Nurses make royal jelly in glands in their heads and feed it to the young.', 'A larva gets fed hundreds of times a day.'],
-        Builder: ['Wax comes out of 8 glands under her belly, in tiny flakes.', 'She chews the flakes soft and shapes them into six-sided cells.'],
-        Guard: ['Guards smell every bee at the door. Each colony has its own scent.', "Her sting is barbed. If she stings a mammal, it pulls out and she dies."],
-        Forager: ['She carries pollen home packed into baskets on her back legs.', "A forager's wings wear out. Most die in the field after 2 or 3 weeks of it."],
-      };
-      // labels for the close-up, on the parts they name
-      const BODY: [Part, string][] = [['antennae', 'Antennae: smell, taste, touch'], ['eyes', '2 big eyes'], ['ocelli', '3 tiny eyes on top, for light'], ['wings', '4 wings, hooked in pairs']];
-      const JOB_BODY: Record<string, [Part, string]> = {
-        Cleaner: ['thorax', 'Still fuzzy: brand new'],
-        Nurse: ['headGlands', 'Royal jelly glands in her head'],
-        Builder: ['waxGlands', 'Wax glands under her belly'],
-        Guard: ['sting', 'Barbed sting'],
-        Forager: ['basket', 'Pollen basket on each back leg'],
-      };
-      const QUEEN_BODY: [Part, string][] = [['dot', "The beekeeper's paint dot"], ['wings', 'Wings shorter than her body'], ['abdomen', 'Long body for laying eggs'], ['sting', 'Smooth sting: she can use it again'], ['antennae', 'Antennae: smell, taste, touch']];
-      const JOBS = ['Cleaner', 'Nurse', 'Builder', 'Guard', 'Forager'];
-      // the queen first, then her daughters youngest first, as on the comb
-      const keys = [...(q ? ['q'] : []), ...ws.map((_, i) => String(i))];
-      const sheet = (i: number): Sheet => {
-        const key = keys[i];
-        if (key === 'q' && q) {
-          const age = Math.max(0, d - q.born);
-          return {
-            name: `Queen ${q.n}`, kicker: 'Queen', look: 'queen', pollen: false, pins: QUEEN_BODY,
-            meta: `${plural(age, 'day')} old${age >= 300 ? ', about a year' : ''} · reigning since day ${q.since} · ${plural(q.raised, 'bee')} raised${spare ? ` · ${plural(spare, 'spare queen')}` : ''}`,
-            facts: ['Every worker here is her daughter. A queen can live for several years and lay up to 2,000 eggs a day in summer.', "The bees round her are her court. They feed her, groom her and spread her scent through the hive, which is how the colony knows she's there."],
-          };
-        }
-        const w = ws[Number(key)];
-        const age = Math.max(0, d - w.born), job = jobOf(age), worn = age + (w.worn ?? 0) >= 30;
-        return {
-          name: w.n, kicker: TRAITS[w.t][0], look: age <= 3 ? 'young' : worn ? 'old' : 'adult', pollen: job === 'Forager',
-          meta: `${plural(age, 'day')} old · ${job}${w.held ? ` · held ${plural(w.held, 'afternoon')}` : ''}`,
-          life: { lived: age + (w.worn ?? 0), total: w.life, note: lifeLeft(w, age) },
-          jobs: { list: JOBS, at: JOBS.indexOf(job) },
-          facts: [`${habit(w.t, age)} ${DO[job]}`, ...MORE[job]],
-          pins: [...BODY, worn && job === 'Forager' ? ['wings', 'Frayed wings: worn out with flying'] as [Part, string] : JOB_BODY[job]],
-        };
-      };
+      const { keys, sheet } = beePages(ws, q, d, spare);
       const close = (key: string) => {
         const panel = body.closest<HTMLElement>('.hg-colony')!;
         openBeeView(panel, { count: keys.length, index: Math.max(0, keys.indexOf(key)), sheet, reduceMotion: o.reduceMotion, onClose: () => body.querySelector<SVGGElement>(`[data-cell="${key}"]`)?.focus({ preventScroll: true }) });
@@ -4140,37 +4074,88 @@ export function createHiveGame(o: Opts) {
     toast('Afternoon. Here they come', false, true);
     startCoach('coach-pa', paSteps(), 1.2);
   };
-  // the mite level, and which way it went overnight
-  const miteBar = (was: number) => {
-    if (blind()) return '<div class="hg-mites is-blind"><p><b>Mites</b><span>?</span></p><i><s style="width:0"></s></i><small>No way of knowing in a skep. Treating now and then is a guess, but a fair one.</small></div>';
+  // ---- the night, inside the hive ----
+  const nightComb = createNightComb($('[data-night-comb]'), (key) => {
+    const { keys, sheet } = beePages(nightBees(), queen, day, queens);
+    openBeeView(elNight, { count: keys.length, index: Math.max(0, keys.indexOf(key)), sheet, reduceMotion: o.reduceMotion, onClose: () => nightComb.focus(key) });
+  });
+  const nightBees = () => swarm.map((b) => b.w).sort((a, b) => b.born - a.born);
+  const miteSay = (was: number) => {
+    if (blind()) return "There's no telling in a skep. Treating now and then is a guess, but a fair one.";
     const m = Math.round(mites), up = m - Math.round(was);
-    const say = m >= 50 ? 'Bad. Bees are being born weak and dying young' : m >= 25 ? 'Getting high. They shorten every bee\'s life' : m >= 10 ? 'Some. Keep an eye on them' : 'Hardly any';
-    return `<div class="hg-mites${m >= 50 ? ' is-bad' : m >= 25 ? ' is-high' : ''}"><p><b>Mites</b><span>${m}%${up > 0 ? ` (up ${up})` : up < 0 ? ` (down ${-up})` : ''}</span></p><i><s style="width:${Math.max(2, m)}%"></s></i><small>${say}.</small></div>`;
+    return `<b${m >= 25 ? ' class="is-bad"' : ''}>${m}%</b>${up > 0 ? `, up ${up}` : ''}. ${m >= 50 ? 'Bad. Bees are being born weak and dying young.' : m >= 25 ? "Getting high. They shorten every bee's life." : m >= 10 ? 'Some. Keep an eye on them.' : 'Hardly any.'}`;
   };
-  // the beekeeper's job at night: treat for mites (oxalic acid, in real life) if it's worth it
-  const drawTreat = () => {
-    const el = $('[data-night-treat]');
-    el.hidden = mites < 10 && !treated && !blind();
-    if (el.hidden) return;
-    const b = el.querySelector<HTMLButtonElement>('button')!;
-    b.disabled = treated || save.bank < TREAT_COST;
-    b.innerHTML = `<span class="hg-up-name">${treated ? 'Treated tonight' : 'Treat for mites'}</span><span class="hg-up-what">${blind() ? (treated ? 'Done. Somewhere in there, fewer mites' : 'Kills about 80% of them, if there are any') : treated ? `Mites down to ${Math.round(mites)}%` : `Mites at ${Math.round(mites)}%. Kills about 80% of them`}</span><span class="hg-up-cost">${treated ? '' : `<i class="hg-hex"></i>${TREAT_COST}`}</span>`;
-  };
-  // the day told back, one part at a time, under the same pictures as the menu's three steps
-  const MOON = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M29 7a15 15 0 1 0 12 23A13 13 0 0 1 29 7z" fill="#f2efe8" opacity=".85"/><g fill="#f5b942"><circle cx="9" cy="10" r="1.2"/><circle cx="16" cy="5" r=".8"/><circle cx="40" cy="12" r=".9"/></g><path d="M15 46a9 9 0 0 1 18 0z" fill="#e0a24a"/></svg>';
+  // the day told back, each part as it happens in the comb
   const showStory = (r: NightReport) => {
-    const art = [...elMenu.querySelectorAll('.hg-steps svg')].map((x) => x.outerHTML);
     const t = storyOf(r, cleanName(keeper.name) ? who() : '');
-    const beats: [string, string, string][] = [['Morning', art[0] ?? '', t.morning], ['Midday', art[1] ?? '', t.midday], ['Afternoon', art[2] ?? '', t.afternoon], ['Night', MOON, t.night]];
-    return `<ol class="hg-story">${beats.map(([when, pic, text], i) => `<li style="--i:${i}"><span class="hg-story-hex">${pic}</span><div><span class="hg-story-when">${when}</span><p>${text}</p></div></li>`).join('')}</ol>`;
+    const beats: [string, string][] = [['Morning', t.morning], ['Midday', t.midday], ['Afternoon', t.afternoon], ['Night', t.night], ['Mites', miteSay(r.mites0)]];
+    return `<ol class="hg-story">${beats.map(([when, text], i) => `<li style="--t:${BEATS[i]}s"><span class="hg-story-when">${when}</span><p>${text}</p></li>`).join('')}</ol><p class="hg-nmeet">${coarse ? 'Tap' : 'Click'} a bee to see her up close.</p>`;
   };
-  // the day in three numbers, big, in cells of comb: what it made, what it stopped, who's up tomorrow
-  const nightStats = (r: NightReport) => {
-    const came = cameTotal(r), banked = r.made - r.spent;
-    const cell = (n: number, label: string, sub: string, tone = '') => `<div class="hg-nstat${tone}"><span class="hg-nstat-hex"><b data-to="${n}">0</b></span><span class="hg-nstat-l">${label}</span><small>${sub || '&nbsp;'}</small></div>`;
-    return cell(r.made, 'Honey made', banked > 0 ? `${banked} banked` : '')
-      + cell(r.downed, 'Brought down', !came ? 'Quiet day' : r.inside ? `${r.inside} got in` : 'None got in', came && !r.inside ? ' is-clean' : r.inside ? ' is-hurt' : '')
-      + cell(r.tomorrow, 'Bees tomorrow', `${r.raised} new`);
+  // What honey can buy, in the six cells round the queen. Touch one and it
+  // says what it does; buying it is a second touch, on its own button
+  type Job = { key: string; name: string; what: string; cost: number; lvl: number; max: number; done: string; buy: () => void };
+  const elPetals = $('[data-petals]'), elPetalSay = $('[data-petal-say]');
+  const PETAL_AT: Record<string, [number, number]> = { bees: [-0.5, -0.75], stings: [0.5, -0.75], heat: [1, 0], farmer: [0.5, 0.75], floor: [-0.5, 0.75], treat: [-1, 0] };
+  const PETAL_ART: Record<string, string> = {
+    bees: '<ellipse cx="12" cy="14.5" rx="4" ry="5.5"/><path d="M8.3 13h7.4M8.4 16.5h7.2"/><circle cx="12" cy="7" r="2.3"/><path d="M9 11C5 7 2.5 9 3 11s3.5 2 5.5 1.5M15 11c4-4 6.5-2 6 0s-3.5 2-5.5 1.5"/>',
+    stings: '<path d="M12 3c4 5 5.5 7.5 5.5 10.5a5.5 5.5 0 0 1-11 0C6.5 10.5 8 8 12 3z"/><path d="M9.5 14a2.6 2.6 0 0 0 2.5 2.5"/>',
+    heat: '<path d="M12 3c1 4 5 5.5 5 10.5a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5.3 1.5 1 2 1.7 2.2C10.5 8.5 10.5 6 12 3z"/>',
+    farmer: '<path d="M7 4 4.5 6.5C4 12 12 20 17.5 19.5L20 17l-4-3.5-2 1.5c-2-1-4-3-5-5l1.5-2z"/>',
+    floor: '<path d="M3 9l9-5 9 5-9 5zM6 7.3l9 5M9 5.7l9 5M18 7.3l-9 5M15 5.7l-9 5"/><path d="M8 17v2M12 18v2M16 17v2"/>',
+    treat: '<ellipse cx="12" cy="12" rx="6" ry="4.5"/><path d="M7 9 4.5 6.5M6 12H3M7 15l-2.5 2.5M17 9l2.5-2.5M18 12h3M17 15l2.5 2.5"/>',
+  };
+  let petal = '';
+  const afterBuy = (name: string, cost: number, was: number) => {
+    store(save);
+    hud.querySelectorAll('[data-bank]').forEach((x) => (x.textContent = String(save.bank)));
+    if (name) toast(name);
+    drawPetals();
+    menuUps();
+    nightComb.spend(save.bank);
+    spendFx(cost, was);
+  };
+  const jobs = (): Job[] => [
+    ...upsShown().map((u): Job => {
+      const lvl = save.up[u.key], cost = u.cost(lvl);
+      return { key: u.key, name: u.name, what: lvl >= u.max ? '' : `${u.what(lvl)}.`, cost, lvl, max: u.max, done: lvl >= u.max ? 'As good as it gets.' : '', buy: () => {
+        const was = save.bank;
+        save.bank -= cost;
+        save.up[u.key] = lvl + 1;
+        if (u.key === 'bees') base += 2;
+        afterBuy(`${u.name}: level ${lvl + 1}`, cost, was);
+      } };
+    }),
+    // the beekeeper's job at night: treat for mites (oxalic acid, in real life) if it's worth it
+    ...(mites < 10 && !treated && !blind() ? [] : [{
+      key: 'treat', name: 'Treat for mites', cost: TREAT_COST, lvl: 0, max: 0,
+      what: blind() ? 'Kills about 80% of them, if there are any.' : `Mites at ${Math.round(mites)}%. Kills about 80% of them.`,
+      done: treated ? (blind() ? 'Done. Somewhere in there, fewer mites.' : `Done. Mites down to ${Math.round(mites)}%.`) : '',
+      buy: () => {
+        const was = save.bank;
+        save.bank -= TREAT_COST;
+        mites *= 0.2;
+        treated = true;
+        store(save);
+        storeRun(snapshot());
+        nightComb.treat(blind() ? null : mites);
+        afterBuy('', TREAT_COST, was);
+      },
+    }]),
+  ];
+  const drawPetals = () => {
+    const list = jobs(), held = (document.activeElement as HTMLElement | null)?.dataset?.petal;
+    elPetals.innerHTML = list.map((j) => {
+      const [x, y] = PETAL_AT[j.key], can = !j.done && save.bank >= j.cost;
+      const pips = j.max ? `<span class="hg-up-lvl" aria-hidden="true">${Array.from({ length: j.max }, (_, i) => `<i${i < j.lvl ? ' class="on"' : ''}></i>`).join('')}</span>` : '';
+      return `<button type="button" class="hg-petal${can ? ' is-can' : ''}${j.done ? ' is-done' : ''}" data-petal="${j.key}" aria-pressed="${petal === j.key}" style="--x:${x};--y:${y}"><svg viewBox="0 0 24 24" aria-hidden="true">${PETAL_ART[j.key]}</svg><span class="hg-petal-n">${j.name}</span>${pips}<span class="hg-petal-c">${j.done ? 'Done' : `<i class="hg-hex"></i>${j.cost}`}</span></button>`;
+    }).join('');
+    elPetals.querySelectorAll<HTMLElement>('[data-petal]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); petal = b.dataset.petal!; drawPetals(); }));
+    if (held) elPetals.querySelector<HTMLElement>(`[data-petal="${held}"]`)?.focus({ preventScroll: true });
+    const j = list.find((x) => x.key === petal), short = j ? j.cost - save.bank : 0;
+    elPetalSay.innerHTML = !j
+      ? `<p>You're ${cleanName(keeper.name) ? `${who()}, the beekeeper` : 'the beekeeper'}. Banked honey pays for the hive's upkeep, and upgrades that last between runs.</p>`
+      : `<h3>${j.name}</h3><p>${j.done || j.what}</p>${j.done ? '' : short > 0 ? `<p class="hg-petal-short">${short} more honey and it's yours.</p>` : `<button type="button" class="hg-petal-buy" data-petal-buy>Spend <i class="hg-hex"></i>${j.cost}</button>`}`;
+    elPetalSay.querySelector('[data-petal-buy]')?.addEventListener('click', (e) => { e.stopPropagation(); if (phase === 'night' && save.bank >= j!.cost) { j!.buy(); elPetals.querySelector<HTMLElement>(`[data-petal="${petal}"]`)?.focus({ preventScroll: true }); } });
   };
   // The night's rules, with nothing about how it looks: bank the honey, raise
   // the young, let the old go, grow the mites, and move on to tomorrow
@@ -4227,12 +4212,10 @@ export function createHiveGame(o: Opts) {
     showNight(settleNight());
   };
   const showNight = (r: NightReport) => {
-    $('[data-spend-intro]').innerHTML = `You're ${cleanName(keeper.name) ? `${who()}, the beekeeper` : 'the beekeeper'}. Banked honey pays for the hive's upkeep, and upgrades that last between runs.`;
     if (o.beatDays && r.day === o.beatDays + 1) toast(`Beaten: they held it for ${plural(o.beatDays, 'day')}`, true, true);
-    $('[data-night-stats]').innerHTML = nightStats(r);
     $('[data-night-tally]').innerHTML = showStory(r);
-    $('[data-night-mites]').innerHTML = miteBar(r.mites0);
-    $('[data-night-more]').textContent = '';
+    hud.querySelectorAll('[data-bank]').forEach((x) => (x.textContent = String(save.bank)));
+    petal = '';
     elRoll.hidden = !r.crowded;
     elRollMap.hidden = true;
     elRollGo.disabled = !r.crowded;
@@ -4245,7 +4228,10 @@ export function createHiveGame(o: Opts) {
         : '1 to 3: she stays, as a spare queen. 4 or 5: the hive swarms and you pick a new home next door. 6: high winds blow the swarm somewhere far.';
     }
     tod = 1.4;
-    views.go({ height: 'meadow', sheet: 'night' });
+    $('[data-colony-body]').innerHTML = ''; // the book's own comb, or there'd be two of every drawing in the page
+    views.go({ height: 'inside', sheet: 'night' });
+    elNight.classList.toggle('is-arriving', !o.reduceMotion); // down through the door, once
+    nightComb.show({ still: o.reduceMotion, ws: nightBees(), q: queen, d: day, gone: [...r.lost, ...r.died], raised: r.raised, bank: r.bank, banked: r.banked, mites: blind() ? null : mites });
     showStep('tally');
     hud.classList.remove('is-playing');
   };
@@ -4264,12 +4250,14 @@ export function createHiveGame(o: Opts) {
     step = name;
     // the roll keeps its hidden flag (it says whether there's a queen to roll for), so it's shown by display
     elNight.querySelectorAll<HTMLElement>('[data-step]').forEach((s) => { if (s === elRoll) s.style.display = name === 'roll' ? '' : 'none'; else s.hidden = s.dataset.step !== name; });
-    $('[data-night-kick]').hidden = name !== 'tally';
-    elNight.classList.toggle('is-tally', name === 'tally');
+    if (name !== 'tally') elNight.classList.remove('is-arriving');
+    elNight.dataset.at = name;
+    elPetals.hidden = name !== 'spend';
+    elNight.querySelector('.hg-nsay-in')!.scrollTop = 0;
     const title: Record<string, string> = { tally: `Day ${day - 1} held`, roll: 'A new queen', finds: 'Found today', spend: 'Spend honey', flight: save.places.includes(moveTo) ? 'Off they go' : 'Somewhere new' };
     $('[data-night-title]').innerHTML = `${title[name]}<span class="dot">.</span>`;
     if (name === 'finds') renderNew();
-    if (name === 'spend') { drawUps($('[data-night-ups]')); drawTreat(); }
+    if (name === 'spend') drawPetals();
     if (name === 'flight') {
       // the swarm flies to its new home, and the fog lifts off it if it's new
       const fresh = !save.places.includes(moveTo), wind = moveTo === FAR[place] && !NEAR[place].includes(moveTo);
@@ -4292,18 +4280,6 @@ export function createHiveGame(o: Opts) {
         requestAnimationFrame(step);
       }
       $('[data-flight-text]').innerHTML = `The swarm ${wind ? 'comes down, a long way from home,' : 'settles'} in <b>${PLACES[moveTo].name}</b>.${fresh ? ' Nobody from the colony has been here before.' : ''} A daughter queen keeps the old hive in ${PLACES[place].name}.`;
-    }
-    if (name === 'tally') {
-      // count up, so the day's work lands
-      const els = [...elNight.querySelectorAll<HTMLElement>('[data-to]')];
-      const t0 = performance.now();
-      const tick = (now: number) => {
-        const k = o.reduceMotion ? 1 : Math.min(1, (now - t0) / 800), e = 1 - Math.pow(1 - k, 3);
-        els.forEach((x) => (x.textContent = Math.round(Number(x.dataset.to) * e).toLocaleString('en-GB')));
-        if (k < 1 && phase === 'night') requestAnimationFrame(tick);
-      };
-      tick(t0);
-      setTimeout(() => tick(t0 + 9999), 1200); // in case frames stall
     }
     drawDots();
     elMorningBtn.focus({ preventScroll: true });
@@ -4953,7 +4929,7 @@ export function createHiveGame(o: Opts) {
   const STICK_R = 46; // px of push for full speed
   const stickOff = () => { stick = null; elStick.classList.remove('is-on'); };
   const onDown = (e: PointerEvent) => {
-    if (!active || paused || (e.target as HTMLElement).closest('button, a, .hg-pop, .hg-radial, .hg-panel, .hg-shop, .hg-card')) return;
+    if (!active || paused || (e.target as HTMLElement).closest('button, a, .hg-pop, .hg-radial, .hg-panel, .hg-nightin, .hg-shop, .hg-card')) return;
     if (phase === 'build') {
       const g = onPlane(e.clientX, e.clientY, groundPlane);
       let best = -1, bd = 2.2 * 2.2;
@@ -5047,6 +5023,8 @@ export function createHiveGame(o: Opts) {
       else if (k === 'ArrowLeft' || k === 'ArrowRight') { const ts = bookTabs(), i = ts.findIndex((b) => b.dataset.tab === bookTab); const t = ts[(i + (k === 'ArrowLeft' ? ts.length - 1 : 1)) % ts.length]; e.preventDefault(); drawColony(t.dataset.tab!); }
       return;
     }
+    // at night the buttons and the bees answer Enter and Space themselves
+    if (phase === 'night' && (k === 'Enter' || k === 'Space') && (e.target as HTMLElement).closest?.('button:not([data-morning]), [data-cell]')) return;
     if (down && /^(Arrow(Left|Right|Up|Down)|Key[WASD])$/.test(k)) mouseAt.on = false;
     if (k === 'ArrowLeft' || k === 'KeyA') { keys.l = down; e.preventDefault(); }
     else if (k === 'ArrowRight' || k === 'KeyD') { keys.r = down; e.preventDefault(); }
@@ -5102,26 +5080,12 @@ export function createHiveGame(o: Opts) {
   on('[data-saves-back]', savesBack);
   hud.querySelectorAll<HTMLElement>('[data-book]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); openBook(b.dataset.book!); }));
   on('[data-world-over]', () => openBook('map'));
-  on('[data-colony-night]', () => openBook('comb'));
   on('[data-colony-back]', closeBook);
   // back from a hive to the whole apiary, then out
   on('[data-ap3-back]', apBack);
   on('[data-line-back]', closeLine);
   elColony.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); drawColony(b.dataset.tab!); }));
   on('[data-roll-go]', roll);
-  on('[data-treat]', () => {
-    if (treated || save.bank < TREAT_COST || phase !== 'night') return;
-    const was = save.bank;
-    save.bank -= TREAT_COST;
-    store(save);
-    mites *= 0.2;
-    treated = true;
-    storeRun(snapshot());
-    hud.querySelectorAll('[data-bank]').forEach((x) => (x.textContent = String(save.bank)));
-    drawTreat();
-    drawUps($('[data-night-ups]'));
-    spendFx(TREAT_COST, was);
-  });
   on('[data-again]', again);
   on('[data-morning]', nightNext);
   on('[data-share]', share);
@@ -6097,6 +6061,13 @@ export function createHiveGame(o: Opts) {
     qYaw.setFromAxisAngle(UP, -camYaw);
     camera.position.applyQuaternion(qYaw);
     camera.quaternion.copy(camQ).premultiply(qYaw);
+    if (dive !== diveTo) dive = o.reduceMotion ? diveTo : diveTo > dive ? Math.min(1, dive + dtRaw / 1.1) : Math.max(0, dive - dtRaw / 1.5);
+    if (dive > 0 && !o.reduceMotion) {
+      const e = dive * dive * (3 - 2 * dive);
+      camera.position.lerp(HIVE_NEAR, e);
+      diveQ.setFromRotationMatrix(diveM.lookAt(diveAt.copy(camera.position), HIVE_MID, UP));
+      camera.quaternion.slerp(diveQ, e);
+    }
     // the sky turns with it, nearly: it's far off, but the photo has edges
     for (const s of skies) {
       const sa = -camYaw * 0.88, sz = s.position.z;

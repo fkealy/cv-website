@@ -57,3 +57,19 @@ test('back always gets out: apiary, inside a hive, and Esc', async () => {
   expect(probe.views.at).toEqual({ height: 'meadow', sheet: 'menu' });
   expect(left).toBe(false);
 });
+
+test('inside the hive at night: the lost are named, and honey spent leaves the comb', async () => {
+  seed(9);
+  const open = await openGame(), { root, probe } = open;
+  play(open, { days: 1, aim: true, build: false, stopAtNight: true });
+  expect(probe.views.at).toEqual({ height: 'inside', sheet: 'night' });
+  expect(root.querySelectorAll('.hg-ncomb [data-cell]').length).toBe(probe.bees + 1); // everyone alive, and the queen
+  const names = [...root.querySelectorAll('.hg-gone-name')].map((x) => x.textContent);
+  expect(names.length).toBeGreaterThanOrEqual(probe.today.lost);
+  probe.save.bank = 500;
+  for (let i = 0; i < 4 && (root.querySelector('[data-petals]') as HTMLElement).hidden; i++) (root.querySelector('[data-morning]') as HTMLElement).click();
+  (root.querySelector('[data-petal="stings"]') as HTMLElement).click();
+  (root.querySelector('[data-petal-buy]') as HTMLElement).click();
+  expect(probe.save.bank).toBe(470);
+  expect(probe.save.up.stings).toBe(1);
+});
