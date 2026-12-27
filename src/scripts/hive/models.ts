@@ -1,4 +1,4 @@
-// The things made in Blender: the National hive and the bramble. The scripts
+// The things made in Blender: the National hive, the bramble, the trees and the hedge. The scripts
 // that make them are in models/ at the top of the project, and what they write
 // is in public/assets/hive/models/. They come with their shape and their colours,
 // shaded in the hollows; the wood grain, the sun and the wind are the game's own.
@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { surfaced } from './surface';
 
-export type Models = { hive: Record<string, THREE.BufferGeometry>; bramble: THREE.BufferGeometry };
+export type Models = { hive: Record<string, THREE.BufferGeometry>; bramble: THREE.BufferGeometry; oak: THREE.BufferGeometry; lime: THREE.BufferGeometry; apple: THREE.BufferGeometry; hedge: THREE.BufferGeometry };
 
 const WAIT = 6000; // ms. Nobody should sit looking at the dark for a nicer hive
 
@@ -19,9 +19,17 @@ export async function loadModels(): Promise<Models | undefined> {
     (await loader.loadAsync(`/assets/hive/models/${name}.glb`)).scene.traverse((m: THREE.Object3D) => { if (m instanceof THREE.Mesh) out[m.name] = m.geometry; });
     return out;
   };
-  const all = Promise.all([parts('hive'), parts('bramble')]).then(([hive, b]) => (hive.wood && hive.metal && hive.door && b.bramble ? { hive, bramble: b.bramble } : undefined));
+  const all = Promise.all(['hive', 'bramble', 'trees', 'hedge'].map(parts)).then(([hive, b, t, h]) => (hive.wood && hive.metal && hive.door && b.bramble && t.oak && t.lime && t.apple && h.hedge ? { hive, bramble: b.bramble, oak: t.oak, lime: t.lime, apple: t.apple, hedge: h.hedge } : undefined));
   return Promise.race([all, new Promise<undefined>((r) => setTimeout(r, WAIT))]).catch(() => undefined);
 }
+
+/** the same leaves with some of them left out: they're last in the list, in no order, so what's left is only thinner */
+export const thinned = (g: THREE.BufferGeometry, keep: number) => {
+  if (keep >= 1) return g;
+  const out = g.clone();
+  out.setDrawRange(0, Math.floor((g.index!.count * keep) / 3) * 3);
+  return out;
+};
 
 let mats: Record<string, THREE.Material> | undefined;
 /** a National to stand somewhere. Its shapes are copies, since the game clears away what it's finished with */

@@ -33,7 +33,7 @@ import { beePages } from './hive/comb';
 import { beeArt as flyingBee, drawBands, furry } from './hive/bee-art';
 import { bedsAt, familyOf, type Kin, FLOWERS as OWN, flowerOf } from './hive/family';
 import { bell, bloom, eye, leaf, place as placeParts, type Petal } from './hive/flower-art';
-import { nationalFrom, type Models } from './hive/models';
+import { nationalFrom, thinned, type Models } from './hive/models';
 import { createGrass, pathAt, seeded } from './hive/grass';
 import { createFirstFlight } from './hive/first-flight';
 import { type Line, linesFor } from './hive/evening-talk';
@@ -449,7 +449,8 @@ export function createHiveGame(o: Opts) {
     paintGeo(trunk, '#3b2a1c');
     return mergeGeometries([crown, trunk.toNonIndexed()])!;
   })();
-  const leafMat = surfaced(windy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), 0.12), 'leaf', { scale: 0.42, bump: 0.75, ao: 0.8, rim: 0.32, through: 0.5, flesh: '#e6f58a' });
+  // a leaf's seen from both sides, and lit the same on each
+  const leafMat = surfaced(windy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: o.models ? THREE.DoubleSide : THREE.FrontSide }), 0.12, 0, !!o.models), 'leaf', { scale: 0.42, bump: 0.75, ao: 0.8, rim: 0.32, through: 0.5, flesh: '#e6f58a' });
   const HEDGE_R = FIELD + 4.5; // the hedge is the edge of the meadow: the swarm goes no further
   // Each place has its own edge and its own things growing in and past it.
   // These are the same few meshes moved about: the meadow's hedge and trees,
@@ -464,12 +465,19 @@ export function createHiveGame(o: Opts) {
     return mergeGeometries([crown, trunk.toNonIndexed()])!;
   })();
   const scrubGeo = leafy(lumps(5, 0.5, 0.45, 0.28, 1), '#26261e', '#f4f1e4');
+  // the ones made in Blender, when they've come: an oak and a lime for the
+  // trees, an apple for the orchard. A phone gets fewer leaves on each
+  const made = o.models, few = light ? 0.6 : 1;
+  const hedgeGeo = made ? thinned(made.hedge, few) : bushGeo, oakGeo = made ? thinned(made.oak, few) : treeGeo, limeGeo = made ? thinned(made.lime, few) : treeGeo, appleGeo = made ? thinned(made.apple, few) : paleGeo;
   const HEDGE = 200, TREES = 120, PALE = 90, SCRUB = 260;
-  const hedgeMesh = new THREE.InstancedMesh(bushGeo, leafMat, HEDGE);
-  const treeMesh = new THREE.InstancedMesh(treeGeo, leafMat, TREES);
-  const paleMesh = new THREE.InstancedMesh(paleGeo, leafMat, PALE);
+  const hedgeMesh = new THREE.InstancedMesh(hedgeGeo, leafMat, HEDGE);
+  const treeMesh = new THREE.InstancedMesh(oakGeo, leafMat, TREES);
+  // only made if it's wanted: making anything in three.js uses up dice
+  const limeMesh = made && new THREE.InstancedMesh(limeGeo, leafMat, TREES);
+  const paleMesh = new THREE.InstancedMesh(appleGeo, leafMat, PALE);
   const scrubMesh = new THREE.InstancedMesh(scrubGeo, leafMat, SCRUB);
-  for (const m of [hedgeMesh, treeMesh, paleMesh, scrubMesh]) {
+  const growing = () => [hedgeMesh, treeMesh, ...(limeMesh ? [limeMesh] : []), paleMesh, scrubMesh];
+  for (const m of growing()) {
     m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3).fill(1), 3);
     m.frustumCulled = false;
     solidly(m, !light); // a phone has enough to draw
@@ -498,7 +506,7 @@ export function createHiveGame(o: Opts) {
     }
   };
   const sceneryFor = (p: number) => {
-    for (const m of [hedgeMesh, treeMesh, paleMesh, scrubMesh]) m.count = 0;
+    for (const m of growing()) m.count = 0;
     if (p === 1) {
       // the heath: open moor, no hedge. Heather and gorse everywhere, low,
       // thicker at the edge, and a few wind-bent pines a long way off
@@ -552,7 +560,18 @@ export function createHiveGame(o: Opts) {
         put(treeMesh, x, z, k, k, '#ffffff');
       }
     }
-    for (const m of [hedgeMesh, treeMesh, paleMesh, scrubMesh]) { m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; }
+    // every third tree's a lime, and all of the heath's
+    if (limeMesh) {
+      const all = treeMesh.count;
+      treeMesh.count = 0;
+      for (let i = 0; i < all; i++) {
+        const to = p === 1 || i % 3 === 1 ? limeMesh : treeMesh;
+        treeMesh.getMatrixAt(i, m4); treeMesh.getColorAt(i, col);
+        to.setMatrixAt(to.count, m4); to.setColorAt(to.count, col);
+        to.count++;
+      }
+    }
+    for (const m of growing()) { m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; }
   };
   sceneryFor(0);
 
@@ -569,9 +588,9 @@ export function createHiveGame(o: Opts) {
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
   })();
-  const homestead = createHomestead({ windy, puff: puffTex, bush: bushGeo, rings: SLOTS, wet: inPond, light }); // the meadow's
+  const homestead = createHomestead({ windy, puff: puffTex, bush: hedgeGeo, rings: SLOTS, wet: inPond, light }); // the meadow's
   scene.add(solidly(homestead.group));
-  const farm = createFarm({ windy, bush: bushGeo });
+  const farm = createFarm({ windy, bush: hedgeGeo });
   farm.grow(1);
   scene.add(solidly(farm.group, false, false)); // too far off for a shadow
   const pond = createPond({ windy, wind, cloud, clouds: CLOUDS, light }); // the meadow's too
@@ -2171,7 +2190,7 @@ export function createHiveGame(o: Opts) {
   const elAp3 = $('[data-ap3]'), elAp3Sheet = $('[data-ap3-sheet]');
   let apPick: (id: string) => void = () => {};
   const ap3 = createApiary3D({
-    models: hiveModels, tree: treeGeo, pale: paleGeo, scrub: scrubGeo, leafMat, env: o.env,
+    models: hiveModels, tree: oakGeo, pale: appleGeo, scrub: scrubGeo, leafMat, env: o.env,
     places: MAP_AT.map((at, i) => ({ at: at as [number, number], col: MAP_COL[i] })),
     layer: $('[data-ap3-layer]'), reduceMotion: o.reduceMotion,
     onPick: (id) => apPick(id),

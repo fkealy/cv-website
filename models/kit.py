@@ -3,6 +3,7 @@ from its own hollows, and writing it out for the game.
 
     /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P models/hive.py
     /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P models/bramble.py
+    (and the same for trees.py and hedge.py)
 
 Each writes public/assets/hive/models/<name>.glb. Add `-- shots=<dir>` for
 pictures of it. Z is up here and the door faces +Y; in the game that's -Z.
@@ -39,10 +40,13 @@ class Mesh:
     """corners, faces, and a colour at every corner"""
 
     def __init__(self):
-        self.v, self.f, self.c, self.hard = [], [], [], []
+        self.v, self.f, self.c, self.hard, self.n = [], [], [], [], {}
 
-    def add(self, verts, faces, cols, at=None, hard=False):
+    def add(self, verts, faces, cols, at=None, hard=False, facing=None):
+        """facing: which way each corner says it faces, for leaves that are lit as the whole clump is"""
         n = len(self.v)
+        if facing:
+            self.n.update({n + i: Vector(d) for i, d in enumerate(facing)})
         self.v += [at @ Vector(p) if at else Vector(p) for p in verts]
         self.c += [Vector(c) for c in (cols if isinstance(cols, list) else [cols] * len(verts))]
         self.f += [tuple(n + i for i in f) for f in faces]
@@ -57,6 +61,11 @@ class Mesh:
         for i, c in enumerate(self.c):
             col.data[i].color = (*c, 1)
         me.color_attributes.active_color = col
+        if self.n:
+            # nothing at all where it's left to the shape
+            own = me.attributes.new('Facing', 'FLOAT_VECTOR', 'POINT')
+            for i, d in self.n.items():
+                own.data[i].vector = d
         me.materials.append(material(name))
         me.update()
         ob = bpy.data.objects.new(name, me)
@@ -76,6 +85,12 @@ def material(name):
     n.links.new(a.outputs[0], n.nodes['Principled BSDF'].inputs['Base Color'])
     n.nodes['Principled BSDF'].inputs['Roughness'].default_value = 0.4 if name == 'metal' else 0.8
     return m
+
+
+def facing(me, i):
+    own = me.attributes.get('Facing')
+    d = own.data[i].vector if own else None
+    return Vector(d) if d and d.length > 0.5 else me.vertices[i].normal
 
 
 def start():
@@ -103,11 +118,12 @@ def hollows(obs, reach, dark, rays=48, floor=None):
     for o in obs:
         col = o.data.color_attributes['Color'].data
         for p in o.data.vertices:
-            q = Vector((0, 0, 1)).rotation_difference(p.normal)
+            way = facing(o.data, p.index)
+            q = Vector((0, 0, 1)).rotation_difference(way)
             shut = 0.0
             for d in dirs:
                 w = q @ d
-                hit = tree.ray_cast(p.co + p.normal * 0.004 + w * 0.002, w, reach)
+                hit = tree.ray_cast(p.co + way * 0.004 + w * 0.002, w, reach)
                 if hit[0]:
                     shut += 1 - hit[3] / reach
             k = 1 - dark * min(1.0, shut / rays * 1.5)
@@ -137,7 +153,7 @@ def save(name, obs):
         for poly in me.polygons:
             ring = []
             for vi in poly.vertices:
-                n = me.vertices[vi].normal if poly.use_smooth else poly.normal
+                n = facing(me, vi) if poly.use_smooth else poly.normal
                 key = (vi, None if poly.use_smooth else poly.index)
                 if key not in seen:
                     seen[key] = len(at)

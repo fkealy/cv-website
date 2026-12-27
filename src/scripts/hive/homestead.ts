@@ -11,7 +11,7 @@ import { surfaced, type Stuff } from './surface';
 
 type Opts = {
   /** makes a material sway and take the cloud shadows */
-  windy: <M extends THREE.Material>(mat: M, k?: number, glow?: number) => M;
+  windy: <M extends THREE.Material>(mat: M, k?: number, glow?: number, soft?: boolean) => M;
   /** a soft round spot, for shadows */
   puff: THREE.Texture;
   /** lumpy leaves, for the roses and the cushions of green */
@@ -92,7 +92,7 @@ export function createHomestead(o: Opts) {
   group.add(solid(wood, 'wood'));
 
   // ---- cushions of green, and roses on the arch ----
-  const LUMPS = 26, lump = new THREE.InstancedMesh(o.bush, o.windy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), 0.1), LUMPS);
+  const LUMPS = 26, lump = new THREE.InstancedMesh(o.bush, o.windy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }), 0.1, 0, true), LUMPS);
   lump.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(LUMPS * 3), 3);
   const spots: [number, number, number][] = [[6.4, -15.6, 1.1], [8, -16.8, 1.1], [-6.4, -18.4, 1.1]];
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0);
