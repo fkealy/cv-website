@@ -70,6 +70,7 @@ export function play({ game, root, probe: g }: Open, o: { days: number; aim: boo
       }
       step();
     }
+    if ((g.phase as string) === 'evening') g.goIn(); // no hurry, but a bot has nothing to look at
     rows.push({ day, bees: g.bees, made: g.today.made, towers: g.towers.length, came: Object.values(g.today.came).reduce((a, b) => a + b, 0), downed: g.today.downPM, inside: g.today.inside, lost: g.today.lost, hp: Math.round(g.hp * 10) / 10, mites: Math.round(g.mites * 10) / 10, bank: g.save.bank, place: g.place, end: g.phase });
     if (g.phase !== 'night' || o.stopAtNight) break;
     // through the night the way a player goes, choosing when there's a new queen

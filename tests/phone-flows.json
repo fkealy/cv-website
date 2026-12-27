@@ -93,6 +93,14 @@
         "__hive.probe.afternoon(); await wait(900);"
       ],
       [
+        "evening",
+        "__hive.evening(); await wait(1500);"
+      ],
+      [
+        "evening fireflies",
+        "const q = __hive.probe; q.eve.tick(60); q.hour = q.eve.hour; const f = q.patches.find((x) => x.at.length); q.P.x = q.P.tx = f.x; q.P.z = q.P.tz = f.z; await wait(3500);"
+      ],
+      [
         "night",
         "__hive.probe.mites = 30; __hive.night(); await wait(2500);"
       ],
@@ -208,6 +216,27 @@
       [
         "bee worker",
         "await tap('[data-bv-next]', 700);"
+      ]
+    ]
+  },
+  {
+    "save": "two",
+    "steps": [
+      [
+        "guide level up",
+        "await tap('[data-title-look]', 900); await tap('.hg-ap3-tag', 700); await tap('[data-play]', 2200); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click()); const q = __hive.probe; q.firstFlight.end(); await wait(2600); q.save.guide.push('foxgloves'); q.save.worked.foxgloves = 14; q.levelUp('foxgloves'); await wait(700); if (!location.search.includes('static') && !document.querySelector('.hg-togo')) throw new Error('nothing on its way to the guide');"
+      ],
+      [
+        "guide level landed",
+        "await wait(1500); if (!location.search.includes('static') && !document.querySelector('.hg-guideb-lvl')) throw new Error('the guide did not say the level');"
+      ],
+      [
+        "guide level read",
+        "await tap('[data-guide-open]', 900); if (!document.querySelector('.is-reading')) await tap('[data-g=foxgloves]', 700); if (!/Level 2 of 3/.test(document.querySelector('[data-gread]').textContent)) throw new Error('no level in the entry');"
+      ],
+      [
+        "guide levels",
+        "const all = document.querySelector('.is-reading [data-g-all]'); if (all?.checkVisibility()) await tap('[data-g-all]', 600);"
       ]
     ]
   },

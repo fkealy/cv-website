@@ -531,3 +531,29 @@ test('the queen cell: a full hive builds one, and the night after, what happens 
   expect(probe.views.at.height).toBe('apiary');
   expect(root.querySelector('[data-ap3-split="go"]')).toBeTruthy();
 });
+
+test('the evening: the day is counted before it, and nothing out there changes it', async () => {
+  seed(11);
+  const open = await openGame(), { game, root, probe } = open;
+  let t = 0;
+  const run = (secs: number) => { for (let i = 0; i < secs * 30; i++) game.update(1 / 30, (t += 1 / 30)); };
+  const saved = () => JSON.parse(localStorage.getItem('fk-hive-world')!).cols[0];
+  probe.beginDays(true, false, { breed: 'amm', hive: 'national', keeper: { hair: 0, face: 0, suit: 0, looks: 50, name: '' } });
+  probe.evening();
+  expect(probe.phase).toBe('evening');
+  expect(saved().day).toBe(2); // closed now, the day still counts
+  const was = JSON.stringify([probe.day, probe.save.bank, probe.save.stats, probe.bees, probe.mites, probe.hp, probe.today]);
+  // sat in the flowers for 5 minutes: there's no clock, and nothing's drunk
+  const pt = probe.patches.find((p) => p.at.length)!, had = pt.n;
+  Object.assign(probe.P, { x: pt.x, z: pt.z, tx: pt.x, tz: pt.z });
+  run(300);
+  expect(probe.phase).toBe('evening');
+  expect(pt.n).toBeCloseTo(had, 6);
+  expect(JSON.stringify([probe.day, probe.save.bank, probe.save.stats, probe.bees, probe.mites, probe.hp, probe.today])).toBe(was);
+  // in, once, however many times it's pressed
+  const go = root.querySelector<HTMLElement>('[data-go-in]')!;
+  go.click(); go.click();
+  expect(probe.phase as string).toBe('night');
+  expect(probe.day).toBe(2);
+  expect(root.querySelector<HTMLElement>('[data-dusk]')!.hidden).toBe(true);
+}, 30000);
