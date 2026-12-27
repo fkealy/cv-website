@@ -30,6 +30,16 @@ import V2Layout from '../layouts/V2Layout.astro';
     <canvas class="hv-gl" aria-hidden="true"></canvas>
     <p class="hv-nogl" hidden>This game needs WebGL, and this browser hasn't got it switched on. <a href="/" data-classic-href="/classic">Back to fkealy</a>.</p>
     <div class="hv-fade" aria-hidden="true"></div>
+    <!-- up from the first paint, and again on the way into the meadow if it isn't ready. Each cell is a picture of its own so only its opacity moves, which goes on while the page is busy -->
+    <div class="hv-load" role="status" aria-label="Loading">
+      <svg viewBox="-44 -44 88 88" aria-hidden="true"><polygon points="13.4,0.0 6.7,11.6 -6.7,11.6 -13.4,0.0 -6.7,-11.6 6.7,-11.6" /></svg>
+      <svg viewBox="-44 -44 88 88" aria-hidden="true"><polygon points="36.2,13.2 29.5,24.8 16.1,24.8 9.4,13.2 16.1,1.6 29.5,1.6" /></svg>
+      <svg viewBox="-44 -44 88 88" aria-hidden="true"><polygon points="13.4,26.3 6.7,37.9 -6.7,37.9 -13.4,26.3 -6.7,14.7 6.7,14.7" /></svg>
+      <svg viewBox="-44 -44 88 88" aria-hidden="true"><polygon points="-9.4,13.2 -16.1,24.8 -29.5,24.8 -36.2,13.2 -29.5,1.6 -16.1,1.6" /></svg>
+      <svg viewBox="-44 -44 88 88" aria-hidden="true"><polygon points="-9.4,-13.2 -16.1,-1.6 -29.5,-1.6 -36.2,-13.2 -29.5,-24.8 -16.1,-24.8" /></svg>
+      <svg viewBox="-44 -44 88 88" aria-hidden="true"><polygon points="13.4,-26.3 6.7,-14.7 -6.7,-14.7 -13.4,-26.3 -6.7,-37.9 6.7,-37.9" /></svg>
+      <svg viewBox="-44 -44 88 88" aria-hidden="true"><polygon points="36.2,-13.2 29.5,-1.6 16.1,-1.6 9.4,-13.2 16.1,-24.8 29.5,-24.8" /></svg>
+    </div>
   </section>
 
   <style is:global>
@@ -1887,7 +1897,21 @@ import V2Layout from '../layouts/V2Layout.astro';
     .hv-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
     .hv-fade { position: absolute; inset: 0; background: #07070b; pointer-events: none; transition: opacity 0.7s ease; z-index: 20; }
     .hv.is-in .hv-fade { opacity: 0; }
-    .hv.is-out .hv-fade { opacity: 1; transition-duration: 0.35s; }
+    .hv.is-held .hv-fade { pointer-events: auto; } /* no pressing what you can't see */
+    .hv.is-out .hv-fade, .hv.is-held .hv-fade { opacity: 1; transition-duration: 0.35s; }
+    .hv-load { position: absolute; left: 50%; top: 50%; width: 88px; height: 88px; margin: -44px 0 0 -44px; z-index: 21; pointer-events: none; transition: opacity 0.35s ease, visibility 0.35s; }
+    .hv.is-in:not(.is-held) .hv-load, .hv.is-out .hv-load { opacity: 0; visibility: hidden; }
+    .hv-load svg { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.16; animation: hv-fill 2.1s ease-in-out infinite; }
+    .hv.is-in:not(.is-held) .hv-load svg { animation-play-state: paused; }
+    .hv-load polygon { fill: #f5b942; }
+    .hv-load svg:nth-child(2) { animation-delay: 0.18s; }
+    .hv-load svg:nth-child(3) { animation-delay: 0.36s; }
+    .hv-load svg:nth-child(4) { animation-delay: 0.54s; }
+    .hv-load svg:nth-child(5) { animation-delay: 0.72s; }
+    .hv-load svg:nth-child(6) { animation-delay: 0.90s; }
+    .hv-load svg:nth-child(7) { animation-delay: 1.08s; }
+    @keyframes hv-fill { 0%, 100% { opacity: 0.16; } 35%, 60% { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { .hv-load svg { animation: none; opacity: 0.7; } }
     .hv-nogl { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(26rem, 88vw); text-align: center; color: #f2efe8; z-index: 30; }
     .hv-nogl a { color: #f5b942; }
   </style>
@@ -1905,6 +1929,7 @@ import V2Layout from '../layouts/V2Layout.astro';
     import { createHiveGame } from '../scripts/hive-game';
     import { dots } from '../scripts/hive/low-sun';
     import { loadModels } from '../scripts/hive/models';
+    import { createWarm } from '../scripts/hive/warm';
 
     // Belt and braces for iOS, which can still pinch or double-tap zoom and
     // long-press select text past the CSS: stop the gesture, and any
@@ -1937,6 +1962,7 @@ import V2Layout from '../layouts/V2Layout.astro';
     } else {
       const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.debug.checkShaderErrors = import.meta.env.DEV; // asking makes the page stop and wait for each one
       renderer.toneMapping = THREE.NeutralToneMapping;
       renderer.shadowMap.enabled = true; // the sun's over the meadow, and the lamp inside the hive
       renderer.shadowMap.type = THREE.PCFShadowMap; // soft-edged, as wide as each light's radius
@@ -1968,7 +1994,8 @@ import V2Layout from '../layouts/V2Layout.astro';
       const pick = bloom.materialHighPassFilter;
       pick.fragmentShader = pick.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );', 'vec4 texel = min( max( texture2D( tDiffuse, vUv ), 0.0 ), 4.0 );');
       composer.addPass(bloom);
-      composer.addPass(new OutputPass());
+      const output = new OutputPass();
+      composer.addPass(output);
       // The look: a model meadow on a summer evening. A tilt-shift blur, so
       // only the band the swarm's in is sharp, like a photo of a miniature;
       // then a grade, warm in the lights and plum in the shadows, with the
@@ -2033,13 +2060,23 @@ import V2Layout from '../layouts/V2Layout.astro';
       resize();
       game.start();
 
+      // get what's drawn first ready, then the meadow while they look at the title
+      const warm = createWarm(renderer, composer);
+      let looks = false; // the effects over the top are ready
+      const passes = [...bloom.separableBlurMaterials, pick, bloom.compositeMaterial, bloom.blendMaterial, output.material, tiltH.material, tiltV.material, ...game.mist.mats];
+      warm.effects(passes, grade.material).then(() => { looks = true; });
+
       const clock = new THREE.Clock();
+      let held: { ready: boolean } | null = null;
       const frame = () => {
         requestAnimationFrame(frame);
         const dt = Math.min(0.1, clock.getDelta());
+        if (held && !(looks && held.ready)) return; // the day waits too
         game.update(dt, clock.elapsedTime);
         if (game.covered()) return;
         const view = game.view(); // the meadow, or the apiary
+        const ready = warm.scene(view.scene, view.camera);
+        if (!(looks && ready.ready)) { held = ready; section.classList.add('is-held'); return; }
         renderPass.scene = view.scene;
         renderPass.camera = view.camera;
         game.mist.pass.enabled = view.scene === game.scene && game.mist.on;
@@ -2048,7 +2085,8 @@ import V2Layout from '../layouts/V2Layout.astro';
         tiltH.uniforms.uAmount.value = tiltV.uniforms.uAmount.value = game.blur();
         tiltH.uniforms.uFoot.value = tiltV.uniforms.uFoot.value = game.foot();
         composer.render();
-        if (first) { first = false; requestAnimationFrame(() => section.classList.add('is-in')); }
+        if (held) { held = null; section.classList.remove('is-held'); } // after, since the first picture of anywhere is a slow one
+        if (first) { first = false; requestAnimationFrame(() => section.classList.add('is-in')); setTimeout(() => warm.scene(game.scene, game.camera), 300); }
       };
       frame();
       // back here from another page: nothing to fade in from

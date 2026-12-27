@@ -98,6 +98,8 @@ export function createMist(o: Opts) {
   return {
     /** the page puts this straight after the scene, whose target has to keep its depth */
     get pass() { return (pass ??= new MistPass()); },
+    /** what it's drawn with, for getting ready early */
+    mats: [march, put],
     /** is there any to draw? */
     get on() { return u.uThick.value > 0.002; },
     /** thick: 0 none, 0.05 a breath of it, 0.3 a misty morning */
