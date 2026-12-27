@@ -6,14 +6,14 @@ cd "$(dirname "$0")/.." || exit 1
 out=$(mktemp -d)
 pids=""
 i=0
-for name in "aims and builds" "aims, builds nothing" "never touches the controls" "a colony is still there" "a save from before" "back" "the night" "changing tabs" "inside the hive at night" "from one hive" "labels" "the first wasps" "the aim" "a new thing" "the guide opens" "nothing in an old save" "the mouse steers" "giving a hive up" "a hive is split" "looking inside a hive" "a first game goes" "when a hive falls" "leaving with the queen" "the queens" "the title goes" "the queen cell" "the evening" "the harvest"; do
+for name in "aims and builds" "aims, builds nothing" "never touches the controls" "a colony is still there" "a save from before" "back" "the night" "changing tabs" "inside the hive at night" "from one hive" "labels" "the first wasps" "the aim" "a new thing" "the guide opens" "nothing in an old save" "the mouse steers" "giving a hive up" "a hive is split" "looking inside a hive" "a first game goes" "when a hive falls" "leaving with the queen" "the queens" "the title goes" "the queen cell" "the evening" "an evening out" "the harvest"; do
   i=$((i + 1))
   CI=1 bun test tests --timeout 30000 -t "$name" >"$out/$i" 2>&1 &
   pids="$pids $!"
 done
 # the rules with no page to them, quick enough to share one
 i=$((i + 1))
-CI=1 bun test tests/deeds.test.ts tests/family.test.ts tests/farm.test.ts tests/flora.test.ts tests/music.test.ts tests/winter.test.ts >"$out/$i" 2>&1 &
+CI=1 bun test tests/deeds.test.ts tests/evening.test.ts tests/family.test.ts tests/farm.test.ts tests/flora.test.ts tests/music.test.ts tests/winter.test.ts >"$out/$i" 2>&1 &
 pids="$pids $!"
 fail=0
 i=0

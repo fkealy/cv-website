@@ -67,12 +67,15 @@ export function createWildflowers(o: Opts) {
   const put = (p: Plant, k: number) => { p.set.setMatrixAt(p.i, m4.compose(v.set(p.x, 0, p.z), q.setFromAxisAngle(UP, p.turn), s.set(p.w * k, p.h * k, p.w * k))); p.set.instanceMatrix.needsUpdate = true; };
   const clear = (x: number, z: number) => Math.hypot(x, z) > 3.9 && !o.rings.some((r) => Math.hypot(r.x - x, r.z - z) < 1.2);
 
+  let heads: { x: number; y: number; z: number }[] = [];
   return {
     group,
+    /** where the top of every flower is, for sitting on */
+    get heads() { return heads; },
     /** the beds as they stand this morning. slowly: today's new ones open while you watch */
     grow(beds: Bed[], slowly: boolean, ruins: { x: number; z: number; id: string; flower: number; days: number }[] = []) {
       for (const m of sets) if (m) m.count = 0;
-      opening = []; clock = 0;
+      opening = []; clock = 0; heads = [];
       // hers first, then the three before her
       for (const bed of beds.slice(0, 4)) {
         const set = setOf(bed.flower), most = bed.now ? MOST : OLD;
@@ -90,6 +93,7 @@ export function createWildflowers(o: Opts) {
             const u = Math.cos(t) * e * long, w = Math.sin(t) * e * 0.8, x = cx + u * Math.cos(lie) - w * Math.sin(lie), z = cz + u * Math.sin(lie) + w * Math.cos(lie);
             if (made >= Math.min(n, most) || !clear(x, z)) continue;
             const p: Plant = { set, i: set.count++, x, z, turn, w: big, h: big * tall * 1.5, wait: 0 };
+            heads.push({ x, y: p.h * 0.98, z });
             set.setColorAt(p.i, col.setScalar(bed.now ? pale : pale * 0.88));
             if (slowly && made >= was) { p.wait = 0.8 + (made - was) * 0.09 + (d - 4) * 0.03; opening.push(p); put(p, 0.0001); } else put(p, 1);
             made++;
@@ -107,6 +111,7 @@ export function createWildflowers(o: Opts) {
         for (let i = 0; i < n; i++) {
           const a = rnd() * 6.283, d = 0.85 + rnd() ** 1.6 * 2.3, big = 0.8 + rnd() * 0.45;
           const p: Plant = { set, i: set.count++, x: r.x + Math.cos(a) * d, z: r.z + Math.sin(a) * d, turn: rnd() * 6.3, w: big, h: big * (0.5 + rnd() * 0.32) * 1.5, wait: 0 };
+          heads.push({ x: p.x, y: p.h * 0.98, z: p.z });
           set.setColorAt(p.i, col.setScalar(0.88 + rnd() * 0.18));
           put(p, 1);
         }

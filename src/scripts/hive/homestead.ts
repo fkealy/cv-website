@@ -1,9 +1,10 @@
 // What makes the meadow somewhere people live: a cottage past the hedge with
-// its lamps lit, a rose arch and a bit of fence, the neighbour's
+// lamps in the windows, a rose arch and a bit of fence, the neighbour's
 // hives, and flowers planted in drifts along the way. None of it does anything
 // in the game. It has its own random numbers, so it can't change how a day goes.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { haloTex } from './evening';
 import { bloom, eye, leaf } from './flower-art';
 import { pathAt, seeded } from './grass';
 
@@ -39,15 +40,24 @@ export function createHomestead(o: Opts) {
     return paint(new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelSize: 0.16, bevelThickness: 0.16, bevelSegments: 3 }).translate(0, y, -d / 2), hex).rotateY(Math.PI / 2);
   };
   const cottage = new THREE.Group();
-  cottage.add(solid([
+  const walls = solid([
     box(9, 3.6, 5, 0, 1.8, 0, '#efe0c4'), roof(6.6, 3.4, 9.6, 3.5, '#a9714a'),
     box(3, 3, 2, 2.2, 1.5, 2.9, '#f3e6cc'), roof(3.8, 1.8, 2.6, 2.9, '#a9714a').rotateY(Math.PI / 2).translate(2.2, 0, 2.9),
     box(0.9, 2.6, 0.9, -3, 6.6, 0, '#b98468'), box(1.1, 0.3, 1.1, -3, 7.9, 0, '#8f6350'),
     box(1.1, 2.1, 0.2, 2.2, 1.05, 3.95, '#5f8a86'),
     ...[-3.2, -1].flatMap((x) => [box(1.5, 1.5, 0.1, x, 1.9, 2.52, '#fbf3e2'), box(0.28, 1.5, 0.14, x - 0.95, 1.9, 2.52, '#5f8a86'), box(0.28, 1.5, 0.14, x + 0.95, 1.9, 2.52, '#5f8a86')]),
-  ]));
-  const lamp = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffc46a').multiplyScalar(1.5), toneMapped: true });
-  cottage.add(new THREE.Mesh(mergeGeometries([...[-3.2, -1].flatMap((x) => [-0.33, 0.33].flatMap((dx) => [-0.33, 0.33].map((dy) => new THREE.PlaneGeometry(0.56, 0.56).translate(x + dx, 1.9 + dy, 2.6)))), new THREE.PlaneGeometry(0.4, 0.4).translate(2.2, 1.6, 4.08)])!, lamp));
+  ]);
+  cottage.add(walls);
+  // the panes, a window at a time and then the door's
+  const soft = haloTex(), panes = [[-3.2], [-1], []].map((xs) => {
+    const lamp = new THREE.MeshBasicMaterial({ toneMapped: true });
+    cottage.add(new THREE.Mesh(mergeGeometries(xs.length ? xs.flatMap((x) => [-0.33, 0.33].flatMap((dx) => [-0.33, 0.33].map((dy) => new THREE.PlaneGeometry(0.56, 0.56).translate(x + dx, 1.9 + dy, 2.6)))) : [new THREE.PlaneGeometry(0.4, 0.4).translate(2.2, 1.6, 4.08)])!, lamp));
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color: '#ff9a38', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }));
+    glow.position.set(xs[0] ?? 2.2, xs.length ? 1.9 : 1.6, xs.length ? 3 : 4.4); glow.scale.setScalar(xs.length ? 5.5 : 3);
+    cottage.add(glow);
+    return { lamp, glow };
+  });
+  const OFF = new THREE.Color('#5f6f7c'), ON = new THREE.Color('#ffc46a'), AMBER = new THREE.Color('#ff9f35').multiplyScalar(1.45), DUSK = new THREE.Color('#6d6a90'), lit = new THREE.Color();
   cottage.position.set(-9.5, 0, -57);
   cottage.rotation.y = 0.28;
   cottage.scale.setScalar(1.25);
@@ -108,6 +118,7 @@ export function createHomestead(o: Opts) {
   const N = o.light ? 520 : 760, PAL = [['#fff4e2', '#ffe9d2'], ['#f4b8bd', '#f7ccc4'], ['#f6d489', '#fbe3ad'], ['#c9b4e0', '#dccbea'], ['#f0a58f', '#f6c0a8']];
   const petalMat = o.windy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }), 0.9, 0.1);
   const beds = [daisy(), pom()].map((g) => { const b = new THREE.InstancedMesh(g, petalMat, N); b.count = 0; b.frustumCulled = false; b.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3); group.add(b); return b; });
+  const heads: { x: number; y: number; z: number }[] = [];
   for (let made = 0, bed = 0; made < N && bed < 200; bed++) {
     const d = bed < 10 ? 4.6 + bed * 0.75 : r(7, 43), side = bed % 2 ? -1 : 1, bx = pathAt(d) + side * (bed < 10 ? 2.3 + r(0, 1.4) : 1.5 + Math.pow(rnd(), 1.8) * 13), pal = PAL[bed % PAL.length], b = beds[bed % 2], size = 14 + Math.floor(rnd() * 12);
     for (let i = 0; i < size && made < N; i++) {
@@ -115,6 +126,7 @@ export function createHomestead(o: Opts) {
       if (!clear(x, z)) continue;
       const k = r(0.62, 1.05) * (1.1 - e * 0.28);
       b.setMatrixAt(b.count, m.compose(v.set(x, 0, z), q.setFromAxisAngle(UP, r(0, 6.3)), s.set(k, k * r(0.55, 0.85), k)));
+      heads.push({ x, y: s.y * (bed % 2 ? 0.96 : 0.9), z });
       b.setColorAt(b.count++, c.set(pal[rnd() < 0.7 ? 0 : 1]));
       made++;
     }
@@ -135,9 +147,15 @@ export function createHomestead(o: Opts) {
   const from = new THREE.Vector3(-3 * 1.25, 8.2 * 1.25, 0).applyAxisAngle(UP, 0.28).add(cottage.position);
   return {
     group,
-    /** windows are brighter as it gets darker */
-    update(t: number, dark: number) {
-      lamp.color.set('#ffc46a').multiplyScalar(1.1 + dark * 1.6);
+    /** where the top of every flower is, for sitting on */
+    heads,
+    /** where the arch is, to hang a lamp from */
+    arch: { x: cx, y: 3.66, z: -D - 0.4 },
+    /** windows are brighter as it gets darker. on: how lit the nth one is, 0 to 1. dusk: how blue it's gone out there */
+    update(t: number, dark: number, on: (i: number) => number, dusk = 0) {
+      // the walls go blue with the rest of it, so the windows show
+      walls.material.color.set('#ffffff').lerp(DUSK, dusk);
+      panes.forEach(({ lamp, glow }, i) => { const k = on(i); lamp.color.copy(OFF).lerp(lit.copy(ON).multiplyScalar(1.1 + dark * 1.6).lerp(AMBER, Math.min(1, dusk * 2)), k); glow.material.opacity = 0.7 * k * dusk; glow.visible = k * dusk > 0.01; });
       smoke.forEach((sp, i) => {
         const k = (t * 0.07 + i / smoke.length) % 1;
         sp.position.set(from.x + k * k * 5 + Math.sin(k * 7 + i) * 0.3, from.y + k * 7, from.z);

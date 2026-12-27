@@ -1,7 +1,7 @@
 // The field guide: what you've come across so far. Each card is one real
 // fact and what it means in the game, and you only get it by running into
 // the thing itself. Kept between visits.
-export type Entry = { key: string; kind: 'flower' | 'foe' | 'bee'; name: string; fact: string; does?: string; col: string; more?: [string, string] };
+export type Entry = { key: string; kind: 'flower' | 'foe' | 'bee' | 'dusk'; name: string; fact: string; does?: string; col: string; more?: [string, string] };
 export const GUIDE: Entry[] = [
   { key: 'lavender', kind: 'flower', name: 'Lavender', col: '#8a70d6', fact: 'Flowers for weeks through the summer, and bees work it from morning to evening.', more: ['', 'Lavender honey is a speciality of Provence, in the south of France.'] },
   { key: 'knapweed', kind: 'flower', name: 'Knapweed', col: '#b0479c', fact: 'One of the best nectar plants in a British meadow.', more: ['Also called hardheads, after its tough, knobbly flower heads.', 'It keeps going long after many meadow flowers are over.'] },
@@ -28,6 +28,12 @@ export const GUIDE: Entry[] = [
   { key: 'queen', kind: 'bee', name: 'The queen', col: '#f5b942', fact: "A queen never forages. She stays in the hive and can lay up to 2,000 eggs a day in summer.", does: 'She waits at the hive while the swarm goes out.' },
   { key: 'nuc', kind: 'bee', name: 'Nuc', col: '#e0a24a', fact: 'A small box of bees with a spare queen, kept in case a hive loses its own.', does: 'If the hive falls, she takes over. Or split the hive, and she starts another.' },
   { key: 'varroa', kind: 'foe', name: 'Varroa mite', col: '#b5523a', fact: "A mite about the size of a pinhead. It rides on adult bees, breeds in the cells with the young, and spreads a virus that leaves bees with crumpled wings.", does: 'Shortens every bee\'s life. Treat for them at night, or swarm: a swarm leaves most of them behind.' },
+  // who else is about of an evening (visitors.ts)
+  { key: 'moth', kind: 'dusk', name: 'Elephant hawk-moth', col: '#e0688f', fact: "It feeds in the dark, hovering at each flower instead of landing. It can still see colour by starlight, when you'd see nothing but grey.", does: 'At the foxgloves, some evenings.' },
+  { key: 'hedgehog', kind: 'dusk', name: 'Hedgehog', col: '#a98762', fact: 'A grown one has 5,000 to 7,000 spines, and can walk a mile or more in a night looking for food.', does: 'Out in the grass, some evenings.' },
+  { key: 'owl', kind: 'dusk', name: 'Barn owl', col: '#e2bd80', fact: 'Its soft feathers make no noise, so it can hear a vole moving in the grass below. One ear is higher than the other, which tells it exactly where.', does: 'Over the meadow, some evenings.' },
+  { key: 'snail', kind: 'dusk', name: 'Garden snail', col: '#c98f4e', fact: 'Its tongue is a ribbon with thousands of tiny teeth on it. Move one down the garden and it may well make its way back.', does: 'On a leaf, some evenings.' },
+  { key: 'keeper', kind: 'dusk', name: 'The beekeeper', col: '#e9dfc9', fact: "There's an old custom called telling the bees. When there was a death in the family, somebody went out to the hives, knocked, and let them know.", does: 'On the step with a mug of tea, some evenings.' },
 ];
 // a real photo of it, from Wikimedia Commons (credits in the guide)
 // CREDITS:START
@@ -59,6 +65,7 @@ export const CREDITS: Record<string, { by: string; licence: string; url: string 
 };
 // CREDITS:END
 export const STING_PIC = '<svg class="hg-photo" viewBox="0 0 40 40" aria-hidden="true"><path d="M8 20h18l8-0.6v1.2L26 20" fill="none" stroke="#f5b942" stroke-width="2.2" stroke-linecap="round"/><path d="M14 20l-2.4-2.2M18 20l-2.4-2.2M22 20l-2.4-2.2M14 20l-2.4 2.2M18 20l-2.4 2.2M22 20l-2.4 2.2" stroke="#f5b942" stroke-width="1.3" stroke-linecap="round"/></svg>';
+// the evening's visitors are pictures out of the game
 export const photo = (g: Entry) => g.key === 'venom' ? STING_PIC : `<img class="hg-photo" src="/assets/hive/guide/${g.key}.webp" alt="${g.name}" width="240" height="240" loading="lazy" decoding="async">`;
 export const glyph = (g: Entry | null) => {
   if (!g) return '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="14" fill="none" stroke="#6b6672" stroke-dasharray="2 3"/><text x="20" y="25" text-anchor="middle" fill="#8b8692" font-size="14">?</text></svg>';

@@ -1,6 +1,8 @@
 // The evening, once the last wasp's gone: the sun on the hedge, the last
 // foragers coming home, and fireflies. There's no clock on it and nothing to
-// win. The day's already been counted, so nothing here can change it.
+// win. The day's already been counted, so nothing here can change it. As the
+// meadow goes blue the lamps come on: the hive's own door first, then the
+// cottage a window at a time, then the one over the way home.
 //
 // Only looks, with its own random numbers.
 import * as THREE from 'three';
@@ -10,6 +12,19 @@ type Uniform<T> = { value: T };
 
 /** how long the light takes to go, in seconds. Then it stays as it is, for as long as they're out */
 const DUSK = 80;
+
+/** light in the air round a lamp: bright in the middle and a long way out to nothing, with no edge to it */
+export const haloTex = () => {
+  const N = 64, a = new Uint8Array(N * N * 4);
+  for (let i = 0; i < N * N; i++) {
+    const d = Math.min(1, Math.hypot((i % N) + 0.5 - N / 2, Math.floor(i / N) + 0.5 - N / 2) / (N / 2)), k = (1 - d) ** 2 * (0.25 + 0.75 * Math.exp(-d * 5));
+    a.set([255, 255, 255, Math.round(255 * k)], i * 4);
+  }
+  const t = new THREE.DataTexture(a, N, N);
+  t.magFilter = t.minFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+};
 
 export function createEvening(o: { puff: THREE.Texture; light: boolean }) {
   const rnd = seeded(1207), group = new THREE.Group();
@@ -54,6 +69,18 @@ export function createEvening(o: { puff: THREE.Texture; light: boolean }) {
   flies.visible = false;
   group.add(flies);
 
+  // ---- the lamps: the hive's door, and one hung over the way in to the meadow ----
+  const soft = haloTex(), halo = (size: number) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color: '#ff9f3e', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false })); s.scale.setScalar(size); group.add(s); return s; };
+  const doorGlow = halo(3.4), doorHeart = halo(0.9), lampGlow = halo(6);
+  doorHeart.material.color.set('#ffd694');
+  const iron = new THREE.MeshStandardMaterial({ color: '#34302f', roughness: 0.6 }), lampShape = new THREE.Group(), crook = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[1, -3.5, 0], [1, -0.4, 0], [0.9, 0.42, 0], [0.45, 0.62, 0], [0, 0.3, 0]].map((p) => new THREE.Vector3(...(p as [number, number, number])))), 24, 0.045, 7), iron);
+  const flame = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8).scale(0.8, 1.35, 0.8), new THREE.MeshBasicMaterial());
+  lampShape.add(crook, new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.18, 8).translate(0, 0.25, 0), iron), new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.21, 0.06, 8).translate(0, -0.22, 0), iron), new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.35, 5).translate(0, 0.45, 0), iron), flame);
+  for (let i = 0; i < 4; i++) lampShape.add(new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.42, 4).translate(Math.cos(i * 1.571 + 0.785) * 0.17, 0, Math.sin(i * 1.571 + 0.785) * 0.17), iron));
+  lampShape.visible = false;
+  group.add(lampShape);
+  const COLD = new THREE.Color('#4a4440'), HOT = new THREE.Color('#ffc870').multiplyScalar(1.8);
+
   // ---- the last foragers, each on its own way in ----
   const LATE = 9, late = Array.from({ length: LATE }, (_, i) => ({ a: (rnd() - 0.5) * 2.1, d: 15 + rnd() * 8, y: 1.3 + rnd() * 1.4, wob: rnd() * 6.3, from: 1 + i * 5.2 + rnd() * 3, takes: 8 + rnd() * 3 }));
   const dir = new THREE.Vector3();
@@ -75,6 +102,20 @@ export function createEvening(o: { puff: THREE.Texture; light: boolean }) {
     get hour() { return 0.86 + 0.16 * Math.min(1, Math.max(0, t) / DUSK); },
     /** how many of the fireflies are out, 0 to 1 */
     get out() { return t < 0 ? 0 : THREE.MathUtils.smoothstep(t, 10, 50); },
+    /** how lit each lamp is, 0 to 1 */
+    lit(what: 'door' | 'lamp' | number) { const from = what === 'door' ? 2 : what === 'lamp' ? 30 : [9, 16, 23][what]; return t < 0 ? 0 : THREE.MathUtils.smoothstep(t, from, from + (what === 'door' ? 8 : 1.6)); },
+    /** where they are tonight. crook: it needs something to hang from */
+    hang(door: { y: number; z: number }, lamp: { x: number; y: number; z: number }, stick: boolean) {
+      doorGlow.position.set(0, door.y + 0.12, door.z - 0.3); doorHeart.position.set(0, door.y + 0.04, door.z - 0.1);
+      lampShape.position.set(lamp.x, lamp.y - 0.62, lamp.z); lampGlow.position.copy(lampShape.position);
+      crook.visible = stick;
+    },
+    lamps(on: boolean, time: number, still: boolean) {
+      const d = on ? this.lit('door') : 0, l = on ? this.lit('lamp') : 0, flick = still ? 1 : 1 + Math.sin(time * 6.3) * 0.03 + Math.sin(time * 10.7) * 0.025;
+      doorGlow.visible = doorHeart.visible = d > 0.01; lampGlow.visible = l > 0.01; lampShape.visible = on;
+      doorGlow.material.opacity = 0.62 * d * flick; doorHeart.material.opacity = 0.85 * d * flick; lampGlow.material.opacity = 0.75 * l * flick;
+      (flame.material as THREE.MeshBasicMaterial).color.copy(COLD).lerp(HOT, l);
+    },
     fit(h: number, fov: number) { u.uSize.value = (h * Math.min(devicePixelRatio || 1, 2)) / (2 * Math.tan(THREE.MathUtils.degToRad(fov / 2))); },
     /** where the nth late bee is and the way it's facing, or nothing if it's not in the air */
     late(i: number) {

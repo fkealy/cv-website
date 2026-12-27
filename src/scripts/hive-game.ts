@@ -33,9 +33,12 @@ import { beePages } from './hive/comb';
 import { beeArt as flyingBee, drawBands, furry } from './hive/bee-art';
 import { bedsAt, familyOf, type Kin, FLOWERS as OWN, flowerOf } from './hive/family';
 import { bell, bloom, eye, leaf, place as placeParts, type Petal } from './hive/flower-art';
-import { createGrass } from './hive/grass';
+import { createGrass, pathAt, seeded } from './hive/grass';
 import { createFirstFlight } from './hive/first-flight';
+import { type Line, linesFor } from './hive/evening-talk';
 import { createHomestead } from './hive/homestead';
+import { createSettle, type Perch } from './hive/settle';
+import { createVisitors, HINT, MET, visitorOn } from './hive/visitors';
 import { createFarm, onFarm } from './hive/farm';
 import { createLowSun, lowSun, THROUGH } from './hive/low-sun';
 import { BEATS as END, createEnding, crumbs, type Ending, goFor, lean, lineFor, restFor, wreck } from './hive/ending';
@@ -328,7 +331,7 @@ export function createHiveGame(o: Opts) {
   };
 
   // ---- wild flowers, everywhere, for colour. The nectar's in the patches ----
-  const FLOWERS = 340;
+  const FLOWERS = 340, looseHeads: Perch[] = [];
   const petalHead = (r: number, n: number, y: number, petal: string, eyeCol: string) => {
     // darker towards the middle: the mark that shows a bee the way in
     const deep = '#' + new THREE.Color(petal).lerp(new THREE.Color(eyeCol), 0.4).multiplyScalar(0.72).getHexString();
@@ -363,6 +366,7 @@ export function createHiveGame(o: Opts) {
     }
     const h = Math.hypot(x, z) < ARC + 1.5 ? rand(0.12, 0.27) : rand(0.3, 0.9);
     q.setFromAxisAngle(UP, rand(0, 6.3));
+    looseHeads.push({ x, y: h, z });
     m4.compose(v3.set(x, 0, z), q, s3.set(1, h, 1));
     flowerMesh.setMatrixAt(i, m4);
     flowerMesh.setColorAt(i, col.set(['#f4f0e6', '#f6d6e4', '#d9c4f0', '#f7e08a', '#f2a7b6', '#ffffff'][i % 6]));
@@ -534,6 +538,8 @@ export function createHiveGame(o: Opts) {
   scene.add(sunlight.group);
   const eve = createEvening({ puff: puffTex, light });
   scene.add(eve.group);
+  const settle = createSettle({ still: o.reduceMotion }), visitors = createVisitors({ puff: puffTex, still: o.reduceMotion });
+  scene.add(visitors.group);
   const firstFlight = createFirstFlight();
   // the swarm's shadow on the grass, so it reads as up in the air
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: puffTex, color: '#000000', transparent: true, opacity: 0.3, depthWrite: false }));
@@ -1118,6 +1124,7 @@ export function createHiveGame(o: Opts) {
   reducerMesh.visible = false;
   scene.add(reducerMesh);
   let hiveShown: HiveKind | '' = '';
+  const doorAt = { y: 0.12, z: -0.95 }; // the way in
   const setHiveLook = (k: HiveKind) => {
     if (k === hiveShown) return;
     hiveShown = k;
@@ -1129,6 +1136,7 @@ export function createHiveGame(o: Opts) {
     hive.add(g);
     reducerMesh.position.set(0, door[0] * sc, door[1] * sc - 0.02);
     reducerMesh.scale.setScalar(sc);
+    doorAt.y = door[0] * sc; doorAt.z = door[1] * sc;
   };
   setHiveLook('skep');
   // ---- the hives that fell here: still standing, just, with her flower coming up round them ----
@@ -1411,7 +1419,8 @@ export function createHiveGame(o: Opts) {
   // the yaw that points a model (nose down -z at 0) along (dx, dz)
   const yawOf = (dx: number, dz: number) => Math.atan2(-dx, -dz);
   // one insect, heading `yaw`, banked by `bank`, nose lifted by `pitch`, wings beating
-  const putInsect = (set: typeof swarmMesh, i: number, x: number, y: number, z: number, scale: number, yaw: number, bank: number, flap: number, pitch = 0) => {
+  const foldM = new THREE.Matrix4();
+  const putInsect = (set: typeof swarmMesh, i: number, x: number, y: number, z: number, scale: number, yaw: number, bank: number, flap: number, pitch = 0, fold = 0) => { // fold: the wings laid back along her, in radians
     e3.set(bank, yaw + Math.PI / 2, pitch, 'YXZ'); // the model's nose is +x; +π/2 turns it to -z
     q.setFromEuler(e3);
     m4.compose(v3.set(x, y, z), q, s3.setScalar(scale));
@@ -1421,8 +1430,10 @@ export function createHiveGame(o: Opts) {
     set.fur?.setMatrixAt(i, m4);
     const a = 0.15 + (flap * 0.5 + 0.5) * 0.9;
     m4b.makeRotationX(-a);
+    if (fold) m4b.premultiply(foldM.makeRotationY(-fold));
     set.wings.setMatrixAt(i * 2, m4b.premultiply(m4));
     m4b.makeRotationX(Math.PI + a);
+    if (fold) m4b.premultiply(foldM.makeRotationY(fold));
     set.wings.setMatrixAt(i * 2 + 1, m4b.premultiply(m4));
   };
 
@@ -1644,6 +1655,7 @@ export function createHiveGame(o: Opts) {
   // out over the meadow, going where they're flown
   const roam = () => phase === 'forage' || phase === 'evening';
   // the evening comes after the day's been counted, so it's still the day before
+  const playing = () => phase === 'forage' || phase === 'home' || phase === 'build' || phase === 'defend';
   const today1 = () => (phase === 'evening' ? day - 1 : day);
   let active = false;
   // the swarm's centre and the way it faces (a: 0 = down the meadow). On the
@@ -2212,7 +2224,7 @@ export function createHiveGame(o: Opts) {
   const elQueens = $('[data-queens]'), elCard = $('[data-card]'), elColony = $('[data-colony]'), elMapLabel = elMap.querySelector('span')!;
   const elMorningBtn = $<HTMLButtonElement>('[data-morning]');
   // ---- the field guide ----
-  const KIND = { flower: 'Flower', foe: 'Enemy', bee: 'Bees' } as const;
+  const KIND = { flower: 'Flower', foe: 'Enemy', bee: 'Bees', dusk: 'Evening visitor' } as const;
   // Flowers have 3 levels: found, then a second and a third fact as the
   // swarm works more of them, over every run. By the third the foragers know
   // it well and drink it faster (real bees stick to one flower and get quicker).
@@ -2233,7 +2245,7 @@ export function createHiveGame(o: Opts) {
   };
   const where = (g: Entry) => {
     const at = PLACES.filter((pl, i) => save.places.includes(i) && (g.kind === 'flower' ? pl.flowers.includes(g.key) : g.kind === 'foe' ? g.key in pl.foes : false)).map((pl) => pl.short);
-    return at.length ? `Found in: ${at.join(', ')}` : g.kind === 'bee' ? 'Keep playing' : "Somewhere you haven't been";
+    return at.length ? `Found in: ${at.join(', ')}` : g.kind === 'bee' ? 'Keep playing' : g.kind === 'dusk' ? 'Stay out of an evening' : "Somewhere you haven't been";
   };
 
   // On a phone there's one place for words in the air, under the clock: news, or else the
@@ -2336,7 +2348,7 @@ export function createHiveGame(o: Opts) {
   const renderNew = () => {
     const el = hud.querySelector<HTMLElement>('[data-night-finds]');
     if (!el) return;
-    el.innerHTML = todayNew.map((k) => { const g = GUIDE.find((e) => e.key === k)!; const t = tierOf(k); return `<button type="button" class="hg-find" data-find="${k}">${photo(g)}<span><b>${g.name}</b><small>${g.more && t > 1 ? `Level ${t} of 3` : ({ flower: 'New flower', foe: 'New enemy', bee: 'New in the hive' } as const)[g.kind]}</small></span></button>`; }).join('');
+    el.innerHTML = todayNew.map((k) => { const g = GUIDE.find((e) => e.key === k)!; const t = tierOf(k); return `<button type="button" class="hg-find" data-find="${k}">${photo(g)}<span><b>${g.name}</b><small>${g.more && t > 1 ? `Level ${t} of 3` : ({ flower: 'New flower', foe: 'New enemy', bee: 'New in the hive', dusk: 'Out tonight' } as const)[g.kind]}</small></span></button>`; }).join('');
     el.querySelectorAll<HTMLElement>('[data-find]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); openBook('guide', b.dataset.find!); }));
     if (phase === 'night') drawDots();
   };
@@ -2367,7 +2379,7 @@ export function createHiveGame(o: Opts) {
   const guideHTML = () => {
     const has = (g: Entry) => save.guide.includes(g.key);
     const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-    const GROUPS: [Entry['kind'], string][] = [['flower', 'Flowers'], ['foe', 'Enemies'], ['bee', 'The colony']];
+    const GROUPS: [Entry['kind'], string][] = [['flower', 'Flowers'], ['foe', 'Enemies'], ['bee', 'The colony'], ['dusk', 'Evening visitors']];
     const tile = (g: Entry) => has(g)
       ? `<button type="button" class="hg-gtile${save.opened.includes(g.key) ? '' : ' is-new'}" data-g="${g.key}" aria-pressed="false">${photo(g)}<b>${g.name}</b>${levelBar(g)}</button>`
       : `<div class="hg-gtile is-unknown" title="${where(g)}"><span>?</span><b>Not found yet</b><small>${where(g).replace('Found in: ', '')}</small></div>`;
@@ -4078,7 +4090,7 @@ export function createHiveGame(o: Opts) {
     flown = 0;
     tagPatch = null; tagT = 0;
     treated = false;
-    todayNew.length = 0;
+    todayNew.length = 0; for (const k of Object.keys(firstTo)) delete firstTo[k];
     drawUnread();
     reducerMesh.visible = reducer;
     hiveHp = HIVE_HP;
@@ -4416,8 +4428,75 @@ export function createHiveGame(o: Opts) {
   // The day's held, and it's counted and saved before the evening starts. So
   // there's nothing to lose out here, no clock, and going in is up to them
   const elDusk = $('[data-dusk]'), elDuskSay = $('[data-dusk-say]'), elGoIn = $<HTMLButtonElement>('[data-go-in]');
-  let tonight: NightReport | null = null, restOn: Patch | null = null, duskSaid = 0, sayT = 0, firefliesSaid = false;
+  let tonight: NightReport | null = null, sayT = 0, firefliesSaid = false;
+  // sat in the flowers: how long they've been still, where they set off from, who's got something to say and where she is
+  let stillT = 0, went = false, talk: Line[] = [], talkT = 0, speaker = 0, hinted = false, doorT = 0, asleepSaid = false;
+  const from = { x: 0, z: 0 }, satAt = { cx: 0, cy: 0 };
+  let perches: Perch[] = [];
+  const firstTo: Record<string, string> = {}; // which bee was first to each flower this morning
   const duskSay = (s: string, secs = 6) => { elDuskSay.textContent = s; elDuskSay.classList.add('is-on'); sayT = secs; };
+  // who else is about, and somewhere for them that isn't in the way of anything
+  const callIn = () => {
+    let seed = 0;
+    for (const c of colId) seed = (seed * 31 + c.charCodeAt(0)) % 9973;
+    const who = visitorOn(day - 1, seed), rnd = seeded(1 + ((seed + 1) * 7919 + day * 104729) % 2147483600), arch = homestead.arch;
+    if (homestead.group.visible && who === 'hedgehog') { visitors.come(who, arch.x + 5, -23, 0); return; }
+    if (homestead.group.visible && who === 'keeper') { visitors.come(who, arch.x - 3.6, -23.6, 0.25); return; }
+    let x = 0, z = 0;
+    for (let i = 0; i < 40; i++) {
+      const d = 10 + rnd() * 7, a = (rnd() < 0.5 ? -1 : 1) * (0.25 + rnd() * 0.5);
+      x = Math.sin(a) * d; z = -Math.cos(a) * d;
+      if (SLOTS.every((s) => Math.hypot(s.x - x, s.z - z) > 2) && patches.every((pt) => Math.hypot(pt.x - x, pt.z - z) > pt.r + 1.4) && ruins.every((r) => Math.hypot(r.x - x, r.z - z) > 3) && [[6.4, -15.6], [8, -16.8], [-6.4, -18.4]].every(([a, b]) => Math.hypot(a - x, b - z) > 2.2)) break;
+    }
+    visitors.come(who, x, z, who === 'keeper' ? -Math.atan2(x, -z) * 0.5 : who === 'snail' ? 0.5 : 0);
+  };
+  const wayTo = (x: number, z: number) => { const dx = x - P.x, dz = z - P.z, a = Math.atan2(dx, -dz); return Math.abs(a) < 0.35 ? 'straight ahead' : Math.abs(a) > 2.1 ? 'back towards the hive' : a > 0 ? 'over to the right' : 'over to the left'; };
+  const setOff = () => { settle.rise(); stillT = 0; swarm.forEach((b) => { b.landed = false; }); };
+  // back at their own door: in they go, one at a time
+  const flyIn = () => {
+    if (o.reduceMotion) { goIn(); return; }
+    swarm.forEach((b) => { b.landed = false; });
+    settle.goIn(swarm.length, doorAt);
+    stickOff();
+    duskSay("That's them home.", 5);
+  };
+  const eveningTick = (dt: number) => {
+    if (sayT > 0 && (sayT -= dt) <= 0) elDuskSay.classList.remove('is-on');
+    visitors.update(dt);
+    const wants = Math.hypot(P.tx - P.x, P.tz - P.z) > 0.6, moving = Math.hypot(P.vx, P.vz) > 0.4;
+    settle.tick(dt, wants);
+    if (settle.homing) { P.tx = P.x; P.tz = P.z; if (settle.done) night(); return; }
+    if (!went && Math.hypot(P.x - from.x, P.z - from.z) > 1.5) went = true;
+    // near something that isn't a bee
+    if (visitors.near(P.x, P.z)) {
+      const who = visitors.who!, fresh = !save.guide.includes(who);
+      visitors.meet(); hinted = true;
+      duskSay(`${MET[who]}${fresh ? " It's in the field guide." : ''}`, 7);
+      found(who);
+    }
+    if (settle.on) {
+      if (wants) { setOff(); return; }
+      talkT -= dt;
+      if (talkT <= 0 && sayT <= 0 && talk.length) { duskSay(talk.shift()!.say, 6); talkT = 9; } else if (!asleepSaid && settle.asleep === 1 && sayT <= 0 && swarm.length > 1) { asleepSaid = true; duskSay("That's all of them asleep.", 6); }
+      return;
+    }
+    // home: near the door, once they've been anywhere
+    doorT = went && Math.hypot(P.x, P.z - (doorAt.z - 0.7)) < 1.5 ? doorT + dt : 0;
+    if (doorT > 0.25) { flyIn(); return; }
+    stillT = went && !wants && !moving && Math.hypot(P.x, P.z) > 3.6 ? stillT + dt : 0;
+    if (stillT > 0.55) {
+      const l = talk[0], i = l?.who ? swarm.findIndex((b) => b.w.n === l.who) : 0;
+      speaker = Math.max(0, i); talkT = 2.6; satAt.cx = ptr.cx; satAt.cy = ptr.cy;
+      settle.sit(swarm.length, P, perches, !!tonight?.lost.length);
+      if (!o.reduceMotion) sunlight.puff(P.x, P.z, 1.8, '#ffe0a0');
+      return;
+    }
+    if (!firefliesSaid && eve.out > 0.2 && sayT <= 0) { firefliesSaid = true; duskSay('The fireflies are out.', 4); }
+    else if (!learned('door') && eve.t > 45 && sayT <= 0) { learn('door'); duskSay('Their door is lit. Fly them home when you like.', 7); }
+    else if (!hinted && eve.t > 13 && sayT <= 0 && visitors.who) { hinted = true; const at = visitors.where(); duskSay(HINT[visitors.who](wayTo(at.x, at.z)), 7); }
+  };
+  // the one with something to say gets the seat nearest the view
+  const seatNo = (i: number) => (i === speaker ? 0 : i === 0 ? speaker : i);
   const evening = () => {
     clearField();
     tonight = settleNight();
@@ -4425,15 +4504,22 @@ export function createHiveGame(o: Opts) {
     storeRun(snapshot());
     stickOff();
     P.tx = P.x; P.tz = P.z; P.vx = P.vz = 0;
-    restOn = null; duskSaid = 0; firefliesSaid = false;
+    firefliesSaid = hinted = went = asleepSaid = false; stillT = doorT = talkT = 0; from.x = P.x; from.z = P.z;
+    // anything in flower will do to sit on, drunk or not
+    perches = [...looseHeads, ...(homestead.group.visible ? homestead.heads : []), ...wildflowers.heads, ...patches.flatMap((pt) => pt.at.map((f) => ({ x: f.x, z: f.z, y: f.hy * (0.75 + 0.25 * (f.max ? Math.max(0, f.n) / f.max : 0)) })))];
+    talk = linesFor(swarm.map((b) => b.w), day - 1, firstTo, tonight);
     eve.begin();
+    const lamp = homestead.group.visible ? homestead.arch : { x: pathAt(17) + 1.6, y: 3.6, z: -17 };
+    eve.hang(doorAt, lamp, !homestead.group.visible);
+    callIn();
     elDusk.hidden = false;
     hud.classList.add('is-dusk');
-    duskSay(learned('evening') ? "Nothing else is coming tonight." : `Nothing else is coming tonight. Fly about, and go in when you like.`, 7);
+    duskSay(learned('evening') ? 'Nothing else is coming tonight.' : 'Nothing else is coming tonight. Stop over some flowers and let them rest.', learned('evening') ? 5 : 8);
     learn('evening');
   };
   const goIn = () => { if (phase === 'evening' && !paused) night(); };
-  const leaveDusk = () => { eve.end(); tonight = null; restOn = null; stickOff(); elDusk.hidden = true; elDuskSay.classList.remove('is-on'); hud.classList.remove('is-dusk'); };
+  const beeSize = bee.body.scale.x;
+  const leaveDusk = () => { bee.body.scale.setScalar(beeSize); eve.end(); settle.end(); visitors.leave(); tonight = null; stickOff(); elDusk.hidden = true; elDuskSay.classList.remove('is-on'); hud.classList.remove('is-dusk'); };
   const night = () => {
     const r = tonight ?? settleNight();
     phase = 'night';
@@ -5630,7 +5716,7 @@ export function createHiveGame(o: Opts) {
   const playMusic = () => {
     music.part(musicFor());
     music.hush(paused);
-    if (roam()) music.fly(paused ? 1 : Math.hypot(P.vx, P.vz) / 6);
+    if (roam()) music.fly(paused ? 1 : Math.hypot(P.vx, P.vz) / 6, settle.asleep);
     else if (phase === 'home') music.fly(1);
     if (phase === 'defend') music.press(Math.max((waves ? wavesDone / waves : 0) * 0.6, 1 - hiveHp / HIVE_HP, heatT >= 0 ? 1 : 0));
     else if (phase === 'build') music.press(0);
@@ -5866,8 +5952,7 @@ export function createHiveGame(o: Opts) {
     } else if (phase === 'evening') {
       eve.tick(dt);
       tod = eve.hour;
-      if (sayT > 0 && (sayT -= dt) <= 0) elDuskSay.classList.remove('is-on');
-      if (!firefliesSaid && eve.out > 0.2 && sayT <= 0) { firefliesSaid = true; duskSay('The fireflies are out.', 4); }
+      eveningTick(dt);
     } else if (phase === 'home') {
       P.tx = 0; P.tz = -ARC;
       if (Math.hypot(P.x, P.z + ARC) < 0.6) midday();
@@ -5937,7 +6022,7 @@ export function createHiveGame(o: Opts) {
         const tw = boost * 4.5 * dt;
         P.x += track.ux * tw; P.z += track.uz * tw; P.tx += track.ux * tw; P.tz += track.uz * tw;
       }
-      if (phase === 'forage' && firstFlight.on) { P.tx = P.x; P.tz = P.z; } // not till they're out
+      if ((phase === 'forage' && firstFlight.on) || settle.homing) { P.tx = P.x; P.tz = P.z; } // not till they're out, or once they're going in
       else if (roam()) {
         P.tx += ((keys.r ? 1 : 0) - (keys.l ? 1 : 0)) * 9 * fast * dt;
         if (stick) {
@@ -5953,7 +6038,9 @@ export function createHiveGame(o: Opts) {
           // the mouse: they fly towards it for as long as it's away from them, faster
           // the further it is. On them, they stop, and over flowers it needn't be exact
           const dx = mouseAt.x - P.x, dz = mouseAt.z - P.z, d = Math.hypot(dx, dz) || 1;
-          const still = drinkingNow ? 1.7 : 0.8, push = ptr.ui ? 0 : THREE.MathUtils.clamp((d - still) / 2, 0, 1);
+          // sat down, the view moves under the pointer: they stay until it's the pointer that moves
+          const sat = settle.on && Math.hypot(ptr.cx - satAt.cx, ptr.cy - satAt.cy) < 40;
+          const still = drinkingNow ? 1.7 : phase === 'evening' ? 1.1 : 0.8, push = ptr.ui || sat ? 0 : THREE.MathUtils.clamp((d - still) / 2, 0, 1);
           P.tx = P.x + (dx / d) * push * 2.5 * fast;
           P.tz = P.z + (dz / d) * push * 2.5 * fast;
         }
@@ -5990,7 +6077,11 @@ export function createHiveGame(o: Opts) {
     const ux = Math.sin(P.a), uz = -Math.cos(P.a); // facing
     const bob = Math.sin(t * 3) * 0.06;
     ahead.set(P.x + ux * 10 + Math.cos(P.a) * P.va * 2, FLY, P.z + uz * 10 + Math.sin(P.a) * P.va * 2);
-    if (roam() || phase === 'home' || phase === 'build' || phase === 'night') {
+    if (settle.homing) {
+      const l = settle.led, down = THREE.MathUtils.smoothstep(l, 0, 0.9), into = THREE.MathUtils.smoothstep(l, 1, 1.9);
+      bee.steer(v3.set(0, THREE.MathUtils.lerp(1.2, doorAt.y + 0.2, down), THREE.MathUtils.lerp(-0.1, doorAt.z - 0.45, down) + into * 0.95), { t, ease: 0.25, face: s3.set(0, 0.3, 20), faceAmount: 1, settled: 1 });
+      bee.body.scale.setScalar(Math.max(0.001, beeSize * (1 - 0.45 * down) * (1 - THREE.MathUtils.smoothstep(l, 1.35, 1.8))));
+    } else if (roam() || phase === 'home' || phase === 'build' || phase === 'night') {
       bee.steer(v3.set(0, 1.2, -0.1), { t, ease: 0.04, face: s3.set(0, 1.2, -20), faceAmount: 1, settled: 1 });
       bee.body.rotation.z *= 0.9;
     } else {
@@ -6008,13 +6099,6 @@ export function createHiveGame(o: Opts) {
       for (const pt of patches) if (pt.n > 0 && (pt.x - P.x) ** 2 + (pt.z - P.z) ** 2 < (pt.r + 0.4) ** 2) { drinking = pt; pt.known = true; found(SPECIES[pt.sp].key); if (!today.flowers.includes(SPECIES[pt.sp].name)) today.flowers.push(SPECIES[pt.sp].name); }
     }
     // of an evening they just sit in the flowers. Nothing's drunk
-    const rest = phase === 'evening' ? patches.find((pt) => pt.at.length && (pt.x - P.x) ** 2 + (pt.z - P.z) ** 2 < (pt.r + 0.4) ** 2) ?? null : null;
-    if (rest && rest !== restOn) {
-      if (!o.reduceMotion) sunlight.puff(rest.x, rest.z, rest.r, SPECIES[rest.sp].mote);
-      const b = swarm[(duskSaid * 7) % Math.max(1, swarm.length)];
-      if (b && eve.t > 4 && sayT < 3) { duskSaid++; duskSay(`${b.w.n}'s in the ${SPECIES[rest.sp].name.toLowerCase()}. She's ${plural(Math.max(1, day - 1 - b.w.born), 'day')} old.`, 5); }
-    }
-    restOn = rest;
     if (roam()) for (const x of ruins) if (!x.said && Math.hypot(x.x - P.x, x.z - P.z) < 3.4) { x.said = true; toast(`Queen ${x.r.n}'s old hive. She had it for ${plural(x.r.days, 'day')}`, true); }
     if (drinking && drinking !== drinkingNow && !o.reduceMotion) sunlight.puff(drinking.x, drinking.z, drinking.r, SPECIES[drinking.sp].mote);
     drinkingNow = drinking;
@@ -6032,8 +6116,7 @@ export function createHiveGame(o: Opts) {
     let fanners = 0;
     swarm.forEach((b, bi) => {
       let tx: number, tz: number, ty = FLY + Math.sin(t * 3 + b.ph) * 0.07, ease = kFly;
-      if (b.f && !(drinking ?? rest)?.at.includes(b.f)) { b.f.on--; b.f = null; }
-      if (rest && !b.f) { b.f = rest.at[(bi * 5) % rest.at.length]; b.f.on++; b.landed = false; }
+      if (b.f && !drinking?.at.includes(b.f)) { b.f.on--; b.f = null; }
       if (drinking) {
         b.hop -= dt;
         if (!b.f || b.f.n <= 0 || b.hop <= 0) {
@@ -6051,16 +6134,28 @@ export function createHiveGame(o: Opts) {
           b.landed = false;
         }
       }
-      const f = b.f;
-      if (f) {
+      const f = b.f, seat = settle.on ? settle.seat(seatNo(bi)) : undefined, walk = settle.homing ? settle.walk(bi) : null;
+      if (walk && !walk.off) {
+        tx = walk.x; tz = walk.z; ty = walk.y + 0.05; ease = walk.land < 1 ? kHop : 1;
+        b.landed = walk.land >= 1;
+        const turn = yawOf(0, 1) + walk.back * Math.PI, da = Math.atan2(Math.sin(turn - b.yaw), Math.cos(turn - b.yaw));
+        b.yaw += da * Math.min(1, dt * 9);
+      } else if (seat && settle.t > seat.wait) {
+        tx = seat.x; tz = seat.z;
+        const d = Math.hypot(b.x - tx, b.z - tz);
+        ease = 1 - Math.pow(0.12, dt);
+        if (d < 0.08) b.landed = true;
+        ty = b.landed ? seat.y + 0.05 : seat.y + 0.15 + Math.min(1, d) * 0.5;
+        if (b.landed) { const da = Math.atan2(Math.sin(seat.turn - b.yaw), Math.cos(seat.turn - b.yaw)); b.yaw += da * Math.min(1, dt * 2.5); } else b.yaw = yawOf(tx - b.x, tz - b.z);
+      } else if (f) {
         const ox = Math.sin(b.ph * 3.7) * 0.05, oz = Math.cos(b.ph * 2.3) * 0.05;
         tx = f.x + ox; tz = f.z + oz;
         const d = Math.hypot(b.x - tx, b.z - tz);
         ease = kHop;
         if (d < 0.1) {
-          if (!b.landed) { b.landed = true; if (!rest) burst(tx, f.hy + 0.05, tz, 3, '#ffd27a', 0.7); }
+          if (!b.landed) { b.landed = true; firstTo[SPECIES[f.m].name] ??= b.w.n; burst(tx, f.hy + 0.05, tz, 3, '#ffd27a', 0.7); }
           ty = f.hy * (1 - 0.25 * (1 - f.n / f.max)) + 0.05 + Math.abs(Math.sin(t * 9 + b.ph)) * 0.012;
-          if (!rest) {
+          {
           const spc = SPECIES[f.m];
           const take = Math.min(f.n, dt * 0.42 * spc.sip * (tierOf(spc.key) >= 3 ? 1.25 : 1) * (drinking?.danced ? 1.5 : 1));
           workedIn[f.m] += take;
@@ -6099,7 +6194,7 @@ export function createHiveGame(o: Opts) {
       b.z += dz * ease;
       b.y += (ty - b.y) * (phase === 'over' ? ease : kY);
       // face the way it's going over flowers; at home, face the hive
-      if (home && !f) b.yaw = yawOf(-b.x, -b.z);
+      if ((walk && !walk.off) || (seat && settle.t > seat.wait)) { /* turned already */ } else if (home && !f) b.yaw = yawOf(-b.x, -b.z);
       else if (f && !b.landed && dx * dx + dz * dz > 0.0004) {
         let da = yawOf(dx, dz) - b.yaw;
         da = Math.atan2(Math.sin(da), Math.cos(da));
@@ -6509,8 +6604,14 @@ export function createHiveGame(o: Opts) {
     swarm.forEach((b, i) => {
       const on = !b.landed && !b.f ? loose : 0, k = (strewn[i] = (strewn[i] ?? 0) + (on - (strewn[i] ?? 0)) * Math.min(1, dtRaw * 3));
       if (!b.landed && !b.f && !homeNow) {
-        const go = firstFlight.out(i, swarm.length), arc = Math.sin(go * Math.PI); // the first morning, out of the door one after another
-        putInsect(swarmMesh, i, THREE.MathUtils.lerp(Math.sin(i * 2.4) * 0.12, b.x + Math.cos(i * 2.4 + t * 0.5) * 0.3 * k, go) - arc * (0.25 + 0.25 * Math.sin(i * 1.9)), THREE.MathUtils.lerp(0.3, b.y + Math.sin(i * 1.7 + t * 0.9) * 0.22 * k, go) + arc * 0.25, THREE.MathUtils.lerp(-0.6, b.z + Math.sin(i * 4.1 + t * 0.4) * 0.75 * k, go), BEE, b.yaw + Math.sin(t * 0.8 + i) * 0.16 * k, THREE.MathUtils.clamp(-P.va * 0.3, -0.6, 0.6), Math.sin(t * 50 + b.ph));
+        const go = firstFlight.out(i, swarm.length), arc = Math.sin(go * Math.PI), wide = phase === 'evening' ? 0.95 : 0.3; // the first morning, out of the door one after another. Of an evening they're off duty, and wander
+        putInsect(swarmMesh, i, THREE.MathUtils.lerp(Math.sin(i * 2.4) * 0.12, b.x + Math.cos(i * 2.4 + t * 0.5) * wide * k, go) - arc * (0.25 + 0.25 * Math.sin(i * 1.9)), THREE.MathUtils.lerp(0.3, b.y + Math.sin(i * 1.7 + t * 0.9) * 0.22 * k, go) + arc * 0.25, THREE.MathUtils.lerp(-0.6, b.z + Math.sin(i * 4.1 + t * 0.4) * 0.75 * k, go), BEE, b.yaw + Math.sin(t * 0.8 + i) * 0.16 * k, THREE.MathUtils.clamp(-P.va * 0.3, -0.6, 0.6), Math.sin(t * 50 + b.ph));
+      } else if (settle.homing) {
+        const w = settle.walk(i);
+        putInsect(swarmMesh, i, b.x, b.y, b.z, w.gone ? 0.0001 : BEE * 0.8, b.yaw, Math.sin(t * 24 + b.ph) * 0.05 * (w.w > 0 && w.w < 1 ? 1 : 0), w.land < 1 ? Math.sin(t * 50 + b.ph) : -1.2, 0, w.land < 1 ? 0 : 1.12);
+      } else if (b.landed && settle.on) {
+        const s = settle.pose(seatNo(i), t);
+        putInsect(swarmMesh, i, b.x, b.y + s.lift, b.z, BEE * 0.72, b.yaw, s.bank, s.flap, s.pitch, 1.12);
       } else if (b.landed) {
         // head down in the flower, wings still but for the odd flick
         putInsect(swarmMesh, i, b.x, b.y, b.z, phase === 'over' ? HUNG : BEE, b.yaw, Math.sin(t * 2 + b.ph) * 0.08, -0.75 + Math.max(0, Math.sin(t * 3 + b.ph * 5) - 0.85) * 4, -0.35);
@@ -6637,7 +6738,7 @@ export function createHiveGame(o: Opts) {
       const flap = 0.15 + (Math.sin(t * 13 + i * 2) * 0.5 + 0.5) * 1.1;
       b.wings[0].rotation.z = flap;
       b.wings[1].rotation.z = -flap;
-      b.g.visible = todShown < 1.1;
+      b.g.visible = todShown < 1.1 && !(eve.on && eve.late1 > 0.25); // they're day people
     });
     shadow.position.set(P.x, 0.03, P.z + 0.35);
     shadow.scale.set(2.2 + swarm.length * 0.04 + drinkK, 1.6 + swarm.length * 0.03 + drinkK, 1);
@@ -6717,14 +6818,17 @@ export function createHiveGame(o: Opts) {
     camera.position.applyQuaternion(qYaw);
     camera.quaternion.copy(camQ).premultiply(qYaw);
     if (eve.warm > 0 && phase !== 'over') camera.rotateX(0.13 * eve.warm); // looking up a little, at the sky
+    if (phase === 'evening') settle.view(camera);
     firstFlight.view(camera);
     ending?.view(camera, aspect);
     grass.update(camera, dtRaw);
     eve.update(camera, { t, x: P.x, z: P.z, calm: Math.hypot(P.vx, P.vz) < 0.6 ? 1 : 0, still: o.reduceMotion });
     wildflowers.update(dt);
-    grass.pools(patches.map((pt) => ({ x: pt.x, z: pt.z, mote: SPECIES[pt.sp].mote, k: (pt.max ? 0.3 + 0.7 * (pt.n / pt.max) : 0) * THREE.MathUtils.clamp(1.4 - todShown, 0.25, 1) })));
+    const lampsOn = phase === 'evening';
+    eve.lamps(lampsOn, t, o.reduceMotion);
+    grass.pools([...(lampsOn ? [{ x: 0, z: doorAt.z - 0.9, mote: '#ff9a3a', k: 0.9 * eve.lit('door') }] : []), ...patches.map((pt) => ({ x: pt.x, z: pt.z, mote: SPECIES[pt.sp].mote, k: (pt.max ? 0.3 + 0.7 * (pt.n / pt.max) : 0) * THREE.MathUtils.clamp(1.4 - todShown, 0.25, 1) }))]);
     if (farm.group.visible) farm.update(wind.value);
-    if (homestead.group.visible) homestead.update(wind.value, THREE.MathUtils.clamp(todShown, 0, 1.3));
+    if (homestead.group.visible) homestead.update(wind.value, THREE.MathUtils.clamp(todShown, 0, 1.3), (i) => (lampsOn ? eve.lit(i) : playing() ? 0 : 1), eve.warm * eve.late1); // off all day
     if (dive !== diveTo) dive = o.reduceMotion ? diveTo : diveTo > dive ? Math.min(1, dive + dtRaw / 1.1) : Math.max(0, dive - dtRaw / 1.5);
     if (dive > 0 && !o.reduceMotion) {
       const e = dive * dive * (3 - 2 * dive);
@@ -7040,7 +7144,7 @@ export function createHiveGame(o: Opts) {
     elHint.classList.toggle('is-news', news);
     if (oneSlot.matches && elHint.textContent) elTag.classList.remove('is-on'); // in the same frame, so they're never both there
     camera.updateMatrixWorld();
-    focusY = project(P.x, FLY, P.z).y * 0.5 + 0.5;
+    focusY = (settle.homing ? project(0, doorAt.y + 0.1, doorAt.z - 0.3) : settle.k > 0.5 ? project(settle.mid.x, 0.4, settle.mid.z) : project(P.x, FLY, P.z)).y * 0.5 + 0.5;
     // a pointer at the screen's edge when the flowers it's heading for are off it
     let arrowOn = false;
     if (aimAt) {
@@ -7146,7 +7250,7 @@ export function createHiveGame(o: Opts) {
 
   // For tests/hive.test.ts only: the state a bot needs to see, and the moves it can make
   const probe = {
-    scene, firstFlight, eve, wildflowers, farm, set weather(k: WeatherKey | null) { weatherSet = k; }, set hour(k: number) { tod = todShown = k; },
+    scene, firstFlight, eve, settle, visitors, wildflowers, farm, set weather(k: WeatherKey | null) { weatherSet = k; }, set hour(k: number) { tod = todShown = k; },
     P, enemies, patches, towers, today, save, mouseAt, aimV: aimV0, RING_ORDER, TOWERS,
     get phase() { return phase; }, get day() { return day; }, set day(n: number) { day = n; }, get bees() { return swarm.length; }, get base() { return base; }, set base(v: number) { base = v; }, get cell() { return cell; }, set cell(v: 0 | 1 | 2) { cell = v; }, night, evening, goIn,
     get hp() { return hiveHp; }, set hp(v: number) { hiveHp = v; }, get honey() { return honey; }, set honey(v: number) { honey = v; }, get mites() { return mites; }, set mites(v: number) { mites = v; }, get queens() { return queens; }, set queens(v: number) { queens = v; },

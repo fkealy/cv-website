@@ -630,6 +630,44 @@ test('the evening: the day is counted before it, and nothing out there changes i
   expect(root.querySelector<HTMLElement>('[data-dusk]')!.hidden).toBe(true);
 }, 30000);
 
+test('an evening out: they rest in the flowers, find who is about, and fly home to the door', async () => {
+  seed(11);
+  const { game, probe, root } = await openGame(() => {}, false);
+  let t = 0;
+  const run = (secs: number, stop = () => false) => { for (let i = 0; i < secs * 30 && !stop(); i++) game.update(1 / 30, (t += 1 / 30)); };
+  const to = (x: number, z: number) => Object.assign(probe.P, { x, z, tx: x, tz: z, vx: 0, vz: 0 });
+  const said = () => root.querySelector('[data-dusk-say]')!.textContent!;
+  probe.beginDays(true, false, { breed: 'amm', hive: 'national', keeper: { hair: 0, face: 0, suit: 0, looks: 50, name: '' } });
+  probe.evening();
+  run(4);
+  expect(probe.settle.on).toBe(false); // not till they've been somewhere
+  const was = JSON.stringify([probe.day, probe.save.bank, probe.save.stats, probe.bees, probe.hp]);
+  to(3, -9);
+  run(30);
+  expect(probe.settle.on).toBe(true);
+  run(20);
+  expect(probe.settle.asleep).toBe(1);
+  // any push and they're up
+  probe.P.tx += 3;
+  run(1);
+  expect(probe.settle.on).toBe(false);
+  // whoever's out tonight goes in the guide, once
+  const who = probe.visitors.who!, at = probe.visitors.where();
+  expect(probe.save.guide).not.toContain(who);
+  to(at.x, at.z);
+  run(0.2);
+  expect(said()).toContain('field guide');
+  expect(probe.save.guide.filter((k: string) => k === who).length).toBe(1);
+  // home: they walk in by themselves, and that's the night
+  to(0, -1.6);
+  run(1);
+  expect(probe.settle.homing).toBe(true);
+  expect(probe.phase).toBe('evening');
+  run(30, () => probe.phase !== 'evening');
+  expect(probe.phase as string).toBe('night');
+  expect(JSON.stringify([probe.day, probe.save.bank, probe.save.stats, probe.bees, probe.hp])).toBe(was);
+}, 30000);
+
 test('the harvest: a jar, a winter, and a new season, even if the page is closed on it', async () => {
   seed(12);
   let { root, probe, game } = await openGame();

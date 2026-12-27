@@ -309,8 +309,8 @@ export function createMusic(o: { band?: () => Band; style?: () => StyleKey } = {
     again() { if (run) { run.end(ctx!.currentTime, 0.25); run = null; } change(); },
     /** paused: quieter, as if from another room */
     hush(v: boolean) { if (v !== hush) { hush = v; quiet(); } },
-    /** the tune is the swarm: 0 sat on a flower, 1 at full speed */
-    fly(k: number) { flying = 0.3 + 0.7 * Math.min(1, Math.max(0, k)); if (run?.key === 'morning' || run?.key === 'evening') run.set('lead', flying); },
+    /** the tune is the swarm: 0 sat on a flower, 1 at full speed. asleep: how much of it is, and there's less of the tune for it */
+    fly(k: number, asleep = 0) { flying = (0.3 + 0.7 * Math.min(1, Math.max(0, k))) * (1 - 0.75 * asleep); if (run?.key === 'morning' || run?.key === 'evening') run.set('lead', flying); },
     /** how badly the afternoon's going, 0 to 1 */
     press(k: number) { press = Math.min(1, Math.max(0, k)); run?.press(press); },
     stop() { clearInterval(timer); clearTimeout(making); document.removeEventListener('visibilitychange', sleepy); void ctx?.close(); ctx = null; run = null; want = null; },
