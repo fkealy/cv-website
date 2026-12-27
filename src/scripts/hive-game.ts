@@ -36,6 +36,7 @@ import { bell, bloom, eye, leaf, place as placeParts, type Petal } from './hive/
 import { createGrass } from './hive/grass';
 import { createFirstFlight } from './hive/first-flight';
 import { createHomestead } from './hive/homestead';
+import { createFarm, onFarm } from './hive/farm';
 import { createLowSun, lowSun, THROUGH } from './hive/low-sun';
 import { WEATHER, type WeatherKey, weatherOf } from './hive/weather';
 import { createWildflowers } from './hive/wildflowers';
@@ -492,7 +493,10 @@ export function createHiveGame(o: Opts) {
     } else {
       // the meadow: a hedge all round, trees in it, more trees far off
       hedgeRing('#ffffff', 1);
-      for (let i = 0; i < 25; i++) { const s = rand(3, 4.6); put(treeMesh, ...at(rand(-1.75, 1.75), rand(75, 135)), s, s, '#ffffff'); }
+      for (let i = 0; i < 25; i++) {
+        const s = rand(3, 4.6), [x, z] = at(rand(-1.75, 1.75), rand(75, 135)), k = onFarm(x, z) ? 0 : s; // none in the fields
+        put(treeMesh, x, z, k, k, '#ffffff');
+      }
     }
     for (const m of [hedgeMesh, treeMesh, paleMesh, scrubMesh]) { m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; }
   };
@@ -513,6 +517,9 @@ export function createHiveGame(o: Opts) {
   })();
   const homestead = createHomestead({ windy, puff: puffTex, bush: bushGeo, rings: SLOTS, light }); // the meadow's
   scene.add(homestead.group);
+  const farm = createFarm({ windy, bush: bushGeo });
+  farm.grow(1);
+  scene.add(farm.group);
   const wildflowers = createWildflowers({ windy, rings: SLOTS, light }); // the queen's own, spreading as she reigns
   scene.add(wildflowers.group);
   const sunlight = createLowSun({ sky, puff: puffTex, wind, light });
@@ -906,7 +913,7 @@ export function createHiveGame(o: Opts) {
     for (let i = 0; i < FLOWERS; i++) flowerMesh.setColorAt(i, col.set(pl.wild[i % pl.wild.length]));
     flowerMesh.instanceColor!.needsUpdate = true;
     sceneryFor(place);
-    homestead.group.visible = place === 0;
+    homestead.group.visible = farm.group.visible = place === 0;
     air.set(pl.air);
     setTod(todShown);
     elMapLabel.textContent = pl.short;
@@ -3941,6 +3948,7 @@ export function createHiveGame(o: Opts) {
     track.on = false; track.fade = 0; boost = 0;
     const mine = save.line.find((l) => l.id === queen.id), beds = bedsAt(save.line, colId, queen.id ?? '', place, day);
     wildflowers.grow(beds, !o.reduceMotion);
+    farm.grow(day);
     if (beds[0]?.now && beds[0].days === 1) { const f = OWN[beds[0].flower].name; toast(`${f[0].toUpperCase()}${f.slice(1)} are coming up round the hive. They spread for as long as Queen ${queen.n} reigns`, true); }
     // her first morning here: out of the door with them
     if (mine && !o.reduceMotion && mine.out !== place) { mine.out = place; store(save); firstFlight.begin(); dive = 0; }
@@ -6214,6 +6222,7 @@ export function createHiveGame(o: Opts) {
     grass.update(camera, dtRaw);
     wildflowers.update(dt);
     grass.pools(patches.map((pt) => ({ x: pt.x, z: pt.z, mote: SPECIES[pt.sp].mote, k: (pt.max ? 0.3 + 0.7 * (pt.n / pt.max) : 0) * THREE.MathUtils.clamp(1.4 - todShown, 0.25, 1) })));
+    if (farm.group.visible) farm.update(wind.value);
     if (homestead.group.visible) homestead.update(wind.value, THREE.MathUtils.clamp(todShown, 0, 1.3));
     if (dive !== diveTo) dive = o.reduceMotion ? diveTo : diveTo > dive ? Math.min(1, dive + dtRaw / 1.1) : Math.max(0, dive - dtRaw / 1.5);
     if (dive > 0 && !o.reduceMotion) {
@@ -6625,7 +6634,7 @@ export function createHiveGame(o: Opts) {
 
   // For tests/hive.test.ts only: the state a bot needs to see, and the moves it can make
   const probe = {
-    scene, firstFlight, wildflowers, set weather(k: WeatherKey | null) { weatherSet = k; }, set hour(k: number) { tod = todShown = k; },
+    scene, firstFlight, wildflowers, farm, set weather(k: WeatherKey | null) { weatherSet = k; }, set hour(k: number) { tod = todShown = k; },
     P, enemies, patches, towers, today, save, mouseAt, aimV: aimV0, RING_ORDER, TOWERS,
     get phase() { return phase; }, get day() { return day; }, set day(n: number) { day = n; }, get bees() { return swarm.length; }, get base() { return base; },
     get hp() { return hiveHp; }, set hp(v: number) { hiveHp = v; }, get honey() { return honey; }, get mites() { return mites; }, set mites(v: number) { mites = v; }, get queens() { return queens; },
