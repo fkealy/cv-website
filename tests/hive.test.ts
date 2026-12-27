@@ -38,6 +38,27 @@ test('a save from before there were several colonies still loads', async () => {
   expect(probe.reducer).toBe(true);
 });
 
+test('the title goes straight to today, and a touch beside it lifts it off the apiary', async () => {
+  seed(5);
+  const { root, probe, game } = await openGame();
+  const $ = (sel: string) => root.querySelector(sel) as HTMLElement;
+  expect($('[data-title-look]').hidden).toBe(true); // nothing to look round yet
+  $('[data-menu]').click();
+  expect(probe.views.at.sheet).toBe('menu');
+  probe.beginDays(true, false, BEES);
+  probe.beginDays(true, true, BEES);
+  const day = () => JSON.parse(localStorage.getItem('fk-hive-world')!), at = day().active;
+  game.stop(); game.start();
+  $('[data-menu]').click();
+  expect(probe.views.at).toEqual({ height: 'apiary' });
+  game.stop(); game.start();
+  expect($('[data-start-t]').textContent).toMatch(/^Day 1 with Queen /);
+  $('[data-start]').click();
+  expect(probe.views.at).toEqual({ height: 'meadow' });
+  expect(probe.phase).toBe('forage');
+  expect(day().active).toBe(at);
+});
+
 test('back always gets out: apiary, inside a hive, and Esc', async () => {
   seed(5);
   let left = false;
@@ -47,7 +68,7 @@ test('back always gets out: apiary, inside a hive, and Esc', async () => {
   probe.beginDays(true, false, null);
   game.stop(); game.start(); // leave and come back: a colony on the go, at the menu
   expect(probe.views.at).toEqual({ height: 'apiary', sheet: 'menu' });
-  click('[data-start]');
+  click('[data-title-look]');
   expect(probe.views.at.height).toBe('apiary');
   click('.hg-ap3-tag');
   click('[data-ap3-in]');
@@ -59,7 +80,7 @@ test('back always gets out: apiary, inside a hive, and Esc', async () => {
   expect(probe.views.at).toEqual({ height: 'apiary', sheet: 'menu' });
   // everything else at home comes back to it too
   for (const sel of ['[data-ap3-book]', '[data-ap3-guide]', '[data-ap3-saves]']) {
-    click('[data-start]');
+    click('[data-title-look]');
     click(sel);
     expect(probe.views.at.sheet).toBeDefined();
     esc();
@@ -336,7 +357,7 @@ test('giving a hive up is asked first, and only that one goes', async () => {
   probe.beginDays(true, false, BEES);
   probe.beginDays(true, true, BEES);
   game.stop(); game.start();
-  click('[data-start]');
+  click('[data-title-look]');
   click('.hg-ap3-tag');
   click('[data-ap3-give="ask"]');
   expect(cols()).toBe(2);
@@ -357,7 +378,7 @@ test('a hive is split with a spare queen and half its bees, and two in one place
   const ask = () => { click('.hg-ap3-tag'); click('[data-ap3-split="ask"]'); };
   probe.beginDays(true, false, BEES);
   game.stop(); game.start();
-  click('[data-start]');
+  click('[data-title-look]');
   ask();
   expect($('[data-ap3-split="go"]')).toBeNull(); // no spare queen, so it only says what's needed
   const w = world(), bee = w.cols[0].bees[0];
@@ -392,7 +413,7 @@ test('looking inside a hive buys upgrades, and changes nothing else about it', a
   game.stop(); game.start();
   probe.save.bank = 500;
   const was = localStorage.getItem('fk-hive-world');
-  click('[data-start]');
+  click('[data-title-look]');
   click('.hg-ap3-tag');
   click('[data-ap3-in]');
   expect($('[data-step="spend"]').hidden).toBe(true);
@@ -442,7 +463,7 @@ test("the queens' book ignores a scroll that lands after its list has gone", asy
   for (const k in save) localStorage.setItem(k, save[k]);
   const { root } = await openGame();
   const $ = (sel: string) => root.querySelector(sel) as HTMLElement;
-  $('[data-start]').click();
+  $('[data-title-look]').click();
   $('[data-ap3-book]').click();
   const strip = $('[data-q-row]'), queen = () => $('.hg-q.is-on [data-q-read]')?.dataset.qRead, was = queen();
   expect(was).toBeDefined();

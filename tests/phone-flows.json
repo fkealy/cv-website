@@ -29,7 +29,7 @@
       ],
       [
         "apiary",
-        "await tap('[data-start]', 1500);"
+        "await tap('[data-title-look]', 1500);"
       ],
       [
         "hive sheet",
@@ -58,7 +58,7 @@
     "steps": [
       [
         "morning",
-        "await tap('[data-start]', 900); await tap('.hg-ap3-tag', 700); await tap('[data-play]', 2200); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click()); await wait(300);"
+        "await tap('[data-title-look]', 900); await tap('.hg-ap3-tag', 700); await tap('[data-play]', 2200); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click()); await wait(300);"
       ],
       [
         "pause",
@@ -107,7 +107,7 @@
     "steps": [
       [
         "empty apiary",
-        "await tap('[data-start]', 900); for (let i = 0; i < 2; i++) { await tap('.hg-ap3-tag', 700); await tap('[data-ap3-give=\"ask\"]', 300); await tap('[data-ap3-give=\"yes\"]', 700); }"
+        "await tap('[data-title-look]', 900); for (let i = 0; i < 2; i++) { await tap('.hg-ap3-tag', 700); await tap('[data-ap3-give=\"ask\"]', 300); await tap('[data-ap3-give=\"yes\"]', 700); }"
       ],
       [
         "setup bees",
@@ -132,7 +132,7 @@
     "steps": [
       [
         "split needs",
-        "await tap('[data-start]', 900); await tap('.hg-ap3-tag:not(.is-active)', 900); await tap('[data-ap3-split=\"ask\"]', 600);"
+        "await tap('[data-title-look]', 900); await tap('.hg-ap3-tag:not(.is-active)', 900); await tap('[data-ap3-split=\"ask\"]', 600);"
       ],
       [
         "split",
@@ -149,7 +149,7 @@
     "steps": [
       [
         "guide",
-        "await tap('[data-start]', 900); await tap('[data-ap3-guide]', 700);"
+        "await tap('[data-title-look]', 900); await tap('[data-ap3-guide]', 700);"
       ],
       [
         "guide entry",
@@ -162,7 +162,7 @@
     "steps": [
       [
         "settings",
-        "await tap('[data-start]', 900); await tap('[data-ap3-saves]', 700);"
+        "await tap('[data-title-look]', 900); await tap('[data-ap3-saves]', 700);"
       ],
       [
         "queens",
@@ -199,7 +199,7 @@
     "steps": [
       [
         "bee queen",
-        "await tap('[data-start]', 900); await tap('.hg-ap3-tag.is-active', 900); await tap('[data-ap3-in]', 1800); document.querySelector('.hg-nb.is-queen').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await wait(1200);"
+        "await tap('[data-title-look]', 900); await tap('.hg-ap3-tag.is-active', 900); await tap('[data-ap3-in]', 1800); document.querySelector('.hg-nb.is-queen').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await wait(1200);"
       ],
       [
         "bee queen turned",
@@ -216,7 +216,7 @@
     "steps": [
       [
         "guide cards",
-        "await tap('[data-start]', 900); await tap('.hg-ap3-tag', 700); await tap('[data-play]', 2200); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click()); await wait(300); await cards(); __hive.probe.showCard('foxgloves'); await wait(500);"
+        "await tap('[data-title-look]', 900); await tap('.hg-ap3-tag', 700); await tap('[data-play]', 2200); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click()); await wait(300); await cards(); __hive.probe.showCard('foxgloves'); await wait(500);"
       ],
       [
         "guide card pressed",
@@ -229,7 +229,37 @@
     "steps": [
       [
         "in the air",
-        "await tap('[data-start]', 900); await tap('.hg-ap3-tag', 700); await tap('[data-play]', 2200); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click()); await wait(300); const P = __hive.probe, over = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom, up = (q) => [...document.querySelectorAll(q)].filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && +getComputedStyle(e).opacity > 0.5 && e.textContent.trim());\nP.save.guide = P.save.guide.filter((k) => k !== 'lavender'); const seen = new Set();\nfor (let i = 0; i < 48; i++) { const pt = P.patches[(i / 24 | 0) % P.patches.length]; if (pt) { P.P.x = P.P.tx = pt.x; P.P.z = P.P.tz = pt.z; } if (i === 9) P.found('lavender'); await wait(250);\nconst all = up('.hg-hint, .hg-patchtag, .hg-card, .hg-time, .hg-map, .hg-guideb, .hg-call'), box = all.map((e) => e.getBoundingClientRect()); all.forEach((e) => seen.add(e.className.split(' ')[0]));\nfor (let a = 0; a < all.length; a++) { if (box[a].left < 0 || box[a].right > innerWidth) throw new Error('off the edge: ' + all[a].textContent); for (let b = a + 1; b < all.length; b++) if (over(box[a], box[b])) throw new Error('on top of each other: ' + all[a].className + ' / ' + all[b].className);\nif (all[a].matches('.hg-hint, .hg-patchtag, .hg-card') && box[a].bottom > innerHeight * 0.33) throw new Error('over the bees: ' + all[a].className + ' ' + all[a].textContent + ' ' + Math.round(box[a].bottom)); } }\nif (seen.has('hg-card') || !seen.has('hg-patchtag') || !seen.has('hg-hint')) throw new Error('saw ' + [...seen]);"
+        "await tap('[data-title-look]', 900); await tap('.hg-ap3-tag', 700); await tap('[data-play]', 2200); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click()); await wait(300); const P = __hive.probe, over = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom, up = (q) => [...document.querySelectorAll(q)].filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && +getComputedStyle(e).opacity > 0.5 && e.textContent.trim());\nP.save.guide = P.save.guide.filter((k) => k !== 'lavender'); const seen = new Set();\nfor (let i = 0; i < 48; i++) { const pt = P.patches[(i / 24 | 0) % P.patches.length]; if (pt) { P.P.x = P.P.tx = pt.x; P.P.z = P.P.tz = pt.z; } if (i === 9) P.found('lavender'); await wait(250);\nconst all = up('.hg-hint, .hg-patchtag, .hg-card, .hg-time, .hg-map, .hg-guideb, .hg-call'), box = all.map((e) => e.getBoundingClientRect()); all.forEach((e) => seen.add(e.className.split(' ')[0]));\nfor (let a = 0; a < all.length; a++) { if (box[a].left < 0 || box[a].right > innerWidth) throw new Error('off the edge: ' + all[a].textContent); for (let b = a + 1; b < all.length; b++) if (over(box[a], box[b])) throw new Error('on top of each other: ' + all[a].className + ' / ' + all[b].className);\nif (all[a].matches('.hg-hint, .hg-patchtag, .hg-card') && box[a].bottom > innerHeight * 0.33) throw new Error('over the bees: ' + all[a].className + ' ' + all[a].textContent + ' ' + Math.round(box[a].bottom)); } }\nif (seen.has('hg-card') || !seen.has('hg-patchtag') || !seen.has('hg-hint')) throw new Error('saw ' + [...seen]);"
+      ]
+    ]
+  },
+  {
+    "save": "two",
+    "steps": [
+      [
+        "title straight in",
+        "await tap('[data-start]', 2600);"
+      ]
+    ]
+  },
+  {
+    "save": "two",
+    "steps": [
+      [
+        "fight start",
+        "await tap('[data-title-look]', 900); await tap('.hg-ap3-tag', 700); await tap('[data-play]', 1500); __hive.probe.firstFlight.end(); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click()); __hive.probe.day = 6; __hive.probe.save.bestDay = 12; __hive.midday(); await wait(500); document.querySelectorAll('.hg-coach-skip, .hg-nudge .hg-dismiss').forEach((b) => b.click()); __hive.probe.afternoon(); await wait(900);"
+      ],
+      [
+        "fight wave",
+        "await wait(5500);"
+      ],
+      [
+        "fight losing",
+        "__hive.probe.hp = 4.5; __hive.probe.heat = 1; await wait(900);"
+      ],
+      [
+        "fight paused",
+        "await tap('[data-pause-open]', 700);"
       ]
     ]
   }

@@ -663,7 +663,11 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-title { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: max(clamp(1.6rem, 6vh, 3.5rem), env(safe-area-inset-top)) 1.2rem max(clamp(1.6rem, 6vh, 3.2rem), env(safe-area-inset-bottom)); text-align: center; background: linear-gradient(rgba(7, 7, 11, 0.8), transparent 45%, transparent 70%, rgba(7, 7, 11, 0.75)); }
   .hg-title[hidden] { display: none; }
   .hg-title > .hg-ap3-back { position: absolute; top: max(0.9rem, env(safe-area-inset-top)); left: clamp(0.9rem, 3vw, 1.6rem); pointer-events: auto; }
-  .hg-title.is-leaving { opacity: 0; transition: opacity 0.35s; }
+  .hg-title { pointer-events: auto; }
+  .hg-title.is-leaving, .hg:has(.hg-ap3.is-diving) .hg-title { opacity: 0; transition: opacity 0.35s; }
+  .hg .hg-title-look { min-height: 2.75rem; padding: 0.4rem 1rem; border: 0; background: none; color: #f2efe8; font-size: 0.95rem; text-decoration: underline; text-decoration-color: rgba(245, 185, 66, 0.6); text-underline-offset: 0.3em; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); }
+  .hg-title-look[hidden] { display: none; }
+  @media (hover: hover) { .hg .hg-title-look:hover { color: #f5b942; } }
   .hg-title-name { animation: hg-title-in 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
   .hg-title-name p { margin: 0 0 0.5rem; font-size: 0.9rem; color: #f5b942; }
   .hg-title-name h1 { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: clamp(3.6rem, 12vw, 8.5rem); line-height: 0.84; text-transform: uppercase; color: #f2efe8; }
@@ -1552,6 +1556,39 @@ import V2Layout from '../layouts/V2Layout.astro';
     /* clear of the heat ball, which sits bottom right */
     .hg-hivebar { bottom: calc(max(1.2rem, env(safe-area-inset-bottom)) + 5.6rem); }
   }
+  /* the fight on a phone: no boxes. The words come back when it's paused */
+  .hg-sun { display: none; }
+  .hg-incoming.is-brief { margin-left: -1.5rem; width: 3rem; }
+  .hg-incoming.is-brief span { min-width: 1.7rem; height: 1.7rem; padding: 0 0.3rem; box-sizing: border-box; justify-content: center; border: 0; background: #ff5a3c; color: #0a0a0e; font-family: var(--font-mono); font-size: 0.9rem; font-weight: 700; letter-spacing: 0; }
+  .hg-incoming.is-brief.is-wasp span { background: #f2c21d; }
+  .hg.is-fight:not(.is-paused) {
+    .hg-time, .hg-guideb { display: none; }
+    .hg-sun { position: absolute; left: 50%; top: calc(max(0.9rem, env(safe-area-inset-top)) + 0.35rem); display: block; width: 5rem; aspect-ratio: 80 / 30; margin-left: -2.5rem; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.7)); }
+    .hg-sun svg { display: block; width: 100%; height: 100%; fill: none; stroke: #f2efe8; stroke-width: 1.5; stroke-linecap: round; }
+    .hg-sun svg path:first-child { opacity: 0.6; stroke-dasharray: 0.1 4; }
+    .hg-sun i { position: absolute; width: 0.95rem; height: 0.95rem; margin: -0.475rem 0 0 -0.475rem; border-radius: 50%; background: #f5b942; }
+    .hg-stat { padding-inline: 0.2rem; background: none; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8)); }
+    .hg-beestat { order: -1; }
+    .hg-queens { display: none; }
+    /* the honey, only when some's just gone or come */
+    .hg-honeyp { transition: opacity 0.4s ease 1.6s; }
+    .hg-honeyp:not(.is-up, .is-down) { opacity: 0; }
+    .hg-honeyp:is(.is-up, .is-down) { transition: none; }
+    .hg-menub { border-color: transparent; background: rgba(7, 7, 11, 0.4); }
+    .hg-hint, .hg-hint.is-news { top: calc(max(0.9rem, env(safe-area-inset-top)) + 3.2rem); padding: 0; background: none; box-shadow: none; font-size: 0.95rem; font-weight: 600; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 10px rgba(0, 0, 0, 0.7); }
+    /* the hive's health, round its foot */
+    .hg-hivebar { bottom: max(0.7rem, env(safe-area-inset-bottom)); padding: 0; background: none; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8)); }
+    .hg-hivebar.is-whole { opacity: 0; }
+    .hg-hivebar span { display: none; }
+    .hg-cells { gap: 2px; }
+    .hg-cells s { width: 0.95rem; background: rgba(30, 18, 8, 0.85); }
+    /* the heat ball's small and quiet until it's ready */
+    .hg-heat { transition: scale 0.35s cubic-bezier(0.3, 1.4, 0.5, 1); transform-origin: 100% 100%; }
+    .hg-heat:not(.is-full) { scale: 0.6; }
+    .hg-heat.is-none { visibility: hidden; }
+    .hg-heat:not(.is-full) .hg-heat-label { visibility: hidden; }
+  }
+  @media (prefers-reduced-motion: reduce) { .hg.is-fight :is(.hg-heat, .hg-honeyp) { transition: none; } }
   /* the smallest phones, with their browser's bars up: about 320x460 */
   @media (max-width: 380px) {
     .hg .hg-menub { width: 2.75rem; padding: 0; gap: 0; justify-content: center; font-size: 0; }

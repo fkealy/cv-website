@@ -1756,6 +1756,7 @@ export function createHiveGame(o: Opts) {
       <button class="hg-x hg-menub" type="button" data-pause-open aria-keyshortcuts="Escape" aria-label="Pause"><i aria-hidden="true"></i><span>Pause</span></button>
     </div>
     <div class="hg-time" data-time><span aria-hidden="true"></span><p class="hg-clock" data-clock></p></div>
+    <div class="hg-sun" data-sun aria-hidden="true"><svg viewBox="0 0 80 30"><path d="M5 26A35 22 0 0 1 75 26"/><path d="M1 26H79"/></svg><i></i></div>
     <p class="hg-count" data-count aria-live="polite"></p>
     <p class="hg-hint" data-hint></p>
     <div class="hg-coach" data-coach hidden aria-live="polite"><ol class="hg-coach-pips" data-coach-pips aria-hidden="true"></ol><p class="hg-coach-kick" data-coach-kick></p><h3 class="hg-coach-t" data-coach-t></h3><p class="hg-coach-s" data-coach-s></p><div class="hg-coach-do" data-coach-do></div><button type="button" class="hg-coach-skip" data-coach-skip>Skip the tips</button></div>
@@ -1799,6 +1800,7 @@ export function createHiveGame(o: Opts) {
       <div class="hg-title-go" data-title-go>
         ${challengeHTML()}
         <button type="button" class="hg-primary hg-big hg-start" data-start><b data-start-t></b>${coarse ? '' : '<kbd>Enter</kbd>'}</button>
+        <button type="button" class="hg-title-look" data-title-look></button>
       </div>
     </div>
     <div class="hg-panel hg-setup" data-setup hidden role="dialog" aria-labelledby="hg-setup-h">
@@ -1992,6 +1994,7 @@ export function createHiveGame(o: Opts) {
   const num = (n: number) => (Math.abs(n - Math.round(n)) < 0.05 ? String(Math.round(n)) : n.toFixed(1));
   let lastHp = HIVE_HP, lagHp = HIVE_HP, lastBees = 1, hurtT = 0;
   const elHoney = $('[data-honey]'), elBees = $('[data-bees]'), elHive = $('[data-hive]'), elClock = $('[data-clock]');
+  const elSun = $('[data-sun]').querySelector('i')!;
   const elTime = $('[data-time]'), elTimeFill = elTime.firstElementChild as HTMLElement, elCount = $('[data-count]');
   let countShown = -1;
   const elHeat = $<HTMLElement>('[data-heat]'), elHeatFill = $('.hg-heat-fill'), elToast = $('[data-toast]');
@@ -3135,6 +3138,7 @@ export function createHiveGame(o: Opts) {
   // each wave says what it is and where it's coming from, and a marker rides
   // over its front runner (or sits at the screen's edge, pointing) until it's close
   let waveMsg = '', waveMsgT = 0;
+  let sunAt = 0, fightT = 0; // how far down the little sun is, and how long this fight's been on
   type Incoming = { e: Enemy; el: HTMLElement; w: number; h: number; meet?: Enemy[] }; // meet: a new kind's first wave, so its name stays with it all the way in
   const incoming: Incoming[] = [];
   const tagged = new Set<Enemy['kind']>(); // kinds that have had their 'after the honey' line this afternoon
@@ -3154,14 +3158,17 @@ export function createHiveGame(o: Opts) {
       if (!e) continue;
       const el = document.createElement('div');
       el.className = `hg-incoming is-${top}`;
-      const g = !tagged.has(top) && AFTER_TAG[top] ? GUIDE.find((x) => x.key === top) : undefined;
+      const g = !tagged.has(top) && (meet || !oneSlot.matches) && AFTER_TAG[top] ? GUIDE.find((x) => x.key === top) : undefined;
       el.innerHTML = `<span>${g ? photo(g) : ''}<b>${meet && g ? g.name : `${count.get(top)} ${WHO[top][count.get(top) === 1 ? 0 : 1]}`}${g ? `<small>${AFTER_TAG[top]}</small>` : ''}</b></span><i></i>`;
       if (g) el.classList.add('is-rich');
+      // on a phone it's only which way and how many, once you've met them
+      const brief = !meet && oneSlot.matches;
+      if (brief) { el.classList.add('is-brief'); el.querySelector('b')!.textContent = String(count.get(top)); }
       elWorld.appendChild(el);
       const sp = el.firstElementChild as HTMLElement;
       // its page in the guide's a tap away
       const page = top === 'scout' ? 'hornet' : top;
-      if (GUIDE.some((x) => x.key === page)) {
+      if (!brief && GUIDE.some((x) => x.key === page)) {
         sp.classList.add('is-link');
         sp.addEventListener('pointerdown', (ev) => ev.stopPropagation());
         sp.addEventListener('click', (ev) => { ev.stopPropagation(); found(page); openGuide(page); });
@@ -3309,7 +3316,7 @@ export function createHiveGame(o: Opts) {
       if (take > 0) {
         honey -= take;
         today.stolen += take;
-        float(`-${take} honey`, 0, 1.6, 0, 'is-bad');
+        if (!oneSlot.matches) float(`-${take} honey`, 0, 1.6, 0, 'is-bad'); // on a phone the count up top flashes instead
         bump(elHoney.parentElement!, false);
       }
     }
@@ -3760,14 +3767,26 @@ export function createHiveGame(o: Opts) {
     tod = 0.8;
     hud.classList.remove('is-playing');
   };
-  // the title: the name and one button, over the apiary. A first game starts from it
+  // the title: the name over the apiary, and one button that goes to today. A touch
+  // anywhere else lifts the title off, and you're at the apiary choosing a hive
+  const todayAt = (w: ReturnType<typeof loadWorld>) => w.cols.find((c) => c.id === w.active) ?? w.cols[0]; // the hive you were last at
   const firstGame = () => !loadWorld().cols.length && !save.line.length && !save.bestDay;
   const menu = () => {
     endDay();
-    $('[data-start-t]').textContent = firstGame() ? 'Start day 1' : 'To the apiary';
+    const w = loadWorld(), c = todayAt(w), look = $('[data-title-look]');
+    $('[data-start-t]').textContent = firstGame() ? 'Start day 1' : c ? `Day ${c.day} with Queen ${c.queen?.n ?? 'unknown'}` : 'Start a colony';
+    const risk = w.cols.find((x) => x !== c && levelOf(x) === 2);
+    look.hidden = firstGame();
+    look.textContent = risk ? `Queen ${risk.queen?.n ?? 'unknown'}'s hive is at risk` : w.cols.length > 1 ? 'Pick another hive' : 'Look round the apiary';
     views.go({ height: 'apiary', sheet: 'menu' });
   };
-  const titleGo = () => { if (firstGame()) seam(elMenu, 'is-leaving', 420, () => views.at.sheet === 'menu', firstDay); else home(); };
+  const onTitle = () => views.at.sheet === 'menu';
+  const titleGo = () => {
+    const c = todayAt(loadWorld());
+    if (c) { visit(c.id!); return; }
+    seam(elMenu, 'is-leaving', 420, onTitle, firstGame() ? firstDay : newColony);
+  };
+  const titleLook = () => { if (!firstGame()) seam(elMenu, 'is-leaving', 320, onTitle, home, false); };
   // home is the apiary: every night away from a hive ends here, and every day starts here
   const home = () => {
     const r = phase === 'over' ? loadRun() : null;
@@ -5162,6 +5181,8 @@ export function createHiveGame(o: Opts) {
   elGuideB.addEventListener('click', (e) => { e.stopPropagation(); elGuideB.blur(); openGuide(); }); // or Space would press it again
   on('[data-exit]', o.onExit);
   on('[data-start]', titleGo);
+  on('[data-title-look]', titleLook);
+  elMenu.addEventListener('click', (e) => { if (!(e.target as HTMLElement).closest('button, .hg-challenge')) titleLook(); });
   on('[data-ap3-book]', () => { lineSel = ''; openBook('line'); });
   on('[data-ap3-guide]', () => openBook('guide'));
   on('[data-ap3-saves]', () => openSaves());
@@ -6283,6 +6304,18 @@ export function createHiveGame(o: Opts) {
     elBees.parentElement!.hidden = !(onStage && (phase === 'forage' || phase === 'home' || phase === 'defend'));
     // the top bar says what each number is on the first day, then it's icons
     hud.classList.toggle('is-new', day <= 1);
+    // on a phone the fight has the screen to itself: the meadow shows what the boxes used to say
+    const bare = oneSlot.matches && onStage && phase === 'defend';
+    hud.classList.toggle('is-fight', bare);
+    if (bare) {
+      // the sun comes down a step with each wave, and it's sundown when it lands
+      const gone = wavesDone / Math.max(1, waves);
+      sunAt += (gone - sunAt) * (o.reduceMotion ? 1 : Math.min(1, dtRaw * 1.5));
+      const a = (0.5 + sunAt * 0.5) * Math.PI;
+      elSun.style.left = `${((40 - Math.cos(a) * 35) / 80 * 100).toFixed(1)}%`;
+      elSun.style.top = `${((26 - Math.sin(a) * 22) / 30 * 100).toFixed(1)}%`;
+      fightT += dtRaw;
+    } else { sunAt = 0; fightT = 0; }
     if (!gathering || o.reduceMotion) { dotN = 0; dotP = 0; }
     const nr = elNecStat.getBoundingClientRect(), cr = elBroodCell.getBoundingClientRect();
     const goal = { n: { x: nr.left - rr.left + 16, y: nr.top - rr.top + nr.height / 2 }, p: { x: cr.left - rr.left + cr.width / 2, y: cr.top - rr.top + cr.height / 2 } };
@@ -6327,7 +6360,7 @@ export function createHiveGame(o: Opts) {
       const d = hiveHp - lastHp;
       // beside the hive's bar, where the eye already is
       const br = elHiveBar.getBoundingClientRect();
-      float(d < 0 ? `-${num(-d)}` : `+${num(d)}`, 0, 0, 0, d < 0 ? 'is-bad is-big' : 'is-good', { x: br.right - rr.left + 28 + (Math.random() - 0.5) * 16, y: br.top - rr.top + br.height / 2 });
+      if (!bare || d > 0) float(d < 0 ? `-${num(-d)}` : `+${num(d)}`, 0, 0, 0, d < 0 ? 'is-bad is-big' : 'is-good', { x: br.right - rr.left + 28 + (Math.random() - 0.5) * 16, y: br.top - rr.top + br.height / 2 });
       bump(elHive.parentElement!, d > 0);
       if (d < 0) { hurtT = 0.55; bump(elHiveBar, false); }
     }
@@ -6343,6 +6376,8 @@ export function createHiveGame(o: Opts) {
     lagHp = lagHp < hiveHp ? hiveHp : lagHp + (hiveHp - lagHp) * Math.min(1, dtRaw * 2.5);
     const hf = hiveHp / HIVE_HP;
     elHiveBar.classList.toggle('is-on', showBar && phase !== 'forage');
+    // on a phone: a look at it as the fight starts, then only once the hive's been hurt
+    elHiveBar.classList.toggle('is-whole', bare && hiveHp >= HIVE_HP && lagHp >= HIVE_HP - 0.05 && fightT > 3);
     elHiveBar.classList.toggle('is-low', hf <= 0.3);
     elHiveBar.classList.toggle('is-mid', hf > 0.3 && hf <= 0.6);
     // each cell holds HIVE_HP / HIVE_CELLS: full, part full or empty, with
@@ -6415,6 +6450,7 @@ export function createHiveGame(o: Opts) {
     elHurt.style.opacity = String(Math.max(hurtT * 1.5, low));
     elHeatFill.style.transform = coarse ? `scaleY(${heat})` : `scaleX(${heat})`;
     elHeat.classList.toggle('is-full', heat >= 1);
+    elHeat.classList.toggle('is-none', heat < 0.04);
     elHeat.style.display = heatOn() ? '' : 'none';
     if (elHeat instanceof HTMLButtonElement) elHeat.disabled = heat < 1 || !fighting || !heatOn();
     if (foesT > 0 && (foesT -= dtRaw) <= 0) hideFoes();
@@ -6472,7 +6508,7 @@ export function createHiveGame(o: Opts) {
     waveMsgT = Math.max(0, waveMsgT - dtRaw);
     const hint = coach ? ''
       : phase === 'home' ? 'Back to the hive for midday'
-      : phase === 'defend' ? (waveMsgT > 0 ? waveMsg : '')
+      : phase === 'defend' ? (waveMsgT > 0 && !bare ? waveMsg : '')
       : phase !== 'forage' ? ''
         : edgeT > 0 ? "That's the hedge. The meadow stops here"
           : boost > 0.5 ? 'On her trail. The bees fly faster here'
@@ -6521,14 +6557,14 @@ export function createHiveGame(o: Opts) {
       const p = project(e.x, FLY + 1.1, e.z), W = o.root.clientWidth, H = o.root.clientHeight;
       const behind = p.z > 1, sx = ((behind ? -p.x : p.x) + 1) / 2 * W, sy = (1 - (behind ? -p.y : p.y)) / 2 * H;
       // the box the tag keeps to: below the clock and the wave's line, clear of the bottom bar
-      const x0 = 12 + w / 2, x1 = W - 12 - w / 2, y0 = 170, y1 = H - 140;
+      const pad = el.classList.contains('is-brief') ? 24 : 12, x0 = pad + w / 2, x1 = W - pad - w / 2, y0 = bare ? 118 + h : 170, y1 = H - 140;
       const edge = behind || sx < x0 || sx > x1 || sy < y0 || sy > y1;
       el.classList.toggle('is-edge', edge);
       if (!edge) { el.style.transform = `translate(${sx.toFixed(0)}px, ${sy.toFixed(0)}px)`; continue; }
       // too high up for a tag over it, but in plain sight: the tag goes beside it, not on top
       if (!behind && sy < y0 && sy > 0 && sx > x0 && sx < x1) {
         const side = sx > W / 2 ? -1 : 1;
-        el.style.transform = `translate(${(sx + side * (w / 2 + 40)).toFixed(0)}px, ${Math.max(sy, 158).toFixed(0)}px)`;
+        el.style.transform = `translate(${(sx + side * (w / 2 + 40)).toFixed(0)}px, ${Math.max(sy, y0 - 12).toFixed(0)}px)`;
         el.style.setProperty('--a', `${(side < 0 ? -Math.PI / 2 : Math.PI / 2).toFixed(3)}rad`);
         el.style.setProperty('--r', `${(w / 2 + 9).toFixed(1)}px`);
         continue;
@@ -6592,8 +6628,8 @@ export function createHiveGame(o: Opts) {
     scene, firstFlight, wildflowers, set weather(k: WeatherKey | null) { weatherSet = k; }, set hour(k: number) { tod = todShown = k; },
     P, enemies, patches, towers, today, save, mouseAt, aimV: aimV0, RING_ORDER, TOWERS,
     get phase() { return phase; }, get day() { return day; }, set day(n: number) { day = n; }, get bees() { return swarm.length; }, get base() { return base; },
-    get hp() { return hiveHp; }, get honey() { return honey; }, get mites() { return mites; }, set mites(v: number) { mites = v; }, get queens() { return queens; },
-    get reducer() { return reducer; }, get place() { return place; }, get moves() { return moves; }, get heat() { return heat; },
+    get hp() { return hiveHp; }, set hp(v: number) { hiveHp = v; }, get honey() { return honey; }, get mites() { return mites; }, set mites(v: number) { mites = v; }, get queens() { return queens; },
+    get reducer() { return reducer; }, get place() { return place; }, get moves() { return moves; }, get heat() { return heat; }, set heat(v: number) { heat = v; },
     ringsAt: () => { const r = o.root.getBoundingClientRect(); return SLOTS.map((s, i) => { const p = project(s.x, 0, s.z); return { i, x: Math.round(((p.x + 1) / 2) * r.width), y: Math.round(((1 - p.y) / 2) * r.height) }; }); },
     views, beginDays, fall: gameOver, canSpend, buyTower, buy, openRadial, afternoon, heatBall, found, showCard, guideKeys: GUIDE.map((e) => e.key), get paused() { return paused; },
   };
