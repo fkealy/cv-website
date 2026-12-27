@@ -262,5 +262,46 @@
         "await tap('[data-pause-open]', 700);"
       ]
     ]
+  },
+  {
+    "save": "two",
+    "steps": [
+      [
+        "midday wood new",
+        "await tap('[data-title-look]', 900); await tap('.hg-ap3-tag', 700); await tap('[data-play]', 1500); __hive.probe.firstFlight.end(); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click()); __hive.probe.day = 10; __hive.probe.save.bestDay = 12; __hive.probe.place = 3; __hive.probe.honey = 400; __hive.probe.save.guide = []; __hive.midday(); await wait(1500); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click()); await wait(400);"
+      ],
+      [
+        "midday wood",
+        "document.querySelector('[data-mid-no]')?.click(); await wait(3500); if (!document.querySelector('[data-mid]').hidden) throw new Error('the sheet is still up');"
+      ],
+      [
+        "midday who",
+        "await tap('[data-who]', 500);"
+      ],
+      [
+        "midday reducer",
+        "await tap('[data-mid-no]', 300); await tap('[data-buy=reducer]', 500); if (__hive.probe.reducer) throw new Error('bought on one tap');"
+      ],
+      [
+        "midday reducer on",
+        "await tap('[data-mid-no]', 300); __hive.probe.today.made = 200; await tap('[data-buy=reducer]', 500); await tap('[data-mid-buy]', 600); if (!__hive.probe.reducer) throw new Error('not fitted');"
+      ],
+      [
+        "midday dances",
+        "await tap('[data-buy=dance]', 500);"
+      ],
+      [
+        "midday short",
+        "await tap('[data-mid-no]', 300); __hive.probe.honey = __hive.probe.today.made = 0; await tap('[data-buy=dance]', 500);"
+      ],
+      [
+        "midday right",
+        "await tap('[data-mid-no]', 300); await tap('[data-pan=\"1\"]', 1300);"
+      ],
+      [
+        "midday paused",
+        "await tap('[data-pause-open]', 600);"
+      ]
+    ]
   }
 ]

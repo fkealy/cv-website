@@ -48,6 +48,12 @@ const AUDIT = `(() => {
     for (let p = e.parentElement; p && p !== root; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowY)) break; else if (/hidden|clip/.test(getComputedStyle(p).overflowY) && e.getBoundingClientRect().bottom > p.getBoundingClientRect().bottom + 3) { bad.push('cut off: ' + name(e)); break; }
     if (e.scrollWidth > e.clientWidth + 2 && c.overflowX === 'hidden') bad.push('cut short: ' + name(e));
   }
+  // the loose pieces of the screen never sit on each other, pressable or not
+  const bits = all.filter((e) => e.matches('.hg-bar > *, .hg-time, .hg-sun, .hg-who, .hg-hint, .hg-guideb, .hg-call, .hg-heat, .hg-map:not(.is-big), .hg-pan, .hg-foes, .hg-card, .hg-coach, .hg-mid, .hg-nudge, .hg-shop-tip, .hg-purse, .hg-purse-n > *, .hg-buy, .hg-buy em, .hg-ready, .hg-hivebar, .hg-spend') && !e.closest('.hg-panel, .hg-nightin') && +getComputedStyle(e).opacity > 0.1).map((e) => ({ e, r: e.getBoundingClientRect() }));
+  if (!panels.length) bits.forEach((a, i) => bits.slice(i + 1).forEach((b) => {
+    const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left), h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+    if (w > 4 && h > 4 && !a.e.contains(b.e) && !b.e.contains(a.e)) bad.push('on top of each other: ' + name(a.e) + ' and ' + name(b.e) + ' ' + Math.round(w) + 'x' + Math.round(h));
+  }));
   // the labels on the bee close-up can't be pressed, so nothing above sees them
   const tags = all.filter((e) => e.matches('.hg-bv-pin span') && +getComputedStyle(e.parentElement).opacity > 0.05).map((e) => ({ e, r: e.getBoundingClientRect() }));
   const stage = root.querySelector('.hg-bv-stage')?.getBoundingClientRect();

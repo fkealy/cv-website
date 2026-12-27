@@ -1579,6 +1579,7 @@ import V2Layout from '../layouts/V2Layout.astro';
     /* the hive's health, round its foot */
     .hg-hivebar { bottom: max(0.7rem, env(safe-area-inset-bottom)); padding: 0; background: none; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8)); }
     .hg-hivebar.is-whole { opacity: 0; }
+    @media (max-width: 340px) { .hg-hivebar { left: 45%; } }
     .hg-hivebar span { display: none; }
     .hg-cells { gap: 2px; }
     .hg-cells s { width: 0.95rem; background: rgba(30, 18, 8, 0.85); }
@@ -1589,6 +1590,61 @@ import V2Layout from '../layouts/V2Layout.astro';
     .hg-heat:not(.is-full) .hg-heat-label { visibility: hidden; }
   }
   @media (prefers-reduced-motion: reduce) { .hg.is-fight :is(.hg-heat, .hg-honeyp) { transition: none; } }
+  /* midday on a phone: honey, who's coming and pause along the top, two things
+     to buy and the way on along the bottom, and the rings in between */
+  .hg-who, .hg-mid, .hg-tospend { display: none; }
+  .hg.is-paused .hg-pan { visibility: hidden; }
+  .hg.is-mid:not(.is-paused) {
+    .hg-time, .hg-guideb, .hg-queens, .hg-foes, .hg-purse { display: none; }
+    .hg-honeyp { padding: 0.45rem 0.9rem; }
+    .hg-honeyp b { font-size: 1.15rem; }
+    @media (max-width: 340px) { .hg-honeyp { padding-inline: 0.55rem; } }
+    /* only some of it can go in a day: that's the number that matters here */
+    .hg-honeyp:has(.hg-tospend:not(:empty)) > b { display: none; }
+    .hg-tospend:not(:empty) { display: grid; font-size: 0.75rem; font-weight: 600; line-height: 1.05; letter-spacing: 0; text-transform: none; white-space: nowrap; color: #f2efe8; }
+    .hg-who:not([hidden]) { position: absolute; left: 50%; top: calc(max(0.9rem, env(safe-area-inset-top)) - 0.3rem); transform: translateX(-50%); display: grid; justify-items: center; gap: 0.15rem; min-width: 5.5rem; min-height: 2.75rem; padding: 0; border: 0; background: none; pointer-events: auto; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9); }
+    .hg-who span { display: flex; align-items: center; }
+    .hg-who .hg-photo { width: 2rem; height: 2rem; box-sizing: border-box; border: 2px solid #f5b942; }
+    .hg-who .hg-photo + .hg-photo { margin-left: -0.45rem; }
+    .hg-who i { margin-left: 0.25rem; font-style: normal; font-size: 0.75rem; font-weight: 700; color: #ff8a6a; white-space: nowrap; }
+    .hg-who small { font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
+    .hg-hint, .hg-hint.is-news { top: calc(max(0.9rem, env(safe-area-inset-top)) + 3.7rem); }
+    .hg-shop { padding: 0.45rem; }
+    .hg-shop-head { grid-template-columns: 1fr 1fr 1.6fr; gap: 0.4rem; }
+    .hg-shop-items { display: contents; }
+    .hg-buy { min-width: 0; min-height: 4.1rem; grid-template-columns: auto; align-content: center; gap: 0.2rem; padding: 0.3rem 0.2rem; border-radius: 12px; background: rgba(242, 239, 232, 0.07); }
+    .hg-buy.is-can { background: rgba(245, 185, 66, 0.16); }
+    .hg-buy-hex { width: 1.7rem; height: 1.5rem; clip-path: none; background: none; filter: none; transform: none; }
+    .hg-buy-hex::before, .hg-buy-tick, .hg-buy-n { display: none; }
+    .hg-buy-hex svg { width: 1.7rem; height: 1.7rem; }
+    .hg-buy-name { display: block; font-size: 0.8rem; }
+    /* the word on a cell is a dot here: the sheet says why */
+    .hg-buy em { top: 0.4rem; left: auto; right: 0.4rem; transform: none; width: 0.6rem; height: 0.6rem; padding: 0; overflow: hidden; }
+    .hg-ready { height: 100%; min-height: 4.1rem; border-radius: 12px; justify-content: center; }
+    /* the way round to the other rings: there to press, but not a box on the meadow */
+    .hg-pan { top: 44%; border: 0; background: none; filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.9)); }
+    .hg-pan svg { width: 2rem; height: 2rem; }
+    /* one thing at a time, over the shop */
+    .hg-mid:not([hidden]) {
+      position: absolute; z-index: 9; left: 50%; bottom: max(0.6rem, env(safe-area-inset-bottom)); transform: translateX(-50%); box-sizing: border-box; width: calc(100% - 1.2rem); max-width: 26rem; max-height: calc(100% - 5rem);
+      display: grid; justify-items: center; align-content: center; gap: 0.4rem; min-height: 7.4rem; padding: 1rem 1.2rem; border-radius: 18px; border: 1px solid rgba(245, 185, 66, 0.25);
+      background: rgba(12, 10, 8, 0.97); color: #c9c5cf; font-size: 0.95rem; line-height: 1.35; text-align: center; text-wrap: balance; pointer-events: auto; animation: hg-mid-in 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+    }
+    .hg-mid > b { padding: 0 2.2rem; font-size: 1.15rem; font-weight: 600; color: #f2efe8; }
+    .hg-mid > em { font-style: normal; font-weight: 600; color: #ff8a6a; }
+    .hg-mid > em.is-done { color: #a7d28a; }
+    .hg-mid ul { list-style: none; display: grid; gap: 0.35rem; width: 100%; margin: 0.2rem 0 0; padding: 0; }
+    .hg-mid li button { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr); column-gap: 0.8rem; align-items: center; width: 100%; padding: 0.25rem 0.4rem; border: 0; border-radius: 12px; background: none; text-align: left; }
+    .hg-mid li .hg-photo { grid-row: 1 / span 2; width: 2.6rem; height: 2.6rem; }
+    .hg-mid li b { align-self: end; font-size: 0.95rem; font-weight: 600; line-height: 1.2; color: #f2efe8; }
+    .hg-mid li small { align-self: start; font-size: 0.8rem; color: #ff8a6a; }
+    .hg-mid .hg-dismiss { top: 0.3rem; right: 0.3rem; width: 2.75rem; height: 2.75rem; background: none; }
+    .hg-mid .hg-dismiss svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: #f2efe8; stroke-width: 2; stroke-linecap: round; }
+    &:has(.hg-mid:not([hidden])) :is(.hg-shop, .hg-shop *, .hg-pan, .hg-hint) { visibility: hidden; }
+    &:has(.hg-radial:not([hidden]), .hg-pop:not([hidden]), .hg-coach:not([hidden])) .hg-pan { visibility: hidden; }
+  }
+  @keyframes hg-mid-in { from { opacity: 0; transform: translate(-50%, 1rem); } }
+  @media (prefers-reduced-motion: reduce) { .hg .hg-mid { animation: none !important; } }
   /* the smallest phones, with their browser's bars up: about 320x460 */
   @media (max-width: 380px) {
     .hg .hg-menub { width: 2.75rem; padding: 0; gap: 0; justify-content: center; font-size: 0; }
