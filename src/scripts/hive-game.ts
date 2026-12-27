@@ -31,11 +31,14 @@ import { KEEPER_ART } from './hive-keeper-art';
 import { type Breed, BREED_PICKS, breedOf, BREEDS, BUILD_DAY, cleanName, DANCE_COST, DANCE_MAX, DANCE_PACK, escHTML, EURO_DAY, FROM_BANK, HIVE_PICKS, type HiveKind, hiveOf, HIVES, HORNET_DAY, type Keeper, KEEPER0, KEEPER_NAMES, KEEPER_ROWS, kindLine, NAME_MAX, NAMES, NUMERALS, QUEEN_NAMES, REDUCER_COST, SLOTS, STARTER, type TowerKind, TOWERS, TRAITS, UPGRADES, VENOM0, VENOM_FILL, VENOM_UP, WBC_NO_RING } from './hive/catalogue';
 import { beePages } from './hive/comb';
 import { beeArt as flyingBee, drawBands, furry } from './hive/bee-art';
-import { familyOf, type Kin } from './hive/family';
+import { bedsAt, familyOf, type Kin, FLOWERS as OWN, flowerOf } from './hive/family';
 import { bell, bloom, eye, leaf, place as placeParts, type Petal } from './hive/flower-art';
 import { createGrass, mownAt } from './hive/grass';
+import { createFirstFlight } from './hive/first-flight';
 import { createHomestead } from './hive/homestead';
+import { createLowSun, lowSun, THROUGH } from './hive/low-sun';
 import { WEATHER, type WeatherKey, weatherOf } from './hive/weather';
+import { createWildflowers } from './hive/wildflowers';
 import { CREDITS, type Entry, GUIDE, photo } from './hive/guide';
 import { type Gone, LOST, type NightReport, plural, storyOf, WHO } from './hive/night';
 import { addColony, type Away, load, loadRun, loadWorld, newId, peekSlot, type Queen, type Royal, type Run, SAVE_SLOTS, slot, slotEmpty, type Stats, store, storeRun, storeWorld, tally0, useSlot, wipeSlot, type Worker } from './hive/saves';
@@ -224,6 +227,7 @@ export function createHiveGame(o: Opts) {
     mat.onBeforeCompile = (sh: { uniforms: Record<string, unknown>; vertexShader: string; fragmentShader: string }) => {
       sh.uniforms.uWind = wind;
       sh.uniforms.uCloud = cloud;
+      if (glow) { sh.uniforms.uLow = lowSun.low; sh.uniforms.uSunTo = lowSun.to; }
       sh.vertexShader = 'uniform float uWind;\nvarying vec2 vGround;\n' + sh.vertexShader
         .replace('#include <begin_vertex>', k ? `#include <begin_vertex>
           #ifdef USE_INSTANCING
@@ -241,8 +245,9 @@ export function createHiveGame(o: Opts) {
           #else
             vGround = (modelMatrix * vec4(transformed, 1.0)).xz;
           #endif`);
-      sh.fragmentShader = CLOUDS + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb = clamp(diffuseColor.rgb, 0.0, 1.5); // a sliver of a petal can read its colour from off its edge\n  diffuseColor.rgb *= cloudShade(vGround);')
-        .replace('#include <emissivemap_fragment>', glow ? `#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * ${glow.toFixed(2)};` : '#include <emissivemap_fragment>');
+      sh.fragmentShader = CLOUDS + (glow ? THROUGH : '') + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb = clamp(diffuseColor.rgb, 0.0, 1.5); // a sliver of a petal can read its colour from off its edge\n  diffuseColor.rgb *= cloudShade(vGround);')
+        .replace('#include <emissivemap_fragment>', glow ? `#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * (${glow.toFixed(2)} + through(-vViewPosition) * mix(0.9, 0.08, clamp(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)) * 1.25, 0.0, 1.0)));` : '#include <emissivemap_fragment>');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = min(max(outgoingLight, 0.0), 3.0); // no glints: one broken pixel flashes the whole screen on a phone\n#include <opaque_fragment>');
       if (soft) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;');
     };
     mat.customProgramCacheKey = () => `meadow-${k}-${glow}-${soft}`;
@@ -508,6 +513,11 @@ export function createHiveGame(o: Opts) {
   })();
   const homestead = createHomestead({ windy, puff: puffTex, bush: bushGeo, rings: SLOTS, light }); // the meadow's
   scene.add(homestead.group);
+  const wildflowers = createWildflowers({ windy, rings: SLOTS, light }); // the queen's own, spreading as she reigns
+  scene.add(wildflowers.group);
+  const sunlight = createLowSun({ sky, puff: puffTex, wind, light });
+  scene.add(sunlight.group);
+  const firstFlight = createFirstFlight();
   // the swarm's shadow on the grass, so it reads as up in the air
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: puffTex, color: '#000000', transparent: true, opacity: 0.3, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2;
@@ -883,6 +893,7 @@ export function createHiveGame(o: Opts) {
     </svg>`;
   };
   let place = 0;
+  grass.dress(PLACES[0].grass); // the first game starts in the meadow without being sent there
   const spIndex = (key: string) => SPECIES.findIndex((sp) => sp.key === key);
   // dress the ground, the grass, the wild flowers and the hedge for a place
   const dressPlace = () => {
@@ -1528,6 +1539,7 @@ export function createHiveGame(o: Opts) {
       s.scale.set(ww, H, 1);
       s.position.y = camera.position.y + H * 0.12;
     }
+    sunlight.fit(aspect, baseFov, h, ww, H);
   };
 
   // ---------------- time of day ----------------
@@ -1542,6 +1554,7 @@ export function createHiveGame(o: Opts) {
   // the day's weather, over the meadow for now. Everywhere else is fair
   let weather: WeatherKey = 'fair', weatherSet: WeatherKey | null = null, windNow = 1, cloudNow = 1;
   const wa = new THREE.Color(), wb = new THREE.Color();
+  let lowNow = 0;
   const setTod = (k: number) => {
     const am = THREE.MathUtils.clamp(1 - k / 0.6, 0, 1); // morning photo, gone by early afternoon
     const nt = THREE.MathUtils.clamp((k - 1.05) / 0.3, 0, 1); // night photo, after sundown
@@ -1557,7 +1570,7 @@ export function createHiveGame(o: Opts) {
     hemi.color.multiply(air);
     // and the weather over all of it, gone by night
     const w = WEATHER[weather], pmK = 1 - am, day = 1 - nt;
-    const num = (n: 'hemiI' | 'sunI' | 'high' | 'hazeK' | 'near' | 'far' | 'veil' | 'cloud' | 'wind' | 'gust', none: number) => THREE.MathUtils.lerp(none, THREE.MathUtils.lerp(w.am[n], w.pm[n], pmK), day);
+    const num = (n: 'hemiI' | 'sunI' | 'high' | 'hazeK' | 'near' | 'far' | 'veil' | 'cloud' | 'wind' | 'gust' | 'low', none: number) => THREE.MathUtils.lerp(none, THREE.MathUtils.lerp(w.am[n], w.pm[n], pmK), day);
     const tone = (n: 'sky' | 'hemi' | 'sun' | 'haze' | 'grass') => wa.set(w.am[n]).lerp(wb.set(w.pm[n]), pmK);
     const white = (n: 'sky' | 'hemi' | 'sun' | 'grass') => tone(n).lerp(wb.set('#ffffff'), nt);
     for (const s of [sky, skyAm]) (s.material as THREE.MeshBasicMaterial).color.copy(white('sky'));
@@ -1569,6 +1582,10 @@ export function createHiveGame(o: Opts) {
     vm.color.copy(fog.color); vm.opacity = num('veil', 0); veil.visible = vm.opacity > 0.01;
     grass.tint.copy(white('grass'));
     gust.value = num('gust', 1); windNow = num('wind', 1); cloudNow = num('cloud', 1);
+    // low first thing and at the end of the afternoon, whatever the weather lets through. On a golden day, all day
+    const { smoothstep } = THREE.MathUtils, dawn = 1 - smoothstep(k, 0.05, 0.24), dusk = smoothstep(k, 0.5, 0.85) * (1 - smoothstep(k, 1.04, 1.22));
+    lowNow = num('low', 0) * Math.max(dawn, dusk, weather === 'golden' ? 0.7 * day : 0, firstFlight.glow);
+    grass.tint.multiplyScalar(1 - 0.2 * lowNow); hemi.intensity *= 1 - 0.22 * lowNow; // darker underneath, so what's lit shows
     sun.position.set(-3, (8 - Math.min(1, k) * 4) * num('high', 1), -6);
   };
 
@@ -2937,7 +2954,7 @@ export function createHiveGame(o: Opts) {
     body.classList.add('is-reign');
     body.scrollTop = 0;
     const now = reigningIn().has(id) ? '<li class="is-now"><span>Now</span><p>She reigns.</p></li>' : '';
-    body.innerHTML = `<div class="hg-reign"><header>${lineFace(l, line)}<div><h3 tabindex="-1">Queen ${l.n}</h3><p class="hg-q-known">${knownFor(r, all, !!now)}</p></div></header>
+    body.innerHTML = `<div class="hg-reign"><header>${lineFace(l, line)}<div><h3 tabindex="-1">Queen ${l.n}</h3><p class="hg-q-known">${knownFor(r, all, !!now)}</p><p class="hg-q-flower"><i style="background:${OWN[flowerOf(save.line, id)].col}"></i>Her flower: ${OWN[flowerOf(save.line, id)].name}</p></div></header>
       <ol>${reignStory(r, all, inPlace, hers).map((m) => `<li><span>Day ${m.day}</span><p>${m.text}</p></li>`).join('')}${now}</ol>
       ${hers.length ? `<h4>Her bees, remembered</h4><ul>${hers.map((f) => `<li><b>${f.n}</b><span>${plural(f.age, 'day')} old, day ${f.day}. ${f.how}.</span></li>`).join('')}</ul>` : ''}</div>`;
     body.querySelector<HTMLElement>('h3')!.focus({ preventScroll: true });
@@ -3903,8 +3920,14 @@ export function createHiveGame(o: Opts) {
     toast(moved ? `Day ${day}. A new home: ${PLACES[place].name}` : `Day ${day}. ${WEATHER[place === 0 ? weatherOf(day, colId) : 'fair'].morning}`, true, true);
     found('queen');
     track.on = false; track.fade = 0; boost = 0;
+    const mine = save.line.find((l) => l.id === queen.id), beds = bedsAt(save.line, colId, queen.id ?? '', place, day);
+    wildflowers.grow(beds, !o.reduceMotion);
+    if (beds[0]?.now && beds[0].days === 1) { const f = OWN[beds[0].flower].name; toast(`${f[0].toUpperCase()}${f.slice(1)} are coming up round the hive. They spread for as long as Queen ${queen.n} reigns`, true); }
+    // her first morning here: out of the door with them
+    if (mine && !o.reduceMotion && mine.out !== place) { mine.out = place; store(save); firstFlight.begin(); dive = 0; }
+    else firstFlight.end();
     // a first go: the coach takes them through the morning once the day's title has had its moment
-    if (!learned('fly')) startCoach('coach-am', amSteps(), 1.6);
+    if (!learned('fly')) startCoach('coach-am', amSteps(), firstFlight.on ? firstFlight.T : 1.6);
   };
   // nectar into honey: drops pour out of the hive into the honey count, and it counts up as they land
   const HONEY_ROLL = 1.4;
@@ -5127,10 +5150,11 @@ export function createHiveGame(o: Opts) {
   };
   const onKeyDown = (e: KeyboardEvent) => onKey(e, true);
   const onTapFrom = (e: PointerEvent) => {
+    firstFlight.skip();
     const b = (e.target as HTMLElement).closest?.('button');
     lastTap = b && hud.contains(b) ? b.getBoundingClientRect() : new DOMRect(e.clientX - 1, e.clientY - 1, 2, 2);
   };
-  const onKeyFrom = () => { lastTap = null; };
+  const onKeyFrom = () => { lastTap = null; firstFlight.skip(); };
   const onKeyUp = (e: KeyboardEvent) => onKey(e, false);
   const on = (sel: string, fn: () => void) => hud.querySelector(sel)?.addEventListener('click', (e) => { e.stopPropagation(); fn(); });
   elHeat.addEventListener('click', (e) => { e.stopPropagation(); heatBall(); });
@@ -5314,6 +5338,9 @@ export function createHiveGame(o: Opts) {
     const fighting = phase === 'defend' || phase === 'forage';
     if (fighting) time += dt;
 
+    if (phase !== 'forage') firstFlight.end();
+    firstFlight.tick(dt);
+    hud.classList.toggle('is-flight', firstFlight.on);
     // the time of day, eased
     todShown += (tod - todShown) * Math.min(1, dtRaw * 1.5);
     weather = weatherSet ?? (place === 0 && phase !== 'menu' ? weatherOf(day, colId) : 'fair');
@@ -5328,14 +5355,14 @@ export function createHiveGame(o: Opts) {
 
     // ---- stages ----
     if (phase === 'forage') {
-      if (!coachHold()) stageT -= dt;
+      if (!coachHold() && !firstFlight.on) stageT -= dt;
       tod = 0.05 + (1 - Math.max(0, stageT) / forageT()) * 0.3;
       // time's up: home for midday (the patch's wasps stay with their patch).
       // No foragers left and there's no one to drink, so home early too
       if (stageT <= 0) goHome();
       else if (!swarm.length) goHome('No foragers left. Back to the hive');
       // the odd drift of spray
-      if (stageT > 0 && !coachHold() && (nextCloud -= dt) <= 0) {
+      if (stageT > 0 && !coachHold() && !firstFlight.on && (nextCloud -= dt) <= 0) {
         nextCloud = (16 + Math.random() * 8) * (1 + Math.min(1, save.up.farmer));
         const ux = Math.sin(P.a), uz = -Math.cos(P.a);
         spray(P.x + ux * 9, P.z + uz * 9, P.x + ux * 6, P.z + uz * 6, 8);
@@ -5410,7 +5437,8 @@ export function createHiveGame(o: Opts) {
         const tw = boost * 4.5 * dt;
         P.x += track.ux * tw; P.z += track.uz * tw; P.tx += track.ux * tw; P.tz += track.uz * tw;
       }
-      if (phase === 'forage') {
+      if (phase === 'forage' && firstFlight.on) { P.tx = P.x; P.tz = P.z; } // not till they're out
+      else if (phase === 'forage') {
         P.tx += ((keys.r ? 1 : 0) - (keys.l ? 1 : 0)) * 9 * fast * dt;
         if (stick) {
           // the thumbstick: past a small dead zone, the further it's pushed the faster.
@@ -5471,6 +5499,7 @@ export function createHiveGame(o: Opts) {
       bee.body.rotation.z = THREE.MathUtils.clamp(-P.va * 0.25, -0.5, 0.5);
     }
     bee.bee.scale.setScalar(0.6);
+    if (firstFlight.on) bee.bee.position.lerpVectors(v3.set(0, 0.3, -0.6), s3.set(P.x - ux * qBack, FLY + bob, P.z - uz * qBack), firstFlight.out(0, 1));
     bee.bee.visible = P.inv > 0 ? Math.floor(t * 20) % 2 === 0 : phase !== 'over';
 
     // over a patch with nectar left, the swarm works it
@@ -5478,6 +5507,7 @@ export function createHiveGame(o: Opts) {
     if (phase === 'forage') {
       for (const pt of patches) if (pt.n > 0 && (pt.x - P.x) ** 2 + (pt.z - P.z) ** 2 < (pt.r + 0.4) ** 2) { drinking = pt; pt.known = true; found(SPECIES[pt.sp].key); if (!today.flowers.includes(SPECIES[pt.sp].name)) today.flowers.push(SPECIES[pt.sp].name); }
     }
+    if (drinking && drinking !== drinkingNow && !o.reduceMotion) sunlight.puff(drinking.x, drinking.z, drinking.r, SPECIES[drinking.sp].mote);
     drinkingNow = drinking;
     if (track.on && (phase !== 'forage' || !(patches[track.patch]?.n > 0))) track.on = false;
     let sipped = 0, pollenIn = 0;
@@ -5622,7 +5652,7 @@ export function createHiveGame(o: Opts) {
     // ---- the dance: when the swarm's not drinking, a forager shows it where to go next ----
     if (phase === 'forage') {
       // the free one on the first morning comes by itself, once, so you see what it is
-      if (!dance.on && !drinking && !learned('dance') && !coach && waggles > 0 && (nextDance -= dt) <= 0) callDance();
+      if (!dance.on && !drinking && !learned('dance') && !coach && !firstFlight.on && waggles > 0 && (nextDance -= dt) <= 0) callDance();
     } else dance.on = false;
     let dancer: ReturnType<typeof dancePose> | null = null;
     if (dance.on) {
@@ -5958,7 +5988,8 @@ export function createHiveGame(o: Opts) {
     swarm.forEach((b, i) => {
       const on = !b.landed && !b.f ? loose : 0, k = (strewn[i] = (strewn[i] ?? 0) + (on - (strewn[i] ?? 0)) * Math.min(1, dtRaw * 3));
       if (!b.landed && !b.f && !homeNow) {
-        putInsect(swarmMesh, i, b.x + Math.cos(i * 2.4 + t * 0.5) * 0.3 * k, b.y + Math.sin(i * 1.7 + t * 0.9) * 0.22 * k, b.z + Math.sin(i * 4.1 + t * 0.4) * 0.75 * k, BEE, b.yaw + Math.sin(t * 0.8 + i) * 0.16 * k, THREE.MathUtils.clamp(-P.va * 0.3, -0.6, 0.6), Math.sin(t * 50 + b.ph));
+        const go = firstFlight.out(i, swarm.length), arc = Math.sin(go * Math.PI); // the first morning, out of the door one after another
+        putInsect(swarmMesh, i, THREE.MathUtils.lerp(Math.sin(i * 2.4) * 0.12, b.x + Math.cos(i * 2.4 + t * 0.5) * 0.3 * k, go) - arc * (0.25 + 0.25 * Math.sin(i * 1.9)), THREE.MathUtils.lerp(0.3, b.y + Math.sin(i * 1.7 + t * 0.9) * 0.22 * k, go) + arc * 0.25, THREE.MathUtils.lerp(-0.6, b.z + Math.sin(i * 4.1 + t * 0.4) * 0.75 * k, go), BEE, b.yaw + Math.sin(t * 0.8 + i) * 0.16 * k, THREE.MathUtils.clamp(-P.va * 0.3, -0.6, 0.6), Math.sin(t * 50 + b.ph));
       } else if (b.landed) {
         // head down in the flower, wings still but for the odd flick
         putInsect(swarmMesh, i, b.x, b.y, b.z, BEE, b.yaw, Math.sin(t * 2 + b.ph) * 0.08, -0.75 + Math.max(0, Math.sin(t * 3 + b.ph * 5) - 0.85) * 4, -0.35);
@@ -6158,7 +6189,9 @@ export function createHiveGame(o: Opts) {
     qYaw.setFromAxisAngle(UP, -camYaw);
     camera.position.applyQuaternion(qYaw);
     camera.quaternion.copy(camQ).premultiply(qYaw);
+    firstFlight.view(camera);
     grass.update(camera, dtRaw);
+    wildflowers.update(dt);
     grass.pools(patches.map((pt) => ({ x: pt.x, z: pt.z, mote: SPECIES[pt.sp].mote, k: (pt.max ? 0.3 + 0.7 * (pt.n / pt.max) : 0) * THREE.MathUtils.clamp(1.4 - todShown, 0.25, 1) })));
     if (homestead.group.visible) homestead.update(wind.value, THREE.MathUtils.clamp(todShown, 0, 1.3));
     if (dive !== diveTo) dive = o.reduceMotion ? diveTo : diveTo > dive ? Math.min(1, dive + dtRaw / 1.1) : Math.max(0, dive - dtRaw / 1.5);
@@ -6174,6 +6207,9 @@ export function createHiveGame(o: Opts) {
       s.position.x = camOff.x * Math.cos(sa) + sz * Math.sin(sa);
       s.rotation.y = sa;
     }
+
+    camera.updateMatrixWorld();
+    sunlight.update(camera, dt, t, { low: lowNow, red: THREE.MathUtils.clamp(todShown, 0, 1), day: THREE.MathUtils.clamp(1.1 - todShown, 0, 1), x: P.x, z: P.z, vx: P.vx, vz: P.vz, still: o.reduceMotion });
 
     // HUD
     // one honey: what's banked plus what's been made today, so the number you see is the number you spend
@@ -6516,6 +6552,11 @@ export function createHiveGame(o: Opts) {
     if (meadow) drawMap(t, aimAt);
   };
 
+  // her eyes are nearly mirrors, and the low sun in them is bright enough to flash the whole screen
+  bee.bee.traverse((m: { material?: unknown }) => {
+    const mat = m.material as (THREE.Material & { isMeshStandardMaterial?: boolean }) | undefined;
+    if (mat?.isMeshStandardMaterial) mat.onBeforeCompile = (sh: { fragmentShader: string }) => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = min(max(outgoingLight, 0.0), 6.0);\n#include <opaque_fragment>'); };
+  });
   const start = () => {
     active = true;
     hud.classList.add('is-on');
@@ -6548,7 +6589,7 @@ export function createHiveGame(o: Opts) {
 
   // For tests/hive.test.ts only: the state a bot needs to see, and the moves it can make
   const probe = {
-    scene, set weather(k: WeatherKey | null) { weatherSet = k; }, set hour(k: number) { tod = todShown = k; },
+    scene, firstFlight, wildflowers, set weather(k: WeatherKey | null) { weatherSet = k; }, set hour(k: number) { tod = todShown = k; },
     P, enemies, patches, towers, today, save, mouseAt, aimV: aimV0, RING_ORDER, TOWERS,
     get phase() { return phase; }, get day() { return day; }, set day(n: number) { day = n; }, get bees() { return swarm.length; }, get base() { return base; },
     get hp() { return hiveHp; }, get honey() { return honey; }, get mites() { return mites; }, set mites(v: number) { mites = v; }, get queens() { return queens; },
@@ -6558,5 +6599,5 @@ export function createHiveGame(o: Opts) {
   };
   // a way in for tests/phone.ts, on the dev server only
   if (import.meta.env.DEV) Object.assign(window, { __hive: { probe, midday, night } });
-  return { scene, camera, start, stop, update, resize, covered: () => closeUp > 0 && performance.now() - closeUp > 500, view: () => (nightComb.on() ? nightComb : apOn() ? ap3 : { scene, camera }), focus: () => (nightComb.on() ? nightComb.focusY() : apOn() ? ap3.focus() : focusY), blur: () => (nightComb.on() ? 0.32 : 1), probe };
+  return { scene, camera, start, stop, update, resize, covered: () => closeUp > 0 && performance.now() - closeUp > 500, view: () => (nightComb.on() ? nightComb : apOn() ? ap3 : { scene, camera }), focus: () => (nightComb.on() ? nightComb.focusY() : apOn() ? ap3.focus() : focusY), blur: () => (nightComb.on() ? 0.32 : 1 - firstFlight.glow * 0.6), probe };
 }

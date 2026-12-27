@@ -16,11 +16,13 @@ export type Look = {
   cloud: number; wind: number; gust: number;
   /** multiplied into the grass */
   grass: string;
+  /** how much of the low sun gets through, first thing and at sundown */
+  low: number;
 };
 export type WeatherKey = 'fair' | 'mist' | 'breezy' | 'heavy' | 'golden';
 type Weather = { morning: string; am: Look; pm: Look };
 
-const FAIR: Look = { sky: '#ffffff', hemi: '#ffffff', hemiI: 1, sun: '#ffffff', sunI: 1, high: 1, haze: '#ffffff', hazeK: 0, near: 30, far: 330, veil: 0, cloud: 1, wind: 1, gust: 1, grass: '#ffffff' };
+const FAIR: Look = { sky: '#ffffff', hemi: '#ffffff', hemiI: 1, sun: '#ffffff', sunI: 1, high: 1, haze: '#ffffff', hazeK: 0, near: 30, far: 330, veil: 0, cloud: 1, wind: 1, gust: 1, grass: '#ffffff', low: 0.8 };
 const look = (l: Partial<Look>): Look => ({ ...FAIR, ...l });
 
 export const WEATHER: Record<WeatherKey, Weather> = {
@@ -28,7 +30,7 @@ export const WEATHER: Record<WeatherKey, Weather> = {
   // white and still, with the trees half gone. It burns off by midday
   mist: {
     morning: 'A misty morning',
-    am: look({ sky: '#e4e2dc', hemi: '#f2efe6', hemiI: 1.12, sun: '#ffe9c8', sunI: 0.62, high: 0.7, haze: '#cfd0c6', hazeK: 0.92, near: 7, far: 88, veil: 0.92, cloud: 0, wind: 0.45, gust: 0.35, grass: '#dfe6dc' }),
+    am: look({ sky: '#e4e2dc', hemi: '#f2efe6', hemiI: 1.12, sun: '#ffe9c8', sunI: 0.62, high: 0.7, haze: '#cfd0c6', hazeK: 0.92, near: 7, far: 88, veil: 0.92, cloud: 0, wind: 0.45, gust: 0.35, grass: '#dfe6dc', low: 0.45 }),
     pm: look({ sun: '#ffe6c4', sunI: 1.1, haze: '#c79a72', hazeK: 0.35, near: 24, far: 240, veil: 0.25, cloud: 0.5, wind: 0.7, gust: 0.7 }),
   },
   // big clouds going over fast, and the grass rolling
@@ -40,14 +42,14 @@ export const WEATHER: Record<WeatherKey, Weather> = {
   // dark sky, bright grass: rain's on its way and never quite gets here
   heavy: {
     morning: "Rain's about",
-    am: look({ sky: '#7f8896', hemi: '#c3cede', hemiI: 0.92, sun: '#ffe2a8', sunI: 0.62, haze: '#5f6873', hazeK: 0.8, near: 18, far: 170, veil: 0.5, cloud: 0.5, wind: 1.4, gust: 1.35, grass: '#c3cfba' }),
-    pm: look({ sky: '#8d8794', hemi: '#c9c6d6', hemiI: 0.95, sun: '#ffc68c', sunI: 0.8, haze: '#4b454e', hazeK: 0.6, near: 20, far: 200, veil: 0.35, cloud: 0.5, wind: 1.5, gust: 1.4, grass: '#eceec0' }),
+    am: look({ sky: '#7f8896', hemi: '#c3cede', hemiI: 0.92, sun: '#ffe2a8', sunI: 0.62, haze: '#5f6873', hazeK: 0.8, near: 18, far: 170, veil: 0.5, cloud: 0.5, wind: 1.4, gust: 1.35, grass: '#c3cfba', low: 0.1 }),
+    pm: look({ sky: '#8d8794', hemi: '#c9c6d6', hemiI: 0.95, sun: '#ffc68c', sunI: 0.8, haze: '#4b454e', hazeK: 0.6, near: 20, far: 200, veil: 0.35, cloud: 0.5, wind: 1.5, gust: 1.4, grass: '#eceec0', low: 0.5 }),
   },
   // low sun all day, everything lit from behind
   golden: {
     morning: 'A golden morning',
-    am: look({ sky: '#ffe2b4', hemi: '#ffe8c4', hemiI: 0.95, sun: '#ffc878', sunI: 1.35, high: 0.5, haze: '#e8b878', hazeK: 0.65, near: 16, far: 190, veil: 0.5, cloud: 0.4, wind: 0.7, gust: 0.8, grass: '#f0f0e6' }),
-    pm: look({ sky: '#ffdcb0', sun: '#ffb868', sunI: 1.3, high: 0.7, haze: '#b06a3c', hazeK: 0.5, near: 20, far: 230, veil: 0.3, cloud: 0.5, wind: 0.7, gust: 0.8, grass: '#f2ede2' }),
+    am: look({ sky: '#ffe2b4', hemi: '#ffe8c4', hemiI: 0.95, sun: '#ffc878', sunI: 1.35, high: 0.5, haze: '#e8b878', hazeK: 0.65, near: 16, far: 190, veil: 0.5, cloud: 0.4, wind: 0.7, gust: 0.8, grass: '#f0f0e6', low: 1 }),
+    pm: look({ sky: '#ffdcb0', sun: '#ffb868', sunI: 1.3, high: 0.7, haze: '#b06a3c', hazeK: 0.5, near: 20, far: 230, veil: 0.3, cloud: 0.5, wind: 0.7, gust: 0.8, grass: '#f2ede2', low: 1 }),
   },
 };
 

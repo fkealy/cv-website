@@ -11,6 +11,7 @@
 // Everything's worked out in the shader. It has its own random numbers, so how
 // the grass looks can change without changing how a day plays out.
 import * as THREE from 'three';
+import { lowSun, THROUGH } from './low-sun';
 
 type Uniform<T> = { value: T };
 type Opts = {
@@ -109,7 +110,7 @@ export function createGrass(o: Opts) {
     return t;
   })();
   const pool = { value: Array.from({ length: 8 }, () => new THREE.Vector3(0, 999, 0)) }, poolCol = { value: Array.from({ length: 8 }, () => new THREE.Color(0, 0, 0)) };
-  const uniforms = { uPool: pool, uPoolCol: poolCol, uWind: o.wind, uCloud: o.cloud, uRoot: root, uTip: tip, uStraw: straw, uDeep: deep, uTint: tint, uGust: o.gust, uRings: rings, uTuft: { value: tuftTex } };
+  const uniforms = { uPool: pool, uPoolCol: poolCol, uWind: o.wind, uCloud: o.cloud, uRoot: root, uTip: tip, uStraw: straw, uDeep: deep, uTint: tint, uGust: o.gust, uRings: rings, uTuft: { value: tuftTex }, uLow: lowSun.low, uSunTo: lowSun.to };
 
   const layer = (size: number, tufts: number, width: number, tall: number, seed: number) => {
     const rnd = seeded(seed), g = new THREE.InstancedBufferGeometry();
@@ -171,7 +172,7 @@ export function createGrass(o: Opts) {
           vGround = at + across * position.x * wide * 0.5;
           vTuft = vec2(tuft.z > 0.5 ? position.x * 0.5 + 0.5 : 0.5 - position.x * 0.5, 1.0 - up);
           vBlade = vec4(up * smoothstep(0.02, 0.22, tall), gust * min(uGust, 1.3), tuft.z, cushion);`);
-      sh.fragmentShader = `uniform sampler2D uTuft; varying vec4 vBlade; varying vec2 vTuft; varying float vSilk;\n${TURF}\n` + o.clouds + sh.fragmentShader
+      sh.fragmentShader = `uniform sampler2D uTuft; varying vec4 vBlade; varying vec2 vTuft; varying float vSilk;\n${TURF}\n${THROUGH}\n` + o.clouds + sh.fragmentShader
         .replace('#include <color_fragment>', `
           float shade = cloudShade(vGround);
           // read from off the edge of a triangle these can be in the thousands, and a
@@ -189,7 +190,8 @@ export function createGrass(o: Opts) {
           grass *= 1.0 + bl.y * bl.x * 0.12; // paler where the wind lays it over
           diffuseColor = vec4(grass * uTint * shade, tx.a);`)
         // the sun's low and ahead, so the tips are lit through
-        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += grass * uTint * shade * k * 0.16;');
+        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += grass * uTint * shade * k * (0.16 + through(-vViewPosition) * strand * strand * 1.3);');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = min(max(outgoingLight, 0.0), 3.0);\n#include <opaque_fragment>');
       sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;');
     };
     mat.customProgramCacheKey = () => `turf-${size}-${width}-${tall}`;
@@ -232,10 +234,10 @@ export function createGrass(o: Opts) {
     tint: tint.value,
     dress(c: [number, number, number, number, number, number]) {
       const h = (c[0] + c[1]) / 2, s = (c[2] + c[3]) / 2, l = (c[4] + c[5]) / 2;
-      tip.value.setHSL(h, s * 0.82, l - 0.02);
-      straw.value.setHSL(h - 0.045, s * 0.8, l + 0.05);
-      deep.value.setHSL(h + 0.07, s * 0.62, l - 0.07);
-      root.value.setHSL(h + 0.055, s * 0.82, l * 0.32);
+      tip.value.setHSL(h, s * 0.86, l - 0.06);
+      straw.value.setHSL(h - 0.045, s * 0.8, l + 0.02);
+      deep.value.setHSL(h + 0.06, s * 0.7, l - 0.13);
+      root.value.setHSL(h + 0.04, s * 0.85, l * 0.25);
     },
     update(camera: THREE.Camera, dt: number) {
       camera.getWorldDirection(dir);

@@ -254,6 +254,32 @@ test('nothing in an old save turns up as new', async () => {
   expect(root.querySelector('[data-guide-new]')!.textContent).toBe('2');
 });
 
+test("a queen's first morning flies out of the door, and the clock waits for it", async () => {
+  seed(5);
+  const { game, root, probe } = await openGame(() => {}, false);
+  probe.save.tips = [...TAUGHT];
+  probe.beginDays(true, false, BEES);
+  let t = 0;
+  const run = (s: number) => { for (let i = 0; i < s * 60; i++) game.update(1 / 60, (t += 1 / 60)); };
+  const clock = () => { run(0.05); return root.querySelector('[data-clock]')!.textContent; };
+  const at = clock();
+  expect(probe.firstFlight.on).toBe(true);
+  run(4);
+  expect(clock()).toBe(at);
+  run(2);
+  expect(probe.firstFlight.on).toBe(false);
+  run(3);
+  expect(clock()).not.toBe(at);
+  // only the once: the same morning again starts straight in, and a press cuts a flight short
+  probe.beginDays(false, false, null);
+  expect(probe.firstFlight.on).toBe(false);
+  probe.firstFlight.begin();
+  run(1);
+  window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }));
+  run(1);
+  expect(probe.firstFlight.on).toBe(false);
+});
+
 test('the mouse steers the same wherever the view has got to', async () => {
   seed(3);
   const { game, root, probe } = await openGame(() => {}, false);
@@ -261,6 +287,7 @@ test('the mouse steers the same wherever the view has got to', async () => {
   game.resize(1440, 900);
   probe.save.tips = [...TAUGHT];
   probe.beginDays(true, false, BEES);
+  probe.firstFlight.end(); // no steering till they're out of the door
   let t = 0;
   const run = (s: number) => { for (let i = 0; i < s * 60; i++) game.update(1 / 60, (t += 1 / 60)); };
   const point = (x: number, y: number) => window.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, pointerType: 'mouse' }));

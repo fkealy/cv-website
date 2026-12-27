@@ -38,7 +38,9 @@ export type Royal = { id: string; n: string; mum: string | null; at: number; day
   /** how long she reigned, how many she raised and her last day, once it's over */
   days?: number; raised?: number; endDay?: number;
   /** where the swarm took her, and when */
-  moved?: [day: number, at: number][]; deeds?: Deeds };
+  moved?: [day: number, at: number][]; deeds?: Deeds;
+  /** the last place she's had her first flight in */
+  out?: number };
 export type Fallen = { n: string; age: number; day: number; how: string; at?: number; col?: string; /** the queen she served */ q?: string };
 export type Reign = { n: string; days: number; raised: number; how: string };
 export type Stats = { honey: number; down: number; lost: number; raised: number; days: number; /** honey, as if every day had the flowers to itself */ alone?: number };

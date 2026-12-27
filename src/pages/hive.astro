@@ -966,6 +966,9 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-ap3 { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
   .hg.is-ap3 > :not(.hg-ap3, .hg-door, .hg-panel, .hg-title, .hg-toast) { visibility: hidden; }
   .hg.is-ap3 > :is(.hg-panel, .hg-title, .hg-toast) { z-index: 7; }
+  /* a queen's first flight: nothing over it but the day's title, and it all comes back as the view lifts */
+  :where(.hg > *) { transition: opacity 0.6s ease; }
+  .hg.is-flight > :not(.hg-door, .hg-panel, .hg-title, .hg-toast) { opacity: 0 !important; pointer-events: none; transition-duration: 0s; }
   /* something open over the island: its names and buttons step back */
   .hg-ap3 > * { transition: opacity 0.35s ease, visibility 0.35s; }
   .hg.has-sheet .hg-ap3 > * { opacity: 0; visibility: hidden; }
@@ -1130,6 +1133,8 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-reign header .hg-ln-face { width: 5rem; height: 5rem; }
   .hg-reign h3 { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 2rem; line-height: 1; letter-spacing: 0; text-transform: uppercase; color: #f2efe8; outline: none; }
   .hg-reign .hg-q-known { margin: 0.2rem 0 0; font-size: 0.9rem; color: #f5b942; }
+  .hg-reign .hg-q-flower { display: flex; align-items: center; gap: 0.45rem; margin: 0.35rem 0 0; font-size: 0.85rem; color: #d8d3dc; }
+  .hg-q-flower i { flex: none; width: 0.7rem; height: 0.7rem; border-radius: 50%; }
   .hg-reign ol, .hg-reign ul { list-style: none; margin: 0; padding: 0; }
   .hg-reign ol { margin: 0 0 0 calc(2.5rem - 1.5px); padding: 0.9rem 0 0.2rem; border-left: 3px solid #f5b942; }
   .hg-reign ol li { position: relative; padding: 0 0 1rem 1.5rem; }

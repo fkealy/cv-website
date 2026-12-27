@@ -30,3 +30,43 @@ export function familyOf(line: Royal[]): Kept[] {
   line.forEach((l) => walk(l, 0, l)); // a save with a loop in it still shows everyone
   return out;
 }
+
+// ---- each queen's own flower, which spreads for as long as she reigns ----
+export const FLOWERS = [
+  { name: 'cornflowers', col: '#7d97ff' }, { name: 'red campions', col: '#f58bb4' }, { name: 'buttercups', col: '#ffdc3a' },
+  { name: 'harebells', col: '#a894ff' }, { name: 'forget-me-nots', col: '#a9d4ff' }, { name: 'corn marigolds', col: '#ffae3d' },
+];
+/** which is hers: always the same one, and never the same as her mother's */
+export function flowerOf(line: Royal[], id: string): number {
+  // from the first mother anyone wrote down, so each daughter can miss her own mother's
+  const up: string[] = [];
+  for (let at: string | null | undefined = id; at && !up.includes(at); at = line.find((l) => l.id === at)?.mum) up.push(at);
+  let f = -1;
+  for (const who of up.reverse()) {
+    let n = 7;
+    for (const c of who) n = (n * 33 + c.charCodeAt(0)) % 100003;
+    n %= FLOWERS.length;
+    f = n === f ? (n + 1) % FLOWERS.length : n;
+  }
+  return f;
+}
+
+/** what a queen's days here have grown. days: nights since she came */
+export type Bed = { id: string; flower: number; days: number; now: boolean };
+/** the flowers round a hive this morning: the queen's, then those who had it before her, latest first */
+export function bedsAt(line: Royal[], col: string, queen: string, at: number, day: number): Bed[] {
+  const hers = line.filter((l) => l.col === col).sort((a, b) => a.day - b.day), out: Bed[] = [];
+  const add = (l: Royal, until: number) => {
+    // she may have been somewhere else before, or after
+    const stays = [[l.day, l.at] as [number, number], ...(l.moved ?? [])];
+    const days = stays.reduce((n, [from, where], i) => n + (where === at ? Math.max(0, Math.min(until, stays[i + 1]?.[0] ?? until) - from) : 0), 0);
+    const now = l.id === queen;
+    if (now || days > 0) out.push({ id: l.id, flower: flowerOf(line, l.id), days, now });
+  };
+  hers.forEach((l, i) => add(l, l.id === queen ? day : l.endDay ?? hers[i + 1]?.day ?? day));
+  // the old hive a swarm left behind: her mother had it until the day she flew
+  const first = hers[0], mum = first && line.find((l) => l.id === first.mum && l.col !== col);
+  if (mum?.moved?.some(([d]) => d === first.day)) add(mum, first.day);
+  const place = (b: Bed) => (b.now ? -1 : hers.length - hers.findIndex((l) => l.id === b.id) + (hers.some((l) => l.id === b.id) ? 0 : 99));
+  return out.sort((a, b) => place(a) - place(b));
+}
