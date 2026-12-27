@@ -50,10 +50,11 @@ const grown = (days: number, most: number) => Math.min(most, 16 + Math.max(0, da
 export function createWildflowers(o: Opts) {
   const group = new THREE.Group();
   const MOST = o.light ? 430 : 620, OLD = o.light ? 110 : 190; // one queen's, and what's left of one before her
+  const WILD = 90; // round an empty hive
   const mat = o.windy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }), 0.9, 0.12, true);
   const sets: (THREE.InstancedMesh | undefined)[] = [];
   const setOf = (kind: number) => (sets[kind] ??= (() => {
-    const cap = MOST + OLD * 3, m = new THREE.InstancedMesh(MAKE[kind](), mat, cap);
+    const cap = MOST + OLD * 3 + WILD * 2, m = new THREE.InstancedMesh(MAKE[kind](), mat, cap);
     m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
     m.count = 0; m.frustumCulled = false;
     group.add(m);
@@ -69,7 +70,7 @@ export function createWildflowers(o: Opts) {
   return {
     group,
     /** the beds as they stand this morning. slowly: today's new ones open while you watch */
-    grow(beds: Bed[], slowly: boolean) {
+    grow(beds: Bed[], slowly: boolean, ruins: { x: number; z: number; id: string; flower: number; days: number }[] = []) {
       for (const m of sets) if (m) m.count = 0;
       opening = []; clock = 0;
       // hers first, then the three before her
@@ -96,6 +97,20 @@ export function createWildflowers(o: Opts) {
         }
         set.instanceColor!.needsUpdate = true;
         set.instanceMatrix.needsUpdate = true;
+      }
+      // and round a hive that fell, hers come up through whatever's left of it
+      for (const r of ruins.slice(0, 2)) {
+        const set = setOf(r.flower), n = Math.min(WILD, 34 + r.days * 6);
+        let seed = 5;
+        for (const c of r.id) seed = (seed * 31 + c.charCodeAt(0)) % 2147483646;
+        const rnd = seeded(seed + 1);
+        for (let i = 0; i < n; i++) {
+          const a = rnd() * 6.283, d = 0.85 + rnd() ** 1.6 * 2.3, big = 0.8 + rnd() * 0.45;
+          const p: Plant = { set, i: set.count++, x: r.x + Math.cos(a) * d, z: r.z + Math.sin(a) * d, turn: rnd() * 6.3, w: big, h: big * (0.5 + rnd() * 0.32) * 1.5, wait: 0 };
+          set.setColorAt(p.i, col.setScalar(0.88 + rnd() * 0.18));
+          put(p, 1);
+        }
+        set.instanceColor!.needsUpdate = true;
       }
     },
     update(dt: number) {

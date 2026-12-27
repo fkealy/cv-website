@@ -15,8 +15,12 @@
         "__hive.midday(); await wait(1200); document.querySelectorAll('.hg-coach-skip, .hg-nudge .hg-dismiss').forEach((b) => b.click()); await wait(3200);"
       ],
       [
-        "game over",
-        "__hive.probe.afternoon(); await wait(300); __hive.probe.fall(); await wait(1600);"
+        "the end",
+        "__hive.probe.afternoon(); await wait(300); __hive.probe.fall(); await wait(700);"
+      ],
+      [
+        "the end follow",
+        "await tap('[data-follow]', 3200);"
       ]
     ]
   },
@@ -522,6 +526,36 @@
       [
         "flower ivy map",
         "document.querySelector('.hg-from').scrollIntoView({ block: 'end' }); await wait(1300);"
+      ]
+    ]
+  },
+  {
+    "save": "two",
+    "steps": [
+      [
+        "last chance",
+        "await tap('[data-start]', 2600); __hive.probe.afternoon(); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click()); __hive.probe.queens = 0; __hive.probe.hp = 4; await wait(500);"
+      ],
+      [
+        "leave ask",
+        "await tap('[data-leave]', 500);"
+      ],
+      [
+        "left",
+        "await tap('[data-leave-go]', 700);"
+      ]
+    ]
+  },
+  {
+    "save": "two",
+    "steps": [
+      [
+        "the end joins",
+        "await tap('[data-start]', 2600); __hive.probe.afternoon(); __hive.probe.fall(); await wait(700);"
+      ],
+      [
+        "the end joined",
+        "await tap('[data-follow]', 3200);"
       ]
     ]
   }

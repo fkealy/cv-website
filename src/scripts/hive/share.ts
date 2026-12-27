@@ -280,7 +280,7 @@ export function createShare({ hud, reduceMotion, run, places: PLACES }: Deps) {
     if (elWrap.hidden) return;
     elWrap.hidden = true;
     elWrapStage.innerHTML = '';
-    if (refocus) (wrapFrom?.isConnected ? wrapFrom : hud.querySelector<HTMLElement>('[data-over] [data-share]'))?.focus();
+    if (refocus) (wrapFrom?.isConnected ? wrapFrom : hud.querySelector<HTMLElement>('[data-over-share]'))?.focus();
   };
   const nextSlide = () => { if (slideAt < slides.length - 1) showSlide(slideAt + 1); };
   const prevSlide = () => showSlide(slideAt - 1);
@@ -314,7 +314,8 @@ export function createShare({ hud, reduceMotion, run, places: PLACES }: Deps) {
     if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
   });
   elWrap.addEventListener('keyup', (e) => e.stopPropagation());
-  $('[data-wrap-open]').addEventListener('click', (e) => { e.stopPropagation(); openWrap(); });
+  // the end of a hive: her run told first, with the cover at the end of it. A first day has nothing to tell
+  const shareRun = () => { if (daysHeld() < 1) share(); else openWrap(); };
 
-  return { share, daysHeld };
+  return { share, shareRun };
 }

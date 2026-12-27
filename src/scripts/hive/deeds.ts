@@ -85,7 +85,7 @@ export type Moment = { day: number; text: string };
 export function reignStory(r: Reigned, all: Reigned[], place: (at: number) => string, fallen: Fallen[]): Moment[] {
   const { l } = r, d = l.deeds, out: (Moment & { k: number })[] = [], add = (k: number, day: number, text: string) => out.push({ k, day, text });
   const mum = all.find((x) => x.l.id === l.mum)?.l;
-  add(0, l.day, mum ? (mum.col === l.col ? `Took over the hive from her mother, Queen ${mum.n}.` : `Took on the hive ${place(l.at)} when Queen ${mum.n}, her mother, left with the swarm.`) : `Began ${place(l.at)}, the first of her family.`);
+  add(0, l.day, mum && l.after ? `Started again ${place(l.at)} with the bees who got out when Queen ${mum.n}'s hive fell.` : mum ? (mum.col === l.col ? `Took over the hive from her mother, Queen ${mum.n}.` : `Took on the hive ${place(l.at)} when Queen ${mum.n}, her mother, left with the swarm.`) : `Began ${place(l.at)}, the first of her family.`);
   if (d?.honey) add(1, d.honey[1], `${d.honey[0]} honey, the most in a day under her.`);
   const h = d?.hard, s = d?.stopped;
   if (h) {
@@ -94,11 +94,14 @@ export function reignStory(r: Reigned, all: Reigned[], place: (at: number) => st
     add(2, h.day, `Her hardest day. ${names.length && names.length <= 3 && names.length === h.lost ? `${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]} didn't come home.` : `${plural(h.lost, 'bee')} didn't come home.`}${h.away ? ' You were at another hive.' : h.stopped ? ` The rest stopped ${plural(h.stopped, 'raider')}.` : ''}`);
   }
   if (s && s[1] !== h?.day) add(2, s[1], `${plural(s[0], 'raider')} stopped, the most in a day under her.`);
-  all.filter((x) => x.l.mum === l.id && x.l.id !== l.id).forEach((x) => add(3, x.l.day, x.l.col === l.col ? `Her daughter, Queen ${x.l.n}, took over.` : `The hive swarmed. She left the old one to her daughter, Queen ${x.l.n}.`));
+  all.filter((x) => x.l.mum === l.id && x.l.id !== l.id && !x.l.after).forEach((x) => add(3, x.l.day, x.l.col === l.col ? `Her daughter, Queen ${x.l.n}, took over.` : `The hive swarmed. She left the old one to her daughter, Queen ${x.l.n}.`));
   l.moved?.forEach(([day, at]) => add(3.5, day, `Settled ${place(at)}.`));
+  l.fled?.forEach(([day, at, n]) => add(3.4, day, `The hive ${place(at)} was nearly gone. She left it, with ${plural(n, 'bee')}.`));
   // the last thing that happened, wherever the days before it got to
   const over = l.end !== undefined;
   const end = Math.max(l.day, l.endDay ?? 0, over ? l.day + (r.days ?? 1) - 1 : 0);
-  if (over && l.end) add(4, end, `${l.end}.`);
+  if (over && l.end) add(4, end, `${l.end}.${l.fell ? ` ${plural(l.fell.came, 'raider')} came. ${l.fell.stopped} were stopped, and ${l.fell.inside} got in. ${l.fell.out ? `${plural(l.fell.out, 'bee')} got out.` : 'Nobody got out.'}` : ''}`);
+  // her daughter's days start from 1 again, so it goes by hers
+  all.filter((x) => x.l.mum === l.id && x.l.after).forEach((x) => add(5, end, `Her daughter, Queen ${x.l.n}, started again with the bees who were left.`));
   return out.sort((a, b) => a.day - b.day || a.k - b.k).map(({ day, text }) => ({ day, text }));
 }

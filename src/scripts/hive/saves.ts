@@ -40,7 +40,15 @@ export type Royal = { id: string; n: string; mum: string | null; at: number; day
   /** where the swarm took her, and when */
   moved?: [day: number, at: number][]; deeds?: Deeds;
   /** the last place she's had her first flight in */
-  out?: number };
+  out?: number;
+  /** her mother's hive fell, and she started again with whoever got out */
+  after?: boolean;
+  /** hives she got out of before they fell, and how many went with her */
+  fled?: [day: number, at: number, bees: number][];
+  /** the afternoon her hive fell, in numbers */
+  fell?: { came: number; stopped: number; inside: number; lost: number; out: number } };
+/** an empty hive, where it stood. days: how long she had it */
+export type Ruin = { id: string; n: string; at: number; kind: HiveKind; days: number; day: number };
 export type Fallen = { n: string; age: number; day: number; how: string; at?: number; col?: string; /** the queen she served */ q?: string };
 export type Reign = { n: string; days: number; raised: number; how: string };
 export type Stats = { honey: number; down: number; lost: number; raised: number; days: number; /** honey, as if every day had the flowers to itself */ alone?: number };
@@ -48,7 +56,7 @@ export type Stats = { honey: number; down: number; lost: number; raised: number;
 export type Season = { from: number; honey: number; flowers: Record<string, number> };
 /** a harvest, for good. n: the honey in it. home: bees who saw the spring, out of how many */
 export type Jar = { n: number; key: string; name: string; col: string; say: string; q: string; day: number; season: number; at: number; home: [saw: number, of: number]; when: number };
-export type Save = { /** the shelf, oldest first */ jars: Jar[]; best: number; bestDay: number; bank: number; up: { bees: number; stings: number; heat: number; floor: number; farmer: number }; guide: string[]; worked: Record<string, number>; read: string[]; opened: string[]; fallen: Fallen[]; reigns: Reign[]; stats: Stats; places: number[]; line: Royal[]; bought: string[]; tips: string[]; hives: string[] };
+export type Save = { /** the shelf, oldest first */ jars: Jar[]; /** the hives that fell, oldest first */ ruins: Ruin[]; best: number; bestDay: number; bank: number; up: { bees: number; stings: number; heat: number; floor: number; farmer: number }; guide: string[]; worked: Record<string, number>; read: string[]; opened: string[]; fallen: Fallen[]; reigns: Reign[]; stats: Stats; places: number[]; line: Royal[]; bought: string[]; tips: string[]; hives: string[] };
 export const STATS0 = { honey: 0, down: 0, lost: 0, raised: 0, days: 0 };
 // one run's own numbers, for the wrap-up at the end of it: the stats, and who came
 export type Tally = Stats & { came: Record<string, number> };
@@ -56,13 +64,13 @@ export const tally0 = (): Tally => ({ ...STATS0, came: {} });
 export const load = (): Save => {
   try {
     const s = JSON.parse(localStorage.getItem(keyOf(SAVE)) || '');
-    return { jars: Array.isArray(s.jars) ? s.jars : [], best: s.best || 0, bestDay: s.bestDay || 0, bank: s.bank || 0, up: { bees: s.up?.bees || 0, stings: s.up?.stings || 0, heat: s.up?.heat || 0, floor: s.up?.floor || 0, farmer: s.up?.farmer || 0 }, guide: Array.isArray(s.guide) ? s.guide : [], worked: s.worked && typeof s.worked === 'object' ? s.worked : {}, read: Array.isArray(s.read) ? s.read : [], opened: Array.isArray(s.opened) ? s.opened : Array.isArray(s.guide) ? [...s.guide] : [], fallen: Array.isArray(s.fallen) ? s.fallen : [], reigns: Array.isArray(s.reigns) ? s.reigns : [], stats: { ...STATS0, ...(s.stats || {}) }, places: Array.isArray(s.places) ? s.places : [0], line: Array.isArray(s.line) ? s.line : [], bought: Array.isArray(s.bought) ? s.bought : [], tips: Array.isArray(s.tips) ? s.tips : [], hives: Array.isArray(s.hives) ? s.hives : [] };
+    return { jars: Array.isArray(s.jars) ? s.jars : [], ruins: Array.isArray(s.ruins) ? s.ruins : [], best: s.best || 0, bestDay: s.bestDay || 0, bank: s.bank || 0, up: { bees: s.up?.bees || 0, stings: s.up?.stings || 0, heat: s.up?.heat || 0, floor: s.up?.floor || 0, farmer: s.up?.farmer || 0 }, guide: Array.isArray(s.guide) ? s.guide : [], worked: s.worked && typeof s.worked === 'object' ? s.worked : {}, read: Array.isArray(s.read) ? s.read : [], opened: Array.isArray(s.opened) ? s.opened : Array.isArray(s.guide) ? [...s.guide] : [], fallen: Array.isArray(s.fallen) ? s.fallen : [], reigns: Array.isArray(s.reigns) ? s.reigns : [], stats: { ...STATS0, ...(s.stats || {}) }, places: Array.isArray(s.places) ? s.places : [0], line: Array.isArray(s.line) ? s.line : [], bought: Array.isArray(s.bought) ? s.bought : [], tips: Array.isArray(s.tips) ? s.tips : [], hives: Array.isArray(s.hives) ? s.hives : [] };
   } catch {
-    return { jars: [], best: 0, bestDay: 0, bank: 0, up: { bees: 0, stings: 0, heat: 0, floor: 0, farmer: 0 }, guide: [], worked: {}, read: [], opened: [], fallen: [], reigns: [], stats: { ...STATS0 }, places: [0], line: [], bought: [], tips: [], hives: [] };
+    return { jars: [], ruins: [], best: 0, bestDay: 0, bank: 0, up: { bees: 0, stings: 0, heat: 0, floor: 0, farmer: 0 }, guide: [], worked: {}, read: [], opened: [], fallen: [], reigns: [], stats: { ...STATS0 }, places: [0], line: [], bought: [], tips: [], hives: [] };
   }
 };
 export const store = (s: Save) => { try { localStorage.setItem(keyOf(SAVE), JSON.stringify(s)); markPlayed(); } catch { /* private mode */ } };
-// a run of days, saved each morning so a lost day can be tried again
+// a run of days, saved each morning. A hive that falls is taken out the moment it does
 export const RUN = 'fk-hive-run';
 export type Run = { day: number; base: number; honey: number; reducer: boolean; dmg: number; fireEvery: number; towers: { slot: number; kind: TowerKind; lvl: number }[]; place?: number; queens?: number; /** a queen cell: 1 being built, 2 she's out */ cell?: 0 | 1 | 2; season?: Season; /** the season's over, and the harvest hasn't been taken yet */ due?: boolean; moves?: number; bees?: Worker[]; queen?: Queen; id?: string; mites?: number; venomBonus?: number; venomFill?: number; breed?: Breed; hiveKind?: HiveKind; keeper?: Keeper; waggles?: number; tally?: Tally; weak?: boolean; stock?: { day: number; spent: number } };
 // Every colony you've founded, each with its own run. A swarm leaves the old

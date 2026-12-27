@@ -7,6 +7,7 @@
 // every door, fewer from a weak one. The names float over the hives as
 // buttons, so a hive can be picked by tapping it, its name, or the keyboard.
 import * as THREE from 'three';
+import { lean, wreck } from './hive/ending';
 import { spread, type Spot } from './hive/labels';
 
 export type ApHive = {
@@ -193,7 +194,7 @@ export function createApiary3D(d: ApDeps) {
     if (sm) sm.textContent = h.say;
   });
 
-  const show = (list: ApHive[], known: number[], pick: string) => {
+  const show = (list: ApHive[], known: number[], pick: string, ruins: { at: number; kind: string }[] = []) => {
     const k = new Set(known);
     list.forEach((h) => k.add(h.place)); // a colony's place is always known
     // the land
@@ -203,7 +204,15 @@ export function createApiary3D(d: ApDeps) {
     const byPlace = new Map<number, ApHive[]>();
     list.forEach((h) => byPlace.set(h.place, [...(byPlace.get(h.place) ?? []), h]));
     byPlace.forEach((hs, pl) => hs.forEach((_, i) => { const [cx, cz] = centres[pl] ?? [0, 0], s = SPOTS[i % SPOTS.length]; hiveSpots.push([cx + s[0], cz + s[1]]); }));
-    const clear = (x: number, z: number, r = 1.8) => hiveSpots.every(([hx, hz]) => Math.hypot(x - hx, z - hz) > r);
+    // the empty hives, on the spots furthest from the ones being kept, if there's room
+    const left = new Map<number, number>(), ruinAt = ruins.flatMap((r) => {
+      const k2 = left.get(r.at) ?? 0, i = SPOTS.length - 1 - k2;
+      left.set(r.at, k2 + 1);
+      if (k2 > 1 || i <= (byPlace.get(r.at)?.length ?? 0)) return [];
+      const [cx, cz] = centres[r.at] ?? [0, 0];
+      return [{ kind: r.kind, x: cx + SPOTS[i][0] * 0.85, z: cz + SPOTS[i][1] * 0.85, turn: i }];
+    });
+    const clear = (x: number, z: number, r = 1.8) => ruinAt.every((h) => Math.hypot(x - h.x, z - h.z) > r * 0.8) && hiveSpots.every(([hx, hz]) => Math.hypot(x - hx, z - hz) > r);
     cells.forEach((c, i) => {
       const top = topOf(c, k) + (k.has(c.own) ? Math.sin(c.x * 1.3 + c.z) * 0.035 : 0);
       m4.compose(v3.set(c.x, top, c.z), q4.identity(), s3.set(1, top + 0.4, 1));
@@ -230,6 +239,15 @@ export function createApiary3D(d: ApDeps) {
 
     // the hives
     clearHives();
+    ruinAt.forEach((r) => {
+      const g = wreck((d.models[r.kind] ?? d.models.skep)().g), out = new THREE.Group();
+      g.scale.multiplyScalar(0.68);
+      lean(g, 1);
+      out.add(g);
+      out.rotation.y = Math.PI + r.turn;
+      out.position.set(r.x, TOPS.known, r.z);
+      hives.add(out);
+    });
     let n = 0;
     byPlace.forEach((hs, pl) => hs.forEach((h, i) => {
       const [x, z] = hiveSpots[n++];

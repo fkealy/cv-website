@@ -682,13 +682,43 @@ import V2Layout from '../layouts/V2Layout.astro';
   @media (prefers-reduced-motion: reduce) { .hg-title-name, .hg-title-go { animation: none; } }
   /* Long panels scroll, but their buttons don't: they stay pinned to the bottom
      edge, over a fade, so Next is always in reach on a phone */
-  .hg-over-when, .hg-menu-kick { margin: 0 0 0.5rem; font-size: 0.9rem; color: #f5b942 !important; }
-  .hg-over h2 { font-size: clamp(2.6rem, 6vw, 3.4rem); text-wrap: balance; }
-  .hg-over > p { text-wrap: balance; }
-  .hg-over > p + p { margin-top: 0.6rem; color: #a9a5b0; }
-  .hg-over .hg-menu-more { margin-top: 0.9rem; pointer-events: auto; }
-  .hg-panel[data-over] { max-height: calc(100% - 2rem); overflow-y: auto; }
-  .hg-over > .hg-actions { margin-top: 1.4rem; }
+  .hg-menu-kick { margin: 0 0 0.5rem; font-size: 0.9rem; color: #f5b942 !important; }
+  /* the end of a hive: no box. The words sit on the dusk along the bottom, under whatever the view's on */
+  .hg-over {
+    position: absolute; inset: 0; z-index: 6; box-sizing: border-box; pointer-events: auto; display: grid; align-content: end; justify-items: center; gap: 1.5rem; text-align: center;
+    padding: 6rem 1.25rem max(2.4rem, calc(env(safe-area-inset-bottom) + 1.4rem));
+    background: linear-gradient(to top, rgba(9, 7, 8, 0.88), rgba(9, 7, 8, 0.6) 26%, transparent 52%);
+    transition: opacity 0.5s ease;
+  }
+  .hg-over[hidden] { display: none; }
+  .hg:has(> .hg-over:not([hidden])) .hg-bar, .hg:has(> .hg-leave:not([hidden])) :is(.hg-hivebar, .hg-incoming) { visibility: hidden; }
+  .hg-over.is-leaving { opacity: 0; }
+  .hg-over p { margin: 0 auto; text-wrap: balance; text-shadow: 0 1px 12px rgba(0, 0, 0, 0.7); opacity: 0; transition: opacity 1.2s ease; }
+  .hg-over-line { max-width: 17em; font-size: clamp(1.6rem, 3.4vw, 2.5rem); font-weight: 600; line-height: 1.2; color: #f2efe8; }
+  .hg-over .hg-over-rest { max-width: 26em; margin-top: 0.7rem; font-size: clamp(1rem, 1.6vw, 1.2rem); line-height: 1.45; color: #d9d4da; }
+  .hg-over-go { display: flex; align-items: center; justify-content: center; gap: 0.7rem; opacity: 0; transition: opacity 0.7s ease 0.5s; }
+  .hg-over.is-line .hg-over-line, .hg-over.is-rest :is(p, .hg-over-go) { opacity: 1; }
+  .hg .hg-over-go button { min-height: 3.1rem; border-radius: 999px; }
+  .hg .hg-over-go .hg-primary { padding: 0 1.9rem; border: 0; background: #f5b942; color: #0a0a0e; font-weight: 600; font-size: 1rem; }
+  .hg .hg-over-share { display: grid; place-items: center; width: 3.1rem; padding: 0; border: 1px solid rgba(242, 239, 232, 0.35); background: rgba(9, 7, 8, 0.45); color: #f2efe8; }
+  .hg-over-share svg { width: 1.35rem; height: 1.35rem; }
+  @media (prefers-reduced-motion: reduce) { .hg-over, .hg-over p, .hg-over-go { transition: none; } }
+  /* when it's nearly gone, and there's no spare queen */
+  .hg .hg-leaveb {
+    position: absolute; left: 50%; bottom: calc(max(1.2rem, env(safe-area-inset-bottom)) + 8.8rem); translate: -50% 0; z-index: 3; pointer-events: auto;
+    display: flex; align-items: center; gap: 0.55rem; min-height: 2.9rem; padding: 0 1.15rem; border: 0; border-radius: 999px; background: #f2efe8; color: #0a0a0e; font-size: 0.95rem; font-weight: 600; white-space: nowrap;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45); animation: hg-leave-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  }
+  .hg .hg-leaveb[hidden] { display: none; }
+  .hg-leaveb .hg-crown { width: 1.1rem; height: 1.1rem; }
+  .hg .hg-leaveb kbd { border-color: rgba(10, 10, 14, 0.35); color: #4d4850; }
+  .hg.is-paused .hg-leaveb { visibility: hidden; }
+  @keyframes hg-leave-in { from { opacity: 0; scale: 0.8; } }
+  @media (max-width: 900px), (pointer: coarse) { .hg .hg-leaveb { left: max(0.9rem, env(safe-area-inset-left)); translate: none; bottom: calc(max(0.7rem, env(safe-area-inset-bottom)) + 2.6rem); } }
+  @media (prefers-reduced-motion: reduce) { .hg .hg-leaveb { animation: none; } }
+  .hg-leave h2 { font-size: clamp(2.2rem, 6vw, 3.2rem); margin-bottom: 0.8rem; }
+  .hg-leave > .hg-actions { margin-top: 1.3rem; }
+  .hg .hg-leave > .hg-actions button { min-height: 2.9rem; margin: 0; }
   /* more below: a pill above the buttons, and the list fading out at its bottom edge */
   .hg-setup > .hg-actions, .hg-colony > .hg-actions { position: relative; }
   .hg .hg-more { position: absolute; left: 50%; top: 0; transform: translate(-50%, calc(-100% - 0.5rem)); display: none; align-items: center; gap: 0.35rem; padding: 0.4rem 0.85rem !important; border-radius: 999px; border: 1px solid rgba(245, 185, 66, 0.55) !important; background: rgba(10, 10, 14, 0.92) !important; color: #f5b942 !important; font-size: 0.75rem !important; flex: none !important; text-transform: uppercase; letter-spacing: 0.08em !important; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5); z-index: 3; }
@@ -1804,7 +1834,6 @@ import V2Layout from '../layouts/V2Layout.astro';
     .hg-ap3-fc { padding: 0.45rem 0.7rem; }
     .hg .hg-ap3-more button { min-height: 3.5rem; gap: 0.1rem; }
     .hg-panel { padding-block: 1rem; }
-    .hg-over h2 { font-size: 2.1rem; }
     .hg-colony[data-tab='line'] h2 { display: none; }
     .hg-q h3 { font-size: 1.6rem; }
     .hg-qs { --ph: 5rem; }
@@ -1821,9 +1850,7 @@ import V2Layout from '../layouts/V2Layout.astro';
     .hg-q .hg-q-facts { text-wrap: balance; }
     .hg-q .hg-q-known { margin-top: 0.3rem; font-size: 0.95rem; }
     .hg .hg-q-read { margin-top: 0.4rem; }
-    .hg-over > p:not(.hg-over-when) { font-size: 0.9rem; line-height: 1.4; }
-    .hg-over > .hg-actions { margin-top: 0.8rem; }
-    .hg-over .hg-menu-more { margin-top: 0.5rem; }
+    .hg-over { gap: 1.1rem; }
     .hg-saves h2 { font-size: 2rem; margin: 0; }
     .hg-saves > .hg-small { display: none; }
     .hg-saves .hg-cols { margin-top: 0.5rem; }

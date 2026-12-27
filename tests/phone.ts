@@ -27,7 +27,7 @@ const AUDIT = `(() => {
   const scroller = (e) => { for (let p = e.parentElement; p && p !== root; p = p.parentElement) { const c = getComputedStyle(p); if ((/auto|scroll/.test(c.overflowY) && p.scrollHeight > p.clientHeight + 2) || (/auto|scroll/.test(c.overflowX) && p.scrollWidth > p.clientWidth + 2)) return p; } return null; };
   const at = (e, x, y) => { const t = document.elementFromPoint(x, y); return !!t && (e.contains(t) || t.contains(e)); };
   // an open panel covers what's under it: only the top layer counts
-  const panels = all.filter((e) => e.matches('.hg-panel, .hg-nightin, .hg-line, .hg-radial-say'));
+  const panels = all.filter((e) => e.matches('.hg-panel, .hg-nightin, .hg-line, .hg-radial-say, .hg-over'));
   const topmost = (e) => { const r = e.getBoundingClientRect(); return [[.5, .5], [.2, .5], [.8, .5], [.5, .15], [.5, .85]].some(([a, b]) => { const x = r.left + r.width * a, y = r.top + r.height * b; return x > 0 && y > 0 && x < W && y < H && at(e, x, y); }); };
   for (const b of all.filter((e) => e.matches('button, input') && !e.disabled && !e.matches('.hg-more, [tabindex="-1"]'))) {
     const r = b.getBoundingClientRect(), s = scroller(b);
@@ -49,7 +49,7 @@ const AUDIT = `(() => {
     if (e.scrollWidth > e.clientWidth + 2 && c.overflowX === 'hidden') bad.push('cut short: ' + name(e));
   }
   // the loose pieces of the screen never sit on each other, pressable or not
-  const bits = all.filter((e) => e.matches('.hg-bar > *, .hg-time, .hg-sun, .hg-who, .hg-hint, .hg-guideb, .hg-call, .hg-heat, .hg-map:not(.is-big), .hg-pan, .hg-foes, .hg-card, .hg-coach, .hg-mid, .hg-nudge, .hg-shop-tip, .hg-purse, .hg-purse-n > *, .hg-buy, .hg-buy em, .hg-ready, .hg-hivebar, .hg-spend') && !e.closest('.hg-panel, .hg-nightin') && +getComputedStyle(e).opacity > 0.1).map((e) => ({ e, r: e.getBoundingClientRect() }));
+  const bits = all.filter((e) => e.matches('.hg-bar > *, .hg-time, .hg-sun, .hg-who, .hg-hint, .hg-guideb, .hg-call, .hg-heat, .hg-leaveb, .hg-over p, .hg-over-go, .hg-map:not(.is-big), .hg-pan, .hg-foes, .hg-card, .hg-coach, .hg-mid, .hg-nudge, .hg-shop-tip, .hg-purse, .hg-purse-n > *, .hg-buy, .hg-buy em, .hg-ready, .hg-hivebar, .hg-spend') && !e.closest('.hg-panel, .hg-nightin') && +getComputedStyle(e).opacity > 0.1).map((e) => ({ e, r: e.getBoundingClientRect() }));
   if (!panels.length) bits.forEach((a, i) => bits.slice(i + 1).forEach((b) => {
     const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left), h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
     if (w > 4 && h > 4 && !a.e.contains(b.e) && !b.e.contains(a.e)) bad.push('on top of each other: ' + name(a.e) + ' and ' + name(b.e) + ' ' + Math.round(w) + 'x' + Math.round(h));
