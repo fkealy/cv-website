@@ -40,10 +40,11 @@ import { createFarm, onFarm } from './hive/farm';
 import { createLowSun, lowSun, THROUGH } from './hive/low-sun';
 import { createEvening } from './hive/evening';
 import { WEATHER, type WeatherKey, weatherOf } from './hive/weather';
+import { afterWinter, biggest, fillJar, honeyOf, isHarvest, jarSVG, mostOf, nightsTo, PER_BEE, season0, seasonOf, startAt, STEP } from './hive/harvest';
 import { createWildflowers } from './hive/wildflowers';
 import { CREDITS, type Entry, GUIDE, photo } from './hive/guide';
-import { type Gone, LOST, type NightReport, plural, storyOf, WHO } from './hive/night';
-import { addColony, type Away, load, loadRun, loadWorld, newId, peekSlot, type Queen, type Royal, type Run, SAVE_SLOTS, slot, slotEmpty, type Stats, store, storeRun, storeWorld, tally0, useSlot, wipeSlot, type Worker } from './hive/saves';
+import { type Gone, LOST, listOf, type NightReport, plural, storyOf, WHO } from './hive/night';
+import { addColony, type Away, type Jar, load, loadRun, loadWorld, newId, peekSlot, type Queen, type Royal, type Run, SAVE_SLOTS, slot, slotEmpty, type Season, type Stats, store, storeRun, storeWorld, tally0, useSlot, wipeSlot, type Worker } from './hive/saves';
 import { addDay, deeds0, knownFor, newRecord, queenOf, recordsOf, type Reigned, reignStory } from './hive/deeds';
 import { BEATS, createNightComb } from './hive/night-comb';
 import { COVER_PICKS, createShare } from './hive/share';
@@ -1638,6 +1639,7 @@ export function createHiveGame(o: Opts) {
   // spare queens (lives), swarms so far, pollen gathered today, and whether
   // tonight's roll sent the swarm somewhere new
   let queens = 0, moves = 0, pollen = 0, moveNext = false;
+  let season: Season = season0(1), due = false; // this hive's season so far, and whether its harvest is waiting
   let cell: 0 | 1 | 2 = 0; // the queen cell: none, being built, or she's out of it
   // what the swarm's getting from the patch it's on: for the label over it and the numbers that pop up
   // the patch you're drinking from, and what it's given that hasn't been drawn flying home yet
@@ -1851,7 +1853,7 @@ export function createHiveGame(o: Opts) {
     <div class="hg-panel hg-guide hg-colony" data-colony hidden>
       <h2 data-book-title>Your colony<span class="dot">.</span></h2>
       <div class="hg-tab-body" data-colony-body data-long></div>
-      <div class="hg-actions"><button type="button" data-colony-back>Back</button><button type="button" data-q-best hidden>Records</button></div>
+      <div class="hg-actions"><button type="button" data-colony-back>Back</button><button type="button" data-q-best hidden>Records</button><button type="button" data-q-jars hidden>Jars</button></div>
     </div>
     <div class="hg-ap3" data-ap3 hidden>
       <div class="hg-ap3-layer" data-ap3-layer></div>
@@ -1866,6 +1868,7 @@ export function createHiveGame(o: Opts) {
     </div>
     <div class="hg-nightin" data-night hidden>
       <div class="hg-ncomb-wrap" data-night-comb></div>
+      <div class="hg-snow" aria-hidden="true"></div>
       <button type="button" class="hg-ap3-back hg-look-back" data-look-back aria-label="Back" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
       <div class="hg-nsay" data-night-say>
         <div class="hg-nsay-in">
@@ -1880,6 +1883,20 @@ export function createHiveGame(o: Opts) {
             <p>Each scout's dancing for a place she found. The longer the dance, the further it is.</p>
             <div class="hg-scouts" data-scouts role="group" aria-label="Which scout to follow"></div>
             <div class="hg-rollmap" data-scoutmap></div>
+          </section>
+          <section data-step="harvest" hidden>
+            <p class="hg-hv-lead" data-hv-lead></p>
+            <div class="hg-hv">
+              <div class="hg-jar" data-hv-jar></div>
+              <dl class="hg-hv-sums"><div class="is-jar"><dt>In the jar</dt><dd data-hv-n></dd></div><div><dt>Winter food</dt><dd data-hv-eat></dd></div><div><dt>Left to spend</dt><dd data-hv-left></dd></div></dl>
+            </div>
+            <input type="range" class="hg-hv-take" min="0" step="${STEP}" data-hv-take aria-label="Honey for the jar">
+            <p class="hg-hv-say" data-hv-say aria-live="polite"></p>
+          </section>
+          <section data-step="winter" hidden>
+            <p data-winter-say></p>
+            <ul class="hg-shelf is-short" data-winter-shelf></ul>
+            <p class="hg-small" data-winter-jar></p>
           </section>
           <section data-step="finds" hidden>
             <p class="hg-small">New in the field guide. ${coarse ? 'Tap' : 'Click'} one to read it.</p>
@@ -2427,7 +2444,7 @@ export function createHiveGame(o: Opts) {
   };
   // ---------------- the colony ----------------
   let bookTab = 'guide';
-  const BOOK: Record<string, string> = { line: 'Your queens', guide: 'Field guide' };
+  const BOOK: Record<string, string> = { line: 'Your queens', jars: 'The shelf', guide: 'Field guide' };
   // ---- the apiary: every colony at a glance, as cells of comb ----
   // Each colony is at its own day, so what's coming is that colony's own:
   // the hornets turn up on HORNET_DAY, the European ones on EURO_DAY, a giant
@@ -2575,6 +2592,7 @@ export function createHiveGame(o: Opts) {
       lvl = harm < FC.holds ? 0 : 1;
       say = `${qn}'s hive held${lvl ? ', just' : ''}.${n ? ` ${plural(n, 'bee')} lost.` : ''}${honeyBit ? `${honeyBit}.` : ''}`;
     }
+    (c.season ??= season0(d)).honey += made;
     wroteDay(c.queen, { day: d, honey: made, stopped: 0, lost: bees0 - bees.length, away: true });
     // the night: one more bee (two in a top bar), the old ones go, mites grow
     const taken = new Set(bees.map((b) => b.n));
@@ -2606,7 +2624,9 @@ export function createHiveGame(o: Opts) {
     const away: Away[] = [], shares = new Map(w.cols.map((c) => [c.id, shareOf(hivesAt(c.place ?? 0, w))]));
     w.cols = w.cols.filter((c) => {
       if (c.id === w.active) return true;
-      const r = awayDay(c, shares.get(c.id)!);
+      const d = c.day, r = awayDay(c, shares.get(c.id)!);
+      // the harvest needs somebody there to take it
+      if (!r.gone && (isHarvest(d) || c.due)) { c.season = season0(c.day); delete c.due; r.say += ' Their season ended with nobody there to fill a jar.'; }
       away.push(r);
       return !r.gone;
     });
@@ -2707,7 +2727,7 @@ export function createHiveGame(o: Opts) {
         <button type="button" data-ap3-line="${qKey(sel)}">${ICON.line}<b>Her family</b></button>
       </div>`;
     return `<div class="hg-ap3-head">
-        <div><small>${pl.short}, day ${sel.day}${isActive ? ' · last visited' : ''}</small><h3>Queen ${sel.queen?.n ?? 'unknown'}</h3>
+        <div><small>${pl.short}, day ${sel.day}${isHarvest(sel.day) ? ' · harvest day' : isActive ? ' · last visited' : ''}</small><h3>Queen ${sel.queen?.n ?? 'unknown'}</h3>
         <p>${plural(n, 'bee')}, ${sel.towers.length ? plural(sel.towers.length, 'defence') : 'no defences'}${sel.reducer ? ', reducer fitted' : ''}${here > 1 ? `. ${here} hives share these flowers: ${lessBy(here)} less honey each` : ''}</p></div>
         <button type="button" class="hg-ap3-x" data-ap3-pick="" aria-label="Back to the whole apiary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
@@ -2942,6 +2962,9 @@ export function createHiveGame(o: Opts) {
   let lineTo: (d: number) => void = () => {};
   let reading = ''; // whose reign you're reading
   const elBest = $('[data-q-best]');
+  const elJars = $('[data-q-jars]');
+  const lineBtns = (on: boolean) => { elBest.hidden = elJars.hidden = !on; };
+  elJars.addEventListener('click', (e) => { e.stopPropagation(); drawColony('jars'); $('[data-colony-back]').focus({ preventScroll: true }); });
   let toBest = () => {};
   elBest.addEventListener('click', (e) => { e.stopPropagation(); toBest(); });
   // every queen, in the order she came, with what's known of her. at: leave that hive's run to the caller
@@ -3021,7 +3044,7 @@ export function createHiveGame(o: Opts) {
     body.querySelectorAll<HTMLElement>('[data-q-go]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); lineTo(Number(b.dataset.qGo)); }));
     body.querySelectorAll<SVGElement>('[data-ln]').forEach((n) => n.addEventListener('click', (e) => { e.stopPropagation(); goTo(1 + fam.findIndex((k) => k.l.id === n.dataset.ln)); }));
     body.querySelectorAll<HTMLElement>('[data-q-of-best]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); goTo(1 + fam.findIndex((k) => k.l.id === b.dataset.qOfBest)); }));
-    elBest.hidden = false;
+    lineBtns(true);
     toBest = () => goTo(0);
     body.querySelectorAll<HTMLElement>('[data-q-read]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); drawReign(body, b.dataset.qRead!); }));
     const first = 1 + fam.findIndex((k) => k.l.id === lineSel);
@@ -3034,7 +3057,7 @@ export function createHiveGame(o: Opts) {
     const line = lineOf(), all = reignsOf(), r = all.find((x) => x.l.id === id);
     if (!r) return;
     reading = lineSel = id;
-    elBest.hidden = true;
+    lineBtns(false);
     const { l } = r, hers = save.fallen.filter((f) => queenOf(f, line) === id);
     body.classList.add('is-reign');
     body.scrollTop = 0;
@@ -3051,8 +3074,14 @@ export function createHiveGame(o: Opts) {
     body.scrollTop = 0;
     body.classList.remove('is-reading', 'is-reign');
     reading = '';
-    elBest.hidden = true;
+    lineBtns(false);
     elColony.dataset.tab = tab;
+    if (tab === 'jars') {
+      const all = save.jars, top = biggest(all);
+      body.innerHTML = all.length ? `<p class="hg-small">${plural(all.length, 'harvest')}, ${all.reduce((a, j) => a + j.n, 0).toLocaleString('en-GB')} honey.${top && all.length > 1 ? ` The biggest was ${top.n}, under Queen ${top.q}.` : ''}</p><ul class="hg-shelf">${[...all].reverse().map((j) => jarLi(j)).join('')}</ul>`
+        : '<p class="hg-small">Nothing on it yet. Every 7th night there\'s a harvest, and a jar to fill.</p>';
+      return;
+    }
     if (tab === 'line') {
       drawLine(body);
       return;
@@ -3076,6 +3105,7 @@ export function createHiveGame(o: Opts) {
   };
   // out of the book, the apiary or a hive, a step at a time, the way you came
   const closeBook = () => {
+    if (bookTab === 'jars') { drawColony('line'); elJars.focus({ preventScroll: true }); return; }
     if (reading) { drawColony('line'); elColony.querySelector<HTMLElement>('.hg-q.is-on [data-q-read]')?.focus({ preventScroll: true }); return; }
     const to = views.back();
     if (to.height === 'apiary') { guideNew(); apFocus(); }
@@ -3774,11 +3804,12 @@ export function createHiveGame(o: Opts) {
   elCoach.addEventListener('pointerdown', (e) => e.stopPropagation());
 
   // ---------------- runs ----------------
-  const snapshot = (): Run => ({ day, base, honey, reducer, dmg, fireEvery, towers: towers.map(({ slot, kind, lvl }) => ({ slot, kind, lvl })), place, queens, moves, cell: cell || undefined, bees: swarm.map((b) => b.w), queen, id: colId, mites: Math.round(mites * 10) / 10, venomBonus, venomFill, breed, hiveKind: hiveChosen ? hiveKind : undefined, keeper, waggles, tally });
+  const snapshot = (): Run => ({ day, base, honey, reducer, dmg, fireEvery, towers: towers.map(({ slot, kind, lvl }) => ({ slot, kind, lvl })), place, queens, moves, cell: cell || undefined, season, due: due || undefined, bees: swarm.map((b) => b.w), queen, id: colId, mites: Math.round(mites * 10) / 10, venomBonus, venomFill, breed, hiveKind: hiveChosen ? hiveKind : undefined, keeper, waggles, tally });
   const restore = (r: Run) => {
     day = r.day; base = r.base; honey = r.honey; reducer = r.reducer; dmg = r.dmg; fireEvery = r.fireEvery; venomBonus = r.venomBonus ?? 0; venomFill = r.venomFill ?? VENOM_FILL;
     waggles = r.waggles ?? 1;
     place = r.place ?? 0; queens = r.queens ?? 0; moves = r.moves ?? 0; cell = r.cell ?? 0; mites = r.mites ?? 4;
+    season = r.season ? { ...r.season, flowers: { ...r.season.flowers } } : season0(day); due = !!r.due;
     breed = breedOf(r);
     paintSwarm(breed);
     hiveKind = hiveOf(r);
@@ -3827,7 +3858,7 @@ export function createHiveGame(o: Opts) {
     breed = 'local'; hiveKind = 'skep'; keeper = { ...KEEPER0 }; hiveChosen = false;
     paintSwarm('local');
     setHiveLook('skep');
-    queens = 0; moves = 0; pollen = 0; moveNext = splitNext = queenOut = false; queenDo = ''; cell = 0; mites = 4; flown = 0;
+    queens = 0; moves = 0; pollen = 0; moveNext = splitNext = queenOut = false; queenDo = ''; cell = 0; mites = 4; flown = 0; season = season0(1); due = missed = false;
     if (place !== 0) { place = 0; dressPlace(); }
     shake = 0; heatT = -1; slow = 1; hiveHit = 0;
     // a colony that's been going a while: workers of every age, and a queen of about a year
@@ -3963,6 +3994,7 @@ export function createHiveGame(o: Opts) {
   // ---- days ----
   const morning = () => {
     phase = 'forage';
+    missed = harvested = false;
     clearField();
     // last night's swarm: half the bees, a new place, and no defences yet
     const moved = moveNext;
@@ -3976,7 +4008,7 @@ export function createHiveGame(o: Opts) {
       reslot();
       enrol(queen, colId);
       const princess = newQueen(day - 7, queen.id ?? null);
-      const home: Run = { ...snapshot(), id: newId(), bees: stay, queen: princess, queens: 0, base: Math.max(4, Math.ceil(base / 2)), mites: Math.round(mites * 0.6) };
+      const home: Run = { ...snapshot(), id: newId(), bees: stay, queen: princess, queens: 0, base: Math.max(4, Math.ceil(base / 2)), mites: Math.round(mites * 0.6), season: season0(day) };
       mites *= 0.35;
       enrol(princess, home.id!);
       addColony(home);
@@ -4019,7 +4051,7 @@ export function createHiveGame(o: Opts) {
     tod = 0;
     views.go({ height: 'meadow' });
     hud.classList.add('is-playing');
-    toast(moved ? `Day ${day}. A new home: ${PLACES[place].name}` : `Day ${day}. ${WEATHER[place === 0 ? weatherOf(day, colId) : 'fair'].morning}`, true, true);
+    toast(moved ? `Day ${day}. A new home: ${PLACES[place].name}` : `Day ${day}. ${isHarvest(day) ? 'The harvest is tonight. ' : day > 1 && isHarvest(day - 1) ? 'Spring, and a new season. ' : ''}${WEATHER[place === 0 ? weatherOf(day, colId) : 'fair'].morning}`, true, true);
     found('queen');
     track.on = false; track.fade = 0; boost = 0;
     const mine = save.line.find((l) => l.id === queen.id), beds = bedsAt(save.line, colId, queen.id ?? '', place, day);
@@ -4198,6 +4230,8 @@ export function createHiveGame(o: Opts) {
     // mites only when there's something to be done about them
     if (blind() || mites >= 10) beats.push([4, 'Mites', miteSay(r.mites0)]);
     if (r.cell || r.tore) beats.push([4, 'Queen', r.tore ? "There's room again, so they've torn down the queen cell." : r.cell === 1 ? "The hive's full, so they're building a <em>queen cell</em>. If it stays full, a new queen's out tomorrow night." : 'A new queen is out of her cell, and a hive only keeps one.']);
+    const soon = nightsTo(r.day);
+    if (soon === 1 || soon === 2) beats.push([4, 'Season', `Harvest ${soon === 1 ? 'tomorrow night' : 'in 2 nights'}. Winter takes <b>${PER_BEE}</b> honey a bee.`]);
     return `<ol class="hg-story">${beats.map(([at, name, text]) => `<li style="--t:${BEATS[at]}s"><span class="hg-story-when">${name}</span><p>${text}</p></li>`).join('')}</ol>${r.record ? `<p class="hg-night-record">${ICON.line}<span>${r.record}</span></p>` : `<p class="hg-nmeet">${coarse ? 'Tap' : 'Click'} a bee to meet her. Drag to look round.</p>`}`;
   };
   // What honey can buy: a list with nothing hidden, each line saying what it
@@ -4294,6 +4328,8 @@ export function createHiveGame(o: Opts) {
     if (mites >= 15) found('varroa');
     if (old.length) { swarm = swarm.filter((b) => !old.includes(b)); reslot(); }
     const dayStats = { honey: honey - today.honey0 + today.spent, down: today.down, lost: today.lost, raised: 1 + born, days: 1 };
+    season.honey += dayStats.honey;
+    due = isHarvest(day);
     save.stats.alone = (save.stats.alone ?? save.stats.honey) + dayStats.honey / shareOf(hivesAt(place));
     Object.entries(dayStats).forEach(([k, v]) => { save.stats[k as keyof typeof dayStats] += v; });
     addTally(dayStats);
@@ -4359,6 +4395,7 @@ export function createHiveGame(o: Opts) {
     hud.querySelectorAll('[data-bank]').forEach((x) => (x.textContent = String(save.bank)));
     look = null;
     queenOut = r.cell === 2;
+    harvested = due;
     queenDo = '';
     if (queenOut) {
       $('[data-queen-say]').textContent = `She's Queen ${queen.n}'s daughter, and a hive only keeps one queen.`;
@@ -4370,9 +4407,86 @@ export function createHiveGame(o: Opts) {
     showStep('tally');
     hud.classList.remove('is-playing');
   };
+  // ---- the harvest ----
+  // The last night of a season. The jar comes out of the bank, the bees eat
+  // through the winter from what's left, and the rest is there to spend in spring
+  let take = 0, harvested = false, jar: Jar | null = null, gone: string[] = [];
+  const elTake = $<HTMLInputElement>('[data-hv-take]'), elJar = $('[data-hv-jar]');
+  const beesNow = () => Math.max(swarm.length, base);
+  const drawTake = () => {
+    const w = afterWinter(save.bank, take, beesNow());
+    fillJar(elJar, take);
+    elTake.style.setProperty('--k', `${Number(elTake.max) ? (take / Number(elTake.max)) * 100 : 0}%`);
+    $('[data-hv-n]').textContent = String(take);
+    $('[data-hv-eat]').textContent = w.short ? `${w.eaten} of ${w.need}` : String(w.eaten);
+    $('[data-hv-left]').textContent = String(w.left);
+    const say = $('[data-hv-say]');
+    say.classList.toggle('is-bad', w.lost > 0);
+    say.textContent = w.lost ? `${w.short} honey short. ${plural(w.lost, 'bee')} won't see the spring.`
+      : w.short ? "Not quite enough, but they'll all get through." : take ? 'Every bee will see the spring.' : "Every bee will see the spring. The jar's empty, though.";
+    if (step === 'harvest') drawDots();
+  };
+  const openHarvest = () => {
+    const most = mostOf(season.honey, save.bank), h = honeyOf(season.flowers), n = beesNow();
+    take = startAt(season.honey, save.bank, n);
+    elTake.max = String(most);
+    elTake.value = String(take);
+    elTake.disabled = !most;
+    elJar.innerHTML = jarSVG(take, h.col);
+    // written down since the first day of it, or it says where from
+    const all = season.from <= day - 7;
+    $('[data-hv-lead]').innerHTML = most ? `They made <b>${season.honey}</b> ${all ? 'this season' : `since day ${season.from}`}. Fill a jar to keep, and leave the ${plural(n, 'bee')} enough for the winter.`
+      : 'Nothing to spare for a jar this time. The bees need what there is.';
+    drawTake();
+  };
+  elTake.addEventListener('input', () => { take = Number(elTake.value); drawTake(); });
+  const settleHarvest = () => {
+    if (!due) return;
+    const n = beesNow(), w = afterWinter(save.bank, take, n), h = honeyOf(season.flowers);
+    // the oldest go first
+    const old = [...swarm].sort((a, b) => a.w.born - b.w.born).slice(0, w.lost);
+    old.forEach((b) => remember(b.w, "Didn't see the spring"));
+    gone = old.map((b) => b.w.n);
+    if (old.length) { swarm = swarm.filter((b) => !old.includes(b)); reslot(); }
+    base = Math.max(4, n - w.lost);
+    save.bank = w.left;
+    jar = { n: take, key: h.key, name: take ? h.name : 'An empty jar', col: h.col, say: take ? h.say : 'You left it all for the bees.', q: queen.n, day: day - 1, season: seasonOf(day - 1), at: place, home: [n - w.lost, n], when: Date.now() };
+    save.jars.push(jar);
+    due = false;
+    season = season0(day);
+    store(save);
+    storeRun(snapshot());
+    hud.querySelectorAll('[data-bank]').forEach((x) => (x.textContent = String(save.bank)));
+    if (old.length) nightComb.redraw({ ws: inside().ws, raised: 0, gone: [] });
+    nightComb.spend(save.bank);
+  };
+  const jarLi = (j: Jar, cls = '') => `<li class="${cls}"><div class="hg-jar">${jarSVG(j.n, j.col)}</div><h3>${j.name}</h3><p>${j.n ? `${j.n} honey` : 'Nothing in it'}</p><p>Queen ${j.q}<br>Day ${j.day}</p></li>`;
+  const drawWinter = () => {
+    if (!jar) return;
+    const [saw, of] = jar.home, rest = gone.length - 2, best = biggest(save.jars);
+    $('[data-winter-say]').innerHTML = gone.length ? `They ran short. <em>${gone.length <= 3 ? listOf(gone) : `${gone.slice(0, 2).join(', ')} and ${rest} more`}</em> didn't see the spring. <b>${saw}</b> of ${of} did.`
+      : `They kept warm round Queen ${queen.n} and ate what you left. All <b>${of}</b> saw the spring.`;
+    // the new one goes on the shelf beside the last few
+    $('[data-winter-shelf]').innerHTML = save.jars.slice(-3).map((j) => jarLi(j, j === jar ? 'is-new' : '')).join('');
+    $('[data-winter-jar]').textContent = `${jar.say ? `${jar.say} ` : ''}${save.jars.length > 1 && best === jar ? 'Your biggest jar yet. ' : ''}The shelf's in with your queens.`;
+  };
+  // closed before it was taken: it's still the last night of the season
+  const lateHarvest = () => {
+    phase = 'night';
+    missed = harvested = true;
+    look = null; queenOut = false; queenDo = '';
+    todayNew.length = 0;
+    tod = 1.4;
+    views.go({ height: 'inside', sheet: 'night' });
+    elNight.classList.remove('is-arriving');
+    nightComb.show({ ...dress(breed, queen.id), settled: true, ws: inside().ws, q: queen, d: day, gone: [], raised: 0, bank: save.bank, banked: 0, mites: blind() ? null : mites, cell: blind() ? 0 : cell });
+    showStep('harvest');
+    hud.classList.remove('is-playing');
+  };
   // the night, one thing at a time: the tally, what to do about a new queen, what went in the guide today, then what to spend honey on
   let step = 'tally';
-  const nightSteps = () => ['tally', ...(queenOut ? ['queen'] : []), ...(queenDo === 'swarm' ? ['scouts'] : []), ...(todayNew.length ? ['finds'] : []), 'spend', ...(moveNext ? ['flight'] : [])];
+  let missed = false; // the page was closed on the harvest, so it's taken before the day starts
+  const nightSteps = () => missed ? ['harvest', 'winter', 'spend'] : ['tally', ...(queenOut ? ['queen'] : []), ...(queenDo === 'swarm' ? ['scouts'] : []), ...(harvested ? ['harvest', 'winter'] : []), ...(todayNew.length ? ['finds'] : []), 'spend', ...(moveNext ? ['flight'] : [])];
   const drawDots = () => {
     $('[data-look-back]').hidden = !look;
     $('[data-look-buy]').hidden = !look || step === 'spend';
@@ -4381,7 +4495,7 @@ export function createHiveGame(o: Opts) {
     const st = nightSteps(), i = st.indexOf(step);
     $('[data-night-dots]').innerHTML = st.map((_, n) => `<li${n === i ? ' class="is-on"' : n < i ? ' class="is-done"' : ''}></li>`).join('');
     // with other colonies, the night ends at the board, to pick where to go
-    $('[data-morning-t]').textContent = i < st.length - 1 ? 'Next' : splitNext || !moveNext && loadWorld().cols.some((c) => c.id !== colId) ? 'To the apiary' : 'Next morning';
+    $('[data-morning-t]').textContent = step === 'harvest' ? (take ? 'Fill the jar' : 'Leave it all') : i < st.length - 1 ? 'Next' : splitNext || !moveNext && loadWorld().cols.some((c) => c.id !== colId) ? 'To the apiary' : 'Next morning';
     elMorningBtn.disabled = step === 'queen' && !queenDo;
   };
   const showStep = (name: string) => {
@@ -4390,10 +4504,12 @@ export function createHiveGame(o: Opts) {
     if (name !== 'tally' && name !== 'look') elNight.classList.remove('is-arriving');
     elNight.dataset.at = name;
     elNight.querySelector('.hg-nsay-in')!.scrollTop = 0;
-    const title: Record<string, string> = { look: `Queen ${look?.queen?.n ?? ''}'s hive`, tally: `Day ${day - 1} held`, queen: 'A new queen', scouts: 'Follow a scout', finds: 'Found today', spend: 'Spend honey', flight: save.places.includes(moveTo) ? 'Off they go' : 'Somewhere new' };
+    const title: Record<string, string> = { look: `Queen ${look?.queen?.n ?? ''}'s hive`, tally: `Day ${day - 1} held`, queen: 'A new queen', scouts: 'Follow a scout', harvest: 'The harvest', winter: 'Winter', finds: 'Found today', spend: 'Spend honey', flight: save.places.includes(moveTo) ? 'Off they go' : 'Somewhere new' };
     $('[data-night-title]').innerHTML = `${title[name]}<span class="dot">.</span>`;
     if (name === 'queen') drawQueenDo();
     if (name === 'scouts') drawScouts();
+    if (name === 'harvest') openHarvest();
+    if (name === 'winter') drawWinter();
     if (name === 'finds') renderNew();
     if (name === 'spend') drawJobs();
     if (name === 'flight') {
@@ -4427,6 +4543,7 @@ export function createHiveGame(o: Opts) {
     const st = nightSteps(), i = st.indexOf(step);
     if (going || (step === 'queen' && !queenDo)) return;
     if (step === 'queen') settleQueen();
+    if (step === 'harvest') settleHarvest();
     if (i >= st.length - 1) endNight();
     else showStep(st[i + 1]);
   };
@@ -4552,6 +4669,7 @@ export function createHiveGame(o: Opts) {
     const r = fresh ? null : loadRun();
     if (r) restore(r);
     else { storeRun(null); founded(); }
+    if (due) { lateHarvest(); return; }
     morning();
   };
   // ---------------- a new colony: bees, hive, beekeeper ----------------
@@ -5264,6 +5382,7 @@ export function createHiveGame(o: Opts) {
   const onKey = (e: KeyboardEvent, down: boolean) => {
     if (!active) return;
     if ((e.target as HTMLElement).closest?.('input[type="text"], textarea')) return;
+    if (e.target === elTake && /^(Arrow|Home|End|Page)/.test(e.code)) return; // the jar's slider has its own
     if (going && down) return; // between two places
     const k = e.code;
     const { height, sheet } = views.at;
@@ -5823,6 +5942,7 @@ export function createHiveGame(o: Opts) {
       if (!w) return;
       const key = SPECIES[i].key, before = tierOf(key);
       save.worked[key] = (save.worked[key] || 0) + w;
+      season.flowers[key] = (season.flowers[key] || 0) + w;
       if (tierOf(key) > before && before > 0) levelUp(key);
     });
     for (const pt of patches) {
@@ -6828,7 +6948,7 @@ export function createHiveGame(o: Opts) {
     get hp() { return hiveHp; }, set hp(v: number) { hiveHp = v; }, get honey() { return honey; }, set honey(v: number) { honey = v; }, get mites() { return mites; }, set mites(v: number) { mites = v; }, get queens() { return queens; },
     get reducer() { return reducer; }, get place() { return place; }, set place(v: number) { place = v; }, get moves() { return moves; }, get heat() { return heat; }, set heat(v: number) { heat = v; },
     ringsAt: () => { const r = o.root.getBoundingClientRect(); return SLOTS.map((s, i) => { const p = project(s.x, 0, s.z); return { i, x: Math.round(((p.x + 1) / 2) * r.width), y: Math.round(((1 - p.y) / 2) * r.height) }; }); },
-    views, beginDays, fall: gameOver, canSpend, buyTower, buy, openRadial, afternoon, heatBall, found, showCard, levelUp, guideKeys: GUIDE.map((e) => e.key), get paused() { return paused; },
+    views, beginDays, season: () => season, get due() { return due; }, fall: gameOver, canSpend, buyTower, buy, openRadial, afternoon, heatBall, found, showCard, levelUp, guideKeys: GUIDE.map((e) => e.key), get paused() { return paused; },
   };
   // a way in for tests/phone.ts, on the dev server only
   if (import.meta.env.DEV) Object.assign(window, { __hive: { probe, midday, night, evening } });

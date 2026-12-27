@@ -557,3 +557,67 @@ test('the evening: the day is counted before it, and nothing out there changes i
   expect(probe.day).toBe(2);
   expect(root.querySelector<HTMLElement>('[data-dusk]')!.hidden).toBe(true);
 }, 30000);
+
+test('the harvest: a jar, a winter, and a new season, even if the page is closed on it', async () => {
+  seed(12);
+  let { root, probe, game } = await openGame();
+  const $ = (s: string) => root.querySelector<HTMLElement>(s)!;
+  const next = () => $('[data-morning]').click();
+  const world = () => JSON.parse(localStorage.getItem('fk-hive-world')!).cols[0];
+  const to = (step: string) => { for (let i = 0; i < 8 && $(`[data-step="${step}"]`).hidden; i++) next(); };
+  const take = (n: number) => { const el = $('[data-hv-take]') as HTMLInputElement; el.value = String(n); el.dispatchEvent(new Event('input', { bubbles: true })); };
+  probe.beginDays(true, false, { breed: 'amm', hive: 'national', keeper: { hair: 0, face: 0, suit: 0, looks: 50, name: '' } });
+  // the night before says so, and has no harvest in it
+  probe.day = 6;
+  probe.night();
+  expect($('[data-night-tally]').textContent).toContain("Harvest tomorrow night");
+  expect(probe.due).toBe(false);
+  for (let i = 0; i < 8 && probe.phase === 'night'; i++) next();
+  expect(probe.day).toBe(7);
+  // the 7th: fill a jar, and leave enough
+  probe.base = 12;
+  Object.assign(probe.season(), { from: 1, honey: 300, flowers: { heather: 8, clover: 2 } });
+  probe.save.bank = 400;
+  probe.evening();
+  probe.goIn();
+  to('harvest');
+  const bees = Math.max(probe.bees, probe.base);
+  take(200);
+  expect($('[data-hv-say]').textContent).toBe('Every bee will see the spring.');
+  next();
+  expect(probe.save.bank).toBe(400 - 200 - bees * 8);
+  expect(probe.save.jars.length).toBe(1);
+  expect(probe.save.jars[0]).toMatchObject({ n: 200, name: 'Heather honey', day: 7, season: 1, home: [bees, bees] });
+  expect($('[data-winter-shelf] .is-new')).toBeTruthy();
+  expect(Math.max(probe.bees, probe.base)).toBe(bees);
+  for (let i = 0; i < 8 && probe.phase === 'night'; i++) next();
+  expect([probe.day, probe.season().from, probe.season().honey]).toEqual([8, 8, 0]);
+  // the next one: the page is closed in the evening, before it's been taken
+  probe.day = 14;
+  probe.base = 15;
+  Object.assign(probe.season(), { honey: 200 });
+  probe.save.bank = 200;
+  probe.evening();
+  expect(world().due).toBe(true);
+  game.stop();
+  ({ root, probe, game } = await openGame());
+  probe.beginDays(false, false, null);
+  expect(probe.phase).toBe('night');
+  expect($('[data-step="harvest"]').hidden).toBe(false);
+  // greedy: it says who that costs, and it's right
+  const n = Math.max(probe.bees, probe.base);
+  take(200);
+  const said = Number($('[data-hv-say]').textContent!.match(/(\d+) bees? won't/)![1]);
+  expect(said).toBe(Math.floor(n / 3));
+  next();
+  expect(Math.max(probe.bees, probe.base)).toBe(n - said);
+  expect([probe.save.jars.length, probe.save.bank, world().due]).toEqual([2, 0, undefined]);
+  for (let i = 0; i < 8 && probe.phase === 'night'; i++) next();
+  expect([probe.phase as string, probe.day]).toEqual(['forage', 15]);
+  // and it's only ever taken once
+  game.stop();
+  ({ root, probe, game } = await openGame());
+  probe.beginDays(false, false, null);
+  expect(probe.phase).toBe('forage');
+  expect(probe.save.jars.length).toBe(2);
+});

@@ -108,7 +108,7 @@ exports[`plays the same: aims and builds 1`] = `
     "towers": 9,
   },
   {
-    "bank": 1164,
+    "bank": 642,
     "bees": 24,
     "came": 305,
     "day": 8,
@@ -233,7 +233,7 @@ exports[`plays the same: aims, builds nothing 1`] = `
     "towers": 0,
   },
   {
-    "bank": 1481,
+    "bank": 829,
     "bees": 24,
     "came": 294,
     "day": 8,
@@ -358,7 +358,7 @@ exports[`plays the same: builds, never touches the controls 1`] = `
     "towers": 9,
   },
   {
-    "bank": 593,
+    "bank": 271,
     "bees": 2,
     "came": 313,
     "day": 8,
