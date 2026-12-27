@@ -41,12 +41,14 @@ import { createLowSun, lowSun, THROUGH } from './hive/low-sun';
 import { createEvening } from './hive/evening';
 import { WEATHER, type WeatherKey, weatherOf } from './hive/weather';
 import { afterWinter, biggest, fillJar, honeyOf, isHarvest, jarSVG, mostOf, nightsTo, PER_BEE, season0, seasonOf, startAt, STEP } from './hive/harvest';
+import { createMusic } from './hive/music/player';
+import type { PartKey } from './hive/music/score';
 import { createWildflowers } from './hive/wildflowers';
 import { CREDITS, type Entry, GUIDE, photo } from './hive/guide';
-import { type Gone, LOST, listOf, type NightReport, plural, storyOf, WHO } from './hive/night';
-import { addColony, type Away, type Jar, load, loadRun, loadWorld, newId, peekSlot, type Queen, type Royal, type Run, SAVE_SLOTS, slot, slotEmpty, type Season, type Stats, store, storeRun, storeWorld, tally0, useSlot, wipeSlot, type Worker } from './hive/saves';
 import { barsOf, FLORA } from './hive/flora';
 import { mapSVG as worldSVG } from './hive/world';
+import { type Gone, LOST, listOf, type NightReport, plural, storyOf, WHO } from './hive/night';
+import { addColony, type Away, type Jar, load, loadRun, loadWorld, newId, peekSlot, type Queen, type Royal, type Run, SAVE_SLOTS, slot, slotEmpty, type Season, type Stats, store, storeRun, storeWorld, tally0, useSlot, wipeSlot, type Worker } from './hive/saves';
 import { addDay, deeds0, knownFor, newRecord, queenOf, recordsOf, type Reigned, reignStory } from './hive/deeds';
 import { BEATS, createNightComb } from './hive/night-comb';
 import { COVER_PICKS, createShare } from './hive/share';
@@ -1824,6 +1826,7 @@ export function createHiveGame(o: Opts) {
     <div class="hg-radial" data-radial role="group" aria-label="Build on this ring" hidden></div>
     <div class="hg-title" data-menu>
       <button type="button" class="hg-ap3-back" data-exit aria-label="${o.exitLabel}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button type="button" class="hg-ap3-back hg-soundb" data-music></button>
       <div class="hg-title-name" data-title-name><p>A game about keeping bees</p><h1>Hold the hive<span class="dot">.</span></h1></div>
       <div class="hg-title-go" data-title-go>
         ${challengeHTML()}
@@ -1843,14 +1846,14 @@ export function createHiveGame(o: Opts) {
       <h2 id="hg-saves-h" data-saves-title>Saves<span class="dot">.</span></h2>
       <p class="hg-small">${SAVE_SLOTS} games, kept apart. They save themselves as you play.</p>
       <ul class="hg-cols" data-saves-list></ul>
-      <div class="hg-menu-more" data-saves-leave><button type="button" data-saves-menu>Title screen</button><button type="button" data-saves-exit>${o.exitLabel}</button></div>
+      <div class="hg-menu-more" data-saves-leave><button type="button" data-music></button><button type="button" data-saves-menu>Title screen</button><button type="button" data-saves-exit>${o.exitLabel}</button></div>
       <div class="hg-actions"><button type="button" data-saves-back>Back</button></div>
     </div>
     <div class="hg-panel hg-pause" data-pause hidden role="dialog" aria-labelledby="hg-pause-h">
       <p class="hg-menu-kick" data-pause-when></p>
       <h2 id="hg-pause-h">Paused<span class="dot">.</span></h2>
       <button type="button" class="hg-big hg-resume" data-resume>Carry on${coarse ? '' : ' <kbd>Esc</kbd>'}</button>
-      <div class="hg-menu-more"><button type="button" data-pause-saves>Saves</button><button type="button" data-pause-leave>${o.exitLabel}</button></div>
+      <div class="hg-menu-more"><button type="button" data-music></button><button type="button" data-pause-saves>Saves</button><button type="button" data-pause-leave>${o.exitLabel}</button></div>
     </div>
     <div class="hg-panel hg-guide hg-colony" data-colony hidden>
       <h2 data-book-title>Your colony<span class="dot">.</span></h2>
@@ -2345,13 +2348,10 @@ export function createHiveGame(o: Opts) {
       <div class="hg-gplates">
         <p class="hg-small">${guideCount()} found. You find them by playing.</p>
         ${GROUPS.map(([k, label]) => { const gs = GUIDE.filter((g) => g.kind === k); return `<h3>${label} <span>${gs.filter(has).length} of ${gs.length}</span></h3><div class="hg-gtiles">${[...gs.filter(has), ...gs.filter((g) => !has(g))].map(tile).join('')}</div>`; }).join('')}
-        <details class="hg-credits"><summary>Credits</summary><p>Where flowers grow: World Checklist of Vascular Plants, Royal Botanic Gardens, Kew, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, through <a href="https://doi.org/10.15468/6h8ucr" target="_blank" rel="noopener">GBIF</a>.</p><p>Photos from Wikimedia Commons.</p><ul>${GUIDE.filter((g) => CREDITS[g.key]).map((g) => { const c = CREDITS[g.key]; return `<li>${g.name}: <a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.by || 'Unknown')}</a>, ${esc(c.licence)}</li>`; }).join('')}</ul></details>
+        <details class="hg-credits"><summary>Credits</summary><p>The music: Flight of the Bumblebee by Nikolai Rimsky-Korsakov, arranged for the game. The piano: <a href="https://github.com/sfzinstruments/SalamanderGrandPiano" target="_blank" rel="noopener">Salamander Grand Piano</a> by Alexander Holm, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>, trimmed and compressed.</p><p>Where flowers grow: World Checklist of Vascular Plants, Royal Botanic Gardens, Kew, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, through <a href="https://doi.org/10.15468/6h8ucr" target="_blank" rel="noopener">GBIF</a>.</p><p>Photos from Wikimedia Commons.</p><ul>${GUIDE.filter((g) => CREDITS[g.key]).map((g) => { const c = CREDITS[g.key]; return `<li>${g.name}: <a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.by || 'Unknown')}</a>, ${esc(c.licence)}</li>`; }).join('')}</ul></details>
       </div>
     </div>`;
   };
-  let platesAt = 0; // how far down the plates you were
-  const readGuide = (body: HTMLElement, key: string, scroll = false) => {
-    const g = GUIDE.find((e) => e.key === key);
   // a flower's page: what working it is like first, then where it grows, and its map from level 2
   const floraHTML = (g: Entry, t: number) => {
     const f = FLORA[g.key], spc = SPECIES[spIndex(g.key)];
@@ -2364,6 +2364,9 @@ export function createHiveGame(o: Opts) {
       map: t >= 2 ? `<figure class="hg-from">${worldSVG(g.key, `Map of the world. ${f.from}`)}<p class="hg-key" aria-hidden="true">${g.key === 'rape' ? '' : '<span class="is-native">Native</span>'}${g.key === 'willowherb' ? '' : '<span class="is-taken">Taken by people</span>'}</p><figcaption>${f.from}</figcaption></figure>` : '',
     };
   };
+  let platesAt = 0; // how far down the plates you were
+  const readGuide = (body: HTMLElement, key: string, scroll = false) => {
+    const g = GUIDE.find((e) => e.key === key);
     const pane = body.querySelector<HTMLElement>('[data-gread]');
     if (!g || !pane) return;
     guideSel = key;
@@ -5477,6 +5480,31 @@ export function createHiveGame(o: Opts) {
   };
   const onKeyFrom = () => { lastTap = null; firstFlight.skip(); };
   const onKeyUp = (e: KeyboardEvent) => onKey(e, false);
+  // ---- the music ----
+  // which part of the day the band should be playing. Asked every frame, so nothing else has to remember to say
+  const music = createMusic();
+  const musicFor = (): PartKey => {
+    if (phase === 'over') return 'fallen';
+    if (views.at.height === 'inside') return harvested && phase === 'night' ? 'harvest' : 'night';
+    if (phase === 'menu' || apOn()) return 'apiary';
+    return phase === 'build' ? 'midday' : phase === 'defend' ? 'afternoon' : phase === 'evening' ? 'evening' : phase === 'night' ? 'night' : 'morning';
+  };
+  const playMusic = () => {
+    music.part(musicFor());
+    music.hush(paused);
+    if (roam()) music.fly(paused ? 1 : Math.hypot(P.vx, P.vz) / 6);
+    else if (phase === 'home') music.fly(1);
+    if (phase === 'defend') music.press(Math.max((waves ? wavesDone / waves : 0) * 0.6, 1 - hiveHp / HIVE_HP, heatT >= 0 ? 1 : 0));
+    else if (phase === 'build') music.press(0);
+  };
+  const drawMusic = () => hud.querySelectorAll<HTMLElement>('[data-music]').forEach((b) => {
+    if (b.classList.contains('hg-soundb')) { b.setAttribute('aria-pressed', String(music.on)); b.setAttribute('aria-label', 'Music'); b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>${music.on ? '' : '<path d="M3 3l18 18"/>'}</svg>`; }
+    else b.textContent = music.on ? 'Music on' : 'Music off';
+  });
+  hud.querySelectorAll('[data-music]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); music.toggle(); drawMusic(); }));
+  drawMusic();
+  // a browser won't make a sound until it's been touched, and a finger only counts once it's lifted
+  const onWake = () => { if (navigator.userActivation?.isActive !== false) music.wake(); };
   const on = (sel: string, fn: () => void) => hud.querySelector(sel)?.addEventListener('click', (e) => { e.stopPropagation(); fn(); });
   elHeat.addEventListener('click', (e) => { e.stopPropagation(); heatBall(); });
   elCall.addEventListener('click', (e) => { e.stopPropagation(); callDance(); });
@@ -5653,6 +5681,7 @@ export function createHiveGame(o: Opts) {
   };
 
   const update = (dtRaw: number, t: number) => {
+    if (active) playMusic();
     if (views.at.height === 'inside') nightComb.update(Math.min(0.1, dtRaw), t);
     if (apOn()) { wind.value = o.reduceMotion ? 0 : t; ap3.update(Math.min(0.1, dtRaw), t); return; }
     if (!active) return;
@@ -6933,6 +6962,8 @@ export function createHiveGame(o: Opts) {
     bee.setReal(1);
     window.addEventListener('pointerdown', onTapFrom, true);
     window.addEventListener('keydown', onKeyFrom, true);
+    window.addEventListener('pointerup', onWake, true);
+    window.addEventListener('keydown', onWake, true);
     window.addEventListener('pointerdown', onDown, { passive: false });
     window.addEventListener('pointermove', onMove, { passive: false });
     window.addEventListener('pointerup', onUp);
@@ -6948,6 +6979,9 @@ export function createHiveGame(o: Opts) {
     window.removeEventListener('pointerdown', onDown);
     window.removeEventListener('pointerdown', onTapFrom, true);
     window.removeEventListener('keydown', onKeyFrom, true);
+    window.removeEventListener('pointerup', onWake, true);
+    window.removeEventListener('keydown', onWake, true);
+    music.stop();
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', onUp);
     document.documentElement.removeEventListener('pointerleave', onOut);
@@ -6967,6 +7001,6 @@ export function createHiveGame(o: Opts) {
     views, beginDays, season: () => season, get due() { return due; }, fall: gameOver, canSpend, buyTower, buy, openRadial, afternoon, heatBall, found, showCard, levelUp, guideKeys: GUIDE.map((e) => e.key), get paused() { return paused; },
   };
   // a way in for tests/phone.ts, on the dev server only
-  if (import.meta.env.DEV) Object.assign(window, { __hive: { probe, midday, night, evening } });
+  if (import.meta.env.DEV) Object.assign(window, { __hive: { probe, midday, night, evening, music } });
   return { scene, camera, start, stop, update, resize, covered: () => closeUp > 0 && performance.now() - closeUp > 500, view: () => (nightComb.on() ? nightComb : apOn() ? ap3 : { scene, camera }), focus: () => (nightComb.on() ? nightComb.focusY() : apOn() ? ap3.focus() : focusY), blur: () => (nightComb.on() ? 0.32 : 1 - firstFlight.glow * 0.6), probe };
 }

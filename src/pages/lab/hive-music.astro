@@ -1,0 +1,155 @@
+---
+// The band for Hold the hive: every part of the day, who plays what, how loud
+// and how fast. Changes are kept in this browser and the game plays them too
+// (/hive in the same browser), until they're copied into score.ts for good.
+// Not linked from anywhere, kept out of search.
+import V2Layout from '../../layouts/V2Layout.astro';
+---
+
+<V2Layout title="The band (Hold the hive): fkealy" description="Try different instruments on the music for Hold the hive." noindex waveAmp={0}>
+  <main class="hm">
+    <header>
+      <h1>The band<span class="dot">.</span></h1>
+      <p>Flight of the Bumblebee, slowed down for Hold the hive. Two arrangements to choose from. Pick a part of the day and swap the instruments while it plays. Whatever you change here, <a href="/hive/">the game</a> plays too, in this browser only.</p>
+    </header>
+    <div class="hm-parts hm-styles" role="group" aria-label="Arrangement"></div>
+    <div class="hm-parts hm-days" role="group" aria-label="Part of the day"></div>
+    <section class="hm-desk" aria-labelledby="hm-name">
+      <div class="hm-top">
+        <div><h2 id="hm-name"></h2><p class="hm-when"></p></div>
+        <button type="button" class="hm-play"></button>
+      </div>
+      <div class="hm-live"></div>
+      <div class="hm-seats"></div>
+      <div class="hm-acts">
+        <button type="button" data-copy>Copy the changes</button>
+        <button type="button" data-reset>Put this part back</button>
+        <p class="hm-say" aria-live="polite"></p>
+      </div>
+    </section>
+    <p class="hm-credit">The piano is <a href="https://github.com/sfzinstruments/SalamanderGrandPiano">Salamander Grand Piano</a> by Alexander Holm, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, trimmed and compressed. The other instruments are made in code.</p>
+  </main>
+
+  <style is:global>
+    .hm { max-width: 60rem; margin: 0 auto; padding: 8rem 1.2rem 5rem; }
+    .hm h1 { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: clamp(3.4rem, 10vw, 6.5rem); line-height: 0.86; text-transform: uppercase; }
+    .hm .dot { color: var(--accent); }
+    .hm header p { max-width: 38rem; margin: 1.2rem 0 2rem; line-height: 1.55; }
+    .hm :is(header, .hm-credit) a { color: var(--accent-text); }
+    .hm button, .hm select { font: inherit; color: inherit; min-height: 2.75rem; padding: 0.5rem 1rem; border: 1px solid color-mix(in srgb, currentColor 28%, transparent); border-radius: 0.6rem; background: transparent; cursor: pointer; }
+    .hm select { width: 100%; } .hm option { color: #111; background: #fff; }
+    .hm button:hover, .hm select:hover { border-color: var(--accent-text); }
+    .hm :is(button, select, input):focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+    .hm-styles { margin-bottom: 0.9rem; }
+    .hm-parts { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .hm-parts [aria-pressed='true'], .hm button.hm-play { background: var(--accent); border-color: var(--accent); color: #0a0a0e; font-weight: 600; }
+    [data-theme='inverted'] .hm-parts [aria-pressed='true'], [data-theme='inverted'] .hm button.hm-play { background: #0a0a0e; border-color: #0a0a0e; color: #f2efe8; }
+    .hm .hm-desk { max-width: none; margin: 2.5rem 0 0; padding: 0; }
+    .hm-top { display: flex; justify-content: space-between; align-items: start; gap: 1.5rem; }
+    .hm h2 { margin: 0; font-size: 1.5rem; } .hm-when { margin: 0.35rem 0 0; line-height: 1.5; }
+    .hm-credit { margin: 3rem 0 0; font-size: 0.9rem; line-height: 1.5; }
+    .hm-play { min-width: 6rem; }
+    .hm-live { display: grid; gap: 0.4rem; margin: 1.6rem 0; }
+    .hm-row { display: grid; grid-template-columns: 6.5rem minmax(9rem, 1fr) 9rem minmax(8rem, 1fr); gap: 0.8rem; align-items: center; padding: 0.7rem 0; border-top: 1px solid color-mix(in srgb, currentColor 16%, transparent); }
+    .hm-live .hm-row { grid-template-columns: 11rem 1fr 4rem; border: 0; padding: 0; }
+    .hm input[type='range'] { width: 100%; min-height: 2.75rem; accent-color: var(--accent-text); }
+    .hm-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-top: 1.4rem; } .hm-say { margin: 0; }
+    @media (max-width: 640px) {
+      .hm { padding-top: 6.5rem; }
+      .hm-row { grid-template-columns: 1fr 9rem; gap: 0.3rem 0.8rem; } .hm-row > :is(b, input) { grid-column: 1 / -1; }
+      .hm-live .hm-row { grid-template-columns: 1fr auto; }
+    }
+  </style>
+
+  <script>
+    import { createMusic, renderPart } from '../../scripts/hive/music/player';
+    import { type Band, loadBand, loadStyle, type PartKey, partOf, PARTS, type Role, ROLES, storeBand, storeStyle, type StyleKey, STYLES, type Tweak } from '../../scripts/hive/music/score';
+    import { DRUMS, isVoice, VOICES, type VoiceKey } from '../../scripts/hive/music/voices';
+
+    const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
+    const KEYS = Object.keys(PARTS) as PartKey[];
+    const JOB: Record<Role, string> = { lead: 'Tune', answer: 'Answer', chords: 'Chords', bass: 'Bass', pad: 'Behind' };
+    let style = loadStyle(), band: Band = loadBand(style);
+    const music = createMusic({ band: () => band, style: () => style });
+    let key: PartKey = 'apiary', playing = false, late = 0;
+    const seen = () => partOf(key, band, isVoice, style);
+    const say = (s: string) => { $('.hm-say').textContent = s; };
+
+    const start = () => { if (!music.on) music.toggle(); music.wake(); music.part(key); playing = true; drawPlay(); };
+    const drawPlay = () => { $('.hm-play').textContent = playing ? 'Stop' : 'Play'; };
+    // a change is saved, and heard as soon as the dragging stops
+    const change = (fn: (w: Tweak) => void) => {
+      fn((band[key] ??= {}));
+      storeBand(band, style);
+      clearTimeout(late);
+      late = window.setTimeout(() => { if (playing) music.again(); }, 180);
+    };
+    const slider = (label: string, v: number, lo: number, hi: number, step: number, fn: (v: number) => void) => {
+      const i = document.createElement('input');
+      Object.assign(i, { type: 'range', min: String(lo), max: String(hi), step: String(step), value: String(v) });
+      i.setAttribute('aria-label', label);
+      i.addEventListener('input', () => fn(Number(i.value)));
+      return i;
+    };
+    const pick = (label: string, opts: [string, string][], v: string, fn: (v: string) => void) => {
+      const s = document.createElement('select');
+      s.setAttribute('aria-label', label);
+      s.append(...opts.map(([k, name]) => new Option(name, k, false, k === v)));
+      s.addEventListener('change', () => fn(s.value));
+      return s;
+    };
+    const el = (tag: string, text = '') => { const e = document.createElement(tag); e.textContent = text; return e; };
+    const row = (...of: HTMLElement[]) => { const r = el('div'); r.className = 'hm-row'; r.append(...of); return r; };
+
+    const draw = () => {
+      const p = seen();
+      $('.hm-styles').replaceChildren(...(Object.keys(STYLES) as StyleKey[]).map((k) => {
+        const b = el('button', STYLES[k].name) as HTMLButtonElement;
+        b.type = 'button';
+        b.setAttribute('aria-pressed', String(k === style));
+        b.addEventListener('click', () => { style = k; storeStyle(k); band = loadBand(k); draw(); if (playing) music.again(); else start(); $('.hm-styles [aria-pressed="true"]').focus(); });
+        return b;
+      }));
+      $('.hm-days').replaceChildren(...KEYS.map((k) => {
+        const b = el('button', PARTS[k].name) as HTMLButtonElement;
+        b.type = 'button';
+        b.setAttribute('aria-pressed', String(k === key));
+        b.addEventListener('click', () => { key = k; draw(); start(); ($('.hm-days').children[KEYS.indexOf(k)] as HTMLElement).focus(); });
+        return b;
+      }));
+      $('#hm-name').textContent = p.name;
+      $('.hm-when').textContent = `${p.when}.`;
+      const live: HTMLElement[] = [];
+      const tempo = el('span', String(p.bpm));
+      live.push(row(el('b', 'Beats a minute'), slider('Beats a minute', p.bpm, 30, 200, 1, (v) => { tempo.textContent = String(v); change((w) => { w.bpm = v; }); }), tempo));
+      const now = (name: string, v: number, fn: (v: number) => void, hi = 100, moved = fn) => { const n = el('span', `${v}%`); live.push(row(el('b', name), slider(name, v, 0, hi, 1, (x) => { n.textContent = `${x}%`; moved(x / 100); }), n)); fn(v / 100); };
+      now('How loosely it\'s played', Math.round((p.feel ?? 1) * 100), () => {}, 150, (v) => change((w) => { w.feel = v; }));
+      if (key === 'afternoon') now('How badly it goes', 0, music.press); else music.press(0);
+      if (key === 'morning' || key === 'evening') now('How fast you fly', 100, music.fly);
+      $('.hm-live').replaceChildren(...live);
+
+      const voices = Object.entries(VOICES).map(([k, v]) => [k, v.name] as [string, string]);
+      const seat = (r: Role, w: Tweak) => ((w.seats ??= {})[r] ??= {});
+      $('.hm-seats').replaceChildren(
+        ...ROLES.filter((r) => p.seats[r]).map((r) => {
+          const s = p.seats[r]!;
+          return row(el('b', JOB[r]),
+            pick(`${JOB[r]}: instrument`, voices, s.voice, (v) => change((w) => { seat(r, w).voice = v as VoiceKey; })),
+            pick(`${JOB[r]}: octave`, [['-2', '2 down'], ['-1', '1 down'], ['0', 'As written'], ['1', '1 up'], ['2', '2 up']], String(s.oct ?? 0), (v) => change((w) => { seat(r, w).oct = Number(v); })),
+            slider(`${JOB[r]}: volume`, s.vol, 0, 1, 0.01, (v) => change((w) => { seat(r, w).vol = v; })));
+        }),
+        ...p.drums.map((d, i) => row(el('b', 'Drums'), el('span', DRUMS[d.voice].name), el('span'), slider(`${DRUMS[d.voice].name}: volume`, d.vol, 0, 1, 0.01, (v) => change((w) => { (w.drums ??= STYLES[style].parts[key].drums.map((x) => x.vol))[i] = v; })))),
+      );
+      say('');
+      drawPlay();
+    };
+    $('.hm-play').addEventListener('click', () => { if (playing) { playing = false; music.part(null); drawPlay(); } else start(); });
+    $('[data-reset]').addEventListener('click', () => { delete band[key]; storeBand(band, style); draw(); if (playing) music.again(); say('Back as it was written.'); });
+    $('[data-copy]').addEventListener('click', async () => {
+      if (!Object.keys(band).length) { say('Nothing changed yet.'); return; }
+      try { await navigator.clipboard.writeText(JSON.stringify({ [style]: band }, null, 2)); say('Copied. Paste it to Claude, or into score.ts by hand.'); } catch { say("The browser wouldn't let me copy that."); }
+    });
+    draw();
+    if (import.meta.env.DEV) Object.assign(window, { __band: { renderPart, music, KEYS } });
+  </script>
+</V2Layout>

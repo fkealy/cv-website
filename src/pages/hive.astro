@@ -189,7 +189,9 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-pause h2 { margin-bottom: 1.3rem; }
   .hg .hg-resume { display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem; margin-bottom: 0.2rem; }
   .hg .hg-resume kbd { font-size: 0.62rem; opacity: 0.6; border-color: currentColor; }
-  .hg-pause .hg-menu-more { margin-top: 1.1rem; }
+  .hg-pause .hg-menu-more { margin-top: 1.1rem; flex-wrap: wrap; }
+  @media (max-width: 420px) { .hg .hg-saves .hg-menu-more button { padding-inline: 0.6rem; letter-spacing: 0.03em; } }
+  @media (max-width: 340px) { .hg-saves .hg-menu-more { gap: 0.25rem; } .hg .hg-saves .hg-menu-more button { padding-inline: 0.35rem; letter-spacing: 0; } }
   .hg-heat {
     position: absolute; right: clamp(1rem, 4vw, 3rem); bottom: max(1.2rem, env(safe-area-inset-bottom));
     width: 5.4rem; height: 6.2rem; border: 0; padding: 0; background: rgba(7, 7, 11, 0.7);
@@ -663,6 +665,7 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-title { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: max(clamp(1.6rem, 6vh, 3.5rem), env(safe-area-inset-top)) 1.2rem max(clamp(1.6rem, 6vh, 3.2rem), env(safe-area-inset-bottom)); text-align: center; background: linear-gradient(rgba(7, 7, 11, 0.8), transparent 45%, transparent 70%, rgba(7, 7, 11, 0.75)); }
   .hg-title[hidden] { display: none; }
   .hg-title > .hg-ap3-back { position: absolute; top: max(0.9rem, env(safe-area-inset-top)); left: clamp(0.9rem, 3vw, 1.6rem); pointer-events: auto; }
+  .hg-title > .hg-soundb { left: auto; right: clamp(0.9rem, 3vw, 1.6rem); }
   .hg-title { pointer-events: auto; }
   .hg-title.is-leaving, .hg:has(.hg-ap3.is-diving) .hg-title { opacity: 0; transition: opacity 0.35s; }
   .hg .hg-title-look { min-height: 2.75rem; padding: 0.4rem 1rem; border: 0; background: none; color: #f2efe8; font-size: 0.95rem; text-decoration: underline; text-decoration-color: rgba(245, 185, 66, 0.6); text-underline-offset: 0.3em; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); }
@@ -1223,7 +1226,6 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-gread .hg-card-kick { margin: 0; }
   .hg-gread-does { padding-top: 0.5rem; border-top: 1px solid rgba(242, 239, 232, 0.1); color: #f5b942 !important; font-weight: 600; }
   .hg-gread-next { font-size: 0.8rem !important; color: #8a8690 !important; }
-  .hg .hg-gall { display: none; }
   /* a flower's page: how it is to work, when and where it grows, and its map */
   @media (min-width: 760px) { .hg-gread { max-height: calc(100vh - 17.5rem); overflow-y: auto; scrollbar-width: thin; } }
   .hg-gread .hg-latin { margin: -0.3rem 0 0.7rem; font-style: italic; color: #c9c5cf; }
@@ -1256,6 +1258,7 @@ import V2Layout from '../layouts/V2Layout.astro';
     .hg-atlas .is-native { animation: hg-from 0.9s 0.25s ease-out backwards; }
     @keyframes hg-from { from { opacity: 0; } }
   }
+  .hg .hg-gall { display: none; }
   @media (max-width: 759px) {
     /* the plates, or one entry as a page of its own */
     .hg-gbook { grid-template-columns: 1fr; gap: 0; }
@@ -1293,7 +1296,7 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg .hg-big { width: 100%; padding: 1.05rem 1.3rem; border-radius: 999px; border: 0; background: #f5b942; color: #0a0a0e; font-size: 0.9rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.16em; }
   .hg .hg-big:hover { background: #ffc95a; }
   .hg-menu-more { display: flex; justify-content: center; gap: 0.5rem; }
-  .hg .hg-menu-more button { padding: 0.5rem 1.05rem; border-radius: 999px; border: 1px solid rgba(242, 239, 232, 0.14); background: rgba(242, 239, 232, 0.04); font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: #c9c5cf; }
+  .hg .hg-menu-more button { white-space: nowrap; padding: 0.5rem 1.05rem; border-radius: 999px; border: 1px solid rgba(242, 239, 232, 0.14); background: rgba(242, 239, 232, 0.04); font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: #c9c5cf; }
   .hg .hg-menu-more button:hover { border-color: #f5b942; color: #f5b942; }
   .hg-menu-more button[hidden] { display: none; }
   /* the book: tabs and Back stay put, the page scrolls */
