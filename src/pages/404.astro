@@ -1,0 +1,55 @@
+---
+// Page not found. It has to exist: without a 404 page, Cloudflare answers any
+// missing address with the home page and a 200. That got the home page kept in
+// place of a script during a deploy, twice, and the game wouldn't start.
+import V2Layout from '../layouts/V2Layout.astro';
+---
+
+<V2Layout title="Page not found · fkealy" description="There's no page at this address." waveAmp={0.45} noindex>
+  <section class="lost">
+    <p class="lost-eyebrow"><span class="lost-line"></span>404</p>
+    <h1 class="lost-title">Nothing here</h1>
+    <p class="lost-sub">There's no page at this address. It may have moved, or there's a typo in the link. The bees have been told.</p>
+    <p class="lost-links">
+      <a class="ghost-link" href="/" data-classic-href="/classic" data-hover>← Back home</a>
+      <a class="ghost-link" href="/hive/" data-hover>Play Hold the hive</a>
+    </p>
+  </section>
+
+  <style is:global>
+    .lost {
+      min-height: 100svh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding-top: 8rem;
+      padding-bottom: clamp(3rem, 6vw, 5rem);
+    }
+    .lost-eyebrow {
+      display: flex;
+      align-items: center;
+      gap: 0.9rem;
+      font-size: clamp(0.75rem, 1.4vw, 0.85rem);
+      letter-spacing: 0.18em;
+      color: var(--accent-text);
+      margin-bottom: clamp(1rem, 3vw, 2rem);
+    }
+    .lost-line { width: 3rem; height: 1px; background: var(--accent-text); }
+    .lost-title {
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: clamp(4.2rem, 17vw, 14rem);
+      line-height: 0.92;
+      text-transform: uppercase;
+    }
+    .lost-sub {
+      margin-top: clamp(1.2rem, 3vw, 2rem);
+      font-size: clamp(1rem, 2.2vw, 1.4rem);
+      line-height: 1.5;
+      color: var(--ink-dim);
+      max-width: 40ch;
+    }
+    .lost-links { display: flex; flex-wrap: wrap; gap: 0 1rem; }
+    @media (max-width: 480px) { .lost-links .ghost-link { margin-top: 1rem; } .lost-links { padding-top: 1.5rem; } }
+  </style>
+</V2Layout>

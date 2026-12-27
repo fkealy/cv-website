@@ -1,5 +1,5 @@
 # Astro's bundles. Not for a year: a file asked for while a deploy is still
-# landing can come back as the home page, and a copy of that has to clear itself
+# landing isn't there yet, and a copy of that answer has to clear itself
 /_site/*
   Cache-Control: public, max-age=600
 # the fonts are renamed if they ever change, so browsers can keep them for a year

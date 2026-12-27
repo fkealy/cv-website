@@ -81,6 +81,7 @@ Located in `public/`:
 Deploys to Cloudflare Pages via Wrangler:
 - Config in `wrangler.toml`
 - Build output: `dist/` directory
+- `src/pages/404.astro` has to stay: without it Cloudflare answers a missing file with the home page and a 200, and that has been cached in place of a script mid-deploy, twice, leaving `/hive` black. After a push that touches the game, open the live `/hive` in a clean browser
 - Deploy command: `bun run deploy` (builds then runs `npx wrangler pages deploy dist`)
 
 ## Important Notes
