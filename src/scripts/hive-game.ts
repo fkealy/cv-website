@@ -33,6 +33,7 @@ import { beePages } from './hive/comb';
 import { beeArt as flyingBee, drawBands, furry } from './hive/bee-art';
 import { bedsAt, familyOf, type Kin, FLOWERS as OWN, flowerOf } from './hive/family';
 import { bell, bloom, eye, leaf, place as placeParts, type Petal } from './hive/flower-art';
+import { nationalFrom, type Models } from './hive/models';
 import { createGrass, pathAt, seeded } from './hive/grass';
 import { createFirstFlight } from './hive/first-flight';
 import { type Line, linesFor } from './hive/evening-talk';
@@ -69,6 +70,8 @@ type Opts = {
   reduceMotion: boolean;
   exitLabel: string;
   onExit: () => void;
+  /** the things made in Blender. Without them it's the plainer ones made here */
+  models?: Models;
   /** someone else's score, from a shared link: days held */
   beatDays?: number;
   /** who sent it: their queen, the place they ended in, bees at the biggest */
@@ -595,10 +598,10 @@ export function createHiveGame(o: Opts) {
   type Species = { key: string; name: string; geo: THREE.BufferGeometry; h: [number, number]; mote: string; head?: number; per?: number; nectar: number; sip: number; pollen: number; pb?: number; refill?: boolean; fade?: boolean };
   // petals and leaves take the light as if the whole bunch were one round thing,
   // so it's soft all over and there's no hard dark side to any of it
-  const softly = (g: THREE.BufferGeometry) => {
+  const softly = (g: THREE.BufferGeometry, k = 1.5) => {
     const p = g.attributes.position, n = g.attributes.normal;
     for (let i = 0; i < p.count; i++) {
-      v3.set(p.getX(i) * 1.4, 0.75, p.getZ(i) * 1.4).normalize().multiplyScalar(1.5).add(s3.set(n.getX(i), Math.abs(n.getY(i)), n.getZ(i))).normalize();
+      v3.set(p.getX(i) * 1.4, 0.75, p.getZ(i) * 1.4).normalize().multiplyScalar(k).add(s3.set(n.getX(i), Math.abs(n.getY(i)), n.getZ(i))).normalize();
       n.setXYZ(i, v3.x, v3.y, v3.z);
     }
     return g;
@@ -786,6 +789,9 @@ export function createHiveGame(o: Opts) {
       return parts;
     }) },
   ];
+  // the bramble from Blender goes in after the one above is made, not instead of
+  // it: that one has used up its dice by now, so the day's the same either way
+  if (o.models) SPECIES.find((s) => s.key === 'bramble')!.geo = softly(o.models.bramble, 0.5);
   const PATCHES = 6;
   const workedIn = new Float32Array(SPECIES.length);
   const PER = 22; // clumps in a patch
@@ -1112,6 +1118,7 @@ export function createHiveGame(o: Opts) {
   const hiveModels: Record<HiveKind, () => { g: THREE.Group; door: [number, number] }> = {
     skep: () => ({ g: skep(), door: [0.12, -0.95] }),
     national: () => {
+      if (o.models) return { g: nationalFrom(o.models.hive, doorMat), door: [0.37, -0.68] };
       const g = new THREE.Group(), cedar = mat('#b5793f'), cedar2 = mat('#c58a4c'), dark = mat('#4b3320');
       legs(g, 0.55, 0.55, 0.24, dark);
       box(g, 1.3, 0.08, 1.3, dark, 0, 0.28, 0);
@@ -7330,5 +7337,7 @@ export function createHiveGame(o: Opts) {
   };
   // a way in for tests/phone.ts, on the dev server only
   if (import.meta.env.DEV) Object.assign(window, { __hive: { probe, midday, night, evening, music } });
-  return { mist, scene, camera, start, stop, update, resize, covered: () => closeUp > 0 && performance.now() - closeUp > 500, view: () => (nightComb.on() ? nightComb : apOn() ? ap3 : { scene, camera }), focus: () => (nightComb.on() ? nightComb.focusY() : apOn() ? ap3.focus() : focusY), blur: () => (nightComb.on() ? 0.32 : 1 - firstFlight.glow * 0.6), probe };
+  return { mist, scene, camera, start, stop, update, resize, covered: () => closeUp > 0 && performance.now() - closeUp > 500, view: () => (nightComb.on() ? nightComb : apOn() ? ap3 : { scene, camera }), focus: () => (nightComb.on() ? nightComb.focusY() : apOn() ? ap3.focus() : focusY), blur: () => (nightComb.on() ? 0.32 : 1 - firstFlight.glow * 0.6),
+    /** how quickly it goes soft towards the foot of the screen: hardly at all when that's where the hive is */
+    foot: () => (nightComb.on() || apOn() ? 1.6 : 0.4 + 1.2 * roamK), probe };
 }

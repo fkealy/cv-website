@@ -35,3 +35,6 @@ src/private/
 
 # design previews, not for the repo
 .preview/
+
+# left by Blender when it runs models/
+__pycache__/
