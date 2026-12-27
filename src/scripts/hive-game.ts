@@ -45,6 +45,8 @@ import { createWildflowers } from './hive/wildflowers';
 import { CREDITS, type Entry, GUIDE, photo } from './hive/guide';
 import { type Gone, LOST, listOf, type NightReport, plural, storyOf, WHO } from './hive/night';
 import { addColony, type Away, type Jar, load, loadRun, loadWorld, newId, peekSlot, type Queen, type Royal, type Run, SAVE_SLOTS, slot, slotEmpty, type Season, type Stats, store, storeRun, storeWorld, tally0, useSlot, wipeSlot, type Worker } from './hive/saves';
+import { barsOf, FLORA } from './hive/flora';
+import { mapSVG as worldSVG } from './hive/world';
 import { addDay, deeds0, knownFor, newRecord, queenOf, recordsOf, type Reigned, reignStory } from './hive/deeds';
 import { BEATS, createNightComb } from './hive/night-comb';
 import { COVER_PICKS, createShare } from './hive/share';
@@ -2339,22 +2341,34 @@ export function createHiveGame(o: Opts) {
       ? `<button type="button" class="hg-gtile${save.opened.includes(g.key) ? '' : ' is-new'}" data-g="${g.key}" aria-pressed="false">${photo(g)}<b>${g.name}</b>${levelBar(g)}</button>`
       : `<div class="hg-gtile is-unknown" title="${where(g)}"><span>?</span><b>Not found yet</b><small>${where(g).replace('Found in: ', '')}</small></div>`;
     return `<div class="hg-gbook">
-      <div class="hg-gread" data-gread></div>
+      <div class="hg-gread" data-gread data-long></div>
       <div class="hg-gplates">
         <p class="hg-small">${guideCount()} found. You find them by playing.</p>
         ${GROUPS.map(([k, label]) => { const gs = GUIDE.filter((g) => g.kind === k); return `<h3>${label} <span>${gs.filter(has).length} of ${gs.length}</span></h3><div class="hg-gtiles">${[...gs.filter(has), ...gs.filter((g) => !has(g))].map(tile).join('')}</div>`; }).join('')}
-        <details class="hg-credits"><summary>Photo credits</summary><p>Photos from Wikimedia Commons.</p><ul>${GUIDE.filter((g) => CREDITS[g.key]).map((g) => { const c = CREDITS[g.key]; return `<li>${g.name}: <a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.by || 'Unknown')}</a>, ${esc(c.licence)}</li>`; }).join('')}</ul></details>
+        <details class="hg-credits"><summary>Credits</summary><p>Where flowers grow: World Checklist of Vascular Plants, Royal Botanic Gardens, Kew, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, through <a href="https://doi.org/10.15468/6h8ucr" target="_blank" rel="noopener">GBIF</a>.</p><p>Photos from Wikimedia Commons.</p><ul>${GUIDE.filter((g) => CREDITS[g.key]).map((g) => { const c = CREDITS[g.key]; return `<li>${g.name}: <a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.by || 'Unknown')}</a>, ${esc(c.licence)}</li>`; }).join('')}</ul></details>
       </div>
     </div>`;
   };
   let platesAt = 0; // how far down the plates you were
   const readGuide = (body: HTMLElement, key: string, scroll = false) => {
     const g = GUIDE.find((e) => e.key === key);
+  // a flower's page: what working it is like first, then where it grows, and its map from level 2
+  const floraHTML = (g: Entry, t: number) => {
+    const f = FLORA[g.key], spc = SPECIES[spIndex(g.key)];
+    const here = PLACES.filter((pl) => pl.flowers.includes(g.key)), been = here.filter((pl) => save.places.includes(PLACES.indexOf(pl))).map((pl) => pl.short), not = here.length - been.length;
+    const at = [...been, ...(not ? [been.length ? `${not} more to find` : "Somewhere you haven't been"] : [])].join(', ');
+    return {
+      top: `<p class="hg-gread-does">${f.tip}</p><dl class="hg-bars">${barsOf(spc).map((b) => `<div><dt>${b.name}</dt><dd><i aria-hidden="true"><s style="transform: scaleX(${b.k.toFixed(3)})"></s></i>${b.say}</dd></div>`).join('')}</dl>
+        <p class="hg-gread-next">${t >= 3 ? 'Known well: your bees drink it 25% faster.' : `${t < 2 ? "Level 2: where in the world it's from. " : ''}Level 3: your bees drink it 25% faster.`}</p>
+        <dl class="hg-grows"><div><dt>Find it</dt><dd>${at}</dd></div><div><dt>In flower</dt><dd>${f.when}<span class="hg-months" aria-hidden="true">${[...f.months].map((m, i) => `<i class="m${m}">${'JFMAMJJASOND'[i]}</i>`).join('')}</span></dd></div></dl>`,
+      map: t >= 2 ? `<figure class="hg-from">${worldSVG(g.key, `Map of the world. ${f.from}`)}<p class="hg-key" aria-hidden="true">${g.key === 'rape' ? '' : '<span class="is-native">Native</span>'}${g.key === 'willowherb' ? '' : '<span class="is-taken">Taken by people</span>'}</p><figcaption>${f.from}</figcaption></figure>` : '',
+    };
+  };
     const pane = body.querySelector<HTMLElement>('[data-gread]');
     if (!g || !pane) return;
     guideSel = key;
     const t = tierOf(key);
-    const facts = [g.fact, ...(g.more && t >= 2 ? [g.more[0]] : []), ...(g.more && t >= 3 ? [g.more[1]] : [])];
+    const facts = [g.fact, ...(g.more?.[0] && t >= 2 ? [g.more[0]] : []), ...(g.more && t >= 3 ? [g.more[1]] : [])];
     // the gifts are for the day you're in the middle of, bar the mites, which are treated at night
     const due = gift(key), gf = paused || (phase === 'night' && key === 'varroa') ? due : null;
     if (gf) { gf.apply(); save.read.push(key); }
@@ -2365,7 +2379,9 @@ export function createHiveGame(o: Opts) {
     drawUnread();
     body.querySelector(`[data-g="${key}"]`)?.classList.toggle('is-new', !save.opened.includes(key));
     body.classList.add('is-reading');
-    pane.innerHTML = `<button type="button" class="hg-gall" data-g-all><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>All entries</button>${photo(g)}<div class="hg-gread-text"><p class="hg-card-kick">${todayNew.includes(key) ? 'New today' : KIND[g.kind]}</p><h4>${g.name}</h4>${levelBar(g, true)}${facts.map((f) => `<p>${f}</p>`).join('')}${key === 'queen' ? QUEEN_FACTS.map((f) => `<p>${f}</p>`).join('') : ''}<p class="hg-gread-does">${g.does}${g.more && t >= 3 ? ' Known well: drunk 25% faster.' : ''}</p>${gf ? `<p class="hg-card-gift">For reading it: ${gf.label}.</p>` : due ? `<p class="hg-gread-next">Read it out in the meadow for ${due.label}.</p>` : ''}</div>`;
+    const fl = FLORA[key] ? floraHTML(g, t) : null;
+    pane.scrollTop = 0;
+    pane.innerHTML = `<button type="button" class="hg-gall" data-g-all><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>All entries</button>${photo(g)}<div class="hg-gread-text"><p class="hg-card-kick">${todayNew.includes(key) ? 'New today' : KIND[g.kind]}</p><h4>${g.name}</h4>${fl ? `<p class="hg-latin" lang="la">${FLORA[key].latin}</p>` : ''}${levelBar(g, true)}${fl?.top ?? ''}${facts.map((f) => `<p>${f}</p>`).join('')}${key === 'queen' ? QUEEN_FACTS.map((f) => `<p>${f}</p>`).join('') : ''}${fl ? fl.map : `<p class="hg-gread-does">${g.does}</p>`}${gf ? `<p class="hg-card-gift">For reading it: ${gf.label}.</p>` : due ? `<p class="hg-gread-next">Read it out in the meadow for ${due.label}.</p>` : ''}</div>`;
     body.querySelectorAll<HTMLElement>('[data-g]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.g === key)));
     pane.querySelector('[data-g-all]')!.addEventListener('click', (e) => {
       e.stopPropagation();

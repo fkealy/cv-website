@@ -1224,6 +1224,38 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-gread-does { padding-top: 0.5rem; border-top: 1px solid rgba(242, 239, 232, 0.1); color: #f5b942 !important; font-weight: 600; }
   .hg-gread-next { font-size: 0.8rem !important; color: #8a8690 !important; }
   .hg .hg-gall { display: none; }
+  /* a flower's page: how it is to work, when and where it grows, and its map */
+  @media (min-width: 760px) { .hg-gread { max-height: calc(100vh - 17.5rem); overflow-y: auto; scrollbar-width: thin; } }
+  .hg-gread .hg-latin { margin: -0.3rem 0 0.7rem; font-style: italic; color: #c9c5cf; }
+  .hg-latin ~ .hg-gread-does { padding: 0; border: 0; }
+  .hg-gread dl, .hg-gread dd, .hg-from { margin: 0; }
+  .hg-gread dt { font-size: 0.8rem; color: #a9a5b0; }
+  .hg-gread dd { font-size: 0.85rem; line-height: 1.35; color: #f2efe8; }
+  .hg-gread .hg-bars { display: grid; gap: 0.3rem; margin: 0.2rem 0 0.6rem; }
+  .hg-bars > div { display: grid; grid-template-columns: 4.2rem minmax(0, 1fr); align-items: center; }
+  .hg-bars dd { display: grid; grid-template-columns: minmax(0, 1fr) 3.4rem; align-items: center; gap: 0.7rem; }
+  .hg .hg-bars i { display: block; height: 0.4rem; border-radius: 999px; background: rgba(242, 239, 232, 0.16); overflow: hidden; }
+  .hg-bars s { display: block; height: 100%; border-radius: inherit; background: #f5b942; transform-origin: left; }
+  .hg-gread .hg-gread-next { color: #a9a5b0 !important; }
+  .hg-gread .hg-grows { display: grid; gap: 0.45rem; margin: 0.7rem 0; padding: 0.7rem 0; border: solid rgba(242, 239, 232, 0.1); border-width: 1px 0; }
+  .hg-grows > div { display: grid; grid-template-columns: 4.2rem minmax(0, 1fr); align-items: baseline; }
+  .hg-months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 2px; margin-top: 0.35rem; }
+  .hg .hg-months i { font-style: normal; font-size: 0.75rem; line-height: 1.5; text-align: center; border-radius: 3px; background: rgba(242, 239, 232, 0.07); color: #8a8690; }
+  .hg .hg-months .m1 { background: rgba(245, 185, 66, 0.28); color: #f2efe8; }
+  .hg .hg-months .m2, .hg .hg-months:not(:has(.m2)) .m1 { background: #f5b942; color: #160c06; }
+  .hg-from { padding-top: 0.6rem; border-top: 1px solid rgba(242, 239, 232, 0.1); }
+  .hg-atlas { display: block; width: 100%; height: auto; }
+  .hg-atlas .is-land { fill: rgba(242, 239, 232, 0.17); }
+  .hg-atlas .is-taken { fill: #8f6d2c; }
+  .hg-atlas .is-native { fill: #ffc34d; }
+  .hg-gread .hg-key { display: flex; gap: 1rem; margin: 0.4rem 0; font-size: 0.8rem; color: #c9c5cf; }
+  .hg-key span::before { content: ''; display: inline-block; width: 0.6rem; height: 0.6rem; margin-right: 0.35rem; border-radius: 2px; background: #8f6d2c; }
+  .hg-key .is-native::before { background: #ffc34d; }
+  .hg-from figcaption { font-size: 0.9rem; line-height: 1.5; color: #d9d5de; }
+  @media (prefers-reduced-motion: no-preference) {
+    .hg-atlas .is-native { animation: hg-from 0.9s 0.25s ease-out backwards; }
+    @keyframes hg-from { from { opacity: 0; } }
+  }
   @media (max-width: 759px) {
     /* the plates, or one entry as a page of its own */
     .hg-gbook { grid-template-columns: 1fr; gap: 0; }
@@ -1239,7 +1271,9 @@ import V2Layout from '../layouts/V2Layout.astro';
     .hg .hg-gall { display: inline-flex; align-items: center; gap: 0.3rem; min-height: 2.75rem; margin: -0.4rem 0 0.3rem; padding: 0 0.8rem 0 0; border: 0; background: none; color: #f5b942; font-size: 0.9rem; font-weight: 600; }
     .hg-gall svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
     .hg-colony .hg-more { display: none !important; }
-    .hg-gread p { font-size: 1rem; }
+    .hg-gread:has(.hg-latin) .hg-photo { height: min(19vh, 9rem); }
+    .hg-gread p, .hg-from figcaption { font-size: 1rem; }
+    .hg-gread dt, .hg-gread dd { font-size: 0.9rem; }
     .hg-gtiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
     .hg-gtile b { font-size: 0.8rem; }
   }

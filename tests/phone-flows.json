@@ -375,5 +375,154 @@
       ]
     ]
   },
-  {"save": "two", "steps": [["harvest tomorrow", "await tap('[data-title-look]', 900); await tap('.hg-ap3-tag', 700); await tap('[data-play]', 1500); const q = __hive.probe; q.firstFlight.end(); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click()); q.day = 6; q.base = 9; q.cell = 0; q.night(); await wait(5500);"], ["harvest", "for (let i = 0; i < 8 && document.querySelector('[data-step=\"spend\"]').hidden; i++) await tap('[data-morning]', 500); await tap('[data-morning]', 2500); __hive.probe.views.at.height === 'apiary' && (await tap('.hg-ap3-tag', 700), await tap('[data-play]', 1500)); __hive.probe.firstFlight.end(); __hive.probe.day = 7; __hive.probe.base = 13; __hive.probe.cell = 0; __hive.probe.save.bank = 620; Object.assign(__hive.probe.season(), { from: 1, honey: 512, flowers: { heather: 7, clover: 2 } }); __hive.probe.save.jars.push({ n: 340, key: 'clover', name: 'Clover honey', col: '#f4d57c', say: '', q: 'Philippa', day: 7, season: 1, at: 0, home: [20, 20], when: 0 }, { n: 0, key: '', name: 'An empty jar', col: '#e8a92c', say: '', q: 'Philippa', day: 14, season: 2, at: 0, home: [20, 20], when: 0 }); __hive.probe.night(); await wait(900); for (let i = 0; i < 8 && document.querySelector('[data-step=\"harvest\"]').hidden; i++) await tap('[data-morning]', 500); await wait(600); if (document.querySelector('[data-step=\"harvest\"]').hidden) throw new Error('not at the harvest');"], ["harvest too much", "const e = document.querySelector('[data-hv-take]'); e.value = e.max; e.dispatchEvent(new Event('input', { bubbles: true })); await wait(600);"], ["harvest winter", "await tap('[data-morning]', 1800); if (document.querySelector('[data-step=\"winter\"]').hidden) throw new Error('not at the winter');"], ["harvest shelf", "for (let i = 0; i < 8 && document.querySelector('[data-step=\"spend\"]').hidden; i++) await tap('[data-morning]', 500); await tap('[data-morning]', 2500); if (__hive.probe.phase === 'forage') { await tap('[data-pause-open]', 600); await tap('[data-pause-leave]', 1500); await tap('[data-title-look]', 900); } await tap('[data-ap3-book]', 900); await tap('[data-q-jars]', 600);"]]}
+  {
+    "save": "two",
+    "steps": [
+      [
+        "harvest tomorrow",
+        "await tap('[data-title-look]', 900); await tap('.hg-ap3-tag', 700); await tap('[data-play]', 1500); const q = __hive.probe; q.firstFlight.end(); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click()); q.day = 6; q.base = 9; q.cell = 0; q.night(); await wait(5500);"
+      ],
+      [
+        "harvest",
+        "for (let i = 0; i < 8 && document.querySelector('[data-step=\"spend\"]').hidden; i++) await tap('[data-morning]', 500); await tap('[data-morning]', 2500); __hive.probe.views.at.height === 'apiary' && (await tap('.hg-ap3-tag', 700), await tap('[data-play]', 1500)); __hive.probe.firstFlight.end(); __hive.probe.day = 7; __hive.probe.base = 13; __hive.probe.cell = 0; __hive.probe.save.bank = 620; Object.assign(__hive.probe.season(), { from: 1, honey: 512, flowers: { heather: 7, clover: 2 } }); __hive.probe.save.jars.push({ n: 340, key: 'clover', name: 'Clover honey', col: '#f4d57c', say: '', q: 'Philippa', day: 7, season: 1, at: 0, home: [20, 20], when: 0 }, { n: 0, key: '', name: 'An empty jar', col: '#e8a92c', say: '', q: 'Philippa', day: 14, season: 2, at: 0, home: [20, 20], when: 0 }); __hive.probe.night(); await wait(900); for (let i = 0; i < 8 && document.querySelector('[data-step=\"harvest\"]').hidden; i++) await tap('[data-morning]', 500); await wait(600); if (document.querySelector('[data-step=\"harvest\"]').hidden) throw new Error('not at the harvest');"
+      ],
+      [
+        "harvest too much",
+        "const e = document.querySelector('[data-hv-take]'); e.value = e.max; e.dispatchEvent(new Event('input', { bubbles: true })); await wait(600);"
+      ],
+      [
+        "harvest winter",
+        "await tap('[data-morning]', 1800); if (document.querySelector('[data-step=\"winter\"]').hidden) throw new Error('not at the winter');"
+      ],
+      [
+        "harvest shelf",
+        "for (let i = 0; i < 8 && document.querySelector('[data-step=\"spend\"]').hidden; i++) await tap('[data-morning]', 500); await tap('[data-morning]', 2500); if (__hive.probe.phase === 'forage') { await tap('[data-pause-open]', 600); await tap('[data-pause-leave]', 1500); await tap('[data-title-look]', 900); } await tap('[data-ap3-book]', 900); await tap('[data-q-jars]', 600);"
+      ]
+    ]
+  },
+  {
+    "save": "two",
+    "steps": [
+      [
+        "flowers all",
+        "await tap('[data-title-look]', 900); const q = __hive.probe; q.save.guide = q.guideKeys.slice(); q.save.places = [0, 1, 2, 3]; q.save.guide.forEach((k) => { q.save.worked[k] = 50; }); q.save.worked.borage = 0; q.save.worked.apple = 20; await tap('[data-ap3-guide]', 700); if (document.querySelector('.is-reading [data-g-all]')?.checkVisibility()) await tap('[data-g-all]', 500);"
+      ],
+      [
+        "flower lavender",
+        "document.querySelector('[data-g=lavender]').click(); await wait(350); const t = document.querySelector('[data-gread]').textContent; if (!/Level 3 of 3/.test(t) || !/In flower/.test(t)) throw new Error('not the flower page'); if (!!document.querySelector('.hg-atlas') !== true) throw new Error('the map is there at the wrong level');"
+      ],
+      [
+        "flower lavender map",
+        "document.querySelector('.hg-from').scrollIntoView({ block: 'end' }); await wait(1300);"
+      ],
+      [
+        "flower knapweed",
+        "document.querySelector('[data-g=knapweed]').click(); await wait(350); const t = document.querySelector('[data-gread]').textContent; if (!/Level 3 of 3/.test(t) || !/In flower/.test(t)) throw new Error('not the flower page'); if (!!document.querySelector('.hg-atlas') !== true) throw new Error('the map is there at the wrong level');"
+      ],
+      [
+        "flower knapweed map",
+        "document.querySelector('.hg-from').scrollIntoView({ block: 'end' }); await wait(1300);"
+      ],
+      [
+        "flower daisies",
+        "document.querySelector('[data-g=daisies]').click(); await wait(350); const t = document.querySelector('[data-gread]').textContent; if (!/Level 3 of 3/.test(t) || !/In flower/.test(t)) throw new Error('not the flower page'); if (!!document.querySelector('.hg-atlas') !== true) throw new Error('the map is there at the wrong level');"
+      ],
+      [
+        "flower daisies map",
+        "document.querySelector('.hg-from').scrollIntoView({ block: 'end' }); await wait(1300);"
+      ],
+      [
+        "flower poppies",
+        "document.querySelector('[data-g=poppies]').click(); await wait(350); const t = document.querySelector('[data-gread]').textContent; if (!/Level 3 of 3/.test(t) || !/In flower/.test(t)) throw new Error('not the flower page'); if (!!document.querySelector('.hg-atlas') !== true) throw new Error('the map is there at the wrong level');"
+      ],
+      [
+        "flower poppies map",
+        "document.querySelector('.hg-from').scrollIntoView({ block: 'end' }); await wait(1300);"
+      ],
+      [
+        "flower clover",
+        "document.querySelector('[data-g=clover]').click(); await wait(350); const t = document.querySelector('[data-gread]').textContent; if (!/Level 3 of 3/.test(t) || !/In flower/.test(t)) throw new Error('not the flower page'); if (!!document.querySelector('.hg-atlas') !== true) throw new Error('the map is there at the wrong level');"
+      ],
+      [
+        "flower clover map",
+        "document.querySelector('.hg-from').scrollIntoView({ block: 'end' }); await wait(1300);"
+      ],
+      [
+        "flower foxgloves",
+        "document.querySelector('[data-g=foxgloves]').click(); await wait(350); const t = document.querySelector('[data-gread]').textContent; if (!/Level 3 of 3/.test(t) || !/In flower/.test(t)) throw new Error('not the flower page'); if (!!document.querySelector('.hg-atlas') !== true) throw new Error('the map is there at the wrong level');"
+      ],
+      [
+        "flower foxgloves map",
+        "document.querySelector('.hg-from').scrollIntoView({ block: 'end' }); await wait(1300);"
+      ],
+      [
+        "flower heather",
+        "document.querySelector('[data-g=heather]').click(); await wait(350); const t = document.querySelector('[data-gread]').textContent; if (!/Level 3 of 3/.test(t) || !/In flower/.test(t)) throw new Error('not the flower page'); if (!!document.querySelector('.hg-atlas') !== true) throw new Error('the map is there at the wrong level');"
+      ],
+      [
+        "flower heather map",
+        "document.querySelector('.hg-from').scrollIntoView({ block: 'end' }); await wait(1300);"
+      ],
+      [
+        "flower gorse",
+        "document.querySelector('[data-g=gorse]').click(); await wait(350); const t = document.querySelector('[data-gread]').textContent; if (!/Level 3 of 3/.test(t) || !/In flower/.test(t)) throw new Error('not the flower page'); if (!!document.querySelector('.hg-atlas') !== true) throw new Error('the map is there at the wrong level');"
+      ],
+      [
+        "flower gorse map",
+        "document.querySelector('.hg-from').scrollIntoView({ block: 'end' }); await wait(1300);"
+      ],
+      [
+        "flower willowherb",
+        "document.querySelector('[data-g=willowherb]').click(); await wait(350); const t = document.querySelector('[data-gread]').textContent; if (!/Level 3 of 3/.test(t) || !/In flower/.test(t)) throw new Error('not the flower page'); if (!!document.querySelector('.hg-atlas') !== true) throw new Error('the map is there at the wrong level');"
+      ],
+      [
+        "flower willowherb map",
+        "document.querySelector('.hg-from').scrollIntoView({ block: 'end' }); await wait(1300);"
+      ],
+      [
+        "flower apple",
+        "document.querySelector('[data-g=apple]').click(); await wait(350); const t = document.querySelector('[data-gread]').textContent; if (!/Level 2 of 3/.test(t) || !/In flower/.test(t)) throw new Error('not the flower page'); if (!!document.querySelector('.hg-atlas') !== true) throw new Error('the map is there at the wrong level');"
+      ],
+      [
+        "flower apple map",
+        "document.querySelector('.hg-from').scrollIntoView({ block: 'end' }); await wait(1300);"
+      ],
+      [
+        "flower dandelions",
+        "document.querySelector('[data-g=dandelions]').click(); await wait(350); const t = document.querySelector('[data-gread]').textContent; if (!/Level 3 of 3/.test(t) || !/In flower/.test(t)) throw new Error('not the flower page'); if (!!document.querySelector('.hg-atlas') !== true) throw new Error('the map is there at the wrong level');"
+      ],
+      [
+        "flower dandelions map",
+        "document.querySelector('.hg-from').scrollIntoView({ block: 'end' }); await wait(1300);"
+      ],
+      [
+        "flower borage",
+        "document.querySelector('[data-g=borage]').click(); await wait(350); const t = document.querySelector('[data-gread]').textContent; if (!/Level 1 of 3/.test(t) || !/In flower/.test(t)) throw new Error('not the flower page'); if (!!document.querySelector('.hg-atlas') !== false) throw new Error('the map is there at the wrong level');"
+      ],
+      [
+        "flower rape",
+        "document.querySelector('[data-g=rape]').click(); await wait(350); const t = document.querySelector('[data-gread]').textContent; if (!/Level 3 of 3/.test(t) || !/In flower/.test(t)) throw new Error('not the flower page'); if (!!document.querySelector('.hg-atlas') !== true) throw new Error('the map is there at the wrong level');"
+      ],
+      [
+        "flower rape map",
+        "document.querySelector('.hg-from').scrollIntoView({ block: 'end' }); await wait(1300);"
+      ],
+      [
+        "flower bramble",
+        "document.querySelector('[data-g=bramble]').click(); await wait(350); const t = document.querySelector('[data-gread]').textContent; if (!/Level 3 of 3/.test(t) || !/In flower/.test(t)) throw new Error('not the flower page'); if (!!document.querySelector('.hg-atlas') !== true) throw new Error('the map is there at the wrong level');"
+      ],
+      [
+        "flower bramble map",
+        "document.querySelector('.hg-from').scrollIntoView({ block: 'end' }); await wait(1300);"
+      ],
+      [
+        "flower ivy",
+        "document.querySelector('[data-g=ivy]').click(); await wait(350); const t = document.querySelector('[data-gread]').textContent; if (!/Level 3 of 3/.test(t) || !/In flower/.test(t)) throw new Error('not the flower page'); if (!!document.querySelector('.hg-atlas') !== true) throw new Error('the map is there at the wrong level');"
+      ],
+      [
+        "flower ivy map",
+        "document.querySelector('.hg-from').scrollIntoView({ block: 'end' }); await wait(1300);"
+      ]
+    ]
+  }
 ]
