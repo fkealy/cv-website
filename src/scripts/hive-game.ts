@@ -33,7 +33,7 @@ import { beePages } from './hive/comb';
 import { beeArt as flyingBee, drawBands, furry } from './hive/bee-art';
 import { bedsAt, familyOf, type Kin, FLOWERS as OWN, flowerOf } from './hive/family';
 import { bell, bloom, eye, leaf, place as placeParts, type Petal } from './hive/flower-art';
-import { createGrass, mownAt } from './hive/grass';
+import { createGrass } from './hive/grass';
 import { createFirstFlight } from './hive/first-flight';
 import { createHomestead } from './hive/homestead';
 import { createLowSun, lowSun, THROUGH } from './hive/low-sun';
@@ -300,7 +300,7 @@ export function createHiveGame(o: Opts) {
     const w = rand(0.5, 0.9) * (near ? 0.3 : 0.45); // upright, so they don't lie there like stars
     // they stand together where the grass has gone to seed, and hardly anywhere else
     const n = Math.sin(x * 0.13 + 1.8 * Math.sin(z * 0.07 + 0.6)) + Math.sin(z * 0.17 - x * 0.05 + 2.2) + 0.35 * Math.sin(x * 0.41 + z * 0.33);
-    const stand = near ? 0 : 1.5 * THREE.MathUtils.smoothstep(n, 0.5, 1.3) * (1 - mownAt(x, z));
+    const stand = near ? 0 : 1.5 * THREE.MathUtils.smoothstep(n, 0.5, 1.3);
     m4.compose(v3.set(x, 0, z), q, s3.set(w, (near ? rand(0.07, 0.14) : rand(0.16, 0.42)) * stand, w));
     tuftMesh.setMatrixAt(i, m4);
     tuftMesh.setColorAt(i, col.setHSL(rand(0.17, 0.25), rand(0.35, 0.6), rand(0.32, 0.55)));

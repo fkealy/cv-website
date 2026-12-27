@@ -27,21 +27,13 @@ type Opts = {
   light: boolean;
 };
 
-// Where the paths are mown: one winds out from the hive into the meadow, and two
-// leave it. And the drifts of colour. Both are used on the ground as well.
-export const PATHS = `
+// Where the wind has combed it, and the drifts of colour, which are used on the ground as well.
+const LIE = `
   // long curving swathes where the wind has combed it over and it catches the light
   float swathe(vec2 p) {
     float n = p.x * 0.42 + 2.1 * sin(p.y * 0.17 + 0.4) + 1.1 * sin(p.y * 0.39 + p.x * 0.12);
     float s = 0.5 + 0.5 * sin(n * 1.15 + 0.8), k = 0.5 + 0.5 * sin(p.y * 0.21 - p.x * 0.09 + 1.1);
     return s * s * smoothstep(0.15, 0.6, k);
-  }
-  float mown(vec2 p) {
-    float out1 = -p.y;
-    float a = abs(p.x - (2.6 * sin(out1 * 0.12) + 1.1 * sin(out1 * 0.29)) * smoothstep(1.0, 14.0, out1)) - 0.6;
-    float b = abs(p.x + 6.0 + (out1 - 13.0) * 0.95 + 1.2 * sin(out1 * 0.3)) * 0.72 - 0.55 + 9.0 * step(out1, 7.5);
-    float c = abs(p.x - 5.0 - (out1 - 17.0) * 0.8 - 1.4 * sin(out1 * 0.26)) * 0.78 - 0.55 + 9.0 * step(out1, 14.5);
-    return (1.0 - smoothstep(0.0, 0.7, min(a, min(b, c)))) * smoothstep(1.0, 3.0, out1);
   }
   vec3 drifts(vec2 p, vec3 mid, vec3 straw, vec3 deep) {
     float n = sin(p.x * 0.13 + 1.8 * sin(p.y * 0.07 + 0.6)) + sin(p.y * 0.17 - p.x * 0.05 + 2.2) + 0.35 * sin(p.x * 0.41 + p.y * 0.33);
@@ -49,9 +41,9 @@ export const PATHS = `
   }
 `;
 // The colour of the turf anywhere: broad slow drifts, lush to gone to seed, with
-// softer light and dark in it, and paler where it's mown. The ground and the foot
+// softer light and dark in it. The ground and the foot
 // of the grass both use it, so there's no seeing where one stops.
-const TURF = PATHS + `
+const TURF = LIE + `
   uniform vec3 uRoot; uniform vec3 uTip; uniform vec3 uStraw; uniform vec3 uDeep; uniform vec3 uTint;
   uniform vec3 uPool[8]; uniform vec3 uPoolCol[8];
   // colour off the flowers, lying on the grass round them
@@ -61,19 +53,11 @@ const TURF = PATHS + `
     return c;
   }
   float dapple(vec2 p) { return 0.5 + 0.25 * (sin(p.x * 0.9 + 1.9 * sin(p.y * 0.6)) + sin(p.y * 1.1 + 1.6 * sin(p.x * 0.7 + 1.0))); }
-  vec3 turfTip(vec2 p) { return mix(drifts(p, uTip, uStraw, uDeep) * (0.93 + 0.14 * dapple(p)), uTip * 1.04, mown(p) * 0.35); }
-  vec3 turf(vec2 p) { return mix(uRoot * (0.88 + 0.24 * dapple(p)), turfTip(p), 0.2 + 0.42 * mown(p)); }
+  vec3 turfTip(vec2 p) { return drifts(p, uTip, uStraw, uDeep) * (0.93 + 0.14 * dapple(p)); }
+  vec3 turf(vec2 p) { return mix(uRoot * (0.88 + 0.24 * dapple(p)), turfTip(p), 0.2); }
 `;
-/** where the main path's middle is, this far out */
+/** the way from the hive's door to the arch, this far out: what's planted keeps to either side of it */
 export const pathAt = (d: number) => (2.6 * Math.sin(d * 0.12) + 1.1 * Math.sin(d * 0.29)) * THREE.MathUtils.smoothstep(d, 1, 14);
-/** the same paths, for what's planted: 0 off them, 1 on them */
-export const mownAt = (x: number, z: number) => {
-  const d = -z;
-  const a = Math.abs(x - pathAt(d)) - 0.6;
-  const b = d < 7.5 ? 9 : Math.abs(x + 6 + (d - 13) * 0.95 + 1.2 * Math.sin(d * 0.3)) * 0.72 - 0.55;
-  const c = d < 14.5 ? 9 : Math.abs(x - 5 - (d - 17) * 0.8 - 1.4 * Math.sin(d * 0.26)) * 0.78 - 0.55;
-  return (1 - THREE.MathUtils.smoothstep(Math.min(a, b, c), 0, 0.7)) * THREE.MathUtils.smoothstep(d, 1, 3);
-};
 
 export const seeded = (s: number) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
 
@@ -136,7 +120,7 @@ export function createGrass(o: Opts) {
         uniform float uWind; uniform float uGust; uniform vec2 uAt; uniform vec2 uRings[${o.rings.length}];
         attribute vec4 tuft;
         varying vec2 vGround; varying vec4 vBlade; varying vec2 vTuft; varying float vSilk;
-        ${PATHS}
+        ${LIE}
         ` + sh.vertexShader
         .replace('#include <begin_vertex>', `
           const float SIZE = ${size.toFixed(1)};
@@ -144,7 +128,7 @@ export function createGrass(o: Opts) {
           vec2 at = uAt + rel;
           float up = position.y;
           float swirl = sin(at.x * 0.16 + sin(at.y * 0.11) * 1.9) + sin(at.y * 0.19 - at.x * 0.07 + 1.7);
-          float way = 0.35 + swirl * 0.5, silk = swathe(at) * (1.0 - mown(at));
+          float way = 0.35 + swirl * 0.5, silk = swathe(at);
           vec2 comb = vec2(cos(way), sin(way) * 0.7);
           // gusts: broad bands of wind that roll over it, and a flutter in each tuft
           float gust = 0.5 + 0.5 * sin(dot(at, vec2(0.33, 0.15)) - uWind * 1.25 + sin(at.y * 0.21 + uWind * 0.3) * 1.6);
@@ -156,7 +140,6 @@ export function createGrass(o: Opts) {
           float cushion = 0.5 + 0.25 * (sin(at.x * 1.7 + 1.7 * sin(at.y * 0.9)) + sin(at.y * 1.9 + 1.3 * sin(at.x * 1.1)));
           float low = mix(0.42, 1.0, smoothstep(2.6, 6.5, length(at)));
           for (int i = 0; i < ${o.rings.length}; i++) low *= mix(0.45, 1.0, smoothstep(0.75, 1.5, distance(at, uRings[i])));
-          low *= mix(1.0, 0.36, smoothstep(0.0, 0.8, mown(at)));
           float away = max(abs(rel.x), abs(rel.y)) / SIZE;
           float here = (1.0 - smoothstep(0.4, 0.5, away)) * smoothstep(0.7, 1.1, length(at));
           float tall = ${tall.toFixed(2)} * (0.5 + 0.35 * tuft.z + 0.35 * drift + 0.3 * cushion + 0.75 * silk) * low * here;

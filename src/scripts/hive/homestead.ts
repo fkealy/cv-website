@@ -1,11 +1,11 @@
 // What makes the meadow somewhere people live: a cottage past the hedge with
-// its lamps lit, a rose arch and a bit of fence on the path, the neighbour's
+// its lamps lit, a rose arch and a bit of fence, the neighbour's
 // hives, and flowers planted in drifts along the way. None of it does anything
 // in the game. It has its own random numbers, so it can't change how a day goes.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bloom, eye, leaf } from './flower-art';
-import { mownAt, pathAt, seeded } from './grass';
+import { pathAt, seeded } from './grass';
 
 type Opts = {
   /** makes a material sway and take the cloud shadows */
@@ -58,7 +58,7 @@ export function createHomestead(o: Opts) {
     return s;
   });
 
-  // ---- a rose arch over the path, and a low fence away from it on each side ----
+  // ---- a rose arch, and a low fence away from it on each side ----
   const D = 25, cx = pathAt(D), wood: THREE.BufferGeometry[] = [];
   for (const side of [-1, 1]) {
     wood.push(box(0.13, 2.1, 0.13, cx + side * 1.6, 1.05, -D, '#f0e4cf'), box(0.13, 2.1, 0.13, cx + side * 1.6, 1.05, -D - 0.8, '#f0e4cf'));
@@ -83,7 +83,7 @@ export function createHomestead(o: Opts) {
   lump.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(LUMPS * 3), 3);
   const spots: [number, number, number][] = [[6.4, -15.6, 1.1], [8, -16.8, 1.1], [-6.4, -18.4, 1.1]];
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0);
-  const clear = (x: number, z: number) => Math.hypot(x, z) > 4.6 && !o.rings.some((g) => Math.hypot(g.x - x, g.z - z) < 1.25) && mownAt(x, z) < 0.05;
+  const clear = (x: number, z: number) => Math.hypot(x, z) > 4.6 && !o.rings.some((g) => Math.hypot(g.x - x, g.z - z) < 1.25);
   for (let i = 0; i < LUMPS; i++) {
     const rose = i < 26;
     let x = 0, y = 0, z = 0, w = 0, h = 0;

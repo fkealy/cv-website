@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Bed } from './family';
 import { bell, bloom, eye, leaf, place, type Petal } from './flower-art';
-import { mownAt, seeded } from './grass';
+import { seeded } from './grass';
 
 type Opts = {
   windy: <M extends THREE.Material>(mat: M, k?: number, glow?: number, soft?: boolean) => M;
@@ -64,7 +64,7 @@ export function createWildflowers(o: Opts) {
   let opening: Plant[] = [], clock = 0;
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
   const put = (p: Plant, k: number) => { p.set.setMatrixAt(p.i, m4.compose(v.set(p.x, 0, p.z), q.setFromAxisAngle(UP, p.turn), s.set(p.w * k, p.h * k, p.w * k))); p.set.instanceMatrix.needsUpdate = true; };
-  const clear = (x: number, z: number) => Math.hypot(x, z) > 3.9 && !o.rings.some((r) => Math.hypot(r.x - x, r.z - z) < 1.2) && mownAt(x, z) < 0.3;
+  const clear = (x: number, z: number) => Math.hypot(x, z) > 3.9 && !o.rings.some((r) => Math.hypot(r.x - x, r.z - z) < 1.2);
 
   return {
     group,
