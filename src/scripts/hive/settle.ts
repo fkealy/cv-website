@@ -24,8 +24,10 @@ export function thickest(at: { x: number; z: number }, perches: Perch[]) {
   }
   return best;
 }
-/** a place for each of n bees near (x, z), nearest the view first, and none right up against it. gap: leave a space in the middle for the ones who aren't here */
-export function seatsFor(n: number, at: { x: number; z: number }, perches: Perch[], gap: boolean): Perch[] {
+/** the highest bit of any flower close to (x, z), out of the places that are ok to sit */
+export type Top = (x: number, z: number, ok: (x: number, z: number) => boolean) => Perch | null;
+/** a place for each of n bees near (x, z), nearest the view first, and none right up against it. gap: leave a space in the middle for the ones who aren't here. top: moves each up onto the highest blossom beside her, so nobody's sat under someone else's petals */
+export function seatsFor(n: number, at: { x: number; z: number }, perches: Perch[], gap: boolean, top?: Top): Perch[] {
   const here = perches.filter((p) => (p.x - at.x) ** 2 + (p.z - at.z) ** 2 < REACH * REACH && p.z - at.z < 1).sort((a, b) => (a.x - at.x) ** 2 + (a.z - at.z) ** 2 - (b.x - at.x) ** 2 - (b.z - at.z) ** 2);
   const out: Perch[] = [], hole = gap ? here[0] ?? { ...at, y: 0 } : null;
   const room = (p: Perch, d: number) => (!hole || Math.hypot(p.x - hole.x, p.z - hole.z) > 0.55) && out.every((s) => Math.hypot(p.x - s.x, p.z - s.z) > d);
@@ -35,6 +37,10 @@ export function seatsFor(n: number, at: { x: number; z: number }, perches: Perch
   for (let i = 0, tries = 0; out.length < n && tries < 900; tries++, i++) {
     const a = i * 2.39996, r = 0.35 + 0.17 * Math.sqrt(i) * (1 + (i % 3) * 0.12), p = { x: at.x + Math.cos(a) * r, z: at.z + Math.min(0.9, Math.sin(a) * r * 0.8), y: 0.2 + near(i) * 0.1 };
     if (room(p, tries < 500 ? 0.24 : 0.1)) out.push(p);
+  }
+  if (top) for (let i = 0; i < out.length; i++) {
+    const p = out[i], up = top(p.x, p.z, (x, z) => (!hole || Math.hypot(x - hole.x, z - hole.z) > 0.5) && out.every((s) => s === p || Math.hypot(x - s.x, z - s.z) > 0.4));
+    if (up && up.y > p.y) out[i] = up;
   }
   return out.sort((a, b) => b.z - a.z);
 }
@@ -53,9 +59,9 @@ export function createSettle(o: { still: boolean }) {
     get t() { return t; },
     /** how far down in the grass the view is */
     get k() { return Math.max(k, inT >= 0 ? 1 : 0); },
-    sit(n: number, by: { x: number; z: number }, perches: Perch[], left: boolean) {
+    sit(n: number, by: { x: number; z: number }, perches: Perch[], left: boolean, top?: Top) {
       const x = thickest(by, perches);
-      const s = seatsFor(n, x, perches, left);
+      const s = seatsFor(n, x, perches, left, top);
       seats = s.map((p, i) => ({ ...p, wait: near(i + n) * 1.6, nod: 9 + ((i * 7) % Math.max(1, n)) * Math.min(1.3, 22 / Math.max(1, n)), turn: near(i * 3 + 1) * 6.283 }));
       if (seats[0]) seats[0].nod = 9 + Math.min(1.3 * n, 22) + 3; // the one doing the talking is last off
       t = 0;

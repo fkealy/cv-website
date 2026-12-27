@@ -37,3 +37,10 @@ test('only true things are said', () => {
   ]);
   expect(linesFor([], 1, {}, { lost: [], inside: 1, came: [] })).toEqual([]);
 });
+
+test('a resting bee moves up onto the highest blossom beside her, and never onto another bee', () => {
+  const low = [{ x: 0, y: 0.6, z: 0 }, { x: 0.8, y: 0.6, z: 0 }], high = [{ x: 0.2, y: 0.9, z: 0 }, { x: 0.25, y: 1, z: 0.05 }];
+  const s = seatsFor(2, { x: 0, z: 0 }, low, false, (x, z, ok) => high.filter((h) => Math.hypot(h.x - x, h.z - z) < 0.42 && ok(h.x, h.z)).sort((a, b) => b.y - a.y)[0] ?? null);
+  expect(s.some((p) => p.y >= 0.9)).toBe(true);
+  expect(Math.hypot(s[0].x - s[1].x, s[0].z - s[1].z)).toBeGreaterThan(0.24);
+});

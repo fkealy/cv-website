@@ -1052,6 +1052,22 @@ export function createHiveGame(o: Opts) {
     }
   };
 
+  /** the highest blossom within reach of (x, z), as the flowers stand now: for sitting on */
+  const topOf = (x: number, z: number, ok: (x: number, z: number) => boolean) => {
+    let best: { x: number; y: number; z: number } | null = null;
+    for (const pt of patches) for (const f of pt.at) {
+      if (Math.hypot(f.x - x, f.z - z) > 1.6 || SPECIES[f.m].head) continue; // the ones with a head to aim for are sat on part way up
+      const m = speciesMesh[f.m], p = m.geometry.attributes.position;
+      m.getMatrixAt(f.i, m4);
+      for (let i = 0; i < p.count; i++) {
+        v3.fromBufferAttribute(p, i).applyMatrix4(m4);
+        if (v3.y > (best?.y ?? 0) && Math.hypot(v3.x - x, v3.z - z) < 0.42 && ok(v3.x, v3.z)) best = { x: v3.x, y: v3.y, z: v3.z };
+      }
+    }
+    if (best) best.y += 0.05; // on her feet, not her belly
+    return best;
+  };
+
   // ---- the air: pollen and dust in the sun, and butterflies ----
   const AIR = 110;
   const airGeo = new THREE.BufferGeometry();
@@ -4553,7 +4569,7 @@ export function createHiveGame(o: Opts) {
     if (stillT > 0.55) {
       const l = talk[0], i = l?.who ? swarm.findIndex((b) => b.w.n === l.who) : 0;
       speaker = Math.max(0, i); talkT = 2.6; satAt.cx = ptr.cx; satAt.cy = ptr.cy;
-      settle.sit(swarm.length, P, perches, !!tonight?.lost.length);
+      settle.sit(swarm.length, P, perches, !!tonight?.lost.length, topOf);
       if (!o.reduceMotion) sunlight.puff(P.x, P.z, 1.8, '#ffe0a0');
       return;
     }
@@ -7221,7 +7237,7 @@ export function createHiveGame(o: Opts) {
     elHint.classList.toggle('is-news', news);
     if (oneSlot.matches && elHint.textContent) elTag.classList.remove('is-on'); // in the same frame, so they're never both there
     camera.updateMatrixWorld();
-    focusY = (settle.homing ? project(0, doorAt.y + 0.1, doorAt.z - 0.3) : settle.k > 0.5 ? project(settle.mid.x, 0.4, settle.mid.z) : project(P.x, FLY, P.z)).y * 0.5 + 0.5;
+    focusY = (settle.homing ? project(0, doorAt.y + 0.1, doorAt.z - 0.3) : settle.k > 0.5 ? project(settle.mid.x, 0.8, settle.mid.z) : project(P.x, FLY, P.z)).y * 0.5 + 0.5;
     // a pointer at the screen's edge when the flowers it's heading for are off it
     let arrowOn = false;
     if (aimAt) {
