@@ -16,7 +16,8 @@ type Windy = <M extends THREE.Material>(mat: M, k?: number, glow?: number, soft?
 export function wreck(g: THREE.Object3D, k = 1) {
   g.traverse((x: THREE.Object3D) => {
     if (!(x instanceof THREE.Mesh)) return;
-    const m = (x.material = (x.material as THREE.MeshStandardMaterial).clone());
+    const was = x.material as THREE.MeshStandardMaterial, m = (x.material = was.clone());
+    m.onBeforeCompile = was.onBeforeCompile; m.customProgramCacheKey = was.customProgramCacheKey; // a copy leaves its grain behind
     m.color.lerp(new THREE.Color('#4a463f'), 0.5 * k).multiplyScalar(1 - 0.18 * k);
   });
   return g;

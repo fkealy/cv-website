@@ -12,6 +12,7 @@
 // the grass looks can change without changing how a day plays out.
 import * as THREE from 'three';
 import { lowSun, THROUGH } from './low-sun';
+import { lit } from './surface';
 
 type Uniform<T> = { value: T };
 type Opts = {
@@ -21,12 +22,19 @@ type Opts = {
   clouds: string;
   /** where the rings are: the grass is kept short in them */
   rings: { x: number; z: number }[];
+  /** and there's none in the pond */
+  pond: { x: number; z: number; rx: number; rz: number };
   /** how hard the wind leans on it */
   gust: Uniform<number>;
   /** half as much, for phones */
   light: boolean;
 };
 
+// Dark at the foot of anything heavy that stands in it: the light can't get in under there (ambient occlusion).
+const STOOD = `
+  uniform vec3 uStood[16];
+  float stood(vec2 p) { float k = 1.0; for (int i = 0; i < 16; i++) { vec2 d = p - uStood[i].xy; k *= 1.0 - 0.55 * exp(-dot(d, d) / max(uStood[i].z * uStood[i].z, 0.0001)); } return k; }
+`;
 // Where the wind has combed it, and the drifts of colour, which are used on the ground as well.
 const LIE = `
   // long curving swathes where the wind has combed it over and it catches the light
@@ -94,7 +102,8 @@ export function createGrass(o: Opts) {
     return t;
   })();
   const pool = { value: Array.from({ length: 8 }, () => new THREE.Vector3(0, 999, 0)) }, poolCol = { value: Array.from({ length: 8 }, () => new THREE.Color(0, 0, 0)) };
-  const uniforms = { uPool: pool, uPoolCol: poolCol, uWind: o.wind, uCloud: o.cloud, uRoot: root, uTip: tip, uStraw: straw, uDeep: deep, uTint: tint, uGust: o.gust, uRings: rings, uTuft: { value: tuftTex }, uLow: lowSun.low, uSunTo: lowSun.to };
+  const stood = { value: Array.from({ length: 16 }, () => new THREE.Vector3(0, 999, 0)) }, pond = { value: new THREE.Vector4(o.pond.x, o.pond.z, o.pond.rx, o.pond.rz) };
+  const uniforms = { uStood: stood, uPond: pond, uPool: pool, uPoolCol: poolCol, uWind: o.wind, uCloud: o.cloud, uRoot: root, uTip: tip, uStraw: straw, uDeep: deep, uTint: tint, uGust: o.gust, uRings: rings, uTuft: { value: tuftTex }, uLow: lowSun.low, uSunTo: lowSun.to };
 
   const layer = (size: number, tufts: number, width: number, tall: number, seed: number) => {
     const rnd = seeded(seed), g = new THREE.InstancedBufferGeometry();
@@ -119,8 +128,9 @@ export function createGrass(o: Opts) {
       sh.vertexShader = `
         uniform float uWind; uniform float uGust; uniform vec2 uAt; uniform vec2 uRings[${o.rings.length}];
         attribute vec4 tuft;
-        varying vec2 vGround; varying vec4 vBlade; varying vec2 vTuft; varying float vSilk;
+        varying vec2 vGround; varying vec4 vBlade; varying vec2 vTuft; varying float vSilk; varying float vFoot; uniform vec4 uPond;
         ${LIE}
+        ${STOOD}
         ` + sh.vertexShader
         .replace('#include <begin_vertex>', `
           const float SIZE = ${size.toFixed(1)};
@@ -140,6 +150,7 @@ export function createGrass(o: Opts) {
           float cushion = 0.5 + 0.25 * (sin(at.x * 1.7 + 1.7 * sin(at.y * 0.9)) + sin(at.y * 1.9 + 1.3 * sin(at.x * 1.1)));
           float low = mix(0.42, 1.0, smoothstep(2.6, 6.5, length(at)));
           for (int i = 0; i < ${o.rings.length}; i++) low *= mix(0.45, 1.0, smoothstep(0.75, 1.5, distance(at, uRings[i])));
+          low *= smoothstep(1.02, 1.3, length((at - uPond.xy) / uPond.zw));
           float away = max(abs(rel.x), abs(rel.y)) / SIZE;
           float here = (1.0 - smoothstep(0.4, 0.5, away)) * smoothstep(0.7, 1.1, length(at));
           float tall = ${tall.toFixed(2)} * (0.5 + 0.35 * tuft.z + 0.35 * drift + 0.3 * cushion + 0.75 * silk) * low * here;
@@ -151,11 +162,11 @@ export function createGrass(o: Opts) {
           vec3 transformed;
           transformed.xz = at + comb * lean * tall * up * up + across * position.x * wide * 0.5;
           transformed.y = tall * up * (1.0 - 0.27 * min(lean, 1.9) * up) - 0.01;
-          vSilk = silk;
+          vSilk = silk; vFoot = stood(at);
           vGround = at + across * position.x * wide * 0.5;
           vTuft = vec2(tuft.z > 0.5 ? position.x * 0.5 + 0.5 : 0.5 - position.x * 0.5, 1.0 - up);
           vBlade = vec4(up * smoothstep(0.02, 0.22, tall), gust * min(uGust, 1.3), tuft.z, cushion);`);
-      sh.fragmentShader = `uniform sampler2D uTuft; varying vec4 vBlade; varying vec2 vTuft; varying float vSilk;\n${TURF}\n${THROUGH}\n` + o.clouds + sh.fragmentShader
+      sh.fragmentShader = `uniform sampler2D uTuft; varying vec4 vBlade; varying vec2 vTuft; varying float vSilk; varying float vFoot;\n${TURF}\n${THROUGH}\n` + o.clouds + sh.fragmentShader
         .replace('#include <color_fragment>', `
           float shade = cloudShade(vGround);
           // read from off the edge of a triangle these can be in the thousands, and a
@@ -171,6 +182,7 @@ export function createGrass(o: Opts) {
           grass = mix(grass, mix(high, vec3(dot(high, vec3(0.34))) + 0.2, 0.5) * 1.3, min(1.0, silk * (0.2 + 1.1 * strand))); // silk where it's combed
           grass += pools(vGround) * (0.45 + 0.8 * k);
           grass *= 1.0 + bl.y * bl.x * 0.12; // paler where the wind lays it over
+          shade *= mix(clamp(vFoot, 0.0, 1.0), 1.0, bl.x * 0.35);
           diffuseColor = vec4(grass * uTint * shade, tx.a);`)
         // the sun's low and ahead, so the tips are lit through
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += grass * uTint * shade * k * (0.16 + through(-vViewPosition) * strand * strand * 1.3);');
@@ -178,7 +190,9 @@ export function createGrass(o: Opts) {
       sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;');
     };
     mat.customProgramCacheKey = () => `turf-${size}-${width}-${tall}`;
+    lit(mat, { through: 0.35, flesh: '#f2ffb0', shade: 0.75 });
     const mesh = new THREE.Mesh(g, mat);
+    mesh.receiveShadow = true;
     mesh.frustumCulled = false;
     group.add(mesh);
     return { size, full: tufts, g, at: uAt.value };
@@ -204,11 +218,15 @@ export function createGrass(o: Opts) {
       mat.onBeforeCompile = (sh: any, r: any) => {
         was.call(mat, sh, r);
         Object.assign(sh.uniforms, uniforms);
-        sh.fragmentShader = sh.fragmentShader.replace('void main() {', `${TURF}\nvoid main() {`)
-          .replace('diffuseColor.rgb *= cloudShade(vGround);', 'diffuseColor.rgb = turf(vGround) * uTint * (0.9 + 0.5 * texture2D(map, vMapUv).g) * cloudShade(vGround) + pools(vGround) * 0.45;');
+        sh.fragmentShader = sh.fragmentShader.replace('void main() {', `${TURF}\n${STOOD}\nvoid main() {`)
+          .replace('diffuseColor.rgb *= cloudShade(vGround);', 'diffuseColor.rgb = turf(vGround) * uTint * (0.9 + 0.5 * texture2D(map, vMapUv).g) * cloudShade(vGround) * stood(vGround) + pools(vGround) * 0.45;');
       };
       mat.customProgramCacheKey = () => 'meadow-ground';
     },
+    /** what's standing in it: x, z and how wide */
+    stand(at: { x: number; z: number; r: number }[]) { stood.value.forEach((v: any, i: number) => { const p = at[i]; v.set(p?.x ?? 0, p?.z ?? 999, p?.r ?? 0); }); },
+    /** is the pond in this place? */
+    pond(on: boolean) { pond.value.y = on ? o.pond.z : 9999; },
     /** the flower patches: where, what colour, and how bright they are now */
     pools(at: { x: number; z: number; mote: string; k: number }[]) {
       pool.value.forEach((v: any, i: number) => { const p = at[i]; v.set(p?.x ?? 0, p?.z ?? 999, p?.k ?? 0); if (p) { const c = poolCol.value[i].set(p.mote); c.multiplyScalar(0.085 / (0.3 + c.r * 0.3 + c.g * 0.6 + c.b * 0.1)); } }); // pale flowers no brighter than dark ones

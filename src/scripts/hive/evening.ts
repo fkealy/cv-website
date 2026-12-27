@@ -6,6 +6,7 @@
 //
 // Only looks, with its own random numbers.
 import * as THREE from 'three';
+import { dots } from './low-sun';
 import { seeded } from './grass';
 
 type Uniform<T> = { value: T };
@@ -116,7 +117,7 @@ export function createEvening(o: { puff: THREE.Texture; light: boolean }) {
       doorGlow.material.opacity = 0.62 * d * flick; doorHeart.material.opacity = 0.85 * d * flick; lampGlow.material.opacity = 0.75 * l * flick;
       (flame.material as THREE.MeshBasicMaterial).color.copy(COLD).lerp(HOT, l);
     },
-    fit(h: number, fov: number) { u.uSize.value = (h * Math.min(devicePixelRatio || 1, 2)) / (2 * Math.tan(THREE.MathUtils.degToRad(fov / 2))); },
+    fit(h: number, fov: number) { u.uSize.value = (h * dots.ratio) / (2 * Math.tan(THREE.MathUtils.degToRad(fov / 2))); },
     /** where the nth late bee is and the way it's facing, or nothing if it's not in the air */
     late(i: number) {
       const b = late[i], k = (t - b.from) / b.takes;

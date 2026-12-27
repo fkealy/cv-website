@@ -14,7 +14,7 @@ import { seeded } from './grass';
 
 type Opts = {
   windy: <M extends THREE.Material>(mat: M, k?: number, glow?: number, soft?: boolean) => M;
-  rings: { x: number; z: number }[];
+  rings: { x: number; z: number }[]; /** is this in the water? */ wet: (x: number, z: number) => boolean;
   /** fewer, for phones */
   light: boolean;
 };
@@ -57,6 +57,7 @@ export function createWildflowers(o: Opts) {
     const cap = MOST + OLD * 3 + WILD * 2, m = new THREE.InstancedMesh(MAKE[kind](), mat, cap);
     m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
     m.count = 0; m.frustumCulled = false;
+    m.castShadow = m.receiveShadow = true;
     group.add(m);
     return m;
   })());
@@ -93,7 +94,7 @@ export function createWildflowers(o: Opts) {
             const u = Math.cos(t) * e * long, w = Math.sin(t) * e * 0.8, x = cx + u * Math.cos(lie) - w * Math.sin(lie), z = cz + u * Math.sin(lie) + w * Math.cos(lie);
             if (made >= Math.min(n, most) || !clear(x, z)) continue;
             const p: Plant = { set, i: set.count++, x, z, turn, w: big, h: big * tall * 1.5, wait: 0 };
-            heads.push({ x, y: p.h * 0.98, z });
+            if (o.wet(x, z)) p.w = p.h = 0; else heads.push({ x, y: p.h * 0.98, z });
             set.setColorAt(p.i, col.setScalar(bed.now ? pale : pale * 0.88));
             if (slowly && made >= was) { p.wait = 0.8 + (made - was) * 0.09 + (d - 4) * 0.03; opening.push(p); put(p, 0.0001); } else put(p, 1);
             made++;

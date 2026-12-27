@@ -41,6 +41,9 @@ import { createSettle, type Perch } from './hive/settle';
 import { createVisitors, HINT, MET, visitorOn } from './hive/visitors';
 import { createFarm, onFarm } from './hive/farm';
 import { createLowSun, lowSun, THROUGH } from './hive/low-sun';
+import { createMist } from './hive/mist';
+import { createPond, inPond, MIRROR, POND } from './hive/pond';
+import { lit as litThrough, surfaced } from './hive/surface';
 import { BEATS as END, createEnding, crumbs, type Ending, goFor, lean, lineFor, restFor, wreck } from './hive/ending';
 import { createEvening } from './hive/evening';
 import { WEATHER, type WeatherKey, weatherOf } from './hive/weather';
@@ -118,8 +121,36 @@ export function createHiveGame(o: Opts) {
   const hemi = new THREE.HemisphereLight('#ffe1b8', '#2a1c10', 1.5);
   scene.add(hemi);
   const sun = new THREE.DirectionalLight('#ffc48a', 2.4);
-  sun.position.set(-3, 8, -6);
-  scene.add(sun);
+  // which way the sun is. The light itself goes along with the view, so its
+  // shadows are sharp enough wherever the swarm's got to
+  const toSun = new THREE.Vector3(-3, 8, -6);
+  sun.position.copy(toSun);
+  const slowPhone = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches, SHADE = slowPhone ? 15 : 20;
+  sun.castShadow = true;
+  sun.shadow.mapSize.setScalar(slowPhone ? 1024 : 2048);
+  Object.assign(sun.shadow.camera, { left: -SHADE, right: SHADE, top: SHADE, bottom: -SHADE, near: 1, far: 90 });
+  sun.shadow.radius = slowPhone ? 2 : 3.2; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.035; sun.shadow.intensity = 0.85;
+  sun.shadow.autoUpdate = false; // asked for each frame it's wanted, in castFrom
+  scene.add(sun, sun.target);
+  const sunX = new THREE.Vector3(), sunY = new THREE.Vector3(), sunZ = new THREE.Vector3();
+  let shadeN = 0;
+  /** puts the light over a spot in the meadow. slow: every other frame will do */
+  const castFrom = (x: number, z: number, slow: boolean) => {
+    if (shadeN++ % (slow ? 2 : 1)) return;
+    // in whole dots of the shadow's picture, or its edges crawl as the view moves
+    sunZ.copy(toSun).normalize(); sunX.set(0, 1, 0).cross(sunZ).normalize(); sunY.crossVectors(sunZ, sunX);
+    const dot = (SHADE * 2) / sun.shadow.mapSize.x, at = sun.target.position.set(x, 0, z);
+    const a = Math.round(at.dot(sunX) / dot) * dot, b = Math.round(at.dot(sunY) / dot) * dot, c = at.dot(sunZ);
+    at.set(0, 0, 0).addScaledVector(sunX, a).addScaledVector(sunY, b).addScaledVector(sunZ, c);
+    sun.position.copy(at).addScaledVector(sunZ, 45);
+    sun.shadow.needsUpdate = true;
+  };
+  // what throws a shadow also shows in the pond. takes: has shadows fall on it
+  const solidly = <T extends THREE.Object3D>(x: T, casts = true, takes = true) => {
+    x.traverse((m: THREE.Object3D) => { if (!(m instanceof THREE.Mesh)) return; m.castShadow = casts; m.receiveShadow = takes; m.layers.enable(MIRROR); });
+    return x;
+  };
+  for (const l of [hemi, sun]) l.layers.enable(MIRROR);
 
   // ---------------- the sky: morning, sunset and night, crossfaded ----------------
   const skyPlane = (name: string, order: number, opaque: boolean) => {
@@ -128,6 +159,7 @@ export function createHiveGame(o: Opts) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: t, fog: false, depthWrite: false, transparent: !opaque, opacity: opaque ? 1 : 0 }));
     m.position.z = -390;
     m.renderOrder = order;
+    m.layers.enable(MIRROR);
     scene.add(m);
     return m;
   };
@@ -142,6 +174,7 @@ export function createHiveGame(o: Opts) {
     const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, depthWrite: false, transparent: true, opacity: 0 }));
     m.position.z = -388;
     m.renderOrder = -7;
+    m.layers.enable(MIRROR);
     scene.add(m);
     return m;
   })();
@@ -262,7 +295,7 @@ export function createHiveGame(o: Opts) {
       if (soft) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;');
     };
     mat.customProgramCacheKey = () => `meadow-${k}-${glow}-${soft}`;
-    return mat;
+    return glow ? litThrough(mat, { through: 0.8, flesh: '#fff0c8' }) : mat; // anything that glows is thin enough for the sun to come through
   };
   windy(ground.material as THREE.Material, 0);
   const rand = (a: number, b: number) => a + Math.random() * (b - a);
@@ -313,16 +346,20 @@ export function createHiveGame(o: Opts) {
     const n = Math.sin(x * 0.13 + 1.8 * Math.sin(z * 0.07 + 0.6)) + Math.sin(z * 0.17 - x * 0.05 + 2.2) + 0.35 * Math.sin(x * 0.41 + z * 0.33);
     const stand = near ? 0 : 1.5 * THREE.MathUtils.smoothstep(n, 0.5, 1.3);
     m4.compose(v3.set(x, 0, z), q, s3.set(w, (near ? rand(0.07, 0.14) : rand(0.16, 0.42)) * stand, w));
+    if (inPond(x, z)) m4.scale(s3.setScalar(0));
     tuftMesh.setMatrixAt(i, m4);
     tuftMesh.setColorAt(i, col.setHSL(rand(0.17, 0.25), rand(0.35, 0.6), rand(0.32, 0.55)));
   }
   tuftMesh.frustumCulled = false;
   const light = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  tuftMesh.receiveShadow = true;
   tuftMesh.count = light ? TUFTS * 0.35 : TUFTS * 0.6;
   scene.add(tuftMesh);
-  const grass = createGrass({ wind, gust, cloud, clouds: CLOUDS, rings: SLOTS, light });
+  const grass = createGrass({ wind, gust, cloud, clouds: CLOUDS, rings: SLOTS, pond: POND, light });
   scene.add(grass.group);
   grass.ground(ground.material as THREE.Material);
+  surfaced(ground.material as THREE.MeshStandardMaterial, 'soil', { scale: 0.35, bump: 0.5, ao: 0.5, shade: 0.75 });
+  ground.receiveShadow = true;
   // anything drawn on the ground shows through the grass, not under it: it's
   // drawn as if it were a bit nearer, which still leaves it behind the bees
   const onGrass = <T extends THREE.Object3D>(x: T) => {
@@ -356,6 +393,7 @@ export function createHiveGame(o: Opts) {
   const flowerMesh = new THREE.InstancedMesh(flowerGeo, windy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }), 1, 0.14), FLOWERS);
   flowerMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(FLOWERS * 3), 3);
   flowerMesh.frustumCulled = false;
+  solidly(flowerMesh);
   scene.add(flowerMesh);
   for (let i = 0; i < FLOWERS; i++) {
     let x = 0, z = 0;
@@ -366,8 +404,9 @@ export function createHiveGame(o: Opts) {
     }
     const h = Math.hypot(x, z) < ARC + 1.5 ? rand(0.12, 0.27) : rand(0.3, 0.9);
     q.setFromAxisAngle(UP, rand(0, 6.3));
-    looseHeads.push({ x, y: h, z });
-    m4.compose(v3.set(x, 0, z), q, s3.set(1, h, 1));
+    const wet = inPond(x, z);
+    if (!wet) looseHeads.push({ x, y: h, z });
+    m4.compose(v3.set(x, 0, z), q, wet ? s3.setScalar(0) : s3.set(1, h, 1));
     flowerMesh.setMatrixAt(i, m4);
     flowerMesh.setColorAt(i, col.set(['#f4f0e6', '#f6d6e4', '#d9c4f0', '#f7e08a', '#f2a7b6', '#ffffff'][i % 6]));
   }
@@ -407,7 +446,7 @@ export function createHiveGame(o: Opts) {
     paintGeo(trunk, '#3b2a1c');
     return mergeGeometries([crown, trunk.toNonIndexed()])!;
   })();
-  const leafMat = windy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), 0.12);
+  const leafMat = surfaced(windy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), 0.12), 'leaf', { scale: 0.42, bump: 0.75, ao: 0.8, rim: 0.32, through: 0.5, flesh: '#e6f58a' });
   const HEDGE_R = FIELD + 4.5; // the hedge is the edge of the meadow: the swarm goes no further
   // Each place has its own edge and its own things growing in and past it.
   // These are the same few meshes moved about: the meadow's hedge and trees,
@@ -430,6 +469,7 @@ export function createHiveGame(o: Opts) {
   for (const m of [hedgeMesh, treeMesh, paleMesh, scrubMesh]) {
     m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3).fill(1), 3);
     m.frustumCulled = false;
+    solidly(m, !light); // a phone has enough to draw
     scene.add(m);
   }
   const at = (a: number, r: number) => [Math.sin(a) * r, -Math.cos(a) * r] as const;
@@ -526,12 +566,16 @@ export function createHiveGame(o: Opts) {
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
   })();
-  const homestead = createHomestead({ windy, puff: puffTex, bush: bushGeo, rings: SLOTS, light }); // the meadow's
-  scene.add(homestead.group);
+  const homestead = createHomestead({ windy, puff: puffTex, bush: bushGeo, rings: SLOTS, wet: inPond, light }); // the meadow's
+  scene.add(solidly(homestead.group));
   const farm = createFarm({ windy, bush: bushGeo });
   farm.grow(1);
-  scene.add(farm.group);
-  const wildflowers = createWildflowers({ windy, rings: SLOTS, light }); // the queen's own, spreading as she reigns
+  scene.add(solidly(farm.group, false, false)); // too far off for a shadow
+  const pond = createPond({ windy, wind, cloud, clouds: CLOUDS, light }); // the meadow's too
+  scene.add(pond.group);
+  pond.group.traverse((m: THREE.Object3D) => { if (m.castShadow) m.layers.enable(MIRROR); });
+  const mist = createMist({ wind, cloud, clouds: CLOUDS, light });
+  const wildflowers = createWildflowers({ windy, rings: SLOTS, wet: (x, z) => place === 0 && inPond(x, z), light }); // the queen's own, spreading as she reigns
   scene.add(wildflowers.group);
   let ending: Ending | null = null; // made the first time a hive falls
   const sunlight = createLowSun({ sky, puff: puffTex, wind, light });
@@ -753,7 +797,7 @@ export function createHiveGame(o: Opts) {
     m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(PER * 2 * 3).fill(1), 3);
     m.count = 0;
     m.frustumCulled = false;
-    scene.add(m);
+    scene.add(solidly(m));
     return m;
   });
   // ---- places: where the hive is. A swarm moves it on to the next ----
@@ -923,7 +967,8 @@ export function createHiveGame(o: Opts) {
     for (let i = 0; i < FLOWERS; i++) flowerMesh.setColorAt(i, col.set(pl.wild[i % pl.wild.length]));
     flowerMesh.instanceColor!.needsUpdate = true;
     sceneryFor(place);
-    homestead.group.visible = farm.group.visible = place === 0;
+    homestead.group.visible = farm.group.visible = pond.group.visible = place === 0;
+    grass.pond(place === 0);
     air.set(pl.air);
     setTod(todShown);
     elMapLabel.textContent = pl.short;
@@ -1027,7 +1072,7 @@ export function createHiveGame(o: Opts) {
   });
 
   // ---------------- the hive: a straw skep on a board ----------------
-  const strawMat = new THREE.MeshStandardMaterial({ color: '#c79a52', roughness: 0.95 });
+  const strawMat = surfaced(new THREE.MeshStandardMaterial({ color: '#c79a52', roughness: 0.95 }), 'straw', { wrap: [14, 1], bump: 1, ao: 0.9, foot: 0.3, rim: 0.5 });
   const skep = (k = 1) => {
     const g = new THREE.Group();
     for (let i = 0; i < 9; i++) {
@@ -1053,7 +1098,7 @@ export function createHiveGame(o: Opts) {
   };
   // the other hives you can pick for a new colony. Each keeps its door
   // facing the meadow, about where the skep's is
-  const mat = (color: string, roughness = 0.8) => new THREE.MeshStandardMaterial({ color, roughness });
+  const mat = (color: string, roughness = 0.8) => surfaced(new THREE.MeshStandardMaterial({ color, roughness }), roughness > 0.5 && roughness < 0.9 ? 'wood' : 'plain', { scale: 1.3, bump: 0.24, foot: 0.45, rim: 0.45 });
   const box = (g: THREE.Group, w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number) => {
     const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
     b.position.set(x, y, z);
@@ -1133,7 +1178,7 @@ export function createHiveGame(o: Opts) {
     // the boxes are bigger than a skep: a bit smaller, so they don't fill the view
     const sc = k === 'skep' ? 1 : 0.78;
     g.scale.multiplyScalar(sc);
-    hive.add(g);
+    hive.add(solidly(g));
     reducerMesh.position.set(0, door[0] * sc, door[1] * sc - 0.02);
     reducerMesh.scale.setScalar(sc);
     doorAt.y = door[0] * sc; doorAt.z = door[1] * sc;
@@ -1386,7 +1431,8 @@ export function createHiveGame(o: Opts) {
     // a glint of red in the eyes: they read as eyes, and as unfriendly, even small
     const eyes = geo.eyes ? new THREE.InstancedMesh(geo.eyes, new THREE.MeshStandardMaterial({ color: '#1a0402', emissive: new THREE.Color('#ff2a0c'), emissiveIntensity: 0.2, roughness: 0.4 }), cap) : null;
     const fur = geo.fur ? new THREE.InstancedMesh(geo.fur, furry(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })), cap) : null;
-    for (const m of [ab, front, wings, eyes, fur]) { if (!m) continue; m.count = 0; m.frustumCulled = false; scene.add(m); }
+    for (const m of [ab, front, wings, eyes, fur]) { if (!m) continue; m.count = 0; m.frustumCulled = false; scene.add(m); m.layers.enable(MIRROR); }
+    for (const m of [ab, front]) m.castShadow = true;
     return { ab, front, wings, eyes, fur };
   };
   const swarmTex = stripes(['#1a1208', '#e9a21a', '#1a1208', '#f0b02a', '#1a1208', '#e09a18', '#1a1208', '#e9a21a']);
@@ -1525,6 +1571,11 @@ export function createHiveGame(o: Opts) {
   };
   const camOff = new THREE.Vector3();
   // at midday the view pulls back along its own line until every ring fits, whatever the screen's shape
+  // out over the meadow the view stands further back and looks up a little, so there's more
+  // of the meadow ahead and the sky's in it. Never in a fight: the bees only sting what's
+  // on the screen, so seeing further there would make them stronger
+  const ROAM = { back: 3.2, up: 0.9, tilt: 0.07 };
+  let roamK = 0;
   const buildPull = new THREE.Vector3(), camPull = new THREE.Vector3(), v0 = new THREE.Vector3();
   const project = (x: number, y: number, z: number) => v3.set(x, y, z).project(camera);
   const aim = (dist: number, tz: number, pitch: number) => {
@@ -1632,7 +1683,7 @@ export function createHiveGame(o: Opts) {
     const { smoothstep } = THREE.MathUtils, dawn = 1 - smoothstep(k, 0.05, 0.24), dusk = smoothstep(k, 0.5, 0.85) * (1 - smoothstep(k, 1.04, 1.22));
     lowNow = num('low', 0) * Math.max(dawn, dusk, weather === 'golden' ? 0.7 * day : 0, firstFlight.glow);
     grass.tint.multiplyScalar(1 - 0.2 * lowNow); hemi.intensity *= 1 - 0.22 * lowNow; // darker underneath, so what's lit shows
-    sun.position.set(-3, (8 - Math.min(1, k) * 4) * num('high', 1), -6);
+    toSun.set(-3, (8 - Math.min(1, k) * 4) * num('high', 1), -6);
     // the evening's own light over the lot: gold, then a blue dusk with the gold left along the hedge
     const e = eve.warm;
     if (e > 0) {
@@ -1640,7 +1691,7 @@ export function createHiveGame(o: Opts) {
       wc.set('#ffeed8').lerp(wb.set('#b9a4d0'), l);
       for (const s of [sky, skyAm]) (s.material as THREE.MeshBasicMaterial).color.lerp(wc, e);
       mix(hemi.color, '#ffb27a', '#6f78b8', e); hemi.intensity *= 1 - e * (0.25 + 0.15 * l);
-      mix(sun.color, '#ff9a48', '#ff8a5a', e); sun.intensity *= 1 + e * (0.35 - 0.75 * l); sun.position.y *= 1 - 0.55 * e;
+      mix(sun.color, '#ff9a48', '#ff8a5a', e); sun.intensity *= 1 + e * (0.35 - 0.75 * l); toSun.y *= 1 - 0.55 * e;
       mix(fog.color, '#a8643c', '#4a3c58', e * 0.85); fog.near = THREE.MathUtils.lerp(fog.near, 12, e); fog.far = THREE.MathUtils.lerp(fog.far, 150, e);
       wc.set('#f0cc96').lerp(wb.set('#8f9cb8'), l); grass.tint.lerp(wc.multiply(grass.tint), e);
     }
@@ -3539,7 +3590,7 @@ export function createHiveGame(o: Opts) {
     if (old >= 0) { scene.remove(towers[old].obj); towers.splice(old, 1); }
     const obj = towerObj(kind, lvl);
     obj.position.set(SLOTS[slot].x, 0, SLOTS[slot].z);
-    scene.add(obj);
+    scene.add(solidly(obj));
     const t: Tower = { slot, kind, lvl, cd: Math.random() * 0.5, caught: 0, obj };
     if (kind === 'trap') {
       // the jar fills with what it catches
@@ -6750,7 +6801,7 @@ export function createHiveGame(o: Opts) {
     });
     shadow.position.set(P.x, 0.03, P.z + 0.35);
     shadow.scale.set(2.2 + swarm.length * 0.04 + drinkK, 1.6 + swarm.length * 0.03 + drinkK, 1);
-    (shadow.material as THREE.MeshBasicMaterial).opacity = phase === 'over' ? 0 : 0.28 * (1 - Math.max(0, todShown - 1) * 2);
+    (shadow.material as THREE.MeshBasicMaterial).opacity = phase === 'over' ? 0 : 0.12 * (1 - Math.max(0, todShown - 1) * 2);
     sparkGeo.attributes.position.needsUpdate = true;
     sparkGeo.attributes.color.needsUpdate = true;
     // the rings glow at midday, and show where something's built the rest of the time
@@ -6816,8 +6867,9 @@ export function createHiveGame(o: Opts) {
     camOff.z += (oz - camOff.z) * kc;
     shake = Math.max(0, shake - dtRaw);
     const sh = o.reduceMotion ? 0 : shake * shake * 0.5;
+    roamK += ((followMeadow ? 1 : 0) - roamK) * (1 - Math.pow(0.08, dtRaw));
     camPull.lerp(phase === 'build' ? buildPull : v0, 1 - Math.pow(0.03, dtRaw));
-    camera.position.set(camBase.x + camOff.x + camPull.x + (Math.random() - 0.5) * sh, camBase.y + camPull.y, camBase.z + camOff.z + camPull.z);
+    camera.position.set(camBase.x + camOff.x + camPull.x + (Math.random() - 0.5) * sh, camBase.y + camPull.y + roamK * ROAM.up, camBase.z + camOff.z + camPull.z + roamK * ROAM.back);
     for (const s of skies) s.position.x = camOff.x;
     // in a fight the view swings part way round the hive after the swarm, so
     // whatever it's turned to meet is in front of it, not at the edge
@@ -6825,11 +6877,16 @@ export function createHiveGame(o: Opts) {
     qYaw.setFromAxisAngle(UP, -camYaw);
     camera.position.applyQuaternion(qYaw);
     camera.quaternion.copy(camQ).premultiply(qYaw);
+    camera.rotateX(ROAM.tilt * roamK);
     if (eve.warm > 0 && phase !== 'over') camera.rotateX(0.13 * eve.warm); // looking up a little, at the sky
     if (phase === 'evening') settle.view(camera);
     firstFlight.view(camera);
     ending?.view(camera, aspect);
     grass.update(camera, dtRaw);
+    const slowly = light || grass.amount < 0.7; // frames are precious: shadows and the reflection every other one
+    castFrom(camOff.x * 0.9 + (apOn() ? 0 : -Math.sin(-camYaw) * 6), camOff.z - 7, slowly);
+    pond.slow = slowly;
+    grass.stand([{ x: 0, z: 0, r: 1.15 }, ...towers.map((tw) => ({ x: SLOTS[tw.slot].x, z: SLOTS[tw.slot].z, r: 0.7 })), ...ruins.map((r) => ({ x: r.x, z: r.z, r: 1 }))]);
     eve.update(camera, { t, x: P.x, z: P.z, calm: Math.hypot(P.vx, P.vz) < 0.6 ? 1 : 0, still: o.reduceMotion });
     wildflowers.update(dt);
     const lampsOn = phase === 'evening';
@@ -6853,6 +6910,11 @@ export function createHiveGame(o: Opts) {
 
     camera.updateMatrixWorld();
     sunlight.update(camera, dt, t, { low: lowNow, red: THREE.MathUtils.clamp(todShown, 0, 1), day: THREE.MathUtils.clamp(1.1 - todShown, 0, 1), x: P.x, z: P.z, vx: P.vx, vz: P.vz, still: o.reduceMotion });
+
+    pond.update(sun, toSun, hemi, scene.fog as THREE.Fog);
+    // a breath of mist first thing and last, a lot on a misty morning, and none in a fight, which is when frames matter
+    const early = 1 - THREE.MathUtils.smoothstep(todShown, 0.05, 0.42), late = eve.warm * 0.09, much = weather === 'mist' ? 0.32 : weather === 'heavy' ? 0.15 : weather === 'golden' ? 0.13 : weather === 'breezy' ? 0.03 : 0.085;
+    mist.update(camera, { thick: grass.amount < 0.5 || phase === 'defend' || phase === 'build' ? 0 : early * much + late, toSun, sun, hemi, haze: (scene.fog as THREE.Fog).color, x: P.x, z: P.z });
 
     // HUD
     // one honey: what's banked plus what's been made today, so the number you see is the number you spend
@@ -7268,5 +7330,5 @@ export function createHiveGame(o: Opts) {
   };
   // a way in for tests/phone.ts, on the dev server only
   if (import.meta.env.DEV) Object.assign(window, { __hive: { probe, midday, night, evening, music } });
-  return { scene, camera, start, stop, update, resize, covered: () => closeUp > 0 && performance.now() - closeUp > 500, view: () => (nightComb.on() ? nightComb : apOn() ? ap3 : { scene, camera }), focus: () => (nightComb.on() ? nightComb.focusY() : apOn() ? ap3.focus() : focusY), blur: () => (nightComb.on() ? 0.32 : 1 - firstFlight.glow * 0.6), probe };
+  return { mist, scene, camera, start, stop, update, resize, covered: () => closeUp > 0 && performance.now() - closeUp > 500, view: () => (nightComb.on() ? nightComb : apOn() ? ap3 : { scene, camera }), focus: () => (nightComb.on() ? nightComb.focusY() : apOn() ? ap3.focus() : focusY), blur: () => (nightComb.on() ? 0.32 : 1 - firstFlight.glow * 0.6), probe };
 }

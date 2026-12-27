@@ -18,6 +18,8 @@ type Opts = {
 
 /** how low the sun is, 0 to 1, and which way it is as the camera sees it */
 export const lowSun = { low: { value: 0 } as Uniform<number>, to: { value: new THREE.Vector3(0, 0, -1) } as Uniform<THREE.Vector3> };
+/** how many dots the picture has to each of the page's, set by the page, for things sized in dots */
+export const dots = { ratio: 1 };
 /** shader code: how much of the low sun comes through something, as an amount of warm light */
 export const THROUGH = `
   uniform float uLow; uniform vec3 uSunTo;
@@ -148,7 +150,7 @@ export function createLowSun(o: Opts) {
       disc.position.y = -0.045;
       const s = 0.62; // of the photo's height, glow and all
       disc.scale.set((s * skyH) / skyW, s, 1);
-      air.uSize.value = (h * Math.min(devicePixelRatio || 1, 2)) / (2 * Math.tan(THREE.MathUtils.degToRad(fov / 2)));
+      air.uSize.value = (h * dots.ratio) / (2 * Math.tan(THREE.MathUtils.degToRad(fov / 2)));
     },
     /** something's been landed on. hue: its pollen */
     puff(x: number, z: number, r: number, hue: string) { spots[next].set(x, z, r, 0); hues[next].set(hue); next = (next + 1) % PUFFS; },

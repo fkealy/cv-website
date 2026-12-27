@@ -7,6 +7,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { haloTex } from './evening';
 import { bloom, eye, leaf } from './flower-art';
 import { pathAt, seeded } from './grass';
+import { surfaced, type Stuff } from './surface';
 
 type Opts = {
   /** makes a material sway and take the cloud shadows */
@@ -17,6 +18,8 @@ type Opts = {
   bush: THREE.BufferGeometry;
   /** keep clear of these */
   rings: { x: number; z: number }[];
+  /** and don't plant in the pond */
+  wet: (x: number, z: number, by?: number) => boolean;
   light: boolean;
 };
 
@@ -32,7 +35,7 @@ const box = (w: number, h: number, d: number, x: number, y: number, z: number, h
 export function createHomestead(o: Opts) {
   const group = new THREE.Group(), rnd = seeded(4242);
   const r = (a: number, b: number) => a + rnd() * (b - a);
-  const solid = (parts: THREE.BufferGeometry[]) => new THREE.Mesh(mergeGeometries(parts)!, o.windy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), 0));
+  const solid = (parts: THREE.BufferGeometry[], stuff: Stuff = 'plain') => new THREE.Mesh(mergeGeometries(parts)!, surfaced(o.windy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), 0), stuff, stuff === 'wood' ? { scale: 1.3, bump: 0.13, ao: 0.35, foot: 0.4, rim: 0.4 } : { scale: 0.4, bump: 0.5, foot: 0.8, rim: 0.3 }));
 
   // ---- the cottage ----
   const roof = (w: number, h: number, d: number, y: number, hex: string) => {
@@ -86,7 +89,7 @@ export function createHomestead(o: Opts) {
     wood.push(...g.map((q) => q.rotateY(ry).translate(x, 0, z)));
   };
   hive(6.4, -15.6, '#a9c4bd', -0.25); hive(8, -16.8, '#f0d79a', -0.4); hive(-6.4, -18.4, '#e0b0a4', 0.3);
-  group.add(solid(wood));
+  group.add(solid(wood, 'wood'));
 
   // ---- cushions of green, and roses on the arch ----
   const LUMPS = 26, lump = new THREE.InstancedMesh(o.bush, o.windy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), 0.1), LUMPS);
@@ -124,9 +127,9 @@ export function createHomestead(o: Opts) {
     for (let i = 0; i < size && made < N; i++) {
       const a = r(0, 6.3), e = Math.sqrt(rnd()) * 1.25, x = bx + Math.cos(a) * e * 1.5, z = -d + Math.sin(a) * e;
       if (!clear(x, z)) continue;
-      const k = r(0.62, 1.05) * (1.1 - e * 0.28);
+      const wet = o.wet(x, z), k = r(0.62, 1.05) * (1.1 - e * 0.28) * (wet ? 0 : 1);
       b.setMatrixAt(b.count, m.compose(v.set(x, 0, z), q.setFromAxisAngle(UP, r(0, 6.3)), s.set(k, k * r(0.55, 0.85), k)));
-      heads.push({ x, y: s.y * (bed % 2 ? 0.96 : 0.9), z });
+      if (!wet) heads.push({ x, y: s.y * (bed % 2 ? 0.96 : 0.9), z });
       b.setColorAt(b.count++, c.set(pal[rnd() < 0.7 ? 0 : 1]));
       made++;
     }
@@ -139,7 +142,7 @@ export function createHomestead(o: Opts) {
   }
 
   // ---- a soft shadow under everything that stands ----
-  const shade = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: o.puff, color: '#2c3418', transparent: true, opacity: 0.5, depthWrite: false }), spots.length);
+  const shade = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: o.puff, color: '#2c3418', transparent: true, opacity: 0.26, depthWrite: false }), spots.length);
   spots.forEach(([x, z, w], i) => shade.setMatrixAt(i, m.compose(v.set(x + w * 0.25, 0.03, z + w * 0.2), q.identity(), s.set(w * 1.5, 1, w * 1.15))));
   shade.frustumCulled = false;
   group.add(shade);

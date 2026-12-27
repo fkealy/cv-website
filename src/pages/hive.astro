@@ -1899,6 +1899,7 @@ import V2Layout from '../layouts/V2Layout.astro';
     import { reduceMotion } from '../scripts/v2';
     import { createBee } from '../scripts/bee';
     import { createHiveGame } from '../scripts/hive-game';
+    import { dots } from '../scripts/hive/low-sun';
 
     // Belt and braces for iOS, which can still pinch or double-tap zoom and
     // long-press select text past the CSS: stop the gesture, and any
@@ -1932,8 +1933,8 @@ import V2Layout from '../layouts/V2Layout.astro';
       const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       renderer.toneMapping = THREE.NeutralToneMapping;
-      renderer.shadowMap.enabled = true; // only inside the hive, where a light asks for it
-      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.shadowMap.enabled = true; // the sun's over the meadow, and the lamp inside the hive
+      renderer.shadowMap.type = THREE.PCFShadowMap; // soft-edged, as wide as each light's radius
       const BG = new THREE.Color('#07070b');
       const pmrem = new THREE.PMREMGenerator(renderer);
       const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -1947,7 +1948,7 @@ import V2Layout from '../layouts/V2Layout.astro';
       };
       const game = createHiveGame({ bee, env, texLoader, root: section, reduceMotion, exitLabel: fromJourney ? 'Back to the hive' : 'fkealy.com', onExit: leave, beatDays, from });
 
-      const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
+      const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType) }));
       const renderPass = new RenderPass(game.scene, game.camera);
       // the composer takes the clear colour as written and tone maps it after:
       // clear with the value that comes out as #07070b (see the journey page)
@@ -1956,6 +1957,7 @@ import V2Layout from '../layouts/V2Layout.astro';
       renderPass.clearColor = new THREE.Color().setRGB(BG.r - lo + x, BG.g - lo + x, BG.b - lo + x, THREE.SRGBColorSpace);
       renderPass.clearAlpha = 1;
       composer.addPass(renderPass);
+      composer.addPass(game.mist.pass); // straight after, while it can still see how far off everything is
       const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.35, 0.4, 1.35); // only the stings and the heat glow
       // one broken pixel would be blurred over the whole screen: nothing gets into the glow that isn't a sane brightness
       const pick = bloom.materialHighPassFilter;
@@ -2008,6 +2010,9 @@ import V2Layout from '../layouts/V2Layout.astro';
 
       const resize = () => {
         const w = section.clientWidth, h = section.clientHeight;
+        // a big sharp screen has more dots than it's worth lighting, with most of them blurred after: about 3 million will do
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2, Math.max(1, Math.sqrt(3e6 / Math.max(1, w * h)))));
+        dots.ratio = renderer.getPixelRatio();
         renderer.setSize(w, h, false);
         composer.setPixelRatio(renderer.getPixelRatio());
         composer.setSize(w, h);
@@ -2032,6 +2037,7 @@ import V2Layout from '../layouts/V2Layout.astro';
         const view = game.view(); // the meadow, or the apiary
         renderPass.scene = view.scene;
         renderPass.camera = view.camera;
+        game.mist.pass.enabled = view.scene === game.scene && game.mist.on;
         const f = tiltH.uniforms.uFocus.value + (game.focus() - tiltH.uniforms.uFocus.value) * 0.1;
         tiltH.uniforms.uFocus.value = tiltV.uniforms.uFocus.value = f;
         tiltH.uniforms.uAmount.value = tiltV.uniforms.uAmount.value = game.blur();
