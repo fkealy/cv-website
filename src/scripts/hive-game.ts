@@ -3501,7 +3501,7 @@ export function createHiveGame(o: Opts) {
     dance.bd = d;
     dance.lx = dance.x; dance.lz = dance.z;
     track.on = false; // a new dance, a new way
-    if (dances++ === 0 && !learned('dance') && !coach) toast("A forager's dancing. The waggle run points the way to the flowers, and the longer it is, the further", true);
+    if (dances++ === 0 && !learned('dance') && !coach) toast("A forager's dancing. The waggle run points to the flowers. A longer run means they're further away.", true);
     found('dance');
     return true;
   };
