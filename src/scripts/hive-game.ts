@@ -3675,11 +3675,14 @@ export function createHiveGame(o: Opts) {
   // ---------------- the first day's coach ----------------
   // A new player's first go, one thing at a time: a card says what to do and
   // shows the keys (they light up as you press them), a beam of light stands
-  // over where to go, and the clock waits until it's done. Each day part is
+  // over where to go, and the clock waits while they're at it. It never waits for
+  // ever: once they're flying, a morning's lesson left alone for LEAVE seconds
+  // starts the clock for good, and one left for DROP goes away. Each day part is
   // taught once per save, and "Skip the tips" drops the lot
   type Step = { kick: string; t: string; s: string; off?: () => string | null; do?: string; done: () => boolean; enter?: () => boolean | void; hold?: boolean; glow?: () => HTMLElement | null; at?: () => Patch | null };
-  let coach: { key: string; phase: Phase; steps: Step[]; i: number; t: number; ok: number; wait: number } | null = null;
+  let coach: { key: string; phase: Phase; steps: Step[]; i: number; t: number; ok: number; wait: number; free?: boolean } | null = null;
   let coachFrom = 0, coachPatch: Patch | null = null, coachGlow: HTMLElement | null = null, drinkingNow: Patch | null = null;
+  const LEAVE = 12, DROP = 30;
   const COACH_KEYS = ['coach-am', 'coach-pm', 'coach-pa', 'coach-patch', 'coach-trap', 'coach-heat'];
   const keysDo = (row = false) => coarse
     ? `<span class="hg-coach-thumb${row ? ' is-side' : ''}"></span>`
@@ -3798,7 +3801,7 @@ export function createHiveGame(o: Opts) {
     setTimeout(() => { if (!coach) elCoach.hidden = true; }, 350);
   };
   // the clock and the spray both wait while there's something to learn
-  const coachHold = () => !!coach && (coach.wait > 0 || (coach.steps[coach.i]?.hold ?? false));
+  const coachHold = () => !!coach && !coach.free && (coach.wait > 0 || (coach.steps[coach.i]?.hold ?? false));
   const coachTick = (dt: number) => {
     if (!coach) return;
     if (phase !== coach.phase) { endCoach(); return; }
@@ -3809,6 +3812,11 @@ export function createHiveGame(o: Opts) {
     if (coach.ok > 0) {
       if ((coach.ok -= dt) <= 0) { coach.i++; showCoachStep(); }
       return;
+    }
+    // off doing their own thing: the first step waits for them to move, the rest don't
+    if (coach.key === 'coach-am' && coach.i > 0) {
+      if (coach.t > LEAVE) coach.free = true;
+      if (coach.t > DROP && !st.done()) { endCoach(); return; }
     }
     const say = st.off?.() ?? st.s;
     if (elCoachS.textContent !== say) elCoachS.textContent = say;
@@ -7078,7 +7086,7 @@ export function createHiveGame(o: Opts) {
     if (cardT > 0 && (cardT -= dtRaw) <= 0) { elCard.classList.remove('is-on'); cardGap = 2.5; }
     // new guide finds wait for the coach to finish, and never turn up in a fight
     if (cardT <= 0 && (cardGap -= dtRaw) <= 0 && cardQ.length && phase === 'forage' && !coach && !paused && hud.classList.contains('is-playing')) showCard(cardQ.shift()!);
-    elClock.textContent = phase === 'forage' ? (stageT > 0 ? clock(`Day ${day}, morning`, stageT) : `Day ${day}, midday`)
+    elClock.textContent = phase === 'forage' ? (coachHold() ? `Day ${day}, morning · waiting for you` : stageT > 0 ? clock(`Day ${day}, morning`, stageT) : `Day ${day}, midday`)
         : phase === 'home' ? `Day ${day}, midday`
           : phase === 'build' ? `Day ${day}, midday`
             : phase === 'defend' ? `Day ${day}, afternoon · ${waves - wavesDone ? `${waves - wavesDone} ${waves - wavesDone === 1 ? 'wave' : 'waves'} to sundown` : 'last of them'}`

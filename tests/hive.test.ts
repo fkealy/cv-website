@@ -265,6 +265,36 @@ test('the guide opens over the day, counts what is new, and stays out of a fight
   expect($('[data-card]').classList.contains('is-on')).toBe(false);
 }, 20000);
 
+test("the first morning's clock waits for a lesson, but not for ever", async () => {
+  seed(12);
+  const { game, root, probe } = await openGame();
+  let t = 0;
+  const run = (s: number, each = () => {}) => { for (let i = 0; i < s * 30; i++) { each(); game.update(1 / 30, (t += 1 / 30)); } };
+  const clock = () => root.querySelector('[data-clock]')!.textContent!;
+  const lesson = () => (root.querySelector('[data-coach]') as HTMLElement).classList.contains('is-on') ? root.querySelector('[data-coach-t]')!.textContent : null;
+  probe.save.tips = [];
+  probe.beginDays(true, false, BEES);
+  // nobody's touched it yet: it waits, and says so
+  run(40);
+  expect(lesson()).toBe('Fly the swarm');
+  expect(clock()).toContain('waiting for you');
+  // off they go, nowhere near any flowers
+  const away = () => { probe.P.tx = Math.sin(t) * 4; probe.P.tz = 9 + Math.cos(t) * 4; };
+  run(8, away);
+  expect(lesson()).toBe('Find some flowers');
+  expect(clock()).toContain('waiting for you');
+  run(14, away);
+  expect(clock()).not.toContain('waiting');
+  const at = clock();
+  run(3, away);
+  expect(clock()).not.toBe(at);
+  // and the card doesn't hang about either
+  run(16, away);
+  expect(lesson()).toBe(null);
+  run(200, away);
+  expect(probe.phase).not.toBe('forage');
+}, 30000);
+
 test('nothing in an old save turns up as new', async () => {
   localStorage.setItem('fk-hive-game', JSON.stringify({ guide: ['queen', 'wasp', 'lavender'], bestDay: 5 }));
   const { load } = await import('../src/scripts/hive/saves');
