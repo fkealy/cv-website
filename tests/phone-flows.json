@@ -98,7 +98,7 @@
       ],
       [
         "night spend",
-        "for (let i = 0; i < 4 && document.querySelector('[data-jobs]').offsetParent === null; i++) { if (document.querySelector('[data-morning]').disabled) await tap('[data-roll-go]', 1500); await tap('[data-morning]', 800); }"
+        "for (let i = 0; i < 4 && document.querySelector('[data-jobs]').offsetParent === null; i++) { if (document.querySelector('[data-morning]').disabled) await tap('[data-queen-do=keep]', 500); await tap('[data-morning]', 800); }"
       ]
     ]
   },
@@ -301,6 +301,48 @@
       [
         "midday paused",
         "await tap('[data-pause-open]', 600);"
+      ]
+    ]
+  },
+  {
+    "save": "two",
+    "steps": [
+      [
+        "queen cell",
+        "await tap('[data-title-look]', 900); await tap('.hg-ap3-tag', 700); await tap('[data-play]', 1500); __hive.probe.firstFlight.end(); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click()); __hive.probe.base = 22; __hive.probe.cell = 0; __hive.probe.night(); await wait(5500); if (__hive.probe.cell !== 1) throw new Error('no queen cell');"
+      ],
+      [
+        "queen cell told",
+        "document.querySelector('[data-cell=cell]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await wait(400);"
+      ],
+      [
+        "queen out",
+        "await tap('[data-morning]', 600); __hive.probe.night(); await wait(5500); if (__hive.probe.cell !== 2) throw new Error('still in her cell');"
+      ],
+      [
+        "queen choice",
+        "for (let i = 0; i < 4 && document.querySelector('[data-step=\"queen\"]').hidden; i++) await tap('[data-morning]', 800);"
+      ],
+      [
+        "queen chosen",
+        "await tap('[data-queen-do=swarm]', 500);"
+      ],
+      [
+        "scouts",
+        "await tap('[data-morning]', 900); await tap('[data-scout]:last-child', 500);"
+      ],
+      [
+        "scouts flight",
+        "for (let i = 0; i < 4 && document.querySelector('[data-step=\"flight\"]').hidden; i++) await tap('[data-morning]', 800); await wait(2500);"
+      ]
+    ]
+  },
+  {
+    "save": "two",
+    "steps": [
+      [
+        "queen split",
+        "await tap('[data-title-look]', 900); await tap('.hg-ap3-tag', 700); await tap('[data-play]', 1500); __hive.probe.firstFlight.end(); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click()); __hive.probe.base = 22; __hive.probe.cell = 1; __hive.probe.night(); await wait(900); for (let i = 0; i < 4 && document.querySelector('[data-step=\"queen\"]').hidden; i++) await tap('[data-morning]', 800); await tap('[data-queen-do=split]', 400); for (let i = 0; i < 5 && __hive.probe.views.at.height !== 'apiary'; i++) await tap('[data-morning]', 1500); await wait(1200); if (!document.querySelector('[data-ap3-split=go]')) throw new Error('not at the split');"
       ]
     ]
   }

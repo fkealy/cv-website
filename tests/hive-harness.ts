@@ -42,7 +42,7 @@ type Open = Awaited<ReturnType<typeof openGame>>;
 export type Row = { day: number; bees: number; made: number; towers: number; came: number; downed: number; inside: number; lost: number; hp: number; mites: number; bank: number; place: number; end: string };
 
 /** Plays whole days. aim: steer at whatever reaches the hive soonest. build: fill the rings with guard posts */
-export function play({ game, root, probe: g }: Open, o: { days: number; aim: boolean; build: boolean; stopAtNight?: boolean }) {
+export function play({ game, root, probe: g }: Open, o: { days: number; aim: boolean; build: boolean; stopAtNight?: boolean; queen?: 'keep' | 'split' | 'swarm' }) {
   const DT = 1 / 30, rows: Row[] = [];
   let t = 0;
   const step = () => game.update(DT, (t += DT));
@@ -72,9 +72,9 @@ export function play({ game, root, probe: g }: Open, o: { days: number; aim: boo
     }
     rows.push({ day, bees: g.bees, made: g.today.made, towers: g.towers.length, came: Object.values(g.today.came).reduce((a, b) => a + b, 0), downed: g.today.downPM, inside: g.today.inside, lost: g.today.lost, hp: Math.round(g.hp * 10) / 10, mites: Math.round(g.mites * 10) / 10, bank: g.save.bank, place: g.place, end: g.phase });
     if (g.phase !== 'night' || o.stopAtNight) break;
-    // through the night the way a player goes, rolling when there's a queen to roll for
+    // through the night the way a player goes, choosing when there's a new queen
     for (let k = 0; g.phase === 'night' && k < 12; k++) {
-      if ((root.querySelector('[data-morning]') as HTMLButtonElement).disabled) click('[data-roll-go]');
+      if ((root.querySelector('[data-morning]') as HTMLButtonElement).disabled) click(`[data-queen-do="${o.queen ?? 'keep'}"]`);
       click('[data-morning]');
     }
     // with other colonies the night ends at the apiary: stay with this one

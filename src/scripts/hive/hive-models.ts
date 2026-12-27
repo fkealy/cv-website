@@ -105,6 +105,31 @@ export function combModels(small: boolean) {
   return { wax, honey, sealed, brood, larva, pollen, gone };
 }
 
+/** a queen cell: a peanut of dimpled wax hanging down off the comb, with a lid at the bottom she cuts open */
+export function queenCell() {
+  const L = 2.3, shape = Array.from({ length: 23 }, (_, i) => { const u = i / 22; return new THREE.Vector2(0.62 - 0.17 * Math.sin(u * Math.PI) + 0.1 * Math.sin(u * Math.PI * 2.2) - 0.3 * u ** 5, -u * L); });
+  const g = new THREE.LatheGeometry(shape, 28), p = g.attributes.position as THREE.BufferAttribute, col: number[] = [];
+  for (let i = 0; i < p.count; i++) {
+    // the bees dimple it all over, like the outside of a peanut
+    const a = Math.atan2(p.getZ(i), p.getX(i)), y = p.getY(i), row = Math.round(-y / 0.3), d = Math.cos(a * 7 + (row % 2) * Math.PI) * Math.cos((y / 0.3) * Math.PI * 2);
+    const k = 1 + d * 0.055;
+    p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k);
+    const l = 0.82 + d * 0.2;
+    col.push(l, l, l);
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  const wax = glowing(new THREE.MeshStandardMaterial({ color: '#a9835a', vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }), 0.03);
+  const body = new THREE.Mesh(g, wax), tip = shape[22].x;
+  const lid = new THREE.Mesh(new THREE.SphereGeometry(tip, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI).scale(1, 0.55, 1).translate(tip, 0, 0), glowing(new THREE.MeshStandardMaterial({ color: '#96704a', roughness: 0.85, side: THREE.DoubleSide }), 0.03));
+  lid.position.set(-tip, -L, 0);
+  const group = new THREE.Group();
+  group.add(body, lid);
+  body.castShadow = body.receiveShadow = lid.castShadow = true;
+  group.visible = false;
+  return { group, lid };
+}
+
 // ---- the bees ----
 const noise = () => drawn(64, 64, (x) => { for (let i = 0; i < 4096; i++) { const v = Math.floor(rnd(i * 1.7) * 255); x.fillStyle = `rgb(${v},${v},${v})`; x.fillRect(i % 64, i >> 6, 1, 1); } }, false);
 const veins = (k = 1) => drawn(256 * k, 96 * k, (x) => {

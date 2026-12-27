@@ -21,8 +21,8 @@ export type NightReport = {
   /** how far through a day's wear the morning's flying took them */
   wear: number;
   mites0: number; mites: number;
-  /** there's a new queen, and she has to go or stay */
-  crowded: boolean;
+  /** a queen cell: 1 being built, 2 she's out and it's your choice. tore: it was there, and they took it down */
+  cell: 0 | 1 | 2; tore?: boolean;
   /** the queen did something no queen had before her */
   record?: string;
 };

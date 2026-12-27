@@ -120,7 +120,7 @@ test('from one hive to the next, by way of the apiary', async () => {
   play(open, { days: 1, aim: true, build: false, stopAtNight: true });
   expect(probe.phase).toBe('night');
   for (let i = 0; i < 8 && !root.querySelector('.hg-nightin.is-leaving'); i++) {
-    if ((root.querySelector('[data-morning]') as HTMLButtonElement).disabled) { click('[data-roll-go]'); await wait(1000); }
+    if ((root.querySelector('[data-morning]') as HTMLButtonElement).disabled) click('[data-queen-do="keep"]');
     click('[data-morning]');
   }
   click('[data-morning]'); // a second tap on the way out changes nothing
@@ -476,4 +476,58 @@ test("the queens' book ignores a scroll that lands after its list has gone", asy
   expect(errors).toEqual([]);
   window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
   expect(queen()).toBe(was); // and back to her, not to the records
+});
+
+test('the queen cell: a full hive builds one, and the night after, what happens is up to you', async () => {
+  seed(5);
+  const { root, probe } = await openGame();
+  const $ = (sel: string) => root.querySelector(sel) as HTMLElement, next = () => $('[data-morning]').click();
+  const night = (base: number) => { if (probe.phase !== 'forage') probe.beginDays(false, false, null); probe.base = base; probe.night(); };
+  const to = (name: string) => { for (let i = 0; i < 6 && $(`[data-step="${name}"]`).hidden; i++) next(); };
+  const morning = () => { for (let i = 0; i < 8 && probe.phase === 'night'; i++) next(); };
+  probe.beginDays(true, false, BEES);
+  night(18);
+  expect(probe.cell).toBe(1);
+  expect(root.querySelectorAll('[data-cell="cell"]').length).toBe(1);
+  morning();
+  // room again, after a bad day: they tear it down
+  const w = JSON.parse(localStorage.getItem('fk-hive-world')!);
+  expect(w.cols[0].cell).toBe(1); // it's still there after a reload
+  Object.assign(w.cols[0], { base: 6, bees: w.cols[0].bees.slice(0, 5) });
+  localStorage.setItem('fk-hive-world', JSON.stringify(w));
+  probe.beginDays(false, false, null);
+  night(6);
+  expect(probe.cell).toBe(0);
+  morning();
+  night(18); morning(); night(18);
+  expect(probe.cell).toBe(2);
+  to('queen');
+  expect(($('[data-morning]') as HTMLButtonElement).disabled).toBe(true);
+  // changing your mind costs nothing
+  $('[data-queen-do="swarm"]').click();
+  $('[data-queen-do="keep"]').click();
+  const base = probe.base;
+  expect(probe.queens).toBe(0);
+  next();
+  expect([probe.queens, probe.base, probe.cell]).toEqual([1, base - 3, 0]);
+  morning();
+  expect(probe.place).toBe(0);
+  // gone with the swarm, after the scout you picked
+  night(18); morning(); night(18);
+  to('queen');
+  $('[data-queen-do="swarm"]').click();
+  next();
+  const scouts = [...root.querySelectorAll<HTMLElement>('[data-scout]')];
+  expect(scouts.length).toBeGreaterThanOrEqual(2);
+  scouts[1].click();
+  morning();
+  expect(probe.place).toBe(Number(scouts[1].dataset.scout));
+  expect(JSON.parse(localStorage.getItem('fk-hive-world')!).cols.length).toBe(2); // the old hive carries on
+  // split: straight to where it's done, with enough bees to do it
+  night(18); morning(); night(18);
+  to('queen');
+  $('[data-queen-do="split"]').click();
+  for (let i = 0; i < 8 && probe.phase === 'night'; i++) next();
+  expect(probe.views.at.height).toBe('apiary');
+  expect(root.querySelector('[data-ap3-split="go"]')).toBeTruthy();
 });

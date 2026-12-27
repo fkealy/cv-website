@@ -60,7 +60,7 @@ export const load = (): Save => {
 export const store = (s: Save) => { try { localStorage.setItem(keyOf(SAVE), JSON.stringify(s)); markPlayed(); } catch { /* private mode */ } };
 // a run of days, saved each morning so a lost day can be tried again
 export const RUN = 'fk-hive-run';
-export type Run = { day: number; base: number; honey: number; reducer: boolean; dmg: number; fireEvery: number; towers: { slot: number; kind: TowerKind; lvl: number }[]; place?: number; queens?: number; moves?: number; bees?: Worker[]; queen?: Queen; id?: string; mites?: number; venomBonus?: number; venomFill?: number; breed?: Breed; hiveKind?: HiveKind; keeper?: Keeper; waggles?: number; tally?: Tally; weak?: boolean; stock?: { day: number; spent: number } };
+export type Run = { day: number; base: number; honey: number; reducer: boolean; dmg: number; fireEvery: number; towers: { slot: number; kind: TowerKind; lvl: number }[]; place?: number; queens?: number; /** a queen cell: 1 being built, 2 she's out */ cell?: 0 | 1 | 2; moves?: number; bees?: Worker[]; queen?: Queen; id?: string; mites?: number; venomBonus?: number; venomFill?: number; breed?: Breed; hiveKind?: HiveKind; keeper?: Keeper; waggles?: number; tally?: Tally; weak?: boolean; stock?: { day: number; spent: number } };
 // Every colony you've founded, each with its own run. A swarm leaves the old
 // hive behind with a daughter queen, so the map fills up as you play
 export const WORLD = 'fk-hive-world';

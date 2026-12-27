@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { storyOf, type NightReport } from '../src/scripts/hive/night';
 
-const quiet: NightReport = { day: 1, queen: 'Maud', gathered: 0, flowers: [], made: 0, spent: 0, built: 0, cost: 0, came: [], downed: 0, inside: 0, stolen: 0, banked: 0, bank: 0, raised: 1, onPollen: 0, tomorrow: 6, lost: [], died: [], wear: 0, mites0: 4, mites: 5, crowded: false };
+const quiet: NightReport = { day: 1, queen: 'Maud', gathered: 0, flowers: [], made: 0, spent: 0, built: 0, cost: 0, came: [], downed: 0, inside: 0, stolen: 0, banked: 0, bank: 0, raised: 1, onPollen: 0, tomorrow: 6, lost: [], died: [], wear: 0, mites0: 4, mites: 5, cell: 0 };
 
 test('the night tells a quiet day plainly', () => {
   const s = storyOf(quiet, '');

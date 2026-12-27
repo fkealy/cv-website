@@ -76,7 +76,7 @@ export const HIVES: Record<HiveKind, { name: string; short: string; fact: string
   national: { name: 'National', short: 'National', fact: 'The square cedar box most British beekeepers use.', up: 'The standard box', down: 'Nothing extra', cost: 0 },
   wbc: { name: 'WBC', short: 'WBC', fact: 'The white garden hive with the pointed roof. Double walls keep the bees warm.', up: 'The hive takes 15% less damage', down: '1 fewer ring to build on', cost: 80 },
   topbar: { name: 'Top bar', short: 'top bar hive', fact: 'A long box with bars across the top. The bees hang their own comb from each one.', up: '1 extra bee every night', down: '10% less honey from nectar', cost: 80 },
-  skep: { name: 'Skep', short: 'skep', fact: "Woven straw, the old way. Lovely, and you can't open it to look inside.", up: 'Swarms more, so your map fills faster', down: "You can't see the mite level", cost: 0 },
+  skep: { name: 'Skep', short: 'skep', fact: "Woven straw, the old way. Lovely, and you can't open it to look inside.", up: 'Fills up sooner, so new queens come sooner', down: "You can't see the mites, or a queen cell", cost: 0 },
 };
 // the ring a WBC hasn't room for: the far right flank
 export const WBC_NO_RING = 8;

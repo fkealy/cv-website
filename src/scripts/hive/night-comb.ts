@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { jobOf } from './catalogue';
 import { lookOf, rnd } from './comb';
-import { bands, beeModels, BEES, CELLS, combModels, DEEP, type BeeSet } from './hive-models';
+import { bands, beeModels, BEES, CELLS, combModels, queenCell, DEEP, type BeeSet } from './hive-models';
 import type { Gone } from './night';
 import type { Queen, Worker } from './saves';
 
@@ -21,6 +21,8 @@ export type NightFrame = {
   bank: number; banked: number;
   /** 0 to 100, or null in a skep, where nobody can tell */
   mites: number | null;
+  /** a queen cell: 1 being built, 2 she's out of it */
+  cell?: 0 | 1 | 2;
   /** her breed's colours, and the paint on the queen's back */
   col: string; band: string; dot: string;
   /** nothing to tell: show how it all is */
@@ -70,9 +72,9 @@ function build(env: THREE.Texture, small: boolean) {
   scene.add(key, key.target);
   const lamp = new THREE.PointLight('#ffa552', 11, 0, 1.5);
   scene.add(lamp);
-  const comb = combModels(small), workers = beeModels('worker', BEES, small ? 6 : 9), queen = beeModels('queen', 1, 6);
-  scene.add(...Object.values(comb), ...workers.all, ...queen.all);
-  return { scene, key, lamp, comb, workers, queen, camera: new THREE.PerspectiveCamera(FOV, 1, 0.5, 120) };
+  const comb = combModels(small), workers = beeModels('worker', BEES, small ? 6 : 9), queen = beeModels('queen', 2, 6), cell = queenCell();
+  scene.add(cell.group, ...Object.values(comb), ...workers.all, ...queen.all);
+  return { scene, key, lamp, comb, workers, queen, cell, camera: new THREE.PerspectiveCamera(FOV, 1, 0.5, 120) };
 }
 
 export function createNightComb(el: HTMLElement, o: { env: THREE.Texture; reduceMotion: boolean; onBee: (key: string) => void }) {
@@ -80,6 +82,7 @@ export function createNightComb(el: HTMLElement, o: { env: THREE.Texture; reduce
   let w = 1200, h = 800, px = 40, dist = 20, halfW = 10, halfH = 8;
   const middle = { x: 0, y: 0 }; // where the queen is, in pixels from the corner
   let cells: Cell[] = [], stores: Cell[] = [], bugs: Bug[] = [], gaps: { x: number; y: number; at: number; n: string }[] = [], hatching: Cell[] = [];
+  let hang: { x: number; y: number } | null = null, young: Bug | null = null; // the queen cell, and the queen who was in it
   let her: Bug | null = null, dancer: Bug | null = null, treated = -1, moving = true, frames = 0;
   // the words come up over the comb on a small phone: how far she's moved up out of their way
   let up = 0, upTo = 0;
@@ -163,6 +166,17 @@ export function createNightComb(el: HTMLElement, o: { env: THREE.Texture; reduce
       gaps.push({ ...best, n: one.n, at: one.how === 'fight' ? BEATS[2] + fights++ * 0.18 : BEATS[3] + olds++ * 0.18 });
     });
 
+    // a queen cell hangs low down on the comb, clear of the names
+    hang = null;
+    if (f.cell) {
+      const spots = [0.42, -0.5, 0.6, -0.3, 0.2].map((k) => ({ x: k * halfW, y: -halfH * 0.12 }));
+      hang = spots.find((p) => !gaps.some((q) => Math.hypot(q.x - p.x, q.y - p.y + 1) < 2.6)) ?? spots[0];
+      g.cell.group.position.set(hang.x, hang.y, 0.5);
+      g.cell.group.rotation.set(-0.12, 0.5, 0.07);
+      g.cell.lid.rotation.z = f.cell === 2 ? -1.25 : 0;
+    }
+    g.cell.group.visible = !!hang;
+
     // cells, laid out the way bees do: brood in the middle, a band of pollen, honey over the top and out to the edges
     cells = [];
     const x0 = -middle.x / px - halfW * 0.5 - 3, x1 = (w - middle.x) / px + halfW * 0.5 + 3, y1 = middle.y / px + halfH * 0.5 + 3, y0 = -(h - middle.y) / px - 4;
@@ -209,7 +223,7 @@ export function createNightComb(el: HTMLElement, o: { env: THREE.Texture; reduce
     };
     return b;
   };
-  const free = (x: number, y: number) => !gaps.some((p) => Math.hypot((p.x - x) / 1.5, p.y - y) < 1.25);
+  const free = (x: number, y: number) => !(hang && Math.hypot(hang.x - x, (hang.y - 1.2 - y) / 1.6) < 1.5) && !gaps.some((p) => Math.hypot((p.x - x) / 1.5, p.y - y) < 1.25);
   const wander = (b: Bug) => {
     for (let k = 0; k < 12; k++) {
       const a = roll() * 6.28, r = clamp(0.3 + b.far * 0.45 + (roll() - 0.5) * 0.5, 0.25, 0.94);
@@ -236,6 +250,7 @@ export function createNightComb(el: HTMLElement, o: { env: THREE.Texture; reduce
     bugs.forEach((b) => { wander(b); if (b.role === 'worker') { b.x = b.tx; b.y = b.ty; } else { b.x = her!.x + Math.cos(b.place) * 2.6; b.y = her!.y + Math.sin(b.place) * 2.6; } if (b.role === 'dancer' || b.role === 'watcher') { b.x = dancer!.tx; b.y = dancer!.ty + (b.role === 'watcher' ? 1.6 : 0); } });
     hatching.forEach((c, i) => bugs.push({ ...bug('', i, hatching.length, null, 0), x: c.x, y: c.y, out: c.hatch!, cell: c, far: 0.4, size: 0.92 }));
     bugs.length = Math.min(bugs.length, BEES);
+    young = f.cell === 2 && hang ? { ...bug('young', 1, 2, null, 0), size: 1, speed: 0.6, wait: 1, x: hang.x + 1.6, y: hang.y - 2.4, tx: hang.x + 1.6, ty: hang.y - 2.4 } : null;
     // they've been at it all evening before you look in
     const t = clock;
     clock = -1;
@@ -263,6 +278,8 @@ export function createNightComb(el: HTMLElement, o: { env: THREE.Texture; reduce
     };
     if (goTo(q, q.tx, q.ty, null, 0.3) && (q.wait -= dt) < 0) { q.wait = 3 + roll() * 5; const a = roll() * 6.28, r = roll(); q.tx = Math.cos(a) * r * halfW * 0.3; q.ty = Math.sin(a) * r * halfH * 0.26; }
     q.dip = !q.going && q.wait > 1 && q.wait < 3; // looking into a cell before she lays in it
+    // the new queen keeps near her cell, and out of the old one's way
+    if (young && hang && goTo(young, young.tx, young.ty, null, 0.3) && (young.wait -= dt) < 0) { young.wait = 2 + roll() * 4; const a = roll() * 6.28; young.tx = hang.x + Math.cos(a) * 2; young.ty = hang.y - 1.6 + Math.sin(a) * 2; }
     for (const b of bugs) {
       if (b.out !== undefined) {
         // chewing her way out, head first
@@ -288,7 +305,7 @@ export function createNightComb(el: HTMLElement, o: { env: THREE.Texture; reduce
       } else if (goTo(b, b.tx, b.ty, null, 0.3) && (b.wait -= dt) < 0) { b.wait = 1.5 + roll() * 6; b.dip = false; wander(b); } else if (!b.going) b.dip = rnd(b.k + Math.floor(b.tx * 10)) < 0.55 && b.wait > 0.6;
     }
     // too close: shuffle apart, or climb over whoever's in the way
-    const everyone = [q, ...bugs];
+    const everyone = [q, ...bugs, ...(young ? [young] : [])];
     everyone.forEach((b, i) => {
       if (b.out !== undefined) return;
       let up = 0;
@@ -302,6 +319,7 @@ export function createNightComb(el: HTMLElement, o: { env: THREE.Texture; reduce
         if (i > j || b.going && !c.going && j) up = Math.max(up, Math.min(0.55, k * 1.1) + (i > j ? c.z * 0.5 : 0));
       }
       gaps.forEach((p) => { const dx = b.x - p.x, dy = b.y - p.y, d = Math.hypot(dx / 1.5, dy) || 0.01; if (d < 1.3) { b.x += (dx / d) * dt * 1.2; b.y += (dy / d) * dt * 1.2; } });
+      if (hang) { const dx = b.x - hang.x, dy = (b.y - hang.y + 1.2) / 1.6, d = Math.hypot(dx, dy) || 0.01; if (d < 1.1) { b.x += (dx / d) * dt * 2; b.y += (dy / d) * dt * 2; } }
       b.x = clamp(b.x, -halfW + 0.5, halfW - 0.5); b.y = clamp(b.y, -halfH + 0.5, halfH - 0.5);
       const k = Math.min(1, dt * 5), z0 = b.z;
       b.z += (up - b.z) * k;
@@ -351,7 +369,7 @@ export function createNightComb(el: HTMLElement, o: { env: THREE.Texture; reduce
     bugs.forEach((b, i) => { g.workers.thFur.forEach((m) => m.setColorAt(i, b.fur)); g.workers.pollen.setColorAt(i, C.set(pollenOf(b.k))); });
     g.workers.thFur.forEach((m) => (m.instanceColor!.needsUpdate = true));
     g.workers.pollen.instanceColor!.needsUpdate = true;
-    g.queen.thFur.forEach((m) => { m.setColorAt(0, C.set('#b5742c')); m.instanceColor!.needsUpdate = true; });
+    g.queen.thFur.forEach((m) => { m.setColorAt(0, C.set('#b5742c')); m.setColorAt(1, C.set('#d9a75a')); m.instanceColor!.needsUpdate = true; });
     g.queen.dot.setColorAt(0, C.set(f.dot));
     g.queen.dot.instanceColor!.needsUpdate = true;
   };
@@ -361,7 +379,7 @@ export function createNightComb(el: HTMLElement, o: { env: THREE.Texture; reduce
   const label = (key: string, name: string, what: string) => `<i class="hg-nb${key === 'q' ? ' is-queen' : ''}" data-cell="${key}" tabindex="0" role="button" aria-label="${esc(what)}"><b>${esc(name)}</b></i>`;
   const drawMarks = () => {
     const f = now!;
-    el.innerHTML = `<div class="hg-ncomb" role="group" aria-label="Inside the hive">${label('q', `Queen ${f.q.n}`, `Queen ${f.q.n}`)}${f.ws.map((x, i) => label(String(i), x.n, `${x.n}, ${jobOf(Math.max(0, f.d - x.born)).toLowerCase()}`)).join('')}${gaps.map((p) => `<span class="hg-gone-name" style="opacity:0">${esc(p.n)}</span>`).join('')}</div>`;
+    el.innerHTML = `<div class="hg-ncomb" role="group" aria-label="Inside the hive">${label('q', `Queen ${f.q.n}`, `Queen ${f.q.n}`)}${f.ws.map((x, i) => label(String(i), x.n, `${x.n}, ${jobOf(Math.max(0, f.d - x.born)).toLowerCase()}`)).join('')}${f.cell === 1 ? label('cell', "A queen cell. If the hive stays full, she's out tomorrow night", 'A queen cell') : young ? label('young', 'The new queen, just out of her cell', 'The new queen') : ''}${gaps.map((p) => `<span class="hg-gone-name" style="opacity:0">${esc(p.n)}</span>`).join('')}</div>`;
     marks = new Map([...el.querySelectorAll<HTMLElement>('[data-cell]')].map((x) => [x.dataset.cell!, x]));
     names = [...el.querySelectorAll<HTMLElement>('.hg-gone-name')];
     over = focused = '';
@@ -370,18 +388,28 @@ export function createNightComb(el: HTMLElement, o: { env: THREE.Texture; reduce
   const placeMarks = () => {
     const put = (key: string, b: Bug, drop: number) => { const m = marks.get(key); if (!m) return; const p = onScreen(b.x, b.y, 0.5); m.style.transform = `translate(${p.x.toFixed(1)}px, ${(p.y + drop).toFixed(1)}px)`; };
     if (her) put('q', her, px * 0.45);
+    if (young) put('young', young, px * 0.45);
+    const wax = hang && marks.get('cell');
+    if (wax && hang) { const p = onScreen(hang.x, hang.y - 1.2, 0.5); wax.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`; }
     for (const b of bugs) if (b.key && (frames % 10 === 0 || b.key === over || b.key === focused)) put(b.key, b, 0);
     gaps.forEach((p, i) => { const s = onScreen(p.x, p.y, 0.1); names[i].style.transform = `translate(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px) translate(-50%, -50%)`; names[i].style.opacity = String(clamp((clock - p.at) / 0.8, 0, 1)); });
   };
   const beeAt = (x: number, y: number) => {
     let best = '', d = Math.max(30, px * 0.95);
     const r = el.getBoundingClientRect();
-    for (const b of [her!, ...bugs]) {
+    if (marks.has('cell') && hang) { const p = onScreen(hang.x, hang.y - 1.2, 0.5), q = Math.hypot(p.x + r.left - x, (p.y + r.top - y) / 1.6); if (q < d) { d = q; best = 'cell'; } }
+    for (const b of [her!, ...bugs, ...(young ? [young] : [])]) {
       if (!b?.key) continue;
       const p = onScreen(b.x - Math.cos(b.h) * (b === her ? 0.5 : 0.15), b.y - Math.sin(b.h) * (b === her ? 0.5 : 0.15), 0.5 + b.z), q = Math.hypot(p.x + r.left - x, p.y + r.top - y) - (b === her ? 12 : 0);
       if (q < d) { d = q; best = b.key; }
     }
     return best;
+  };
+  // the cell and the new queen have no close-up: a tap says what they are
+  const pick = (key: string) => {
+    const own = key === 'cell' || key === 'young', was = marks.get(key)?.classList.contains('is-told');
+    marks.forEach((m) => m.classList.remove('is-told'));
+    if (!own) o.onBee(key); else if (!was) marks.get(key)?.classList.add('is-told');
   };
   const hover = (key: string) => {
     if (key === over) return;
@@ -407,7 +435,7 @@ export function createNightComb(el: HTMLElement, o: { env: THREE.Texture; reduce
     drag = null;
     if (!now || !d || d.far || e.type === 'pointercancel') return;
     const key = beeAt(e.clientX, e.clientY);
-    if (key) { e.stopPropagation(); o.onBee(key); }
+    if (key) { e.stopPropagation(); pick(key); }
   };
   el.addEventListener('pointerup', letGo);
   el.addEventListener('pointercancel', letGo);
@@ -417,7 +445,7 @@ export function createNightComb(el: HTMLElement, o: { env: THREE.Texture; reduce
   el.addEventListener('focusout', () => { focused = ''; });
   el.addEventListener('keydown', (e) => {
     const c = (e.target as Element).closest<HTMLElement>('[data-cell]');
-    if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); o.onBee(c.dataset.cell!); }
+    if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); pick(c.dataset.cell!); }
   });
 
   const draw = (settled: boolean) => {
@@ -452,8 +480,9 @@ export function createNightComb(el: HTMLElement, o: { env: THREE.Texture; reduce
     gaps.forEach((p, i) => { const k = clamp((clock - p.at) / 0.8, 0, 1); G.setMatrixAt(i, at(M, p.x, p.y, 0.04, 0, 0, 0, Math.max(1, 34 / px))); G.setColorAt(i, C.setScalar(k * (0.5 + (moving ? Math.sin(t * 1.4 + i * 2) * 0.06 : 0)))); });
     if (gaps.length) G.instanceMatrix.needsUpdate = G.instanceColor!.needsUpdate = true;
     pose(g.queen, 0, her, t);
+    if (young) { pose(g.queen, 1, young, t); g.queen.dot.setMatrixAt(1, HIDE); }
     bugs.forEach((b, i) => pose(g.workers, i, b, t));
-    g.queen.all.forEach((m) => { m.count = 1; m.instanceMatrix.needsUpdate = true; });
+    g.queen.all.forEach((m) => { m.count = young ? 2 : 1; m.instanceMatrix.needsUpdate = true; });
     g.workers.all.forEach((m) => { m.count = m === g.workers.dot ? 0 : bugs.length; m.instanceMatrix.needsUpdate = true; });
     // the camera: in close from the dark, then settling, and never quite still
     const k = moving ? Math.min(1, dt * 7) : 1, came = moving ? ease((clock - DARK) / 2.2) : 1;
@@ -490,7 +519,7 @@ export function createNightComb(el: HTMLElement, o: { env: THREE.Texture; reduce
     /** the family's changed (some went to the spare hive): draw it as it is, already settled */
     redraw(f: Partial<NightFrame>) { if (!now) return; now = { ...now, ...f }; draw(true); },
     focus(key: string) { marks.get(key)?.focus({ preventScroll: true }); },
-    clear() { now = null; her = null; bugs = []; gaps = []; el.innerHTML = ''; },
+    clear() { now = null; her = young = null; hang = null; bugs = []; gaps = []; el.innerHTML = ''; },
     update,
     resize() {
       if (!now || !el.clientWidth || (el.clientWidth === w && el.clientHeight === h)) return;
