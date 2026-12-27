@@ -278,6 +278,8 @@ export function createMusic(o: { band?: () => Band; style?: () => StyleKey } = {
   };
 
   return {
+    /** goes up if this file ever needs a new address: Cloudflare once kept the home page under the old one */
+    address: 2,
     get on() { return !off; },
     /** whether the recorded piano has arrived */
     get piano() { return !!ctx && shelf.real; },
