@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { afterWinter, honeyOf, isHarvest, mostOf, nightsTo, seasonOf, startAt } from '../src/scripts/hive/harvest';
+import { toneOf } from '../src/scripts/hive/jars';
 
 test('there is a harvest every 7th night', () => {
   expect([1, 5, 6, 7, 8, 14].map(nightsTo)).toEqual([6, 2, 1, 0, 6, 0]);
@@ -33,4 +34,13 @@ test('one flower has to be nearly half of it to get its name on the jar', () => 
   expect(honeyOf({ heather: 4, clover: 3, borage: 3 }).name).toBe('Wildflower honey');
   expect(honeyOf({}).name).toBe('Honey');
   expect(honeyOf({ clover: 1, heather: 1 }).col).toMatch(/^#[0-9a-f]{6}$/);
+});
+
+test('a jar is as dark as its honey', () => {
+  const of = (k: string) => toneOf(honeyOf({ [k]: 1 }).col);
+  expect(of('willowherb')).toBe(0);
+  expect(of('heather')).toBeGreaterThan(1.6);
+  expect(of('clover')).toBeLessThan(of('lavender'));
+  expect(of('lavender')).toBeLessThan(of('foxgloves'));
+  expect(of('foxgloves')).toBeLessThan(of('heather'));
 });

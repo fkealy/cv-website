@@ -1114,11 +1114,6 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-season svg { width: 1.1rem; height: 1.1rem; margin-left: 0.1rem; fill: none; stroke: rgba(242, 239, 232, 0.6); stroke-width: 1.7; stroke-linejoin: round; }
   .hg-season.is-ripe { color: #f5b942; }
   .hg-season.is-ripe svg { stroke: #f5b942; }
-  .hg-soon { display: grid; gap: 0.4rem; margin: 0 0 1rem; padding: 0; list-style: none; font-size: 0.8rem; }
-  .hg-soon { grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); }
-  .hg-soon li { display: grid; gap: 0.25rem; padding: 0.6rem 0.8rem; border-radius: 12px; border: 1px solid rgba(245, 185, 66, 0.25); }
-  .hg-shelf0 { display: grid; justify-items: center; gap: 0.8rem; max-width: 22rem; margin: 1.5rem auto 0; text-align: center; }
-  .hg-shelf0 .hg-jar { width: 6rem; }
   .hg-ap3-full p { margin: 0 0 0.4rem; font-size: 0.8rem; }
   .hg-ap3-full span { display: block; height: 0.45rem; border-radius: 999px; background: rgba(242, 239, 232, 0.12); overflow: hidden; }
   .hg-ap3-full s { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #f0a92a, #ffe08a); }
@@ -1643,8 +1638,8 @@ import V2Layout from '../layouts/V2Layout.astro';
   }
   /* a new queen: 3 things you could do, and nothing's done until you go on */
   /* the harvest: a jar, what's in it, and what that leaves */
-  .hg-hv { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); align-items: center; gap: 1.2rem; margin: 1rem 0 0.4rem; }
-  .hg-jar svg { display: block; width: 100%; height: auto; }
+  .hg-hv { display: grid; grid-template-columns: 10rem minmax(0, 1fr); align-items: center; gap: 1.2rem; margin: 1rem 0 0.4rem; }
+  .hg-jarpic { display: block; width: 100%; height: auto; aspect-ratio: 280 / 294; }
   .hg-nsay .hg-hv-lead b, .hg-nsay [data-winter-say] b { font-family: var(--font-mono); font-weight: 500; color: #f5b942; }
   .hg-nsay [data-winter-say] em { font-style: normal; color: #f5b942; }
   @media (min-width: 760px) { .hg-nightin:is([data-at='harvest'], [data-at='winter']) .hg-nsay { width: max(28rem, 38%); padding-right: 5rem; background: linear-gradient(90deg, rgba(8, 5, 4, 0.95) 78%, rgba(8, 5, 4, 0)); } }
@@ -1664,18 +1659,30 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-nsay .hg-hv-say { min-height: 2.7em; margin-top: 0.2rem; font-size: 0.9rem; line-height: 1.35; }
   .hg-nsay .hg-hv-say.is-bad { color: #ff8a6a; }
   /* the shelf: jars on boards */
-  .hg-shelf { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: 1.2rem 0; text-align: center; }
+  .hg-shelf { list-style: none; margin: 1.1rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(8.6rem, 1fr)); gap: 1.4rem 0; text-align: center; }
   .hg-shelf.is-short { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .hg-shelf .hg-jar { padding: 0 0.6rem; border-bottom: 0.5rem solid #7d4d22; box-shadow: 0 0.35rem 0.5rem rgba(0, 0, 0, 0.35); }
-  .hg-shelf .hg-jar svg { max-width: 5.6rem; margin: 0 auto; }
+  /* a plank under each, whose ends meet, with the light through the honey on it */
+  .hg .hg-shelf .hg-jar { position: relative; display: block; width: 100%; margin: 0; padding: 0 0.7rem 0.85rem; border: 0; background: url('/assets/hive/jars/shelf.webp') bottom / 100% 1.6rem no-repeat; box-shadow: 0 0.6rem 0.7rem -0.35rem rgba(0, 0, 0, 0.6); }
+  .hg-shelf .hg-jar::before, .hg-onejar .hg-jar::before { content: ''; position: absolute; left: 12%; right: 12%; bottom: 0.35rem; height: 1.1rem; background: radial-gradient(closest-side, var(--honey, transparent), transparent); opacity: 0.55; mix-blend-mode: screen; }
+  .hg-shelf .hg-jarpic { position: relative; max-width: 8.5rem; margin: 0 auto; }
+  .hg .hg-shelf button.hg-jar { cursor: pointer; pointer-events: auto; }
+  .hg .hg-shelf button.hg-jar:focus-visible { outline: 2px solid #f5b942; outline-offset: 2px; border-radius: 8px; }
+  .hg-shelf .is-soon .hg-jarpic { opacity: 0.75; }
+  .hg-shelf .is-soon .hg-season { justify-content: center; margin-top: 0.15rem; font-size: 0.75rem; line-height: 1.35; }
+  .hg-onejar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: center; gap: 1.6rem; }
+  .hg-onejar .hg-jar { position: relative; }
+  .hg-onejar .hg-jarpic { position: relative; max-width: 20rem; margin: 0 auto; }
+  @media (max-width: 640px) { .hg-onejar { grid-template-columns: minmax(0, 1fr); gap: 0.6rem; text-align: center; } .hg-onejar .hg-jarpic { max-width: min(15rem, 32vh); } .hg-onejar dl { text-align: left; } }
+  .hg .hg-onejar h3 { letter-spacing: 0; margin: 0 0 0.3rem; font-family: var(--font-display); font-size: 2.2rem; font-weight: 800; line-height: 1; text-transform: uppercase; color: #f5b942; outline: none; }
+  .hg .hg-onejar p { margin: 0 0 0.8rem; color: #c9c5cf; }
   .hg .hg-shelf h3 { margin: 0.8rem 0.3rem 0.1rem; font-family: inherit; font-size: 0.875rem; font-weight: 600; line-height: 1.2; letter-spacing: 0; text-transform: none; color: #f5b942; }
   .hg .hg-shelf p { margin: 0 0.3rem; font-size: 0.75rem; line-height: 1.35; color: #c9c5cf; }
   .hg .hg-colony [data-q-jars][hidden] { display: none; }
   .hg-snow { display: none; }
   .hg-nightin[data-at='winter'] .hg-snow { display: block; position: absolute; inset: 0; pointer-events: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='430' height='520' fill='%23fff'%3E%3Ccircle cx='128' cy='163' r='1.8' opacity='0.6'/%3E%3Ccircle cx='87' cy='54' r='1.7' opacity='0.7'/%3E%3Ccircle cx='156' cy='417' r='3.6' opacity='0.5'/%3E%3Ccircle cx='274' cy='282' r='2.3' opacity='0.8'/%3E%3Ccircle cx='62' cy='142' r='2.0' opacity='0.9'/%3E%3Ccircle cx='336' cy='421' r='2.1' opacity='0.6'/%3E%3Ccircle cx='92' cy='166' r='2.2' opacity='0.9'/%3E%3Ccircle cx='198' cy='52' r='3.3' opacity='0.6'/%3E%3Ccircle cx='206' cy='267' r='2.1' opacity='0.6'/%3E%3Ccircle cx='151' cy='53' r='3.5' opacity='0.9'/%3E%3Ccircle cx='288' cy='438' r='2.2' opacity='0.9'/%3E%3Ccircle cx='301' cy='368' r='3.4' opacity='0.9'/%3E%3Ccircle cx='268' cy='107' r='2.4' opacity='0.7'/%3E%3Ccircle cx='228' cy='239' r='1.9' opacity='0.6'/%3E%3Ccircle cx='416' cy='30' r='1.8' opacity='0.7'/%3E%3Ccircle cx='151' cy='273' r='2.7' opacity='0.7'/%3E%3Ccircle cx='183' cy='82' r='3.6' opacity='0.5'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='310' height='610' fill='%23fff'%3E%3Ccircle cx='219' cy='215' r='1.4' opacity='0.7'/%3E%3Ccircle cx='102' cy='372' r='1.2' opacity='0.7'/%3E%3Ccircle cx='293' cy='211' r='1.6' opacity='0.5'/%3E%3Ccircle cx='39' cy='242' r='1.0' opacity='0.7'/%3E%3Ccircle cx='129' cy='133' r='1.1' opacity='0.5'/%3E%3Ccircle cx='243' cy='34' r='0.8' opacity='0.8'/%3E%3Ccircle cx='154' cy='342' r='0.8' opacity='0.6'/%3E%3Ccircle cx='86' cy='428' r='1.6' opacity='0.9'/%3E%3Ccircle cx='47' cy='308' r='1.4' opacity='0.9'/%3E%3Ccircle cx='157' cy='147' r='1.0' opacity='0.7'/%3E%3Ccircle cx='89' cy='347' r='1.3' opacity='0.6'/%3E%3Ccircle cx='240' cy='181' r='1.1' opacity='0.9'/%3E%3Ccircle cx='156' cy='593' r='0.9' opacity='0.9'/%3E%3Ccircle cx='225' cy='220' r='0.9' opacity='0.5'/%3E%3Ccircle cx='94' cy='161' r='1.3' opacity='0.7'/%3E%3Ccircle cx='135' cy='337' r='1.7' opacity='0.5'/%3E%3Ccircle cx='278' cy='307' r='1.5' opacity='0.7'/%3E%3Ccircle cx='110' cy='497' r='1.0' opacity='0.7'/%3E%3Ccircle cx='259' cy='45' r='1.0' opacity='0.7'/%3E%3Ccircle cx='227' cy='228' r='1.2' opacity='0.5'/%3E%3C/svg%3E"); }
   @media (prefers-reduced-motion: no-preference) {
-    .hg-jar [data-fill] { transition: transform 0.35s cubic-bezier(0.3, 0.9, 0.4, 1); }
-    .hg-shelf .is-new .hg-jar svg { animation: hg-jar-on 0.7s cubic-bezier(0.3, 1.4, 0.5, 1) 0.25s backwards; }
+    @media (hover: hover) { .hg-shelf .hg-jarpic { transition: transform 0.3s cubic-bezier(0.3, 1.3, 0.5, 1); } .hg-shelf button.hg-jar:hover .hg-jarpic { transform: translateY(-0.35rem); } }
+    .hg-shelf .is-new .hg-jarpic { animation: hg-jar-on 0.6s cubic-bezier(0.3, 1.3, 0.5, 1) backwards; }
     .hg-nightin[data-at='winter'] .hg-snow { animation: hg-snow 16s linear infinite, hg-in 1.2s ease; }
   }
   @keyframes hg-jar-on { from { opacity: 0; transform: translateY(-2.5rem) rotate(-5deg); } }
@@ -1705,9 +1712,9 @@ import V2Layout from '../layouts/V2Layout.astro';
     .hg-nightin:is([data-at='harvest'], [data-at='winter']) .hg-nsay h2 { font-size: 2rem; margin-bottom: 0.3rem; }
     .hg-nightin:is([data-at='harvest'], [data-at='winter']) .hg-stepdots { display: none; }
     .hg-nsay :is(.hg-hv-lead, [data-winter-say]) { font-size: 0.9rem; line-height: 1.35; }
-    .hg-hv { grid-template-columns: 5.4rem minmax(0, 1fr); gap: 0.9rem; margin: 0.5rem 0 0; }
+    .hg-hv { grid-template-columns: min(8.6rem, 22vh) minmax(0, 1fr); gap: 0.9rem; margin: 0.2rem 0 0; }
     .hg-shelf.is-short { margin-top: 0.6rem; }
-    .hg-shelf.is-short .hg-jar svg { max-width: 4rem; }
+    .hg-shelf.is-short .hg-jarpic { max-width: 5.2rem; }
     .hg-qdo { gap: 0.35rem; margin-top: 0.5rem; }
     .hg .hg-qdo button { padding: 0.4rem 0.7rem; }
     .hg-qdo small { font-size: 0.75rem; line-height: 1.25; }

@@ -49,7 +49,8 @@ import { BEATS as END, createEnding, crumbs, type Ending, goFor, lean, lineFor, 
 import { createEvening } from './hive/evening';
 import { WEATHER, type WeatherKey, weatherOf } from './hive/weather';
 import { fateOf, FULL, sayOf, tagOf, thenOf } from './hive/fate';
-import { afterWinter, biggest, fillJar, harvestDay, honeyOf, isHarvest, jarSVG, mostOf, nightsTo, PER_BEE, season0, seasonOf, startAt, STEP } from './hive/harvest';
+import { afterWinter, biggest, harvestDay, honeyOf, isHarvest, mostOf, nightsTo, PER_BEE, season0, seasonOf, startAt, STEP } from './hive/harvest';
+import { fillingJar, jarHTML, loadJars, paintJars } from './hive/jars';
 import { createMusic } from './hive/music/player';
 import type { PartKey } from './hive/music/score';
 import { createWildflowers } from './hive/wildflowers';
@@ -3234,6 +3235,20 @@ export function createHiveGame(o: Opts) {
       ${hers.length ? `<h4>Her bees, remembered</h4><ul>${hers.map((f) => `<li><b>${f.n}</b><span>${plural(f.age, 'day')} old, day ${f.day}. ${f.how}.</span></li>`).join('')}</ul>` : ''}</div>`;
     body.querySelector<HTMLElement>('h3')!.focus({ preventScroll: true });
   };
+  // one jar, close enough to read the label
+  let jarAt = 0;
+  const drawJar = (body: HTMLElement, i: number) => {
+    const j = save.jars[i];
+    if (!j) return;
+    jarAt = i;
+    reading = 'jar';
+    body.scrollTop = 0;
+    const [saw, of] = j.home, best = save.jars.length > 1 && biggest(save.jars) === j;
+    body.innerHTML = `<div class="hg-onejar" style="--honey:${j.n ? j.col : 'transparent'}"><div class="hg-jar">${jarHTML(lookOf(j), true)}</div><div><h3 tabindex="-1">${j.name}</h3>${j.say ? `<p>${j.say}</p>` : ''}
+      <dl class="hg-ap3-facts"><div><dt>Honey</dt><dd>${j.n ? `${j.n}${best ? ', your biggest jar' : ''}` : 'None'}</dd></div><div><dt>Made by</dt><dd>Queen ${j.q}'s bees, ${inPlace(j.at)}</dd></div><div><dt>Taken</dt><dd>Day ${j.day}</dd></div><div><dt>Winter</dt><dd>${saw === of ? `All ${of} bees saw the spring` : `${saw} of ${of} bees saw the spring`}</dd></div></dl></div></div>`;
+    void paintJars(body, o.reduceMotion);
+    body.querySelector<HTMLElement>('h3')!.focus({ preventScroll: true });
+  };
   const drawColony = (tab: string) => {
     bookTab = tab;
     $('[data-book-title]').innerHTML = `${BOOK[tab]}<span class="dot">.</span>`;
@@ -3247,9 +3262,11 @@ export function createHiveGame(o: Opts) {
       const all = save.jars, top = biggest(all);
       // whose harvest is next, so there's always something to look forward to
       const next = [...loadWorld().cols].sort((a, b) => Number(!!b.due) - Number(!!a.due) || nightsTo(a.day) - nightsTo(b.day)).slice(0, 4);
-      const soon = next.length ? `<ul class="hg-soon">${next.map((c) => `<li><b>${herName(c)}</b>${seasonHTML(c)}</li>`).join('')}</ul>` : '';
-      body.innerHTML = soon + (all.length ? `<p class="hg-small">${plural(all.length, 'harvest')}, ${all.reduce((a, j) => a + j.n, 0).toLocaleString('en-GB')} honey.${top && all.length > 1 ? ` The biggest was ${top.n}, under Queen ${top.q}.` : ''}</p><ul class="hg-shelf">${[...all].reverse().map((j) => jarLi(j)).join('')}</ul>`
-        : `<div class="hg-shelf0"><div class="hg-jar">${jarSVG(0, '#e8a92c')}</div>` + '<p class="hg-small">Nothing on the shelf yet. Every hive has a harvest after 7 days, and a jar to fill. If you\'re at another hive that night, it waits for you.</p></div>');
+      const soon = next.map((c) => `<li class="is-soon"><div class="hg-jar">${jarHTML({ n: 0, col: '#e8a92c', name: herName(c) })}</div><h3>${herName(c)}</h3>${seasonHTML(c)}</li>`).join('');
+      body.innerHTML = `<p class="hg-small">${all.length ? `${plural(all.length, 'harvest')}, ${all.reduce((a, j) => a + j.n, 0).toLocaleString('en-GB')} honey.${top && all.length > 1 ? ` The biggest was ${top.n}, under Queen ${top.q}.` : ''}`
+        : "Nothing on the shelf yet. Every hive has a harvest after 7 days, and a jar to fill. If you're at another hive that night, it waits for you."}</p><ul class="hg-shelf">${soon}${all.map((j, i) => jarLi(j, '', i)).reverse().join('')}</ul>`;
+      void paintJars(body, o.reduceMotion);
+      body.querySelectorAll<HTMLElement>('[data-jar-open]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); drawJar(body, Number(b.dataset.jarOpen)); }));
       return;
     }
     if (tab === 'line') {
@@ -3276,6 +3293,7 @@ export function createHiveGame(o: Opts) {
   };
   // out of the book, the apiary or a hive, a step at a time, the way you came
   const closeBook = () => {
+    if (reading === 'jar') { drawColony('jars'); elColony.querySelector<HTMLElement>(`[data-jar-open="${jarAt}"]`)?.focus({ preventScroll: false }); return; }
     if (bookTab === 'jars' && !jarsOnly) { drawColony('line'); elJars.focus({ preventScroll: true }); return; }
     if (reading) { drawColony('line'); elColony.querySelector<HTMLElement>('.hg-q.is-on [data-q-read]')?.focus({ preventScroll: true }); return; }
     const to = views.back();
@@ -4511,6 +4529,7 @@ export function createHiveGame(o: Opts) {
     const dayStats = { honey: honey - today.honey0 + today.spent, down: today.down, lost: today.lost, raised: 1 + born, days: 1 };
     season.honey += dayStats.honey;
     due = isHarvest(day);
+    if (due) void loadJars();
     save.stats.alone = (save.stats.alone ?? save.stats.honey) + dayStats.honey / shareOf(hivesAt(place));
     Object.entries(dayStats).forEach(([k, v]) => { save.stats[k as keyof typeof dayStats] += v; });
     addTally(dayStats);
@@ -4666,11 +4685,11 @@ export function createHiveGame(o: Opts) {
   // The last night of a season. The jar comes out of the bank, the bees eat
   // through the winter from what's left, and the rest is there to spend in spring
   let take = 0, harvested = false, jar: Jar | null = null, gone: string[] = [];
-  const elTake = $<HTMLInputElement>('[data-hv-take]'), elJar = $('[data-hv-jar]');
+  const elTake = $<HTMLInputElement>('[data-hv-take]'), filling = fillingJar($('[data-hv-jar]'), o.reduceMotion);
   const beesNow = () => Math.max(swarm.length, base);
   const drawTake = () => {
     const w = afterWinter(save.bank, take, beesNow());
-    fillJar(elJar, take);
+    filling.to(take);
     elTake.style.setProperty('--k', `${Number(elTake.max) ? (take / Number(elTake.max)) * 100 : 0}%`);
     $('[data-hv-n]').textContent = String(take);
     $('[data-hv-eat]').textContent = w.short ? `${w.eaten} of ${w.need}` : String(w.eaten);
@@ -4687,7 +4706,7 @@ export function createHiveGame(o: Opts) {
     elTake.max = String(most);
     elTake.value = String(take);
     elTake.disabled = !most;
-    elJar.innerHTML = jarSVG(take, h.col);
+    filling.open({ n: take, col: h.col, name: h.name, by: `Queen ${queen.n}, day ${harvestDay(day)}` });
     // written down since the first day of it, or it says where from
     const all = season.from <= day - 7;
     $('[data-hv-lead]').innerHTML = most ? `They made <b>${season.honey}</b> ${all ? 'this season' : `since day ${season.from}`}. Fill a jar to keep, and leave the ${plural(n, 'bee')} enough for the winter.`
@@ -4715,7 +4734,8 @@ export function createHiveGame(o: Opts) {
     if (old.length) nightComb.redraw({ ws: inside().ws, raised: 0, gone: [] });
     nightComb.spend(save.bank);
   };
-  const jarLi = (j: Jar, cls = '') => `<li class="${cls}"><div class="hg-jar">${jarSVG(j.n, j.col)}</div><h3>${j.name}</h3><p>${j.n ? `${j.n} honey` : 'Nothing in it'}</p><p>Queen ${j.q}<br>Day ${j.day}</p></li>`;
+  const lookOf = (j: Jar) => ({ n: j.n, col: j.col, name: j.name, by: `Queen ${j.q}, day ${j.day}`, lid: true });
+  const jarLi = (j: Jar, cls = '', i = -1) => `<li class="${cls}" style="--honey:${j.n ? j.col : 'transparent'}">${i < 0 ? `<div class="hg-jar">${jarHTML({ ...lookOf(j), by: undefined })}</div>` : `<button type="button" class="hg-jar" data-jar-open="${i}" aria-label="${j.name}, Queen ${j.q}, day ${j.day}">${jarHTML(lookOf(j))}</button>`}<h3>${j.name}</h3><p>${j.n ? `${j.n} honey` : 'Nothing in it'}</p>${i < 0 ? `<p>Queen ${j.q}<br>Day ${j.day}</p>` : ''}</li>`;
   const drawWinter = () => {
     if (!jar) return;
     const [saw, of] = jar.home, rest = gone.length - 2, best = biggest(save.jars);
@@ -4723,6 +4743,7 @@ export function createHiveGame(o: Opts) {
       : `They kept warm round Queen ${queen.n} and ate what you left. All <b>${of}</b> saw the spring.`;
     // the new one goes on the shelf beside the last few
     $('[data-winter-shelf]').innerHTML = save.jars.slice(-3).map((j) => jarLi(j, j === jar ? 'is-new' : '')).join('');
+    void paintJars($('[data-winter-shelf]'), o.reduceMotion, $('[data-winter-shelf]').querySelector('.is-new'));
     $('[data-winter-jar]').textContent = `${jar.say ? `${jar.say} ` : ''}${save.jars.length > 1 && best === jar ? 'Your biggest jar yet. ' : ''}The shelf's in with your queens.`;
   };
   // closed before it was taken: it's still the last night of the season

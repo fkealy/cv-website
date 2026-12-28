@@ -413,6 +413,10 @@
       [
         "harvest shelf",
         "for (let i = 0; i < 8 && document.querySelector('[data-step=\"spend\"]').hidden; i++) await tap('[data-morning]', 500); await tap('[data-morning]', 2500); if (__hive.probe.phase === 'forage') { await tap('[data-pause-open]', 600); await tap('[data-pause-leave]', 1500); await tap('[data-title-look]', 900); } await tap('[data-ap3-book]', 900); await tap('[data-q-jars]', 600);"
+      ],
+      [
+        "harvest jar",
+        "await tap('[data-jar-open]', 900); if (!document.querySelector('.hg-onejar')) throw new Error('no jar open');"
       ]
     ]
   },

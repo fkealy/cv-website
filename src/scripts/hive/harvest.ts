@@ -71,16 +71,4 @@ export const season0 = (from: number): Season => ({ from, honey: 0, flowers: {} 
 export const biggest = (jars: Jar[]) => jars.reduce<Jar | undefined>((a, j) => (j.n > (a?.n ?? 0) ? j : a), undefined);
 
 /** how full a jar of this much looks: every bit shows, and it never quite runs over */
-const levelOf = (n: number) => (n > 0 ? 0.1 + 0.9 * (1 - Math.exp(-n / 180)) : 0);
-let ids = 0;
-/** a jar, drawn. `[data-fill]` is the honey in it: `fillJar` moves it */
-export function jarSVG(n: number, col: string) {
-  const id = `hgj${ids++}`, body = 'M13 25h54c5 4 7 8 7 14v44c0 7-4 10-10 10H16c-6 0-10-3-10-10V39c0-6 2-10 7-14z';
-  return `<svg viewBox="0 0 80 98" aria-hidden="true"><defs><clipPath id="${id}"><path d="${body}"/></clipPath></defs>
-    <path d="${body}" fill="#fff6df" fill-opacity=".09"/>
-    <g clip-path="url(#${id})"><g data-fill style="transform:translateY(${(1 - levelOf(n)) * 66}px)"><rect data-honey x="4" y="27" width="72" height="70" fill="${col}"/><rect x="4" y="27" width="72" height="3" fill="#fff" fill-opacity=".45"/></g><path d="M13 36c-2 3-2 6-2 10v34" stroke="#fff" stroke-opacity=".5" stroke-width="3" stroke-linecap="round" fill="none"/></g>
-    <path d="${body}" fill="none" stroke="#fff6df" stroke-opacity=".5" stroke-width="1.6"/>
-    <rect x="12" y="8" width="56" height="15" rx="3.5" fill="#b5793f"/><path d="M12 13h56M12 18h56" stroke="#7d4d22" stroke-width="1.4"/>
-    <rect x="21" y="49" width="38" height="26" rx="2" fill="#fbf4e2"/><path d="M40 54l7 4v8l-7 4-7-4v-8z" fill="${col}" stroke="#4b3320" stroke-width="1.4" data-honey/></svg>`;
-}
-export const fillJar = (el: Element, n: number) => { const f = el.querySelector<SVGElement>('[data-fill]'); if (f) f.style.transform = `translateY(${(1 - levelOf(n)) * 66}px)`; };
+export const levelOf = (n: number) => (n > 0 ? 0.1 + 0.9 * (1 - Math.exp(-n / 180)) : 0);
