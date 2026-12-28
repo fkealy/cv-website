@@ -42,12 +42,12 @@ type Open = Awaited<ReturnType<typeof openGame>>;
 export type Row = { day: number; bees: number; made: number; towers: number; came: number; downed: number; inside: number; lost: number; hp: number; mites: number; bank: number; place: number; end: string };
 
 /** Plays whole days. aim: steer at whatever reaches the hive soonest. build: fill the rings with guard posts */
-export function play({ game, root, probe: g }: Open, o: { days: number; aim: boolean; build: boolean; stopAtNight?: boolean; queen?: 'keep' | 'split' | 'swarm' }) {
+export function play({ game, root, probe: g }: Open, o: { days: number; aim: boolean; build: boolean; /** aims like a person: a second late, and a bit off */ sloppy?: boolean; stopAtNight?: boolean; queen?: 'keep' | 'split' | 'swarm' }) {
   const DT = 1 / 30, rows: Row[] = [];
-  let t = 0;
+  let t = 0, looks = 0;
   const step = () => game.update(DT, (t += DT));
   const click = (sel: string) => (root.querySelector(sel) as HTMLElement).click();
-  g.save.tips = ['fly', 'spray', 'drink', 'dance', 'read', 'call', 'coach-am', 'coach-pm', 'coach-pa', 'coach-patch', 'coach-trap', 'coach-heat'];
+  g.save.tips = ['fly', 'spray', 'drink', 'dance', 'read', 'call', 'coach-am', 'coach-pm', 'coach-pa', 'coach-patch', 'coach-trap', 'coach-heat', 'coach-see'];
   g.beginDays(true, false, { breed: 'amm', hive: 'national', keeper: { hair: 0, face: 0, suit: 0, looks: 50, name: '' } });
   for (let d = 0; d < o.days; d++) {
     let n = 0, at: (typeof g.patches)[number] | null = null;
@@ -63,9 +63,11 @@ export function play({ game, root, probe: g }: Open, o: { days: number; aim: boo
     g.afternoon();
     const day = g.day;
     for (let k = 0; g.phase === 'defend' && k < 9000; k++) {
-      if (o.aim && k % 8 === 0) {
+      if (o.aim && k % (o.sloppy ? 30 : 8) === 0) {
         const e = g.enemies.filter((x) => x.alive).sort((a, b) => Math.hypot(a.x, a.z) / a.v - Math.hypot(b.x, b.z) / b.v)[0];
-        if (e) { g.P.ta = Math.max(-1.4, Math.min(1.4, Math.atan2(e.x, -e.z))); Object.assign(g.mouseAt, { x: e.x, z: e.z, on: true }); }
+        // off by up to 20 degrees either way, by its own sums and not the game's dice
+        const off = o.sloppy ? Math.sin(++looks * 12.9898) * 0.35 : 0;
+        if (e) { const a = Math.atan2(e.x, -e.z) + off, far = Math.hypot(e.x, e.z); g.P.ta = Math.max(-1.4, Math.min(1.4, a)); Object.assign(g.mouseAt, { x: Math.sin(a) * far, z: -Math.cos(a) * far, on: true }); }
         if (g.heat >= 1) g.heatBall();
       }
       step();

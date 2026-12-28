@@ -624,5 +624,22 @@
         "const q = __hive.probe, f = q.patches.filter((x) => x.n > 0 && x.known)[0]; q.P.x = q.P.tx = f.x; q.P.z = q.P.tz = f.z; await wait(3500);"
       ]
     ]
+  },
+  {
+    "save": "two",
+    "steps": [
+      [
+        "bee sight",
+        "for (let i = 0; i < 60 && !window.__hive; i++) await wait(250); const s=__hive.probe.save; if(!s.jars.length) s.jars.push({ n: 60, key: 'clover', name: 'Clover honey', col: '#e8b84a', say: '', q: 'Ada', day: 7, season: 1, at: 0, home: [50, 60], when: 1 }); await tap('[data-title-look]', 900); await tap('.hg-ap3-tag', 700); await tap('[data-play]', 1500); const q = __hive.probe; q.firstFlight.end(); await wait(3200);"
+      ],
+      [
+        "bee sight on",
+        "document.querySelector('[data-see]').click(); await wait(1500); if (!__hive.probe.seeing) throw new Error('no bee sight');"
+      ],
+      [
+        "bee sight flower",
+        "{const q=__hive.probe,f=q.patches.find(p=>p.flow); q.P.x=q.P.tx=f.x; q.P.z=q.P.tz=f.z;} await wait(1500);"
+      ]
+    ]
   }
 ]

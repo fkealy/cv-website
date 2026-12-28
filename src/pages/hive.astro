@@ -239,6 +239,10 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg .hg-call:disabled { cursor: default; }
   .hg .hg-call:disabled .hg-call-hex { background: rgba(242, 239, 232, 0.16); }
   .hg .hg-call:disabled svg, .hg .hg-call:disabled b { opacity: 0.4; filter: grayscale(0.8); }
+  .hg-see svg { fill: none; stroke: #f5b942; stroke-width: 2.2; stroke-linejoin: round; }
+  .hg .hg-see svg { margin-top: 0; }
+  .hg .hg-see[aria-pressed='true'] .hg-call-hex { background: #d98cff; }
+  .hg .hg-see[aria-pressed='true'] svg { stroke: #e3a8ff; }
   .hg .hg-call.is-ask { animation: hg-cell-pulse 1s ease-in-out infinite alternate; }
   .hg .hg-call.is-ask .hg-call-hex { background: #f5b942; }
   /* the field guide, always bottom right. The dance and the heat ball sit beside it, or under it on a phone */
@@ -262,6 +266,9 @@ import V2Layout from '../layouts/V2Layout.astro';
   @media (hover: hover) { .hg .hg-guideb:hover .hg-guideb-hex { transform: translateY(-3px); background: #f5b942; } }
   .hg .hg-guideb:active .hg-guideb-hex { transform: scale(0.94); }
   @media (min-width: 901px) { .hg .hg-call, .hg-heat { right: calc(clamp(1rem, 4vw, 3rem) + 5.6rem); } }
+  /* bee sight, on the other side of the dance */
+  .hg .hg-see { right: calc(clamp(1rem, 4vw, 3rem) + 5rem); }
+  @media (min-width: 901px) { .hg .hg-see { right: calc(clamp(1rem, 4vw, 3rem) + 11.2rem); } }
   @media (max-width: 900px) {
     .hg .hg-guideb { bottom: calc(max(1.2rem, env(safe-area-inset-bottom)) + 7.2rem); }
     .hg-guideb-hex { width: 3.2rem; height: 3.68rem; }
@@ -372,6 +379,8 @@ import V2Layout from '../layouts/V2Layout.astro';
     .hg-coach.is-top .hg-coach-do { margin-top: 0.4rem; }
     .hg-coach.is-top .hg-coach-skip { margin-top: 0; }
   }
+  .hg .hg-call.is-coached { box-shadow: none !important; animation-name: hg-cell-pulse; }
+  .hg .hg-call.is-coached .hg-call-hex { background: #f5b942; }
   .hg .hg-heat.is-coached { animation-name: hg-heat-ask; } /* it's clipped to a cell, so it swells rather than glows */
   @keyframes hg-heat-ask { from { transform: none; } to { transform: scale(1.14); } }
   @media (prefers-reduced-motion: reduce) { .hg-coach-mouse, .hg-coach-thumb::before, .hg .is-coached, .hg-coach.is-done .hg-coach-t { animation: none; } }
@@ -2076,12 +2085,22 @@ import V2Layout from '../layouts/V2Layout.astro';
       });
       const tiltH = tilt([1, 0]), tiltV = tilt([0, 1]);
       const grade = new ShaderPass({
-        uniforms: { tDiffuse: { value: null }, uAspect: { value: 1 } },
+        uniforms: { tDiffuse: { value: null }, uAspect: { value: 1 }, uSee: { value: 0 } },
         vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
         fragmentShader: `
-          uniform sampler2D tDiffuse; uniform float uAspect; varying vec2 vUv;
+          uniform sampler2D tDiffuse; uniform float uAspect; uniform float uSee; varying vec2 vUv;
           void main() {
             vec3 c = texture2D(tDiffuse, vUv).rgb;
+            if (uSee > 0.0) {
+              // bee sight: no red, green gone dull, and only its own violet kept as it is
+              float g = dot(c, vec3(0.06, 0.58, 0.36)), own = smoothstep(0.08, 0.3, min(c.r, c.b) - c.g);
+              vec3 hers = mix(vec3(0.05, 0.06, 0.13), vec3(0.56, 0.74, 0.92), smoothstep(0.02, 0.95, g)) * (0.55 + 0.4 * g);
+              // it comes on from the middle outwards
+              float here = smoothstep(0.0, 0.25, uSee * 1.35 - length((vUv - 0.5) * vec2(uAspect, 1.0)) / max(uAspect, 1.0));
+              // her own kind and the hive stay warm, so you don't lose them
+              float kin = smoothstep(0.12, 0.34, c.r - c.b) * smoothstep(0.02, 0.09, c.r - c.g) * smoothstep(0.42, 0.55, c.g / max(c.r, 0.01));
+              c = mix(c, mix(hers, c, max(own, kin * 0.85)), here);
+            }
             float l = dot(c, vec3(0.299, 0.587, 0.114));
             c = mix(vec3(l), c, 1.12); // a touch richer
             c += vec3(0.035, 0.0, 0.03) * (1.0 - l) * (1.0 - l); // plum in the shadows
@@ -2133,6 +2152,7 @@ import V2Layout from '../layouts/V2Layout.astro';
         if (!(looks && ready.ready)) { held = ready; section.classList.add('is-held'); return; }
         renderPass.scene = view.scene;
         renderPass.camera = view.camera;
+        grade.uniforms.uSee.value = game.see();
         game.mist.pass.enabled = view.scene === game.scene && game.mist.on;
         const f = tiltH.uniforms.uFocus.value + (game.focus() - tiltH.uniforms.uFocus.value) * 0.1;
         tiltH.uniforms.uFocus.value = tiltV.uniforms.uFocus.value = f;

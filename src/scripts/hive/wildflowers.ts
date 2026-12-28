@@ -1,6 +1,6 @@
 // Each queen has a flower of her own. It comes up by the door on her first
-// morning and spreads a bit further every day she reigns, out along the way her
-// bees fly. When her daughter takes over some of it stays, so a meadow that's
+// morning and spreads a bit further every day she reigns, in a garden in front of
+// the hive. It stops short of the patches, so it's never mistaken for one. When her daughter takes over some of it stays, so a meadow that's
 // been kept a long time shows who kept it.
 //
 // Only looks: there's no nectar in them. Where they grow is worked out from the
@@ -86,7 +86,7 @@ export function createWildflowers(o: Opts) {
         const rnd = seeded(seed + 1);
         for (let k = 0, made = 0; made < Math.min(n, most); k++) {
           // one drift after another, reaching further out and filling in behind, to one side and then the other
-          const d = 4.4 + 34 * (1 - Math.exp(-k / 15)) * Math.sqrt(0.12 + 0.88 * rnd()) + rnd(), a = (k % 2 ? -1 : 1) * (0.1 + Math.pow(rnd(), 1.3) * 0.75), lie = rnd() * 0.9 - 0.2, size = 11 + Math.floor(rnd() * 6);
+          const d = 4.4 + 5.6 * (1 - Math.exp(-k / 15)) * Math.sqrt(0.12 + 0.88 * rnd()) + rnd(), a = (k % 2 ? -1 : 1) * (0.1 + Math.pow(rnd(), 1.3) * 0.75), lie = rnd() * 0.9 - 0.2, size = 11 + Math.floor(rnd() * 6);
           const cx = Math.sin(a) * d, cz = -Math.cos(a) * d, long = 1.5 + d * 0.05;
           for (let i = 0; i < size; i++) {
             // the same draws whether it's planted or not, so the next one always lands where it did

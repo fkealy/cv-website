@@ -786,3 +786,44 @@ test('a harvest at a hive you were not at waits until you are', async () => {
   expect(probe.save.jars.at(-1)!.day).toBe(7);
   expect(it().due).toBeUndefined();
 });
+
+test('3 seasons: spring eases off, and someone with an ordinary aim can get there', async () => {
+  seed(7);
+  const rows = play(await openGame(), { days: 15, aim: true, build: true, sloppy: true }), came = (d: number) => rows[d - 1].came;
+  expect(rows.map((r) => r.day)).toEqual(Array.from({ length: 15 }, (_, i) => i + 1));
+  expect(came(8)).toBeLessThan(came(7) * 0.75);
+  expect(came(14)).toBeGreaterThan(came(7) * 1.3);
+  expect(came(15)).toBeLessThan(came(14) * 0.8);
+}, 120000);
+
+test('bee sight comes with the first harvest, shows the patch in full flow, and is only for the morning', async () => {
+  const at = async (jars: unknown[]) => {
+    localStorage.clear();
+    seed(5);
+    const g = await openGame();
+    g.probe.save.tips = [...TAUGHT, 'coach-see'];
+    g.probe.save.jars = jars as typeof g.probe.save.jars;
+    g.probe.beginDays(true, false, BEES);
+    g.game.update(1 / 60, 1);
+    return g;
+  };
+  const key = () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyV' }));
+  const a = await at([]), was = a.probe.patches.map((p) => p.max);
+  expect(a.probe.patches.some((p) => p.flow)).toBe(false);
+  expect((a.root.querySelector('[data-see]') as HTMLElement).hidden).toBe(true);
+  key();
+  expect(a.probe.seeing).toBe(false);
+  a.game.stop();
+  // the same day with a jar on the shelf: 1 patch has half as much again, and the rest are as they were
+  const b = await at([{ n: 60, key: 'clover', name: 'Clover honey', col: '#e8b84a', say: '', q: 'Ada', day: 7, season: 1, at: 0, home: [50, 60], when: 1 }]), now = b.probe.patches;
+  expect(now.filter((p) => p.flow).length).toBe(1);
+  now.forEach((p, i) => expect(p.max).toBe(p.flow ? Math.round(was[i] * 1.5) : was[i]));
+  expect(now.find((p) => p.flow)!.watch).toBe(0); // never the one with somebody guarding it
+  expect((b.root.querySelector('[data-see]') as HTMLElement).hidden).toBe(false);
+  key();
+  expect(b.probe.seeing).toBe(true);
+  b.probe.afternoon();
+  b.game.update(1 / 60, 2);
+  expect(b.probe.seeing).toBe(false);
+  b.game.stop();
+}, 60000);
