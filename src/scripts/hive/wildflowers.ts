@@ -1,7 +1,8 @@
 // Each queen has a flower of her own. It comes up by the door on her first
-// morning and spreads a bit further every day she reigns, in a garden in front of
-// the hive. It stops short of the patches, so it's never mistaken for one. When her daughter takes over some of it stays, so a meadow that's
-// been kept a long time shows who kept it.
+// morning, and more of it every day she reigns, round the foot of the hive. When her
+// daughter takes over some of it stays, so a hive that's been kept a long time shows
+// who kept it. It never leaves the hive's feet: it used to spread out over the
+// meadow, and people flew the swarm to it, and there's nothing in it.
 //
 // Only looks: there's no nectar in them. Where they grow is worked out from the
 // queen, so they come up in the same places every morning, and it has its own
@@ -14,9 +15,7 @@ import { seeded } from './grass';
 
 type Opts = {
   windy: <M extends THREE.Material>(mat: M, k?: number, glow?: number, soft?: boolean) => M;
-  rings: { x: number; z: number }[]; /** is this in the water? */ wet: (x: number, z: number) => boolean;
-  /** fewer, for phones */
-  light: boolean;
+  rings: { x: number; z: number }[]; 
 };
 
 const stem = (h: number) => {
@@ -45,11 +44,11 @@ const MAKE: (() => THREE.BufferGeometry)[] = [
 ];
 
 /** how many plants a bed has after this many nights */
-const grown = (days: number, most: number) => Math.min(most, 16 + Math.max(0, days) * 34);
+const grown = (days: number, most: number) => Math.min(most, 9 + Math.max(0, days) * 6);
 
 export function createWildflowers(o: Opts) {
   const group = new THREE.Group();
-  const MOST = o.light ? 430 : 620, OLD = o.light ? 110 : 190; // one queen's, and what's left of one before her
+  const MOST = 84, OLD = 18; // one queen's, and what's left of one before her
   const WILD = 90; // round an empty hive
   const mat = o.windy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }), 0.9, 0.12, true);
   const sets: (THREE.InstancedMesh | undefined)[] = [];
@@ -66,12 +65,13 @@ export function createWildflowers(o: Opts) {
   let opening: Plant[] = [], clock = 0;
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
   const put = (p: Plant, k: number) => { p.set.setMatrixAt(p.i, m4.compose(v.set(p.x, 0, p.z), q.setFromAxisAngle(UP, p.turn), s.set(p.w * k, p.h * k, p.w * k))); p.set.instanceMatrix.needsUpdate = true; };
-  const clear = (x: number, z: number) => Math.hypot(x, z) > 3.9 && !o.rings.some((r) => Math.hypot(r.x - x, r.z - z) < 1.2);
+  // not in the way of the door, or of anything that can be built
+  const clear = (x: number, z: number) => (z > -0.5 || Math.abs(x) > 0.62) && !o.rings.some((r) => Math.hypot(r.x - x, r.z - z) < 1.2);
 
   let heads: { x: number; y: number; z: number }[] = [];
   return {
     group,
-    /** where the top of every flower is, for sitting on */
+    /** the tops of the ones round an empty hive, for sitting on. Not the ones at home: that's the door */
     get heads() { return heads; },
     /** the beds as they stand this morning. slowly: today's new ones open while you watch */
     grow(beds: Bed[], slowly: boolean, ruins: { x: number; z: number; id: string; flower: number; days: number }[] = []) {
@@ -84,21 +84,15 @@ export function createWildflowers(o: Opts) {
         let seed = 7;
         for (const c of bed.id) seed = (seed * 31 + c.charCodeAt(0)) % 2147483646;
         const rnd = seeded(seed + 1);
-        for (let k = 0, made = 0; made < Math.min(n, most); k++) {
-          // one drift after another, reaching further out and filling in behind, to one side and then the other
-          const d = 4.4 + 5.6 * (1 - Math.exp(-k / 15)) * Math.sqrt(0.12 + 0.88 * rnd()) + rnd(), a = (k % 2 ? -1 : 1) * (0.1 + Math.pow(rnd(), 1.3) * 0.75), lie = rnd() * 0.9 - 0.2, size = 11 + Math.floor(rnd() * 6);
-          const cx = Math.sin(a) * d, cz = -Math.cos(a) * d, long = 1.5 + d * 0.05;
-          for (let i = 0; i < size; i++) {
-            // the same draws whether it's planted or not, so the next one always lands where it did
-            const t = rnd() * 6.283, e = Math.sqrt(rnd()), turn = rnd() * 6.3, big = 0.75 + rnd() * 0.45, tall = 0.42 + rnd() * 0.26, pale = 0.86 + rnd() * 0.2;
-            const u = Math.cos(t) * e * long, w = Math.sin(t) * e * 0.8, x = cx + u * Math.cos(lie) - w * Math.sin(lie), z = cz + u * Math.sin(lie) + w * Math.cos(lie);
-            if (made >= Math.min(n, most) || !clear(x, z)) continue;
-            const p: Plant = { set, i: set.count++, x, z, turn, w: big, h: big * tall * 1.5, wait: 0 };
-            if (o.wet(x, z)) p.w = p.h = 0; else heads.push({ x, y: p.h * 0.98, z });
-            set.setColorAt(p.i, col.setScalar(bed.now ? pale : pale * 0.88));
-            if (slowly && made >= was) { p.wait = 0.8 + (made - was) * 0.09 + (d - 4) * 0.03; opening.push(p); put(p, 0.0001); } else put(p, 1);
-            made++;
-          }
+        for (let made = 0, k = 0; made < Math.min(n, most) && k < 600; k++) {
+          // close in under the hive to begin with, and a bit further out as there get to be more
+          const a = rnd() * 6.283, d = 0.72 + 0.35 * rnd() + 0.95 * Math.pow(rnd(), 1.4) * Math.min(1, 0.3 + made / 60), turn = rnd() * 6.3, big = 0.62 + rnd() * 0.3, tall = 0.4 + rnd() * 0.2, pale = 0.86 + rnd() * 0.2;
+          const x = Math.sin(a) * d, z = -Math.cos(a) * d;
+          if (!clear(x, z)) continue;
+          const p: Plant = { set, i: set.count++, x, z, turn, w: big, h: big * tall * 1.5, wait: 0 };
+          set.setColorAt(p.i, col.setScalar(bed.now ? pale : pale * 0.88));
+          if (slowly && made >= was) { p.wait = 0.8 + (made - was) * 0.22; opening.push(p); put(p, 0.0001); } else put(p, 1);
+          made++;
         }
         set.instanceColor!.needsUpdate = true;
         set.instanceMatrix.needsUpdate = true;

@@ -465,6 +465,7 @@ export function createHiveGame(o: Opts) {
   const limeMesh = made && new THREE.InstancedMesh(limeGeo, leafMat, TREES);
   const paleMesh = new THREE.InstancedMesh(appleGeo, leafMat, PALE);
   const scrubMesh = new THREE.InstancedMesh(scrubGeo, leafMat, SCRUB);
+  scrubMesh.name = 'scrub';
   const growing = () => [hedgeMesh, treeMesh, ...(limeMesh ? [limeMesh] : []), paleMesh, scrubMesh];
   for (const m of growing()) {
     m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3).fill(1), 3);
@@ -494,17 +495,19 @@ export function createHiveGame(o: Opts) {
       put(treeMesh, ...at(a, HEDGE_R + 1 + Math.sin(a * 3.1) * 1.2), s, s, tint);
     }
   };
+  // Nothing grows out in the field but the patches: a bush in there looks like somewhere to fly to.
+  // The dice are still thrown for the ones left out, so the days fall the same
+  const onEdge = (r: number) => (r > HEDGE_R - 3.5 ? 1 : 0);
   const sceneryFor = (p: number) => {
     for (const m of growing()) m.count = 0;
     if (p === 1) {
-      // the heath: open moor, no hedge. Heather and gorse everywhere, low,
-      // thicker at the edge, and a few wind-bent pines a long way off
+      // the heath: open moor, no hedge. Heather and gorse low along the edge, and a few wind-bent pines a long way off
       for (let i = 0; i < 70; i++) {
         const a = rand(-1.85, 1.85), r = HEDGE_R + rand(-2.5, 3), w = rand(1.1, 2);
         put(scrubMesh, ...at(a, r), w, w * rand(0.6, 0.95), Math.random() < 0.4 ? '#f2c21d' : pick(['#b45ea8', '#9c4d93', '#c879b8']));
       }
       for (let i = 0; i < 110; i++) {
-        const a = rand(-1.6, 1.6), r = rand(ARC + 5, HEDGE_R - 2), w = rand(0.5, 1.05);
+        const a = rand(-1.6, 1.6), r = rand(ARC + 5, HEDGE_R - 2), w = rand(0.5, 1.05) * onEdge(r);
         put(scrubMesh, ...at(a, r), w, w * rand(0.5, 0.8), Math.random() < 0.25 ? '#e8b81a' : pick(['#b45ea8', '#9c4d93', '#c879b8', '#a8628f']));
       }
       for (let i = 0; i < 70; i++) {
@@ -538,7 +541,7 @@ export function createHiveGame(o: Opts) {
         put(treeMesh, ...at(a, r), s * rand(0.85, 1.1), s, pick(['#6f8466', '#5d7258', '#82946e', '#58684f']));
       }
       for (let i = 0; i < 90; i++) {
-        const a = rand(-1.7, 1.7), r = HEDGE_R - Math.pow(Math.random(), 2) * 14, w = rand(0.7, 1.4);
+        const a = rand(-1.7, 1.7), r = HEDGE_R - Math.pow(Math.random(), 2) * 14, w = rand(0.7, 1.4) * onEdge(r);
         put(scrubMesh, ...at(a, r), w, w * rand(0.55, 0.85), pick(['#6f8a3a', '#869b45', '#a0763a', '#7a8f3c']));
       }
     } else {
@@ -577,7 +580,7 @@ export function createHiveGame(o: Opts) {
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
   })();
-  const homestead = createHomestead({ windy, puff: puffTex, bush: hedgeGeo, rings: SLOTS, wet: inPond, light }); // the meadow's
+  const homestead = createHomestead({ windy, puff: puffTex, bush: hedgeGeo }); // the meadow's
   scene.add(solidly(homestead.group));
   const farm = createFarm({ windy, bush: hedgeGeo });
   farm.grow(1);
@@ -586,7 +589,7 @@ export function createHiveGame(o: Opts) {
   scene.add(pond.group);
   pond.group.traverse((m: THREE.Object3D) => { if (m.castShadow) m.layers.enable(MIRROR); });
   const mist = createMist({ wind, cloud, clouds: CLOUDS, light });
-  const wildflowers = createWildflowers({ windy, rings: SLOTS, wet: (x, z) => place === 0 && inPond(x, z), light }); // the queen's own, spreading as she reigns
+  const wildflowers = createWildflowers({ windy, rings: SLOTS }); // the queen's own, round the foot of the hive
   scene.add(wildflowers.group);
   let ending: Ending | null = null; // made the first time a hive falls
   const sunlight = createLowSun({ sky, puff: puffTex, wind, light });
@@ -4675,7 +4678,7 @@ export function createHiveGame(o: Opts) {
     P.tx = P.x; P.tz = P.z; P.vx = P.vz = 0; steer = null; flying = false; stroked.clear(); strokedAll = strokeSaid = false;
     firefliesSaid = hinted = went = asleepSaid = false; stillT = doorT = talkT = 0; from.x = P.x; from.z = P.z;
     // anything in flower will do to sit on, drunk or not
-    perches = [...(homestead.group.visible ? homestead.heads : []), ...wildflowers.heads, ...patches.flatMap((pt) => pt.at.map((f) => ({ x: f.x, z: f.z, y: f.hy * (0.75 + 0.25 * (f.max ? Math.max(0, f.n) / f.max : 0)) })))];
+    perches = [...wildflowers.heads, ...patches.flatMap((pt) => pt.at.map((f) => ({ x: f.x, z: f.z, y: f.hy * (0.75 + 0.25 * (f.max ? Math.max(0, f.n) / f.max : 0)) })))];
     talk = linesFor(swarm.map((b) => b.w), day - 1, firstTo, tonight);
     eve.begin();
     const lamp = homestead.group.visible ? homestead.arch : { x: pathAt(17) + 1.6, y: 3.6, z: -17 };
@@ -6942,7 +6945,7 @@ export function createHiveGame(o: Opts) {
       const flap = 0.15 + (Math.sin(t * 13 + i * 2) * 0.5 + 0.5) * 1.1;
       b.wings[0].rotation.z = flap;
       b.wings[1].rotation.z = -flap;
-      b.g.visible = todShown < 1.1 && !(eve.on && eve.late1 > 0.25); // they're day people
+      b.g.visible = (i < 2 || i === 5) && todShown < 1.1 && !(eve.on && eve.late1 > 0.25); // they're day people
     });
     shadow.position.set(P.x, 0.03, P.z + 0.35);
     shadow.scale.set(2.2 + swarm.length * 0.04 + drinkK, 1.6 + swarm.length * 0.03 + drinkK, 1);
@@ -7379,6 +7382,9 @@ export function createHiveGame(o: Opts) {
         elArrow.style.transform = `translate(${ax.toFixed(0)}px, ${ay.toFixed(0)}px)`;
         (elArrow.firstElementChild as HTMLElement).style.transform = `rotate(${Math.atan2(-dy * H, dx * W).toFixed(3)}rad)`;
         elArrowName.textContent = SPECIES[aimAt.sp].name;
+        // the arrow goes right to the edge; its name stops short of it
+        const half = elArrowName.offsetWidth / 2 + 8;
+        elArrowName.style.transform = `translateX(${(THREE.MathUtils.clamp(ax, half, W - half) - ax).toFixed(0)}px)`;
         arrowOn = true;
       }
     }

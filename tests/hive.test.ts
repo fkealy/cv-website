@@ -833,3 +833,27 @@ test('bee sight comes with the first harvest, shows the patch in full flow, and 
   expect(b.probe.seeing).toBe(false);
   b.game.stop();
 }, 60000);
+
+test('nothing grows out in the field but flowers with nectar in them, wherever you are', async () => {
+  const saved = JSON.parse(await Bun.file(new URL('./phone-save.json', import.meta.url)).text());
+  for (const at of [0, 1, 2, 3]) {
+    localStorage.clear();
+    const w = JSON.parse(saved['fk-hive-world']);
+    w.cols.forEach((c: { place: number }) => { c.place = at; });
+    for (const k in saved) localStorage.setItem(k, k === 'fk-hive-world' ? JSON.stringify(w) : saved[k]);
+    seed(5);
+    const { game, root, probe } = await openGame();
+    root.querySelector<HTMLElement>('[data-start]')!.click();
+    for (let i = 0; i < 90; i++) game.update(1 / 30, i / 30);
+    expect(probe.phase).toBe('forage');
+    expect(probe.place).toBe(at);
+    const far = (m: { count: number; instanceMatrix: { array: ArrayLike<number> } }) => Array.from({ length: m.count }, (_, i) => { const e = m.instanceMatrix.array, n = i * 16; return { d: Math.hypot(e[n + 12], e[n + 14]), size: Math.hypot(e[n], e[n + 2]) }; }).filter((x) => x.size > 0.001).map((x) => x.d);
+    // the queen's own keeps to the foot of the hive
+    const hers = probe.wildflowers.group.children.flatMap((m: unknown) => far(m as never));
+    expect(hers.length).toBeGreaterThan(8);
+    expect(Math.max(...hers)).toBeLessThan(2.2);
+    // and the bushes to the edge, past where the swarm can go
+    expect(Math.min(99, ...far(probe.scene.getObjectByName('scrub') as never))).toBeGreaterThan(44);
+    game.stop();
+  }
+}, 60000);
