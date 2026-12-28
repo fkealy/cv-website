@@ -677,9 +677,10 @@ test('an evening out: they rest in the flowers, find who is about, and fly home 
   expect(probe.settle.on).toBe(true);
   run(20);
   expect(probe.settle.asleep).toBe(1);
-  // any push and they're up
-  probe.P.tx += 3;
+  // any push and they're up, and flown away like that, not just sent somewhere
+  window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyD' }));
   run(1);
+  window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyD' }));
   expect(probe.settle.on).toBe(false);
   // whoever's out tonight goes in the guide, once
   const who = probe.visitors.who!, at = probe.visitors.where();

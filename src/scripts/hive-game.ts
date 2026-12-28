@@ -4606,7 +4606,7 @@ export function createHiveGame(o: Opts) {
   const eveningTick = (dt: number) => {
     if (sayT > 0 && (sayT -= dt) <= 0) elDuskSay.classList.remove('is-on');
     visitors.update(dt);
-    const wants = Math.hypot(P.tx - P.x, P.tz - P.z) > 0.6, moving = Math.hypot(P.vx, P.vz) > 0.4;
+    const wants = (!!steer && steer.push > 0.02) || Math.hypot(P.tx - P.x, P.tz - P.z) > 0.6, moving = Math.hypot(P.vx, P.vz) > 0.4;
     settle.tick(dt, wants);
     if (settle.homing) { P.tx = P.x; P.tz = P.z; if (settle.done) night(); return; }
     if (!went && Math.hypot(P.x - from.x, P.z - from.z) > 1.5) went = true;
@@ -4646,7 +4646,7 @@ export function createHiveGame(o: Opts) {
     phase = 'evening';
     storeRun(snapshot());
     stickOff();
-    P.tx = P.x; P.tz = P.z; P.vx = P.vz = 0;
+    P.tx = P.x; P.tz = P.z; P.vx = P.vz = 0; steer = null; flying = false;
     firefliesSaid = hinted = went = asleepSaid = false; stillT = doorT = talkT = 0; from.x = P.x; from.z = P.z;
     // anything in flower will do to sit on, drunk or not
     perches = [...(homestead.group.visible ? homestead.heads : []), ...wildflowers.heads, ...patches.flatMap((pt) => pt.at.map((f) => ({ x: f.x, z: f.z, y: f.hy * (0.75 + 0.25 * (f.max ? Math.max(0, f.n) / f.max : 0)) })))];
