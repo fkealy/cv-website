@@ -11,9 +11,10 @@ const hits = (a: Box, b: Box, gap = 0) => a.l < b.r + gap && b.l < a.r + gap && 
 
 // first come, first served, so send the ones that matter most first. hives are
 // kept clear where they can be. last is where each went before: it stays there
-// unless somewhere else is clearly nearer, so nothing hops about
-export function spread(labels: Label[], band: Box, hives: Box[] = [], last: (Spot | null)[] = []): Spot[] {
-  const taken: Box[] = [];
+// unless somewhere else is clearly nearer, so nothing hops about. blocked is
+// what's on the screen already, such as a button
+export function spread(labels: Label[], band: Box, hives: Box[] = [], last: (Spot | null)[] = [], blocked: Box[] = []): Spot[] {
+  const taken: Box[] = [...blocked];
   return labels.map((m, i) => {
     const inX = (x: number) => Math.max(band.l + m.w / 2, Math.min(band.r - m.w / 2, x));
     const inY = (y: number) => Math.max(band.t + m.h, Math.min(band.b, y));

@@ -570,5 +570,55 @@
         "await tap('[data-follow]', 3200);"
       ]
     ]
+  },
+  {
+    "save": "trouble",
+    "steps": [
+      [
+        "trouble",
+        "await tap('[data-title-look]', 2500);"
+      ],
+      [
+        "trouble hive",
+        "await tap('.hg-ap3-tag.is-2', 1200);"
+      ],
+      [
+        "trouble ruin",
+        "if (innerHeight < 500) return; await tap('[data-ap3-pick=\"\"]', 900); await tap('.hg-ap3-tag.is-ruin', 1200);"
+      ],
+      [
+        "trouble unexplored",
+        "if (innerHeight < 500) return; await tap('[data-ap3-pick=\"\"]', 900); await tap('.hg-ap3-tag.is-dark', 1200);"
+      ],
+      [
+        "trouble empty",
+        "if (innerHeight < 500) return; await tap('[data-ap3-pick=\"\"]', 900); __hive.probe.save.places.push(1); await tap('.hg-ap3-tag.is-dark', 900); if (!document.querySelector('[data-ap3-sheet] h3').textContent.includes('Nobody')) throw new Error('not the empty place');"
+      ],
+      [
+        "trouble jars",
+        "await tap('[data-ap3-pick=\"\"]', 900); await tap('[data-ap3-jars]', 900);"
+      ]
+    ]
+  },
+  {
+    "save": "none",
+    "steps": [
+      [
+        "lesson fly",
+        "await tap('[data-start]', 2500); __hive.probe.firstFlight.end(); await wait(1500);"
+      ],
+      [
+        "lesson find",
+        "const q = __hive.probe; for (let i = 0; i < 25; i++) { q.P.tx = q.P.x + 1; await wait(100); } await wait(2200);"
+      ],
+      [
+        "lesson arrow",
+        "const q = __hive.probe, on = () => document.querySelector('.hg-arrow.is-on'); for (const [x, z] of [[0, -14], [14, 0], [-14, 0], [0, 14], [9, -20], [-9, -20]]) { if (on()) break; const f = q.patches.filter((x) => x.known)[0]; q.P.x = q.P.tx = f.x + x; q.P.z = q.P.tz = f.z + z; await wait(1100); } if (!on()) throw new Error('no arrow to check');"
+      ],
+      [
+        "lesson drink",
+        "const q = __hive.probe, f = q.patches.filter((x) => x.n > 0 && x.known)[0]; q.P.x = q.P.tx = f.x; q.P.z = q.P.tz = f.z; await wait(3500);"
+      ]
+    ]
   }
 ]

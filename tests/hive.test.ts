@@ -396,7 +396,7 @@ test('giving a hive up is asked first, and only that one goes', async () => {
   click('[data-ap3-give="ask"]');
   click('[data-ap3-give="yes"]');
   expect(cols()).toBe(1);
-  expect(root.querySelectorAll('.hg-ap3-tag').length).toBe(1);
+  expect(root.querySelectorAll('.hg-ap3-tag:not(.is-mark)').length).toBe(1);
 });
 
 test('a hive is split with a spare queen and half its bees, and two in one place share the flowers', async () => {
@@ -760,4 +760,29 @@ test('the harvest: a jar, a winter, and a new season, even if the page is closed
   probe.beginDays(false, false, null);
   expect(probe.phase).toBe('forage');
   expect(probe.save.jars.length).toBe(2);
+});
+
+test('a harvest at a hive you were not at waits until you are', async () => {
+  seed(8);
+  const { root, probe, game } = await openGame();
+  const click = (sel: string) => (root.querySelector(sel) as HTMLElement).click();
+  const world = () => JSON.parse(localStorage.getItem('fk-hive-world')!);
+  probe.beginDays(true, false, BEES);
+  probe.beginDays(true, true, BEES);
+  const w = world(), other = w.cols.find((c: { id: string }) => c.id !== w.active);
+  Object.assign(other, { day: 7, bees: other.bees, towers: Array.from({ length: 8 }, (_, slot) => ({ slot, kind: 'guard', lvl: 3 })), queens: 3 });
+  localStorage.setItem('fk-hive-world', JSON.stringify(w));
+  probe.night();
+  for (let i = 0; i < 8 && !root.querySelector('.hg-ap3-tag'); i++) { click('[data-morning]'); await Bun.sleep(1); }
+  const it = () => world().cols.find((c: { id: string }) => c.id === other.id);
+  expect(it().day).toBe(8);
+  expect(it().due).toBe(true);
+  // going there opens on it, and the jar says which night it was
+  game.stop(); game.start();
+  probe.beginDays(false, false, null);
+  if (world().active !== other.id) { const v = world(); v.active = other.id; localStorage.setItem('fk-hive-world', JSON.stringify(v)); probe.beginDays(false, false, null); }
+  expect((root.querySelector('[data-step="harvest"]') as HTMLElement).hidden).toBe(false);
+  click('[data-morning]');
+  expect(probe.save.jars.at(-1)!.day).toBe(7);
+  expect(it().due).toBeUndefined();
 });

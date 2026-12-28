@@ -16,7 +16,7 @@ const only = process.argv[2] ?? '';
 type Step = [name: string, js: string];
 const go = (sel: string, ms = 700) => `await tap(${JSON.stringify(sel)}, ${ms});`;
 // each flow starts from its own save, on a fresh page
-const FLOWS: { save: 'none' | 'two'; steps: Step[] }[] = JSON.parse(await Bun.file(join(import.meta.dir, 'phone-flows.json')).text());
+const FLOWS: { save: 'none' | 'two' | 'trouble'; steps: Step[] }[] = JSON.parse(await Bun.file(join(import.meta.dir, 'phone-flows.json')).text());
 
 // ---- what's wrong with the screen that's up ----
 const AUDIT = `(() => {
@@ -49,7 +49,7 @@ const AUDIT = `(() => {
     if (e.scrollWidth > e.clientWidth + 2 && c.overflowX === 'hidden') bad.push('cut short: ' + name(e));
   }
   // the loose pieces of the screen never sit on each other, pressable or not
-  const bits = all.filter((e) => e.matches('.hg-bar > *, .hg-time, .hg-sun, .hg-who, .hg-hint, .hg-guideb, .hg-call, .hg-heat, .hg-leaveb, .hg-over p, .hg-over-go, .hg-map:not(.is-big), .hg-pan, .hg-foes, .hg-card, .hg-coach, .hg-mid, .hg-nudge, .hg-shop-tip, .hg-purse, .hg-purse-n > *, .hg-buy, .hg-buy em, .hg-ready, .hg-hivebar, .hg-spend') && !e.closest('.hg-panel, .hg-nightin') && +getComputedStyle(e).opacity > 0.1).map((e) => ({ e, r: e.getBoundingClientRect() }));
+  const bits = all.filter((e) => e.matches('.hg-arrow.is-on span, .hg-bar > *, .hg-time, .hg-sun, .hg-who, .hg-hint, .hg-guideb, .hg-call, .hg-heat, .hg-leaveb, .hg-over p, .hg-over-go, .hg-map:not(.is-big), .hg-pan, .hg-foes, .hg-card, .hg-coach, .hg-patchtag.is-on, .hg-mid, .hg-nudge, .hg-shop-tip, .hg-purse, .hg-purse-n > *, .hg-buy, .hg-buy em, .hg-ready, .hg-hivebar, .hg-spend') && !e.closest('.hg-panel, .hg-nightin') && +getComputedStyle(e).opacity > 0.1).map((e) => ({ e, r: e.getBoundingClientRect() }));
   if (!panels.length) bits.forEach((a, i) => bits.slice(i + 1).forEach((b) => {
     const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left), h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
     if (w > 4 && h > 4 && !a.e.contains(b.e) && !b.e.contains(a.e)) bad.push('on top of each other: ' + name(a.e) + ' and ' + name(b.e) + ' ' + Math.round(w) + 'x' + Math.round(h));
@@ -97,6 +97,15 @@ ws.onmessage = (e) => { const m = JSON.parse(String(e.data)); if (m.id) { waitin
 const send = (method: string, params: object = {}, sessionId?: string) => new Promise<any>((r) => { waiting.set(++id, (m) => r(m.result ?? m)); ws.send(JSON.stringify({ id, method, params, sessionId })); });
 
 const SAVE = JSON.parse(await Bun.file(join(import.meta.dir, 'phone-save.json')).text());
+// the same 2 hives on a bad morning: one weakened with a harvest waiting, one with nothing built, and 2 that fell
+const TROUBLE = (() => {
+  const w = JSON.parse(SAVE['fk-hive-world']), g = JSON.parse(SAVE['fk-hive-game']), [a, b] = w.cols;
+  Object.assign(a, { weak: true, queens: 0, day: 9, due: true });
+  Object.assign(b, { day: 5, towers: [], reducer: false, queens: 1 });
+  w.away = [{ id: a.id, q: `Queen ${a.queen.n}`, lvl: 2, say: '' }];
+  g.ruins = [{ id: 'a1', n: 'Agnes', at: 0, kind: 'skep', days: 4, day: 4 }, { id: 'm1', n: 'Mabel', at: 3, kind: 'national', days: 6, day: 14 }];
+  return { ...SAVE, 'fk-hive-world': JSON.stringify(w), 'fk-hive-game': JSON.stringify(g) };
+})();
 let wrong = 0;
 const run = async ([w, h]: [number, number], flow: (typeof FLOWS)[number], n: number) => {
   const { browserContextId } = await send('Target.createBrowserContext');
@@ -106,7 +115,7 @@ const run = async ([w, h]: [number, number], flow: (typeof FLOWS)[number], n: nu
   await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 800 }, s);
   await send('Emulation.setTouchEmulationEnabled', { enabled: w < 800 }, s);
   await send('Page.enable', {}, s);
-  await send('Page.addScriptToEvaluateOnNewDocument', { source: `${HELP} ${CARDS} if (!localStorage.getItem('fk-hive-world') && ${flow.save === 'two'}) { const o = ${JSON.stringify(SAVE)}; for (const k in o) localStorage.setItem(k, o[k]); }` }, s);
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: `${HELP} ${CARDS} if (!localStorage.getItem('fk-hive-world') && ${flow.save !== 'none'}) { const o = ${JSON.stringify(flow.save === 'trouble' ? TROUBLE : SAVE)}; for (const k in o) localStorage.setItem(k, o[k]); }` }, s);
   await send('Page.navigate', { url: URL_ }, s);
   const out: string[] = [];
   try {

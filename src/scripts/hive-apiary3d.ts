@@ -2,13 +2,13 @@
 // four places are cells of comb, each with its own ground and its own things
 // growing; the places the bees haven't reached are bare dark comb. Every
 // colony is its real hive, standing where it lives, with a ring of light round
-// it for how its day will go without the keeper: green holds, amber is at
-// risk, red falls. Hornets circle the ones in danger; bees come and go from
+// it for how its day will go without the keeper: green holds, amber loses a
+// few bees, red is overrun or falls. Hornets circle the ones in danger; bees come and go from
 // every door, fewer from a weak one. The names float over the hives as
 // buttons, so a hive can be picked by tapping it, its name, or the keyboard.
 import * as THREE from 'three';
 import { lean, wreck } from './hive/ending';
-import { spread, type Spot } from './hive/labels';
+import { type Box, spread, type Spot } from './hive/labels';
 
 export type ApHive = {
   id: string;
@@ -19,8 +19,11 @@ export type ApHive = {
   say: string; // a word or two under the name: "holds", "falls today"
   active: boolean; // the one the keeper's playing
   bees: number;
-  news?: { lvl: number; say: string }; // what happened to it last night, while the keeper was elsewhere
+  spares: number; // queens waiting
+  flags: { k: string; say: string }[]; // weakened, harvest ready
 };
+/** something else with a name on the board: a hive that fell, a place nobody's reached, a place with nobody in it */
+export type ApMark = { id: string; place: number; kind: string; what: 'ruin' | 'dark' | 'empty'; name: string; say: string };
 type Model = () => { g: THREE.Group };
 export type ApDeps = {
   models: Record<string, Model>;
@@ -39,11 +42,13 @@ export type ApSocket = { i: number; dx: number; dz: number; html: string; cls: s
 
 const R = 1; // a cell of comb, centre to corner
 const SQ3 = Math.sqrt(3);
+const CROWN = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 15h14l1-9-4.5 3.5L10 4 6.5 9.5 2 6z"/></svg>';
 const ISLAND = 13.5;
 // the 2D map's spots, centred and brought down to the model's size
 const toWorld = (at: readonly [number, number]) => [(at[0] - 204) / 11, (at[1] - 137) / 11] as const;
 // where the hives in one place stand, round its middle
 export const SPOTS = [[0, 0], [2.5, 0.9], [-2.5, 0.9], [0, 2.7], [2.5, -1.7], [-2.5, -1.7], [0, -2.8]];
+const FELL = [[4.4, 1.7], [4.4, -2.4]]; // and the ones that fell
 const RING_COL = [new THREE.Color(0.45, 0.9, 0.35), new THREE.Color(1.6, 1.05, 0.25), new THREE.Color(3.2, 0.55, 0.3)];
 
 export function createApiary3D(d: ApDeps) {
@@ -130,6 +135,9 @@ export function createApiary3D(d: ApDeps) {
   scene.add(beePts);
   let beeOf: { p: Placed; ph: number; r: number; sp: number; tilt: number }[] = [];
 
+  // how far over it a name goes
+  const TALL = (kind: string) => ({ topbar: 1.6, ruin: 1.3, dark: 0.2, empty: 0.2 })[kind] ?? 2;
+
   let sel = '';
   // ---- a hive's rings, for sending defences: sockets on the ground before its door ----
   type Sock = ApSocket & { el: HTMLButtonElement; mark: THREE.Mesh };
@@ -194,7 +202,16 @@ export function createApiary3D(d: ApDeps) {
     if (sm) sm.textContent = h.say;
   });
 
-  const show = (list: ApHive[], known: number[], pick: string, ruins: { at: number; kind: string }[] = []) => {
+  // its name, the line to it, and where it all goes
+  const stand = (h: ApHive, x: number, y: number, z: number, ring: THREE.Mesh, selRing: THREE.Mesh, hornets: THREE.Mesh[], tag: HTMLButtonElement, pick: THREE.Object3D) => {
+    const line = document.createElement('span'); // from a name to its hive, when it can't sit right over it
+    line.className = `hg-ap3-lead${tag.classList.contains('is-mark') ? ' is-mark' : ''}`;
+    d.layer.prepend(line);
+    d.layer.appendChild(tag);
+    placed.push({ h, x, y, z, ring, sel: selRing, hornets, tag, line, w: tag.offsetWidth, h2: tag.offsetHeight, off: null, to: null, pick });
+    sizes.observe(tag);
+  };
+  const show = (list: ApHive[], known: number[], pick: string, marks: ApMark[] = []) => {
     const k = new Set(known);
     list.forEach((h) => k.add(h.place)); // a colony's place is always known
     // the land
@@ -204,13 +221,13 @@ export function createApiary3D(d: ApDeps) {
     const byPlace = new Map<number, ApHive[]>();
     list.forEach((h) => byPlace.set(h.place, [...(byPlace.get(h.place) ?? []), h]));
     byPlace.forEach((hs, pl) => hs.forEach((_, i) => { const [cx, cz] = centres[pl] ?? [0, 0], s = SPOTS[i % SPOTS.length]; hiveSpots.push([cx + s[0], cz + s[1]]); }));
-    // the empty hives, on the spots furthest from the ones being kept, if there's room
-    const left = new Map<number, number>(), ruinAt = ruins.flatMap((r) => {
-      const k2 = left.get(r.at) ?? 0, i = SPOTS.length - 1 - k2;
-      left.set(r.at, k2 + 1);
-      if (k2 > 1 || i <= (byPlace.get(r.at)?.length ?? 0)) return [];
-      const [cx, cz] = centres[r.at] ?? [0, 0];
-      return [{ kind: r.kind, x: cx + SPOTS[i][0] * 0.85, z: cz + SPOTS[i][1] * 0.85, turn: i }];
+    // the empty hives, off to the side nearest the middle of the island, out from behind the ones being kept
+    const left = new Map<number, number>(), ruinAt = marks.filter((r) => r.what === 'ruin').flatMap((r) => {
+      const k2 = left.get(r.place) ?? 0;
+      left.set(r.place, k2 + 1);
+      if (k2 >= FELL.length) return [];
+      const [cx, cz] = centres[r.place] ?? [0, 0];
+      return [{ mark: r, first: !k2, kind: r.kind, x: cx - Math.sign(cx) * FELL[k2][0], z: cz + FELL[k2][1], turn: 5 + k2 }];
     });
     const clear = (x: number, z: number, r = 1.8) => ruinAt.every((h) => Math.hypot(x - h.x, z - h.z) > r * 0.8) && hiveSpots.every(([hx, hz]) => Math.hypot(x - hx, z - hz) > r);
     cells.forEach((c, i) => {
@@ -219,6 +236,7 @@ export function createApiary3D(d: ApDeps) {
       cellMesh.setMatrixAt(i, m4);
       if (!k.has(c.own)) col.copy(FOG).offsetHSL(0, 0, (rnd() - 0.5) * 0.03);
       else if (c.wild) col.copy(WILD).offsetHSL(0, 0, (rnd() - 0.5) * 0.04);
+      else if (ruinAt.some((h) => Math.hypot(c.x - h.x, c.z - h.z) < 1.25)) col.set('#4d4232').offsetHSL(0, 0, (rnd() - 0.5) * 0.04); // bare ground where one fell
       else col.set(d.places[c.own].col).offsetHSL(0, 0, (rnd() - 0.5) * 0.05);
       cellMesh.setColorAt(i, col);
       if (!k.has(c.own)) return;
@@ -239,15 +257,6 @@ export function createApiary3D(d: ApDeps) {
 
     // the hives
     clearHives();
-    ruinAt.forEach((r) => {
-      const g = wreck((d.models[r.kind] ?? d.models.skep)().g), out = new THREE.Group();
-      g.scale.multiplyScalar(0.68);
-      lean(g, 1);
-      out.add(g);
-      out.rotation.y = Math.PI + r.turn;
-      out.position.set(r.x, TOPS.known, r.z);
-      hives.add(out);
-    });
     let n = 0;
     byPlace.forEach((hs, pl) => hs.forEach((h, i) => {
       const [x, z] = hiveSpots[n++];
@@ -267,16 +276,36 @@ export function createApiary3D(d: ApDeps) {
       const tag = document.createElement('button');
       tag.type = 'button';
       tag.className = `hg-ap3-tag is-${h.lvl}${h.active ? ' is-active' : ''}`;
-      tag.innerHTML = `${h.active ? '<em>Last visited</em>' : ''}<b>${h.name}</b><small>${h.say}</small>${h.news ? `<i class="is-n${h.news.lvl}" style="--k:${n}">${h.news.say}</i>` : ''}`;
-      tag.setAttribute('aria-label', `${h.name}: ${h.say}${h.news ? `. ${h.news.say}` : ''}${h.active ? ', the last one you visited' : ''}`);
+      tag.innerHTML = `<b>${h.name}${h.spares ? `<u>${CROWN}${h.spares}</u>` : ''}</b><small>${h.say}</small>${h.flags.map((f) => `<i class="is-${f.k}" style="--k:${n}">${f.say}</i>`).join('')}`;
+      tag.setAttribute('aria-label', `${h.name}: ${h.say}${h.flags.map((f) => `. ${f.say}`).join('')}. ${h.spares || 'No'} spare ${h.spares === 1 ? 'queen' : 'queens'}`);
       tag.addEventListener('click', (e) => { e.stopPropagation(); d.onPick(h.id); });
-      const line = document.createElement('span'); // from a name to its hive, when it can't sit right over it
-      line.className = 'hg-ap3-lead';
-      d.layer.prepend(line);
-      d.layer.appendChild(tag);
-      placed.push({ h, x, y, z, ring, sel: selRing, hornets, tag, line, w: tag.offsetWidth, h2: tag.offsetHeight, off: null, to: null, pick: g });
-      sizes.observe(tag);
+      stand(h, x, y, z, ring, selRing, hornets, tag, g);
     }));
+    // the rest of the board: hives that fell, and places with nobody in them.
+    // Their names are quieter, and get out of the way of the living
+    const mark = (r: ApMark, x: number, z: number, g: THREE.Object3D, named = true) => {
+      const y = r.what === 'dark' ? TOPS.fog : TOPS.known, ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ visible: false })), selRing = new THREE.Mesh(selGeo, selMat);
+      selRing.position.set(x, y + 0.02, z);
+      hives.add(selRing);
+      const tag = document.createElement('button');
+      tag.type = 'button';
+      tag.className = `hg-ap3-tag is-mark is-${r.what}`;
+      tag.innerHTML = `<b>${r.name}</b>${r.say ? `<small>${r.say}</small>` : ''}`;
+      tag.addEventListener('click', (e) => { e.stopPropagation(); d.onPick(r.id); });
+      tag.hidden = !named;
+      stand({ id: r.id, place: r.place, kind: r.what, lvl: 0, name: r.name, say: r.say, active: false, bees: 0, spares: 0, flags: [] }, x, y, z, ring, selRing, [], tag, g);
+    };
+    ruinAt.forEach((r) => {
+      const g = wreck((d.models[r.kind] ?? d.models.skep)().g, 1.6), out = new THREE.Group();
+      g.scale.multiplyScalar(0.68);
+      lean(g, 1);
+      out.add(g);
+      out.rotation.y = Math.PI + r.turn;
+      out.position.set(r.x, TOPS.known, r.z);
+      hives.add(out);
+      mark(r.mark, r.x, r.z, out, r.first);
+    });
+    marks.filter((r) => r.what !== 'ruin' && !ruinAt.some((h) => h.mark.place === r.place)).forEach((r) => { const [x, z] = centres[r.place]; mark(r, x, z, new THREE.Object3D()); });
     // bees, shared out: more from a strong hive, a trickle from a weak one
     beeOf = [];
     const total = placed.reduce((a, p) => a + Math.min(14, Math.ceil(p.h.bees / (p.h.lvl === 2 ? 3 : 1.5))), 0);
@@ -290,6 +319,7 @@ export function createApiary3D(d: ApDeps) {
   };
 
   // ---- the camera: the whole island, or close on one hive ----
+  let band = 400, blocked: Box[] = []; // buttons the names keep off
   let layW = 1, layH = 1, spreadIn = 0;
   let aspect = 1, padTop = 0.1, padBottom = 0.1;
   const cur = { x: 0, z: 0.6, dist: 30, pitch: 0.95, yaw: 0 };
@@ -311,7 +341,10 @@ export function createApiary3D(d: ApDeps) {
     }
     return true;
   };
-  const resize = (w: number, h: number, top: number, bottom: number) => {
+  const resize = (w: number, h: number, top: number, bottom: number, keepOff: Box[] = []) => {
+    blocked = keepOff;
+    // on a very short screen there's only room for the names of the living, and none for the one whose sheet's up
+    band = h - top - bottom;
     aspect = w / h;
     layW = d.layer.clientWidth || w;
     layH = d.layer.clientHeight || h;
@@ -400,28 +433,32 @@ export function createApiary3D(d: ApDeps) {
     ray.setFromCamera(ndc, camera);
     const hit = ray.intersectObjects(placed.map((p) => p.pick), true)[0];
     const p = hit && placed.find((pp) => { let o: THREE.Object3D | null = hit.object; while (o) { if (o === pp.pick) return true; o = o.parent; } return false; });
-    d.onPick(p ? p.h.id : '');
+    if (p) { d.onPick(p.h.id); return; }
+    // the dark comb: somewhere nobody's been
+    const on = ray.intersectObject(cellMesh)[0]?.instanceId, there = on != null && placed.find((pp) => pp.h.kind === 'dark' && pp.h.place === cells[on].own);
+    d.onPick(there && !sel ? there.h.id : '');
   });
 
   // the names, over their hives, or beside them where hives stand close
   const names = (dt: number) => {
     const seen = placed.map((p) => {
-      const s = v3.set(p.x, p.y + (p.h.kind === 'topbar' ? 1.6 : 2.0), p.z).project(camera);
-      const x = ((s.x + 1) / 2) * layW, y = ((1 - s.y) / 2) * layH, vis = s.z < 1 && Math.abs(s.x) < 1 && Math.abs(s.y) < 1;
+      const s = v3.set(p.x, p.y + TALL(p.h.kind), p.z).project(camera);
+      const x = ((s.x + 1) / 2) * layW, y = ((1 - s.y) / 2) * layH, vis = !p.tag.hidden && !(p.h.id === sel ? band < 110 : band < 200 && p.tag.classList.contains('is-mark')) && s.z < 1 && Math.abs(s.x) < 1 && Math.abs(s.y) < 1;
       const foot = ((1 - v3.set(p.x, p.y, p.z).project(camera).y) / 2) * layH;
       return { p, x, y, foot, vis };
     });
     spreadIn -= dt;
-    if (spreadIn <= 0 || d.reduceMotion || placed.some((p) => !p.off)) {
+    if (spreadIn <= 0 || d.reduceMotion || seen.some((k) => k.vis && !k.p.off)) {
       spreadIn = 0.15;
       // the picked one gets its place first, then the one you're playing, then front to back
-      const rank = (p: Placed) => (p.h.id === sel ? 2 : p.h.active ? 1 : 0);
+      const rank = (p: Placed) => (p.h.id === sel ? 3 : p.tag.classList.contains('is-mark') ? 0 : p.h.active ? 2 : 1);
       const list = seen.filter((k) => k.vis).sort((a, b) => rank(b.p) - rank(a.p) || b.p.z - a.p.z || a.p.x - b.p.x);
       const at = spread(
         list.map((k) => ({ x: k.x, y: k.y, w: k.p.w, h: k.p.h2 })),
         { l: 6, t: padTop * layH, r: layW - 6, b: (1 - padBottom) * layH - 6 },
         list.map((k) => { const r = (k.foot - k.y) * 0.4; return { l: k.x - r, r: k.x + r, t: k.y + 2, b: k.foot }; }),
         list.map((k) => k.p.to),
+        blocked,
       );
       list.forEach((k, i) => { k.p.to = { x: at[i].x - k.x, y: at[i].y - k.y }; });
     }

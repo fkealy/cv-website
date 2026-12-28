@@ -15,6 +15,8 @@ const FEWEST = 5;
 /** nights from a day's evening to the harvest: 0 is tonight */
 export const nightsTo = (day: number) => SEASON - 1 - seasonDay(day);
 export const isHarvest = (day: number) => nightsTo(day) === 0;
+/** the last harvest night before a morning: last night, unless it's been waiting */
+export const harvestDay = (day: number) => Math.max(1, day - 1 - ((seasonDay(day - 1) + 1) % SEASON));
 /** which season of the hive's life a day is in, from 1 */
 export const seasonOf = (day: number) => Math.floor((Math.max(1, day) - 1) / SEASON) + 1;
 
