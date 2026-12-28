@@ -243,6 +243,10 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg .hg-see svg { margin-top: 0; }
   .hg .hg-see[aria-pressed='true'] .hg-call-hex { background: #d98cff; }
   .hg .hg-see[aria-pressed='true'] svg { stroke: #e3a8ff; }
+  /* in a fight it fills up again after it's used, and empties while it lasts */
+  .hg .hg-see.is-charge .hg-call-hex { background: conic-gradient(#d98cff calc(var(--eye, 1) * 360deg), rgba(242, 239, 232, 0.2) 0); }
+  .hg .hg-see.is-charge.is-ready .hg-call-hex { background: #d98cff; animation: hg-cell-pulse 0.9s ease-in-out infinite alternate; }
+  @media (prefers-reduced-motion: reduce) { .hg .hg-see.is-charge.is-ready .hg-call-hex { animation: none; } }
   .hg .hg-call.is-ask { animation: hg-cell-pulse 1s ease-in-out infinite alternate; }
   .hg .hg-call.is-ask .hg-call-hex { background: #f5b942; }
   /* the field guide, always bottom right. The dance and the heat ball sit beside it, or under it on a phone */
@@ -1664,6 +1668,16 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-nsay [data-winter-say] em { font-style: normal; color: #f5b942; }
   @media (min-width: 760px) { .hg-nightin:is([data-at='harvest'], [data-at='winter']) .hg-nsay { width: max(28rem, 38%); padding-right: 5rem; background: linear-gradient(90deg, rgba(8, 5, 4, 0.95) 78%, rgba(8, 5, 4, 0)); } }
   .hg-hv-sums { margin: 0; display: grid; }
+  /* the ones that are done, in a row, and the big one's the last */
+  .hg-nsay .hg-hv-full { display: flex; flex-wrap: wrap; align-items: end; gap: 0.3rem; min-height: 1.7rem; margin: 0.2rem 0 0; font-size: 0.8rem; color: #c9c5cf; }
+  .hg-hv-full i { position: relative; width: 1.15rem; height: 1.25rem; margin-top: 0.3rem; border-radius: 0.15rem 0.15rem 0.3rem 0.3rem; background: linear-gradient(#ffc64d, #d98200); box-shadow: inset 0 0 0 1px rgba(255, 240, 200, 0.35); }
+  .hg-hv-full i::before { content: ''; position: absolute; left: 0.1rem; right: 0.1rem; top: -0.28rem; height: 0.26rem; border-radius: 0.1rem; background: #e9d7ae; }
+  .hg-hv-full span { margin-left: 0.3rem; }
+  /* a harvest of more than 1 jar: the others stand behind */
+  .hg-pack { position: relative; display: block; }
+  .hg-pack:not([data-n='1']) .hg-jarpic:last-child { width: 82%; margin-bottom: 0; }
+  .hg-pack .hg-jarpic:not(:last-child) { position: absolute; bottom: 7%; left: 0; width: 60%; filter: brightness(0.72); }
+  .hg-pack .hg-jarpic:nth-last-child(2) { left: auto; right: 0; }
   .hg-hv-sums div { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; padding: 0.35rem 0; border-top: 1px solid rgba(242, 239, 232, 0.12); }
   .hg-hv-sums .is-jar { border: 0; }
   .hg-hv-sums dt { font-size: 0.85rem; color: #c9c5cf; }
@@ -1813,8 +1827,12 @@ import V2Layout from '../layouts/V2Layout.astro';
     .hg-heat:not(.is-full) { scale: 0.6; }
     .hg-heat.is-none { visibility: hidden; }
     .hg-heat:not(.is-full) .hg-heat-label { visibility: hidden; }
+    /* and bee sight's the same, under the other thumb */
+    .hg-see { right: auto; left: clamp(1rem, 4vw, 3rem); transition: scale 0.35s cubic-bezier(0.3, 1.4, 0.5, 1); transform-origin: 0 100%; }
+    .hg-see:not(.is-ready, [aria-pressed='true']) { scale: 0.6; }
+    .hg-see .hg-call-txt { display: none; }
   }
-  @media (prefers-reduced-motion: reduce) { .hg.is-fight :is(.hg-heat, .hg-honeyp) { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .hg.is-fight :is(.hg-heat, .hg-honeyp, .hg-see) { transition: none; } }
   /* the evening: the meadow, a line now and then, and the way in */
   .hg.is-dusk {
     :is(.hg-stat, .hg-map, .hg-guideb, .hg-call, .hg-heat, .hg-heatbar, .hg-queens, .hg-hivebar, .hg-arrow) { display: none; }

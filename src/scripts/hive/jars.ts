@@ -3,6 +3,7 @@
 // mix of the 2 nearest fills and the 2 nearest honeys, so it can be any colour
 // and filled to anywhere, and its label is written on the paper here.
 import { levelOf } from './harvest';
+import { jarsIn } from './honey';
 
 /** what a jar needs to be drawn. No `name` leaves the label blank */
 export type JarLook = { n: number; col: string; name?: string; by?: string; lid?: boolean };
@@ -100,6 +101,8 @@ const paint = (el: HTMLCanvasElement, look: JarLook, level: number, lidUp = 0, p
 const esc = (s: string) => s.replace(/[&"<>]/g, (c) => `&#${c.charCodeAt(0)};`);
 /** a jar for the page. Call `paintJars` on what it's in once it's there */
 export const jarHTML = (look: JarLook, big = false) => `<canvas class="hg-jarpic" width="${big ? 560 : 280}" height="${big ? 588 : 294}" data-jar="${esc(JSON.stringify(look))}" aria-hidden="true"></canvas>`;
+/** a harvest: its label on the front jar, and up to 2 more behind it */
+export const packHTML = (look: JarLook, big = false) => `<span class="hg-pack" data-n="${Math.min(3, Math.max(1, jarsIn(look.n)))}">${jarHTML({ ...look, name: undefined, by: undefined }).repeat(Math.max(0, Math.min(2, jarsIn(look.n) - 1)))}${jarHTML(look, big)}</span>`;
 /** `drop` is a jar whose lid goes on while you watch */
 export const paintJars = async (root: ParentNode, still: boolean, drop?: Element | null) => {
   await loadJars();

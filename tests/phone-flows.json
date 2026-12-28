@@ -126,7 +126,7 @@
       ],
       [
         "night spend",
-        "for (let i = 0; i < 4 && document.querySelector('[data-jobs]').offsetParent === null; i++) { if (document.querySelector('[data-morning]').disabled) await tap('[data-queen-do=keep]', 500); await tap('[data-morning]', 800); }"
+        "for (let i = 0; i < 4 && document.querySelector('[data-jobs]').offsetParent === null; i++) { if (document.querySelector('[data-morning]').disabled) await tap('[data-step=\"queen\"]:not([hidden]) [data-queen-do=keep], [data-step=\"gift\"]:not([hidden]) button', 500); await tap('[data-morning]', 800); }"
       ]
     ]
   },
@@ -391,7 +391,7 @@
     "steps": [
       [
         "queen split",
-        "await tap('[data-title-look]', 900); await tap('.hg-ap3-tag', 700); await tap('[data-play]', 1500); __hive.probe.firstFlight.end(); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click()); __hive.probe.base = 22; __hive.probe.cell = 1; __hive.probe.night(); await wait(900); for (let i = 0; i < 4 && document.querySelector('[data-step=\"queen\"]').hidden; i++) await tap('[data-morning]', 800); await tap('[data-queen-do=split]', 400); for (let i = 0; i < 5 && __hive.probe.views.at.height !== 'apiary'; i++) await tap('[data-morning]', 1500); await wait(1200); if (!document.querySelector('[data-ap3-split=go]')) throw new Error('not at the split');"
+        "await tap('[data-title-look]', 900); await tap('.hg-ap3-tag', 700); await tap('[data-play]', 1500); __hive.probe.firstFlight.end(); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click()); __hive.probe.base = 22; __hive.probe.cell = 1; __hive.probe.night(); await wait(900); for (let i = 0; i < 4 && document.querySelector('[data-step=\"queen\"]').hidden; i++) await tap('[data-morning]', 800); await tap('[data-queen-do=split]', 400); for (let i = 0; i < 8 && __hive.probe.views.at.height !== 'apiary'; i++) { if (document.querySelector('[data-morning]').disabled) await tap('[data-step=\"gift\"]:not([hidden]) button', 400); await tap('[data-morning]', 1500); } await wait(1200); if (!document.querySelector('[data-ap3-split=go]')) throw new Error('not at the split');"
       ]
     ]
   },
@@ -651,7 +651,7 @@
     "steps": [
       [
         "jar midday",
-        "await tap('[data-title-look]', 900); await tap('.hg-ap3-tag', 700); await tap('[data-play]', 1500); const q = __hive.probe; q.firstFlight.end(); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click()); q.save.bestDay = 12; q.save.guide = [...q.guideKeys]; q.day = 10; q.base = 20; q.queens = 1; q.honey = 0; q.save.bank = 420; q.season().honey = 400; q.save.jars.push({ n: 120, key: 'clover', name: 'Clover honey', col: '#f4d57c', say: '', q: 'Philippa', day: 7, season: 1, at: 0, home: [20, 20], when: 0 }); q.today.honey0 = 0; __hive.midday(); await wait(1500); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click()); document.querySelector('[data-mid-no]')?.click(); await wait(3500);"
+        "await tap('[data-title-look]', 900); await tap('.hg-ap3-tag', 700); await tap('[data-play]', 1500); const q = __hive.probe; q.firstFlight.end(); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click()); q.save.bestDay = 12; q.save.guide = [...q.guideKeys]; q.day = 10; q.base = 20; q.queens = 1; q.honey = 0; q.save.bank = 1090; q.season().honey = 400; q.save.jars.push({ n: 120, key: 'clover', name: 'Clover honey', col: '#f4d57c', say: '', q: 'Philippa', day: 7, season: 1, at: 0, home: [20, 20], when: 0 }); q.today.honey0 = 0; __hive.midday(); await wait(1500); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click()); document.querySelector('[data-mid-no]')?.click(); await wait(3500);"
       ],
       [
         "post grow",
@@ -672,6 +672,14 @@
       [
         "posts fight",
         "__hive.probe.afternoon(); await wait(7000);"
+      ],
+      [
+        "posts heat ball",
+        "const q3 = __hive.probe; let hot = false; for (let i = 0; i < 200 && !hot; i++) { q3.enemies.filter((e) => e.alive && e.kind !== 'giant' && e.kind !== 'prize').slice(0, 7).forEach((e, k) => { if (Math.hypot(e.x - 2.2, e.z + 9) > 1.6) { e.x = 2.2 + Math.cos(k) * 0.9; e.z = -9 + Math.sin(k) * 0.9; } }); hot = q3.towers.some((t) => t.ball && t.ball.t > 1.1); if (!hot) await wait(50); } if (!hot) throw new Error('nobody got cooked');"
+      ],
+      [
+        "posts bee sight",
+        "const q2 = __hive.probe; q2.save.tips.push('coach-focus', 'coach-pa'); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click()); for (let i = 0; i < 40 && q2.enemies.filter((e) => e.alive && Math.hypot(e.x, e.z) < 13).length < 5; i++) await wait(250); q2.eye = 1; q2.see(); await wait(900); if (!(q2.focusT > 0)) throw new Error('no bee sight');"
       ]
     ]
   },

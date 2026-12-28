@@ -47,7 +47,7 @@ export function play({ game, root, probe: g }: Open, o: { days: number; aim: boo
   let t = 0, looks = 0;
   const step = () => game.update(DT, (t += DT));
   const click = (sel: string) => (root.querySelector(sel) as HTMLElement).click();
-  g.save.tips = ['fly', 'spray', 'drink', 'dance', 'read', 'call', 'coach-am', 'coach-pm', 'coach-pa', 'coach-patch', 'coach-trap', 'coach-heat', 'coach-see'];
+  g.save.tips = ['fly', 'spray', 'drink', 'dance', 'read', 'call', 'coach-am', 'coach-pm', 'coach-pa', 'coach-patch', 'coach-trap', 'coach-heat', 'coach-focus', 'coach-see'];
   g.beginDays(true, false, { breed: 'amm', hive: 'national', keeper: { hair: 0, face: 0, suit: 0, looks: 50, name: '' } });
   for (let d = 0; d < o.days; d++) {
     let n = 0, at: (typeof g.patches)[number] | null = null;

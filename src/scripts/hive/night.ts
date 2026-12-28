@@ -15,6 +15,8 @@ export type NightReport = {
   came: [kind: string, n: number][]; downed: number; inside: number; stolen: number;
   /** honey that went into the bank tonight, and what's in there now */
   banked: number; bank: number;
+  /** the outpost that stopped the most, and how many */
+  best?: [name: string, n: number];
   /** bees raised overnight, how many of them on pollen, and how many there'll be in the morning, queen included */
   raised: number; onPollen: number; tomorrow: number;
   lost: Gone[]; died: Gone[];
@@ -51,5 +53,6 @@ export function storyOf(r: NightReport, keeper: string) {
   let bees = `Queen ${r.queen} laid ${b(r.raised)} more for the morning${r.onPollen ? ', raised on the pollen' : ''}.`;
   if (r.died.length) bees += r.died.length === 1 ? ` <em>${r.died[0].n}</em> died of old age, at ${plural(r.died[0].age, 'day')}.` : ` ${b(r.died.length)} died of old age.`;
   else if (keeper) bees += ` <em>${keeper}</em> shut them in for the night.`;
+  if (r.best) attack += ` <em>${r.best[0]}</em> stopped the most, ${b(r.best[1])}.`;
   return { honey: honey.join(' '), attack, bees };
 }

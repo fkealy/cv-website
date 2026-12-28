@@ -139,7 +139,7 @@ test('from one hive to the next, by way of the apiary', async () => {
 }, 20000); // the animations run here, so it's slower than the rest
 
 const BEES = { breed: 'amm', hive: 'national', keeper: { hair: 0, face: 0, suit: 0, looks: 50, name: '' } } as const;
-const TAUGHT = ['fly', 'spray', 'drink', 'dance', 'read', 'call', 'coach-am', 'coach-pm', 'coach-pa', 'coach-patch', 'coach-trap', 'coach-heat'];
+const TAUGHT = ['fly', 'spray', 'drink', 'dance', 'read', 'call', 'coach-am', 'coach-pm', 'coach-pa', 'coach-patch', 'coach-trap', 'coach-heat', 'coach-focus'];
 
 test('the first wasps you meet come slowly, by name, and are seen before they are stung', async () => {
   const firstWave = async (held: number) => {
@@ -728,12 +728,12 @@ test('the harvest: a jar, a winter, and a new season, even if the page is closed
   probe.goIn();
   to('harvest');
   const bees = Math.max(probe.bees, probe.base);
-  take(200);
+  take(227);
   expect($('[data-hv-say]').textContent).toBe('Every bee will see the spring.');
   next();
-  expect(probe.save.bank).toBe(400 - 200 - bees * 8);
+  expect(probe.save.bank).toBe(400 - 227 - bees * 8);
   expect(probe.save.jars.length).toBe(1);
-  expect(probe.save.jars[0]).toMatchObject({ n: 200, name: 'Heather honey', day: 7, season: 1, home: [bees, bees] });
+  expect(probe.save.jars[0]).toMatchObject({ n: 227, name: 'Heather honey', day: 7, season: 1, home: [bees, bees] });
   expect($('[data-winter-shelf] .is-new')).toBeTruthy();
   expect(Math.max(probe.bees, probe.base)).toBe(bees);
   for (let i = 0; i < 8 && probe.phase === 'night'; i++) next();
@@ -783,9 +783,9 @@ test('the harvest gets you 1 of 3 things for good, and a page closed before you 
   probe.goIn();
   to('harvest');
   const el = $('[data-hv-take]') as HTMLInputElement;
-  el.value = '260';
+  el.value = '454';
   el.dispatchEvent(new Event('input', { bubbles: true }));
-  expect($('[data-hv-size]').textContent).toBe('Medium jar');
+  expect($('[data-hv-size]').textContent).toBe('2 jars');
   to('gift');
   // it can't be skipped, and there are 3 of them
   expect(($('[data-morning]') as HTMLButtonElement).disabled).toBe(true);
@@ -844,6 +844,46 @@ test('a harvest at a hive you were not at waits until you are', async () => {
   expect(probe.save.jars.at(-1)!.day).toBe(7);
   expect(it().due).toBeUndefined();
 });
+
+test('bee sight in a fight: slows them down, everyone goes for the one picked out, and it has to come back', async () => {
+  seed(9);
+  const { game, root, probe: g } = await openGame();
+  g.beginDays(true, false, BEES);
+  const see = root.querySelector('[data-see]') as HTMLButtonElement;
+  let t = 0;
+  const run = (s: number) => { for (let i = 0; i < s * 60; i++) game.update(1 / 60, (t += 1 / 60)); };
+  // not before the first harvest
+  g.afternoon();
+  g.eye = 1;
+  run(1);
+  g.see();
+  expect([see.hidden, g.focusT]).toEqual([true, 0]);
+  g.save.jars.push({ n: 227 } as never);
+  g.day = 12;
+  g.placeTower(1, 'guard', 3, 'heat');
+  g.placeTower(2, 'guard', 3, 'queen', 'Maud');
+  g.afternoon();
+  run(4);
+  expect(see.hidden).toBe(false);
+  // half charged isn't enough
+  g.eye = 0.5;
+  g.see();
+  expect(g.focusT).toBe(0);
+  g.eye = 1;
+  g.see();
+  expect(g.focusT).toBeGreaterThan(4);
+  run(0.5);
+  expect(g.mark).toBeTruthy();
+  // it runs out by itself, and can't be used again straight away
+  run(5);
+  expect([g.focusT, g.mark]).toEqual([0, null]);
+  expect(g.eye).toBeLessThan(0.6);
+  run(6);
+  expect(g.towers.reduce((a, x) => a + (x.kills ?? 0), 0)).toBeGreaterThan(0);
+  // and a post that's stopped some can still be opened
+  g.openSlot(1);
+  expect(root.querySelector('.hg-pop')!.textContent).toContain('Stopped so far');
+}, 20000);
 
 test('3 seasons: spring eases off, and someone with an ordinary aim can get there', async () => {
   seed(7);

@@ -11,7 +11,7 @@ import * as THREE from 'three';
 type Lit = { x: number; z: number; r: number; n: number; max: number; flow: boolean; at: { x: number; z: number; hy: number; n: number; max: number }[] };
 
 export function createSight(most: number) {
-  const pos = new Float32Array(most * 3), how = new Float32Array(most * 3); // how: size, brightness, and whether it's a flower or the glow over a patch
+  const pos = new Float32Array(most * 3), how = new Float32Array(most * 3); // how: size, brightness, and what it is: 0 a flower, 1 the glow over a patch, 2 a raider, 3 the raider picked out
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('how', new THREE.BufferAttribute(how, 3));
@@ -23,6 +23,7 @@ export function createSight(most: number) {
       void main() {
         vec4 p = modelViewMatrix * vec4(position, 1.0);
         vHow = how;
+        if (how.z > 1.5) p.xyz *= 1.0 - 1.2 / max(3.0, length(p.xyz)); // a raider's is in front of it, not lost behind
         gl_Position = projectionMatrix * p;
         gl_PointSize = uK < 0.01 ? 0.0 : how.x * uTall * projectionMatrix[1][1] * 0.5 / max(0.5, -p.z);
       }`,
@@ -31,6 +32,11 @@ export function createSight(most: number) {
       void main() {
         vec2 q = gl_PointCoord * 2.0 - 1.0;
         float r = length(q), a = atan(q.y, q.x), light;
+        if (vHow.z > 1.5) { // a raider: a halo, and a target round the one they're all going for. Never so bright it goes white
+          float on = pow(max(0.0, 1.0 - r), 1.3) * 0.75, ring = vHow.z > 2.5 ? smoothstep(0.1, 0.03, abs(r - 0.62)) : 0.0;
+          gl_FragColor = vec4(vec3(0.8, 0.1, 1.0) * min(1.0, on + ring) * vHow.y * uK, 1.0);
+          return;
+        }
         if (vHow.z > 0.5) light = pow(max(0.0, 1.0 - r), 2.2) * 0.5; // over the patch
         else {
           float petals = 0.74 + 0.2 * cos(a * 6.0);
@@ -50,13 +56,17 @@ export function createSight(most: number) {
     points,
     /** 0 your eyes, 1 hers */
     get k() { return k; },
-    tick(on: boolean, still: boolean, patches: Lit[], t: number, dt: number) {
+    /** raiders: who's lit up in a fight. pick: the one they're all going for */
+    tick(on: boolean, still: boolean, patches: Lit[], t: number, dt: number, raiders?: { x: number; z: number; r: number; pick: boolean }[]) {
       k = still ? Number(on) : THREE.MathUtils.clamp(k + (on ? dt : -dt) / 0.45, 0, 1);
       u.uK.value = k * k * (3 - 2 * k); u.uT.value = still ? 0 : t;
       if (!k) return;
       let i = 0;
       const put = (x: number, y: number, z: number, size: number, light: number, patch: number) => { if (i < most) { pos.set([x, y, z], i * 3); how.set([size, light, patch], i++ * 3); } };
-      for (const p of patches) {
+      if (raiders) for (const e of raiders) {
+        put(e.x, 0.85, e.z, (e.r + 0.25) * (e.pick ? 7 + 0.7 * Math.sin(t * 12) : 4.6), e.pick ? 1 : 0.85, e.pick ? 3 : 2);
+      }
+      else for (const p of patches) {
         if (p.n <= 0.05) continue;
         // the richest you'd find on an ordinary day is about 25
         const rich = Math.min(1, p.n / 25);

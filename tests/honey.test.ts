@@ -1,8 +1,8 @@
 // What honey is for: the sums behind the jar, what it gets you, and the outposts.
 import { expect, test } from 'bun:test';
 import { GIFTS, giftsFor } from '../src/scripts/hive/gifts';
-import { haul, jarNow, lootOf, sizeOf, SIZES } from '../src/scripts/hive/honey';
-import { startAt } from '../src/scripts/hive/harvest';
+import { haul, inJars, JAR, jarNow, lootOf, sizeOf, SIZES } from '../src/scripts/hive/honey';
+import { levelOf, startAt } from '../src/scripts/hive/harvest';
 import { FORM_KEYS, FORMS } from '../src/scripts/hive/posts';
 
 test('a bigger colony brings in more, up to a point', () => {
@@ -19,21 +19,34 @@ test('raiders are worth less and less, and never the main income', () => {
   for (let n = 1; n < 700; n++) expect(lootOf(n)).toBeGreaterThan(lootOf(n - 1));
 });
 
-test('the jar: the winter eats first, spending lowers it, and it fills to the next size', () => {
-  const j = (pot: number) => jarNow(pot, 2000, 20, 8);
-  expect(j(100)).toMatchObject({ need: 160, fed: 100, spare: 0, size: 0 });
-  expect(j(160).level).toBeCloseTo(j(160).line);
-  expect(j(300).level).toBeGreaterThan(j(260).level - 0.6);
-  for (let p = 0; p < 1200; p += 10) expect(j(p + 10).spare).toBeGreaterThanOrEqual(j(p).spare);
-  expect(sizeOf(SIZES[1].at)).toBe(2);
-  expect(sizeOf(SIZES[1].at - 1)).toBe(1);
+test('the jars: the winter eats first, every gram after that counts, and spending takes it back out', () => {
+  const j = (pot: number) => jarNow(pot, 20, 8);
+  expect(j(100)).toEqual({ need: 160, fed: 100, spare: 0, jars: 0, part: 0 });
+  expect(j(160 + JAR)).toMatchObject({ jars: 1, part: 0 });
+  // no cap: honey from any week goes in
+  expect(j(2250)).toMatchObject({ spare: 2090, jars: 9, part: 2090 - 9 * JAR });
+  for (let p = 0; p < 3000; p += 7) { const a = j(p); expect(a.fed + a.jars * JAR + a.part).toBe(p); }
+  expect([sizeOf(JAR - 1), sizeOf(JAR), sizeOf(2 * JAR), sizeOf(4 * JAR), sizeOf(40 * JAR)]).toEqual([0, 1, 2, 3, 3]);
+  expect(SIZES.map((x) => x.at)).toEqual([JAR, 2 * JAR, 4 * JAR]);
+  expect([inJars(90), inJars(JAR), inJars(700)]).toEqual(['90g', '1 jar', '3 jars']);
 });
 
-test('the harvest never starts on a jar that starves anybody', () => {
-  for (const bees of [5, 20, 60]) for (const bank of [0, 100, 400, 900, 2000]) expect(bank - startAt(5000, bank, bees)).toBeGreaterThanOrEqual(Math.min(bank, bees * 8));
+test('a jar looks as full as it is', () => {
+  expect(levelOf(0)).toBe(0);
+  expect(levelOf(JAR / 2)).toBeCloseTo(0.5);
+  expect(levelOf(JAR)).toBe(1);
+  expect(levelOf(9 * JAR)).toBe(1);
 });
 
-test('a bigger jar gets better things, nothing twice, and it runs out', () => {
+test('the harvest never starts on jars that starve anybody', () => {
+  for (const bees of [5, 20, 60]) for (const bank of [0, 100, 400, 900, 2000, 5000]) {
+    const t = startAt(bank, bees);
+    expect(bank - t).toBeGreaterThanOrEqual(Math.min(bank, bees * 8));
+    if (bank >= JAR) expect(t % JAR).toBe(0);
+  }
+});
+
+test('more jars get better things, nothing twice, and it runs out', () => {
   const best = (n: 1 | 2 | 3) => giftsFor(n, []).map((g) => g.size);
   expect(giftsFor(0, [])).toEqual([]);
   expect([best(1), best(2), best(3)]).toEqual([[1, 1, 1], [2, 2, 2], [3, 3, 3]]);

@@ -19,13 +19,12 @@ test('winter: what they need, who goes short, and nobody is wiped out', () => {
 });
 
 test('the jar holds what they made, never more than is there, and starts where nobody goes hungry', () => {
-  expect(mostOf(126, 900)).toBe(120);
-  expect(mostOf(900, 47)).toBe(40);
-  expect(mostOf(5, 5)).toBe(0);
-  for (const [made, bank, bees] of [[900, 900, 20], [100, 900, 20], [900, 150, 20], [0, 0, 5]]) {
-    const t = startAt(made, bank, bees);
-    expect(t).toBeLessThanOrEqual(mostOf(made, bank));
-    expect(t ? afterWinter(bank, t, bees).lost : 0).toBe(0);
+  // whole jars, or a bit of one if there isn't a jarful
+  expect([mostOf(126), mostOf(5), mostOf(227), mostOf(900)]).toEqual([120, 0, 227, 681]);
+  for (const bank of [0, 60, 300, 2000]) for (const bees of [4, 30]) {
+    const t = startAt(bank, bees);
+    expect(t).toBeLessThanOrEqual(mostOf(bank));
+    expect(afterWinter(bank, t, bees).lost).toBe(afterWinter(bank, 0, bees).lost);
   }
 });
 
