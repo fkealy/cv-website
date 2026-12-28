@@ -52,7 +52,7 @@ import { fateOf, FULL, sayOf, tagOf, thenOf } from './hive/fate';
 import { afterWinter, biggest, harvestDay, honeyOf, isHarvest, mostOf, nightsTo, PER_BEE, season0, seasonOf, startAt, STEP } from './hive/harvest';
 import { giantOn, raidOf } from './hive/raids';
 import { createSight } from './hive/sight';
-import { createFlock, steerSwarm, type Steer } from './hive/flight';
+import { createFlock, hum, steerSwarm, type Steer } from './hive/flight';
 import { fillingJar, jarHTML, loadJars, paintJars } from './hive/jars';
 import { createMusic } from './hive/music/player';
 import type { PartKey } from './hive/music/score';
@@ -1602,6 +1602,7 @@ export function createHiveGame(o: Opts) {
   const panBy = (d: number) => { panTo = THREE.MathUtils.clamp(panTo + d, -panMax, panMax); };
   // swing round far enough to have a ring, and room for its menu, on the screen
   const panToRing = (i: number) => { if (panMax) panTo = THREE.MathUtils.clamp(SLOTS[i].a, -panMax, panMax); };
+  let swung = 0, tipped = 0; // and its lean into a turn, when they're flown by hand
   let camYaw = 0; // the view's turn round the hive, following the swarm in a fight
   const camTurn = () => (o.reduceMotion ? 0 : CAM_TURN);
   // With a mouse the view can't follow the swarm: the swarm follows the pointer,
@@ -1754,7 +1755,7 @@ export function createHiveGame(o: Opts) {
   let active = false;
   // the swarm's centre and the way it faces (a: 0 = down the meadow). On the
   // arc in the afternoon, anywhere over the meadow in the morning
-  const P = { a: 0, ta: 0, va: 0, inv: 0, x: 0, z: -ARC, tx: 0, tz: -ARC, vx: 0, vz: 0 };
+  const P = { a: 0, ta: 0, va: 0, inv: 0, x: 0, z: -ARC, tx: 0, tz: -ARC, vx: 0, vz: 0, /** how fast the swarm's coming round, when it's flown by hand */ turn: 0 };
   // each bee: where it is, its slot in the swarm, and, over flowers, the one it's working
   type SwarmBee = { x: number; z: number; y: number; ox: number; oz: number; ph: number; yaw: number; f: Flower | null; hop: number; landed: boolean; w: Worker };
   let swarm: SwarmBee[] = [];
@@ -6247,7 +6248,7 @@ export function createHiveGame(o: Opts) {
         if (!(steer && steer.push > 0.02) && Math.hypot(P.vx, P.vz) < 0.05) flying = false;
       } else {
         // on their own way to somewhere: at it, up to a top speed
-        flying = false;
+        flying = false; P.turn = 0;
         const dx = P.tx - P.x, dz = P.tz - P.z, d = Math.hypot(dx, dz), sp = Math.min(top, d * 3);
         const wx = d > 0.01 ? (dx / d) * sp : 0, wz = d > 0.01 ? (dz / d) * sp : 0;
         P.vx += (wx - P.vx) * Math.min(1, dt * 5);
@@ -6811,8 +6812,10 @@ export function createHiveGame(o: Opts) {
         // the first morning, out of the door one after another
         const go = firstFlight.out(i, swarm.length), arc = Math.sin(go * Math.PI), ease = k * k * (3 - 2 * k);
         // coming in to a flower she sits back on the air and hovers, legs down
+        // and never quite still: a hum of small loops, and only a tremble once she's going in to a flower or holding her place in a fight
+        const hm = o.reduceMotion ? null : hum(i, t, Math.min(1, w.s / 7)), hk = hm ? go * (phase === 'defend' ? 0.4 : b.f ? 0.25 : 1) : 0;
         const near = b.f ? THREE.MathUtils.clamp(1 - Math.hypot(b.f.x - b.x, b.f.z - b.z) / 0.8, 0, 1) : 0, off = Math.atan2(Math.sin(-w.h - b.yaw), Math.cos(-w.h - b.yaw));
-        putInsect(swarmMesh, i, THREE.MathUtils.lerp(Math.sin(i * 2.4) * 0.12, THREE.MathUtils.lerp(b.x, w.x, ease), go) - arc * (0.25 + 0.25 * Math.sin(i * 1.9)), THREE.MathUtils.lerp(0.3, THREE.MathUtils.lerp(b.y, w.y, ease), go) + arc * 0.25, THREE.MathUtils.lerp(-0.6, THREE.MathUtils.lerp(b.z, w.z, ease), go), BEE, b.yaw + off * ease, w.bank * ease, Math.sin(t * 50 + b.ph), THREE.MathUtils.lerp(near * 0.5, w.pitch, ease));
+        putInsect(swarmMesh, i, THREE.MathUtils.lerp(Math.sin(i * 2.4) * 0.12, THREE.MathUtils.lerp(b.x, w.x, ease), go) - arc * (0.25 + 0.25 * Math.sin(i * 1.9)) + (hm ? hm.x * hk : 0), THREE.MathUtils.lerp(0.3, THREE.MathUtils.lerp(b.y, w.y, ease), go) + arc * 0.25 + (hm ? hm.y * hk : 0), THREE.MathUtils.lerp(-0.6, THREE.MathUtils.lerp(b.z, w.z, ease), go) + (hm ? hm.z * hk : 0), BEE, b.yaw + off * ease + (hm ? hm.nose * hk : 0), w.bank * ease + (hm ? hm.roll * hk : 0), Math.sin(t * 50 + b.ph), THREE.MathUtils.lerp(near * 0.5, w.pitch, ease));
       } else if (settle.homing) {
         const w = settle.walk(i);
         putInsect(swarmMesh, i, b.x, b.y, b.z, w.gone ? 0.0001 : BEE * 0.8, b.yaw, Math.sin(t * 24 + b.ph) * 0.05 * (w.w > 0 && w.w < 1 ? 1 : 0), w.land < 1 ? Math.sin(t * 50 + b.ph) : -1.2, 0, w.land < 1 ? 0 : 1.12);
@@ -7025,7 +7028,17 @@ export function createHiveGame(o: Opts) {
     qYaw.setFromAxisAngle(UP, -camYaw);
     camera.position.applyQuaternion(qYaw);
     camera.quaternion.copy(camQ).premultiply(qYaw);
+    // flown by hand it comes round after them a little and tips into the turn, so a curve's something you feel
+    const flownNow = roam() && !settle.on && !settle.homing && !firstFlight.on && !o.reduceMotion;
+    swung += ((flownNow ? -P.vx * 0.012 : 0) - swung) * (1 - Math.exp(-1.8 * dtRaw));
+    tipped += ((flownNow ? THREE.MathUtils.clamp(P.turn * Math.min(1, Math.hypot(P.vx, P.vz) / 6), -5, 5) * -0.011 : 0) - tipped) * (1 - Math.exp(-4 * dtRaw));
+    if (Math.abs(swung) > 1e-4) {
+      qYaw.setFromAxisAngle(UP, swung);
+      camera.position.sub(v3.set(camOff.x, 0, camOff.z - ARC)).applyQuaternion(qYaw).add(v3);
+      camera.quaternion.premultiply(qYaw);
+    }
     camera.rotateX(ROAM.tilt * roamK);
+    camera.rotateZ(tipped);
     if (eve.warm > 0 && phase !== 'over') camera.rotateX(0.13 * eve.warm); // looking up a little, at the sky
     if (phase === 'evening') settle.view(camera);
     firstFlight.view(camera);
@@ -7052,7 +7065,7 @@ export function createHiveGame(o: Opts) {
     }
     // the sky turns with it, nearly: it's far off, but the photo has edges
     for (const s of skies) {
-      const sa = -camYaw * 0.88, sz = s.position.z;
+      const sa = -camYaw * 0.88 + swung, sz = s.position.z;
       s.position.x = camOff.x * Math.cos(sa) + sz * Math.sin(sa);
       s.rotation.y = sa;
     }
