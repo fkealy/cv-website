@@ -34,7 +34,7 @@ export const pick = <T,>(a: readonly T[]) => a[Math.floor(Math.random() * a.leng
 
 // hive upgrades, bought with banked honey between runs (and at night)
 export const UPGRADES = [
-  { key: 'bees', name: 'Bigger colony', what: (l: number) => `Start with ${5 + (l + 1) * 2} bees`, cost: (l: number) => 40 + l * 40, max: 5 },
+  { key: 'bees', name: 'Bigger colony', what: (l: number) => `Start with ${5 + (l + 1) * 2} bees. More bees carry more nectar home`, cost: (l: number) => 40 + l * 40, max: 5 },
   { key: 'stings', name: 'Bigger venom sacs', what: (l: number) => `Venom for ${Math.round((VENOM0 + (l + 1) * VENOM_UP) * 0.4)} seconds of stinging`, cost: (l: number) => 30 + l * 30, max: 5 },
   { key: 'heat', name: 'Warmer hive', what: (l: number) => `Heat ball charges ${(l + 1) * 20}% faster`, cost: (l: number) => 50 + l * 50, max: 4 },
   // a beekeeper's fix: mites that fall off the bees drop through the mesh and can't climb back
@@ -46,8 +46,13 @@ export const UPGRADES = [
 // defences, bought with honey at midday
 export const TOWERS: Record<TowerKind, { name: string; what: string; cost: number[] }> = {
   guard: { name: 'Guard post', what: 'Guard bees that sting anything in reach', cost: [30, 40, 60] },
-  patch: { name: 'Propolis', what: 'Sticky ground. Anything crossing it slows right down', cost: [20, 30] },
-  trap: { name: 'Hornet trap', what: 'A jar that catches the first few that come close', cost: [25, 35] },
+  patch: { name: 'Propolis', what: 'Sticky ground. Anything crossing it slows right down', cost: [20, 30, 160] },
+  trap: { name: 'Hornet trap', what: 'A jar that catches the first few that come close', cost: [25, 35, 160] },
+};
+/** the last level of these waits for a harvest */
+export const LAST: Partial<Record<TowerKind, { lvl: number; name: string; what: string }>> = {
+  patch: { lvl: 3, name: 'Propolis bog', what: "Wider, and nothing small gets out of it" },
+  trap: { lvl: 3, name: 'Bottomless trap', what: 'It empties itself between waves' },
 };
 // one new thing to build a day, so each gets learned: guard posts, propolis, then traps the day before the hornets
 export const BUILD_DAY: Record<TowerKind, number> = { guard: 1, patch: 2, trap: 3 };
@@ -58,7 +63,7 @@ export const DANCE_COST = 15, DANCE_PACK = 3, DANCE_MAX = 9;
 // ---- a new colony: which bees, which hive, and the beekeeper ----
 // Each kind of honeybee gets one small thing it's really known for. Colonies
 // from before there was a choice are a local mix, with nothing extra
-export type Breed = 'local' | 'amm' | 'buckfast' | 'carnica' | 'ligustica';
+export type Breed = 'local' | 'amm' | 'buckfast' | 'carnica' | 'ligustica' | 'caucasica' | 'siciliana';
 export type HiveKind = 'skep' | 'national' | 'wbc' | 'topbar';
 export type Keeper = { hair: number; face: number; suit: number; looks: number; name?: string };
 export const BREEDS: Record<Breed, { name: string; many: string; latin: string; col: string; band: string; trait: string; fact: string }> = {
@@ -66,9 +71,13 @@ export const BREEDS: Record<Breed, { name: string; many: string; latin: string; 
   buckfast: { name: 'Buckfast', many: 'Buckfast bees', latin: 'Bred in Devon', col: '#c98a3a', band: '#2a1a0c', trait: 'Mites build up a quarter slower', fact: 'Bred by Brother Adam, a monk at Buckfast Abbey, to be gentle and to fight off disease.' },
   carnica: { name: 'Carniolan', many: 'Carniolan bees', latin: 'Apis mellifera carnica', col: '#9a8a76', band: '#231c15', trait: 'Starts with 2 extra bees', fact: 'From the Slovenian Alps. Quiet all winter, then the colony grows fast as soon as spring comes.' },
   ligustica: { name: 'Italian', many: 'Italian bees', latin: 'Apis mellifera ligustica', col: '#e9b44c', band: '#3a2410', trait: '10% more nectar from every flower', fact: 'The most widely kept honeybee in the world. Gentle, and makes a lot of honey.' },
+  // these 2 come out of a large jar (`gifts.ts`)
+  caucasica: { name: 'Caucasian', many: 'Caucasian bees', latin: 'Apis mellifera caucasica', col: '#8d8781', band: '#1c1917', trait: 'Propolis costs half as much', fact: 'From the mountains of Georgia. Gentle, with a very long tongue, and they put propolis on everything.' },
+  siciliana: { name: 'Sicilian', many: 'Sicilian black bees', latin: 'Apis mellifera siciliana', col: '#5a4028', band: '#120c08', trait: '1 extra bee every night', fact: 'Dark bees from Sicily. In November, with the summer long gone, they still raise more young than Italian bees do.' },
   local: { name: 'Local mix', many: 'A local mix of bees', latin: 'Whatever turned up', col: '#d39a3c', band: '#24170b', trait: 'Nothing extra', fact: 'A bit of everything, like most bees in Britain.' },
 };
 export const BREED_PICKS: Breed[] = ['amm', 'buckfast', 'carnica', 'ligustica'];
+export const RARE: Breed[] = ['caucasica', 'siciliana'];
 // Hives are trade-offs, not upgrades: each is better at one thing and worse at
 // another. The skep and the National are there from the start; the other two
 // are bought once, with banked honey, and then every new colony can have one
@@ -98,7 +107,8 @@ export const KEEPER_ROWS: { key: Exclude<keyof Keeper, 'looks' | 'name'>; label:
   { key: 'face', label: 'Face', under: 'behind the veil', opts: ['Freckles', 'Beard', 'Big grin', 'Moustache', 'Stern', 'Winking'] },
   { key: 'suit', label: 'Suit', under: 'bees go for dark colours', opts: ['White', 'Also white', 'Ivory', 'Brilliant white', 'Eggshell', 'Magnolia'] },
 ];
-// at midday the hive spends today's honey on defences, plus this much from the bank
+// at midday the hive spends today's honey on defences, plus this much from the bank.
+// Only until the family's first harvest: after that it's all theirs to spend, or not
 export const FROM_BANK = 40;
 // who comes for the hive, by day: wasps first (the raiders every beekeeper
 // knows), then the Asian hornet turns up, then Britain's own hornet joins in

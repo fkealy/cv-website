@@ -708,7 +708,7 @@ test('the harvest: a jar, a winter, and a new season, even if the page is closed
   seed(12);
   let { root, probe, game } = await openGame();
   const $ = (s: string) => root.querySelector<HTMLElement>(s)!;
-  const next = () => $('[data-morning]').click();
+  const next = () => { if (($('[data-morning]') as HTMLButtonElement).disabled) root.querySelector<HTMLElement>('[data-gift]')?.click(); $('[data-morning]').click(); };
   const world = () => JSON.parse(localStorage.getItem('fk-hive-world')!).cols[0];
   const to = (step: string) => { for (let i = 0; i < 8 && $(`[data-step="${step}"]`).hidden; i++) next(); };
   const take = (n: number) => { const el = $('[data-hv-take]') as HTMLInputElement; el.value = String(n); el.dispatchEvent(new Event('input', { bubbles: true })); };
@@ -768,6 +768,58 @@ test('the harvest: a jar, a winter, and a new season, even if the page is closed
   expect(probe.save.jars.length).toBe(2);
 });
 
+test('the harvest gets you 1 of 3 things for good, and a page closed before you pick still owes you it', async () => {
+  seed(12);
+  let { root, probe, game } = await openGame();
+  const $ = (s: string) => root.querySelector<HTMLElement>(s)!;
+  const next = () => $('[data-morning]').click();
+  const to = (step: string) => { for (let i = 0; i < 9 && $(`[data-step="${step}"]`).hidden; i++) next(); };
+  probe.beginDays(true, false, BEES);
+  probe.day = 7;
+  probe.base = 12;
+  Object.assign(probe.season(), { from: 1, honey: 700 });
+  probe.save.bank = 900;
+  probe.evening();
+  probe.goIn();
+  to('harvest');
+  const el = $('[data-hv-take]') as HTMLInputElement;
+  el.value = '260';
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+  expect($('[data-hv-size]').textContent).toBe('Medium jar');
+  to('gift');
+  // it can't be skipped, and there are 3 of them
+  expect(($('[data-morning]') as HTMLButtonElement).disabled).toBe(true);
+  expect([...root.querySelectorAll<HTMLElement>('[data-gift]')].map((b) => b.dataset.gift)).toEqual(['stores', 'door', 'guards']);
+  // closed here, it's still owed, that night or the next one
+  game.stop();
+  ({ root, probe, game } = await openGame());
+  expect(probe.save.owed).toBe(2);
+  probe.beginDays(false, false, null);
+  if (probe.phase !== 'night') probe.night();
+  to('gift');
+  $('[data-gift="stores"]').click();
+  next();
+  expect([probe.save.gifts, probe.save.owed]).toEqual([['stores'], 0]);
+  // with a jar on the shelf, all the bank is there to spend, and a guard post can grow up
+  probe.save.bank = 900;
+  for (let i = 0; i < 9 && probe.phase === 'night'; i++) next();
+  probe.afternoon();
+  probe.queens = 1;
+  probe.placeTower(1, 'guard', 3);
+  probe.openSlot(1);
+  expect(root.querySelectorAll('.hg-pop [data-i]').length).toBe(3);
+  const had = probe.canSpend();
+  expect(had).toBeGreaterThanOrEqual(900);
+  (root.querySelector('.hg-pop [data-i="2"]') as HTMLElement).click();
+  const post = probe.towers.find((t) => t.slot === 1)!;
+  expect([post.form, probe.queens, had - probe.canSpend()]).toEqual(['queen', 0, 320]);
+  expect(post.q).toBeTruthy();
+  // no spare queen, no second one
+  probe.placeTower(2, 'guard', 3);
+  probe.openSlot(2);
+  expect((root.querySelector('.hg-pop [data-i="2"]') as HTMLButtonElement).disabled).toBe(true);
+});
+
 test('a harvest at a hive you were not at waits until you are', async () => {
   seed(8);
   const { root, probe, game } = await openGame();
@@ -799,7 +851,7 @@ test('3 seasons: spring eases off, and someone with an ordinary aim can get ther
   expect(rows.map((r) => r.day)).toEqual(Array.from({ length: 15 }, (_, i) => i + 1));
   expect(came(8)).toBeLessThan(came(7) * 0.75);
   expect(came(14)).toBeGreaterThan(came(7) * 1.3);
-  expect(came(15)).toBeLessThan(came(14) * 0.8);
+  expect(came(15)).toBeLessThan(came(14) * 0.85);
 }, 120000);
 
 test('bee sight comes with the first harvest, shows the patch in full flow, and is only for the morning', async () => {

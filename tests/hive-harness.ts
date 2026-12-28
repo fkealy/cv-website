@@ -77,7 +77,7 @@ export function play({ game, root, probe: g }: Open, o: { days: number; aim: boo
     if (g.phase !== 'night' || o.stopAtNight) break;
     // through the night the way a player goes, choosing when there's a new queen
     for (let k = 0; g.phase === 'night' && k < 12; k++) {
-      if ((root.querySelector('[data-morning]') as HTMLButtonElement).disabled) click(`[data-queen-do="${o.queen ?? 'keep'}"]`);
+      if ((root.querySelector('[data-morning]') as HTMLButtonElement).disabled) click((root.querySelector('[data-step="gift"]') as HTMLElement).hidden ? `[data-queen-do="${o.queen ?? 'keep'}"]` : '[data-gift]');
       click('[data-morning]');
     }
     // with other colonies the night ends at the apiary: stay with this one

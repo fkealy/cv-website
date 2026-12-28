@@ -3,6 +3,7 @@
 // is yours to keep. Nothing here is a dice roll: the screen says what will
 // happen before you choose it, from the same sums (`afterWinter`).
 import { seasonDay, SEASON } from './farm';
+import { sizeOf, SIZES } from './honey';
 import type { Jar, Season } from './saves';
 
 /** honey each bee needs to see the spring */
@@ -25,15 +26,15 @@ export const mostOf = (made: number, bank: number) => Math.max(0, Math.floor(Mat
 
 export type Winter = { need: number; eaten: number; short: number; lost: number; left: number };
 /** what a jar of this size leaves: honey eaten, bees who won't see the spring, and what's left to spend */
-export function afterWinter(bank: number, take: number, bees: number): Winter {
-  const need = bees * PER_BEE, kept = Math.max(0, bank - take), eaten = Math.min(need, kept), short = need - eaten;
-  const lost = Math.max(0, Math.min(Math.ceil(short / PER_BEE), Math.floor(bees / 3), bees - FEWEST));
+export function afterWinter(bank: number, take: number, bees: number, perBee = PER_BEE): Winter {
+  const need = bees * perBee, kept = Math.max(0, bank - take), eaten = Math.min(need, kept), short = need - eaten;
+  const lost = Math.max(0, Math.min(Math.ceil(short / perBee), Math.floor(bees / 3), bees - FEWEST));
   return { need, eaten, short, lost, left: kept - eaten };
 }
-/** where the jar starts: half of what they can spare, so nobody goes hungry by accident */
-export const startAt = (made: number, bank: number, bees: number) => {
-  const spare = Math.max(0, Math.min(mostOf(made, bank), bank - bees * PER_BEE));
-  return Math.floor(spare / 2 / STEP) * STEP;
+/** where the jar starts: the biggest size they can spare, or half of what there is, and nobody goes hungry by accident */
+export const startAt = (made: number, bank: number, bees: number, perBee = PER_BEE) => {
+  const spare = Math.max(0, Math.min(mostOf(made, bank), bank - bees * perBee));
+  return Math.max(Math.floor(spare / 2 / STEP) * STEP, SIZES[sizeOf(spare) - 1]?.at ?? 0);
 };
 
 /** the honey each flower makes: what's on the label, its colour in the jar, and what to know about it */

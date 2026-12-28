@@ -647,6 +647,17 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg .hg-pop-buy:disabled .hg-hex { background: #8d8a94; }
   .hg-pop-max { margin: 0; padding: 0.55rem; border-radius: 12px; text-align: center; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.14em; color: #a7d28a; background: rgba(167, 210, 138, 0.08); }
   .hg-pop-opts { display: grid; gap: 0.35rem; }
+  .hg-pop-say { margin: 0; font-size: 0.85rem; line-height: 1.35; color: #c9c5cf; }
+  .hg-pop-say b { color: #f2efe8; font-weight: 600; }
+  .hg-pop-jar { display: flex; align-items: center; justify-content: center; gap: 0.4rem; margin: 0; font-size: 0.8rem; line-height: 1.3; color: #c9c5cf; }
+  .hg-pop-jar svg { flex: none; width: 1.1rem; height: 1.1rem; fill: none; stroke: #f5b942; stroke-width: 1.8; }
+  /* what's in the season's jar, over the jar itself */
+  .hg-jarsay { position: absolute; left: 0; top: 0; z-index: 3; margin: 0; padding: 0.3rem 0.6rem; border-radius: 999px; background: rgba(9, 8, 10, 0.78); color: #f2efe8; font-size: 0.8rem; line-height: 1.2; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.25s; }
+  .hg-jarsay.is-on { opacity: 1; }
+  .hg-jarsay b, .hg-bank small b { font-family: var(--font-mono); font-weight: 500; color: #f5b942; }
+  .hg-bank small { font-size: 0.8rem; color: #c9c5cf; text-transform: none; letter-spacing: 0; }
+  .hg-nsay .hg-bank small b { font-size: inherit; }
+  .hg-nsay .hg-hv-gets { margin: 0; font-size: 0.9rem; line-height: 1.35; color: #f5b942; }
   .hg .hg-pop-opt {
     display: grid; grid-template-columns: 2.2rem minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 0.6rem; row-gap: 0.1rem; align-items: center; text-align: left;
     padding: 0.5rem 0.65rem 0.5rem 0.5rem; border-radius: 12px; border: 1px solid rgba(242, 239, 232, 0.12); background: rgba(242, 239, 232, 0.04); color: inherit; cursor: pointer;

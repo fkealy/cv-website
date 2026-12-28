@@ -416,7 +416,7 @@
       ],
       [
         "harvest shelf",
-        "for (let i = 0; i < 8 && document.querySelector('[data-step=\"spend\"]').hidden; i++) await tap('[data-morning]', 500); await tap('[data-morning]', 2500); if (__hive.probe.phase === 'forage') { await tap('[data-pause-open]', 600); await tap('[data-pause-leave]', 1500); await tap('[data-title-look]', 900); } await tap('[data-ap3-book]', 900); await tap('[data-q-jars]', 600);"
+        "for (let i = 0; i < 8 && document.querySelector('[data-step=\"spend\"]').hidden; i++) { if (!document.querySelector('[data-step=\"gift\"]').hidden) await tap('[data-gift]', 300); await tap('[data-morning]', 500); } await tap('[data-morning]', 2500); if (__hive.probe.phase === 'forage') { await tap('[data-pause-open]', 600); await tap('[data-pause-leave]', 1500); await tap('[data-title-look]', 900); } await tap('[data-ap3-book]', 900); await tap('[data-q-jars]', 600);"
       ],
       [
         "harvest jar",
@@ -643,6 +643,65 @@
       [
         "bee sight flower",
         "{const q=__hive.probe,f=q.patches.find(p=>p.flow); q.P.x=q.P.tx=f.x; q.P.z=q.P.tz=f.z;} await wait(1500);"
+      ]
+    ]
+  },
+  {
+    "save": "two",
+    "steps": [
+      [
+        "jar midday",
+        "await tap('[data-title-look]', 900); await tap('.hg-ap3-tag', 700); await tap('[data-play]', 1500); const q = __hive.probe; q.firstFlight.end(); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click()); q.save.bestDay = 12; q.save.guide = [...q.guideKeys]; q.day = 10; q.base = 20; q.queens = 1; q.honey = 0; q.save.bank = 420; q.season().honey = 400; q.save.jars.push({ n: 120, key: 'clover', name: 'Clover honey', col: '#f4d57c', say: '', q: 'Philippa', day: 7, season: 1, at: 0, home: [20, 20], when: 0 }); q.today.honey0 = 0; __hive.midday(); await wait(1500); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click()); document.querySelector('[data-mid-no]')?.click(); await wait(3500);"
+      ],
+      [
+        "post grow",
+        "const q = __hive.probe; q.placeTower(1, 'guard', 3); q.placeTower(2, 'guard', 3, 'heat'); q.placeTower(5, 'guard', 3, 'forage'); q.placeTower(4, 'guard', 3, 'queen', 'Maud'); q.placeTower(6, 'patch', 2); q.placeTower(3, 'trap', 2); q.openSlot(1); await wait(700);"
+      ],
+      [
+        "post queen",
+        "__hive.probe.openSlot(4); await wait(500);"
+      ],
+      [
+        "post bog",
+        "__hive.probe.openSlot(6); await wait(500);"
+      ],
+      [
+        "posts built",
+        "document.querySelector('.hg-pop .hg-dismiss')?.click(); await wait(700);"
+      ],
+      [
+        "posts fight",
+        "__hive.probe.afternoon(); await wait(7000);"
+      ]
+    ]
+  },
+  {
+    "save": "two",
+    "steps": [
+      [
+        "gift harvest",
+        "await tap('[data-title-look]', 900); await tap('.hg-ap3-tag', 700); await tap('[data-play]', 1500); const q = __hive.probe; q.firstFlight.end(); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click()); q.save.guide = [...q.guideKeys]; q.day = 7; q.base = 20; Object.assign(q.season(), { from: 1, honey: 900 }); q.save.bank = 900; q.evening(); q.goIn(); await wait(1500); for (let i = 0; i < 9 && document.querySelector('[data-step=\"harvest\"]').hidden; i++) { document.querySelector('[data-morning]').click(); await wait(600); } await wait(900);"
+      ],
+      [
+        "gift pick",
+        "for (let i = 0; i < 4 && document.querySelector('[data-step=\"gift\"]').hidden; i++) { document.querySelector('[data-morning]').click(); await wait(1200); } document.querySelector('[data-gift]').click(); await wait(500);"
+      ],
+      [
+        "gift spend",
+        "for (let i = 0; i < 6 && document.querySelector('[data-step=\"spend\"]').hidden; i++) { document.querySelector('[data-morning]').click(); await wait(900); }"
+      ]
+    ]
+  },
+  {
+    "save": "two",
+    "steps": [
+      [
+        "apiary with gifts",
+        "await tap('[data-title-look]', 900); for (let i = 0; i < 2; i++) { await tap('.hg-ap3-tag', 700); await tap('[data-ap3-give=\"ask\"]', 300); await tap('[data-ap3-give=\"yes\"]', 700); }"
+      ],
+      [
+        "setup 6 bees",
+        "__hive.probe.save.gifts.push('caucasica', 'siciliana'); await tap('[data-ap3-new]', 1600);"
       ]
     ]
   }
