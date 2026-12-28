@@ -677,6 +677,11 @@ test('an evening out: they rest in the flowers, find who is about, and fly home 
   expect(probe.settle.on).toBe(true);
   run(20);
   expect(probe.settle.asleep).toBe(1);
+  // stroked one after another with the space bar, till everybody's been said goodnight to
+  for (let i = 0; i < probe.bees; i++) { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' })); window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' })); run(0.1); }
+  expect(probe.stroked.size).toBe(probe.bees);
+  expect(said()).toContain('everybody');
+  expect(probe.settle.on).toBe(true); // and nobody's got up
   // any push and they're up, and flown away like that, not just sent somewhere
   window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyD' }));
   run(1);

@@ -30,6 +30,39 @@ export const haloTex = () => {
 export function createEvening(o: { puff: THREE.Texture; light: boolean }) {
   const rnd = seeded(1207), group = new THREE.Group();
 
+  // ---- the sky: apricot along the hedge, up through rose and lilac to blue, then stars ----
+  const su = { uLate: { value: 0 }, uK: { value: 0 }, uT: { value: 0 } };
+  const hex = (h: string) => { const c = new THREE.Color(h); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
+  const sky = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
+    uniforms: su, transparent: true, depthWrite: false, fog: false,
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float uLate; uniform float uK; uniform float uT; varying vec2 vUv;
+      float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+      float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y); }
+      float puffs(vec2 p) { return noise(p) * 0.55 + noise(p * 2.1 + 7.0) * 0.28 + noise(p * 4.3 + 3.0) * 0.17; }
+      vec3 up(float h, vec3 a, vec3 b, vec3 c, vec3 d) { return mix(mix(mix(a, b, smoothstep(0.0, 0.13, h)), c, smoothstep(0.1, 0.32, h)), d, smoothstep(0.28, 0.7, h)); }
+      void main() {
+        float h = max(0.0, (vUv.y - 0.38) / 0.62); // the horizon's where it is in the photos
+        vec3 gold = up(h, ${hex('#ffd6a4')}, ${hex('#f4ab93')}, ${hex('#c193b8')}, ${hex('#6f7fb4')});
+        vec3 dusk = up(h, ${hex('#eda283')}, ${hex('#a9728f')}, ${hex('#565c94')}, ${hex('#1d2853')});
+        vec3 c = mix(gold, dusk, uLate);
+        // long thin clouds, lit from underneath
+        float cl = smoothstep(0.52, 0.8, puffs(vec2(vUv.x * 9.0 + uT * 0.006, h * 26.0))) * smoothstep(0.02, 0.12, h) * (1.0 - smoothstep(0.3, 0.6, h));
+        c = mix(c, mix(${hex('#ffc3a0')}, ${hex('#c87f92')}, uLate), cl * 0.6);
+        // stars, a few to begin with and then all of them
+        vec2 g = vec2(vUv.x * 178.0, vUv.y * 100.0), id = floor(g);
+        float who = hash(id), d = length(fract(g) - 0.3 - 0.4 * vec2(hash(id + 3.1), hash(id + 8.7)));
+        float star = step(0.93, who) * smoothstep(0.13, 0.0, d) * smoothstep(0.12, 0.42, h) * smoothstep((1.0 - who) * 9.0, 1.0, uLate) * (0.8 + 0.2 * sin(uT * 1.7 + who * 900.0));
+        gl_FragColor = vec4(c + star * vec3(1.0, 0.95, 0.85) * 1.3, uK);
+      }`,
+  }));
+  sky.position.z = -390;
+  sky.renderOrder = -7.5; // over the photos, under the sun
+  sky.visible = false;
+  // and the same behind, which is only seen when they go in at the door
+  const behind = new THREE.Mesh(sky.geometry, sky.material);
+  behind.renderOrder = -7.5; behind.visible = false;
+
   // ---- fireflies: a boxful that goes where the view does, like the pollen ----
   const N = o.light ? 60 : 90, at = new Float32Array(N * 3), who = new Float32Array(N * 2);
   for (let i = 0; i < at.length; i++) at[i] = rnd();
@@ -88,6 +121,7 @@ export function createEvening(o: { puff: THREE.Texture; light: boolean }) {
   let t = -1, warm = 0;
   return {
     group,
+    sky, behind,
     LATE,
     get on() { return t >= 0; },
     get t() { return t; },
@@ -126,6 +160,15 @@ export function createEvening(o: { puff: THREE.Texture; light: boolean }) {
       const p = at(k), n = at(Math.min(1, k + 0.02));
       return { ...p, dx: n.x - p.x, dz: n.z - p.z };
     },
+    /** how much of its own sky is showing */
+    paint(camera: THREE.Camera, time: number, still: boolean, back: boolean) {
+      sky.visible = warm > 0.005; behind.visible = sky.visible && back;
+      if (behind.visible) { // straight in front of the view, whichever way that is
+        camera.getWorldDirection(dir); dir.y = 0; dir.normalize();
+        behind.position.set(camera.position.x + dir.x * 390, sky.position.y, camera.position.z + dir.z * 390);
+        behind.rotation.y = Math.atan2(-dir.x, -dir.z); behind.scale.copy(sky.scale);
+      }
+      su.uK.value = warm; su.uLate.value = this.late1; su.uT.value = still ? 0 : time; },
     update(camera: THREE.Camera, s: { t: number; x: number; z: number; calm: number; still: boolean }) {
       const out = this.out;
       flies.visible = out > 0.01;

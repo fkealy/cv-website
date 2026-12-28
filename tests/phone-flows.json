@@ -109,6 +109,10 @@
         "const q = __hive.probe, f = q.patches.find((x) => x.at.length); q.P.x = q.P.tx = f.x + 5; await wait(500); q.P.x = q.P.tx = f.x; q.P.z = q.P.tz = f.z; await wait(5500);"
       ],
       [
+        "evening stroked",
+        "const q = __hive.probe; for (let i = 0; i < q.bees; i++) { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' })); await wait(60); } await wait(300); if (q.stroked.size !== q.bees) throw new Error('not all stroked');"
+      ],
+      [
         "evening visitor",
         "const q = __hive.probe, a = q.visitors.where(); for (let i = 0; i < 15; i++) { q.P.x = q.P.tx = a.x; q.P.z = q.P.tz = a.z + 2; q.P.vx = 1; await wait(100); }"
       ],

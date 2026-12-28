@@ -1,6 +1,6 @@
 // The evening's own rules: who comes, where they sit, and what's said.
 import { expect, test } from 'bun:test';
-import { linesFor } from '../src/scripts/hive/evening-talk';
+import { linesFor, strokeSay } from '../src/scripts/hive/evening-talk';
 import { GUIDE } from '../src/scripts/hive/guide';
 import { seatsFor } from '../src/scripts/hive/settle';
 import { HINT, MET, visitorOn, VISITORS } from '../src/scripts/hive/visitors';
@@ -43,4 +43,14 @@ test('a resting bee moves up onto the highest blossom beside her, and never onto
   const s = seatsFor(2, { x: 0, z: 0 }, low, false, (x, z, ok) => high.filter((h) => Math.hypot(h.x - x, h.z - z) < 0.42 && ok(h.x, h.z)).sort((a, b) => b.y - a.y)[0] ?? null);
   expect(s.some((p) => p.y >= 0.9)).toBe(true);
   expect(Math.hypot(s[0].x - s[1].x, s[0].z - s[1].z)).toBeGreaterThan(0.24);
+});
+
+test('what is said about a bee when she is stroked is true of her', () => {
+  const w = (n: string, born: number, held: number, life = 40) => ({ n, t: 0, born, life, held });
+  expect(strokeSay(w('Ada', 4, 5), 10, false)).toBe("Ada, 6 days old. She's held the hive 5 times.");
+  expect(strokeSay(w('Bea', 9, 1), 10, false)).toBe("Bea, 1 day old. She's held the hive once.");
+  expect(strokeSay(w('Cass', 8, 0), 10, false)).toBe("Cass, 2 days old. She hasn't had to fight yet.");
+  expect(strokeSay(w('Dot', 10, 0), 10, false)).toBe('Dot. Today was her first day.');
+  expect(strokeSay(w('Eve', -28, 4, 39), 10, false)).toBe('Eve, 38 days old. Her wings are nearly worn out.');
+  expect(strokeSay(w('Ada', 4, 5), 10, true)).toBe('Ada again. She shuffles closer.');
 });

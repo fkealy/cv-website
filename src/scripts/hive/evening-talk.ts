@@ -7,6 +7,16 @@ import type { Worker } from './saves';
 
 export type Line = { /** who it's about, if it's one of them */ who?: string; say: string };
 
+/** what there is to say about her when she's stroked. again: it isn't the first time tonight */
+export function strokeSay(w: Worker, day: number, again: boolean): string {
+  const age = Math.max(0, day - w.born), old = plural(age, 'day');
+  if (again) return `${w.n} again. She shuffles closer.`;
+  if (w.life - age - (w.worn ?? 0) <= 1) return `${w.n}, ${old} old. Her wings are nearly worn out.`;
+  if (!age) return `${w.n}. Today was her first day.`;
+  if (!w.held) return `${w.n}, ${old} old. She hasn't had to fight yet.`;
+  return `${w.n}, ${old} old. She's held the hive ${w.held === 1 ? 'once' : w.held === 2 ? 'twice' : `${w.held} times`}.`;
+}
+
 /** day: the one that's just been. first: which bee was first to each kind of flower this morning */
 export function linesFor(ws: Worker[], day: number, first: Record<string, string>, r: Pick<NightReport, 'lost' | 'inside' | 'came'>): Line[] {
   const out: Line[] = [], used = new Set<string>(), age = (w: Worker) => Math.max(0, day - w.born);
