@@ -6549,6 +6549,7 @@ export function createHiveGame(o: Opts) {
           ty = f.hy + 0.12 + Math.min(1, d) * 0.45; // a little hop up and over
         }
       } else if (home) {
+        b.landed = false;
         // on the board round the hive. The first dozen fan at the door
         const fan = fanners < 12;
         const a = fan ? -0.95 + (fanners / 11) * 1.9 : ((bi * 2.39996) % (Math.PI * 2));
@@ -6564,6 +6565,7 @@ export function createHiveGame(o: Opts) {
         ease = s.off || o.reduceMotion ? 1 : 0.12;
         b.landed = go > 0.97 && !s.off;
       } else {
+        b.landed = false; // sat down last night, or she'd be towed about with her wings shut
         const s = slotPos(b);
         tx = s.x + Math.sin(t * 2.1 + b.ph) * 0.06; tz = s.z + Math.cos(t * 2.7 + b.ph) * 0.06;
       }
@@ -6576,7 +6578,7 @@ export function createHiveGame(o: Opts) {
       else if (f && !b.landed && dx * dx + dz * dz > 0.0004) {
         let da = yawOf(dx, dz) - b.yaw;
         da = Math.atan2(Math.sin(da), Math.cos(da));
-        b.yaw += da * Math.min(1, dt * 10);
+        b.yaw += da * Math.min(1, dt * 18); // round to it before she's gone far, not sideways
       } else if (!f) b.yaw = b.landed ? bi * 2.39996 : phase === 'over' && dx * dx + dz * dz > 1e-4 ? yawOf(dx, dz) : -P.a;
     });
     // the lead bee drinks too, a little, alongside the rest
@@ -7089,16 +7091,20 @@ export function createHiveGame(o: Opts) {
     const pack = { x: P.x, y: FLY + 0.05, z: P.z, vx: cloudVX, vz: cloudVZ, a: P.a, count: swarm.length, loose: phase === 'evening' ? 1.5 : phase === 'defend' ? 0.7 : 1 };
     if (loose && dt > 0) flock.apart(swarm.length, (i) => (strewn[i] ?? 0) > 0.3);
     swarm.forEach((b, i) => {
-      const seated = settle.on || settle.homing, on = !b.landed && !b.f && !seated ? loose : 0, was = strewn[i] ?? 0, k = (strewn[i] = was + THREE.MathUtils.clamp(on - was, -3.2 * dtRaw, 2.5 * dtRaw));
+      const seated = settle.on || settle.homing, on = !b.landed && !b.f && !seated ? loose : 0, was = strewn[i] ?? 0;
+      // taking off, she's flying from the first beat, from right where she was. Then she eases back to her place, if she has one to hold
+      const k = (strewn[i] = on && was <= 0 && flock.wings[i] ? 1 : was + THREE.MathUtils.clamp(on - was, -3.2 * dtRaw, 2.5 * dtRaw));
       const w = k <= 0 ? flock.from(i, b.x, b.y, b.z, -b.yaw) : flock.fly(i, pack, dt);
-      if (!b.landed && !homeNow && !settle.homing) {
+      if ((!b.landed || (k > 0 && !seated && phase !== 'over')) && !homeNow && !settle.homing) { // down on the flower only once she's flown all the way to it
         // the first morning, out of the door one after another
         const go = firstFlight.out(i, swarm.length), arc = Math.sin(go * Math.PI), ease = k * k * (3 - 2 * k);
+        // in a fight they face out, but on the way round the hive they face the way they're going
+        const face = phase === 'defend' ? Math.max(ease, THREE.MathUtils.smoothstep(Math.hypot(cloudVX, cloudVZ), 0.8, 2.6)) : ease;
         // coming in to a flower she sits back on the air and hovers, legs down
         // and never quite still: a hum of small loops, and only a tremble once she's going in to a flower or holding her place in a fight
         const hm = o.reduceMotion ? null : hum(i, t, Math.min(1, w.s / 7)), hk = hm ? go * (phase === 'defend' ? 0.4 : b.f ? 0.25 : 1) : 0;
         const near = b.f ? THREE.MathUtils.clamp(1 - Math.hypot(b.f.x - b.x, b.f.z - b.z) / 0.8, 0, 1) : 0, off = Math.atan2(Math.sin(-w.h - b.yaw), Math.cos(-w.h - b.yaw));
-        putInsect(swarmMesh, i, THREE.MathUtils.lerp(Math.sin(i * 2.4) * 0.12, THREE.MathUtils.lerp(b.x, w.x, ease), go) - arc * (0.25 + 0.25 * Math.sin(i * 1.9)) + (hm ? hm.x * hk : 0), THREE.MathUtils.lerp(0.3, THREE.MathUtils.lerp(b.y, w.y, ease), go) + arc * 0.25 + (hm ? hm.y * hk : 0), THREE.MathUtils.lerp(-0.6, THREE.MathUtils.lerp(b.z, w.z, ease), go) + (hm ? hm.z * hk : 0), BEE, b.yaw + off * ease + (hm ? hm.nose * hk : 0), w.bank * ease + (hm ? hm.roll * hk : 0), Math.sin(t * 50 + b.ph), THREE.MathUtils.lerp(near * 0.5, w.pitch, ease));
+        putInsect(swarmMesh, i, THREE.MathUtils.lerp(Math.sin(i * 2.4) * 0.12, THREE.MathUtils.lerp(b.x, w.x, ease), go) - arc * (0.25 + 0.25 * Math.sin(i * 1.9)) + (hm ? hm.x * hk : 0), THREE.MathUtils.lerp(0.3, THREE.MathUtils.lerp(b.y, w.y, ease), go) + arc * 0.25 + (hm ? hm.y * hk : 0), THREE.MathUtils.lerp(-0.6, THREE.MathUtils.lerp(b.z, w.z, ease), go) + (hm ? hm.z * hk : 0), BEE, b.yaw + off * face + (hm ? hm.nose * hk : 0), w.bank * face + (hm ? hm.roll * hk : 0), Math.sin(t * 50 + b.ph), THREE.MathUtils.lerp(near * 0.5, w.pitch, ease));
       } else if (settle.homing) {
         const w = settle.walk(i);
         putInsect(swarmMesh, i, b.x, b.y, b.z, w.gone ? 0.0001 : BEE * 0.8, b.yaw, Math.sin(t * 24 + b.ph) * 0.05 * (w.w > 0 && w.w < 1 ? 1 : 0), w.land < 1 ? Math.sin(t * 50 + b.ph) : -1.2, 0, w.land < 1 ? 0 : 1.12);
@@ -7789,7 +7795,7 @@ export function createHiveGame(o: Opts) {
   const probe = {
     scene, firstFlight, eve, settle, visitors, wildflowers, farm, set weather(k: WeatherKey | null) { weatherSet = k; }, set hour(k: number) { tod = todShown = k; },
     P, enemies, patches, towers, today, save, mouseAt, aimV: aimV0, RING_ORDER, TOWERS,
-    get phase() { return phase; }, get day() { return day; }, set day(n: number) { day = n; }, get bees() { return swarm.length; }, get base() { return base; }, set base(v: number) { base = v; }, get cell() { return cell; }, set cell(v: 0 | 1 | 2) { cell = v; }, night, evening, goIn,
+    get swarm() { return swarm; }, swarmMesh, get phase() { return phase; }, get day() { return day; }, set day(n: number) { day = n; }, get bees() { return swarm.length; }, get base() { return base; }, set base(v: number) { base = v; }, get cell() { return cell; }, set cell(v: 0 | 1 | 2) { cell = v; }, night, evening, goIn,
     get hp() { return hiveHp; }, set hp(v: number) { hiveHp = v; }, get honey() { return honey; }, set honey(v: number) { honey = v; }, get mites() { return mites; }, set mites(v: number) { mites = v; }, get queens() { return queens; }, set queens(v: number) { queens = v; },
     get reducer() { return reducer; }, get place() { return place; }, set place(v: number) { place = v; }, get moves() { return moves; }, get heat() { return heat; }, set heat(v: number) { heat = v; },
     ringsAt: () => { const r = o.root.getBoundingClientRect(); return SLOTS.map((s, i) => { const p = project(s.x, 0, s.z); return { i, x: Math.round(((p.x + 1) / 2) * r.width), y: Math.round(((1 - p.y) / 2) * r.height) }; }); },

@@ -704,6 +704,47 @@ test('an evening out: they rest in the flowers, find who is about, and fly home 
   expect(JSON.stringify([probe.day, probe.save.bank, probe.save.stats, probe.bees, probe.hp])).toBe(was);
 }, 30000);
 
+test('no bee is towed: up on the wing the morning after a sit down, and facing the way they go in a fight', async () => {
+  seed(5);
+  const { game, root, probe } = await openGame(() => {}, false);
+  let t = 0;
+  const run = (secs: number, each = () => {}) => { for (let i = 0; i < secs * 60; i++) { game.update(1 / 60, (t += 1 / 60)); each(); } };
+  const hold = (code: string, secs: number, each?: () => void) => { window.dispatchEvent(new KeyboardEvent('keydown', { code })); run(secs, each); window.dispatchEvent(new KeyboardEvent('keyup', { code })); };
+  probe.save.tips = [...TAUGHT];
+  probe.beginDays(true, false, BEES);
+  probe.firstFlight.end();
+  // sat in the flowers, then straight in for the night
+  probe.evening();
+  run(1);
+  Object.assign(probe.P, { x: 3, z: -9, tx: 3, tz: -9, vx: 0, vz: 0 });
+  run(12);
+  expect(probe.swarm.every((b) => b.landed)).toBe(true);
+  probe.goIn();
+  for (let k = 0; probe.phase === 'night' && k < 12; k++) { (root.querySelector('[data-morning]') as HTMLElement).click(); run(0.5); await Bun.sleep(150); }
+  expect(probe.phase as string).toBe('forage');
+  run(0.1);
+  expect(probe.swarm.some((b) => b.landed)).toBe(false);
+  // round the hive and back: how much of it is sideways, going by what's drawn
+  probe.firstFlight.end();
+  probe.afternoon();
+  run(1);
+  const m = probe.swarmMesh.front.matrixWorld.clone(), was: { x: number; z: number }[] = [];
+  let moved = 0, side = 0;
+  const look = () => probe.swarm.forEach((_, i) => {
+    probe.swarmMesh.front.getMatrixAt(i, m);
+    const [nx, , nz] = m.elements, x = m.elements[12], z = m.elements[14], p = was[i];
+    was[i] = { x, z };
+    const d = p ? Math.hypot(x - p.x, z - p.z) : 0;
+    if (!p || d < 1 / 60) return; // under 1 m a second is hovering
+    moved++;
+    if ((nx * (x - p.x) + nz * (z - p.z)) / (d * Math.hypot(nx, nz)) < 0.5) side++;
+  });
+  for (let i = 0; i < 4; i++) hold(i % 2 ? 'KeyD' : 'KeyA', 1.2, look);
+  expect(probe.phase as string).toBe('defend');
+  expect(moved).toBeGreaterThan(100);
+  expect(side / moved).toBeLessThan(0.08);
+}, 30000);
+
 test('the harvest: a jar, a winter, and a new season, even if the page is closed on it', async () => {
   seed(12);
   let { root, probe, game } = await openGame();
