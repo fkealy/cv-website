@@ -135,8 +135,8 @@ export const fillingJar = (el: HTMLElement, still: boolean) => {
     going = level !== to || pour > 0.02;
     if (going) requestAnimationFrame(step);
   };
-  const to = (n: number) => {
-    look.n = n;
+  const to = (n: number, more: Partial<JarLook> = {}) => {
+    Object.assign(look, more, { n });
     if (still) { level = levelOf(n); const c = pic(); if (c) paint(c, look, level); return; }
     if (!going && pics) { going = true; was = performance.now(); requestAnimationFrame(step); }
   };

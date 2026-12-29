@@ -57,7 +57,7 @@ export type Stats = { honey: number; down: number; lost: number; raised: number;
 /** what a hive has made since its last harvest, and how much its bees drank from each flower */
 export type Season = { from: number; honey: number; flowers: Record<string, number> };
 /** a harvest, for good. n: the honey in it. home: bees who saw the spring, out of how many */
-export type Jar = { n: number; key: string; name: string; col: string; say: string; q: string; day: number; season: number; at: number; home: [saw: number, of: number]; when: number };
+export type Jar = { n: number; key: string; name: string; col: string; say: string; q: string; day: number; season: number; at: number; home: [saw: number, of: number]; when: number; /** what's in it, the biggest first (`mix.ts`). Jars from before it was written down have none */ mix?: [key: string, share: number][]; /** 3 quarters of it is one flower */ pure?: boolean };
 export type Save = { /** what the family's harvests have got it, for good (`gifts.ts`) */ gifts: string[]; /** a jar's been filled and nothing's been picked for it yet: its size */ owed: Size; /** the shelf, oldest first */ jars: Jar[]; /** the hives that fell, oldest first */ ruins: Ruin[]; best: number; bestDay: number; bank: number; up: { bees: number; stings: number; heat: number; floor: number; farmer: number }; guide: string[]; worked: Record<string, number>; read: string[]; opened: string[]; fallen: Fallen[]; reigns: Reign[]; stats: Stats; places: number[]; line: Royal[]; bought: string[]; tips: string[]; hives: string[] };
 export const STATS0 = { honey: 0, down: 0, lost: 0, raised: 0, days: 0 };
 // one run's own numbers, for the wrap-up at the end of it: the stats, and who came

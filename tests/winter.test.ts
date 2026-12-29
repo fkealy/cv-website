@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { afterWinter, honeyOf, isHarvest, mostOf, nightsTo, seasonOf, startAt } from '../src/scripts/hive/harvest';
+import { afterWinter, isHarvest, mostOf, nightsTo, seasonOf, startAt } from '../src/scripts/hive/harvest';
+import { honeyOf } from '../src/scripts/hive/mix';
 import { toneOf } from '../src/scripts/hive/jars';
 
 test('there is a harvest every 7th night', () => {

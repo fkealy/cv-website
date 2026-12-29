@@ -39,37 +39,6 @@ export const startAt = (bank: number, bees: number, perBee = PER_BEE) => {
   return Math.max(0, Math.floor((bank - bees * perBee) / step) * step);
 };
 
-/** the honey each flower makes: what's on the label, its colour in the jar, and what to know about it */
-const HONEY: Record<string, [name: string, col: string, say: string]> = {
-  lavender: ['Lavender honey', '#f0c65a', 'Pale gold, and it does taste of lavender.'],
-  foxgloves: ['Foxglove honey', '#d99a3c', 'Bumblebees usually get there first.'],
-  knapweed: ['Knapweed honey', '#e0a22e', 'Golden, and a bit sharp.'],
-  daisies: ['Daisy honey', '#eec04a', 'It takes a lot of daisies.'],
-  poppies: ['Poppy honey', '#c98436', 'Poppies are mostly pollen, so this took some doing.'],
-  clover: ['Clover honey', '#f4d57c', 'Pale and mild. Goes with anything.'],
-  heather: ['Heather honey', '#a8501c', 'So thick it sets like jelly.'],
-  gorse: ['Gorse honey', '#cf9430', 'Gorse is mostly pollen, so this took some doing.'],
-  willowherb: ['Willowherb honey', '#f5e4ac', 'Almost as clear as water.'],
-  borage: ['Borage honey', '#f3e2a0', 'Nearly clear, and slow to set.'],
-  dandelions: ['Dandelion honey', '#efac18', 'Strong, and very yellow.'],
-  rape: ['Rapeseed honey', '#f2e6c0', 'Sets hard in the comb if you leave it.'],
-  apple: ['Apple blossom honey', '#e2ab4c', "Hard to get. The blossom's over in days."],
-  bramble: ['Bramble honey', '#e6b858', 'From the hedges.'],
-  ivy: ['Ivy honey', '#d8bf80', 'The last of the year, and a bit bitter.'],
-};
-/** one flower has to be nearly half of it for its name to go on the label, as on a real one */
-const ONE = 0.45;
-export function honeyOf(flowers: Record<string, number>): { key: string; name: string; col: string; say: string } {
-  const all = Object.entries(flowers).filter(([k, n]) => HONEY[k] && n > 0).sort((a, b) => b[1] - a[1]);
-  const sum = all.reduce((a, [, n]) => a + n, 0);
-  if (!sum) return { key: '', name: 'Honey', col: '#e8a92c', say: '' };
-  // the colour's a mix of everything that went in
-  const rgb = [1, 3, 5].map((i) => Math.round(all.reduce((a, [k, n]) => a + parseInt(HONEY[k][1].slice(i, i + 2), 16) * (n / sum), 0)));
-  const col = `#${rgb.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
-  const [k, n] = all[0];
-  return n / sum >= ONE ? { key: k, name: HONEY[k][0], col, say: HONEY[k][2] } : { key: '', name: 'Wildflower honey', col, say: 'A bit of everything that was out.' };
-}
-
 export const season0 = (from: number): Season => ({ from, honey: 0, flowers: {} });
 export const biggest = (jars: Jar[]) => jars.reduce<Jar | undefined>((a, j) => (j.n > (a?.n ?? 0) ? j : a), undefined);
 

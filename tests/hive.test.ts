@@ -733,7 +733,7 @@ test('the harvest: a jar, a winter, and a new season, even if the page is closed
   next();
   expect(probe.save.bank).toBe(400 - 227 - bees * 8);
   expect(probe.save.jars.length).toBe(1);
-  expect(probe.save.jars[0]).toMatchObject({ n: 227, name: 'Heather honey', day: 7, season: 1, home: [bees, bees] });
+  expect(probe.save.jars[0]).toMatchObject({ n: 227, name: 'Pure heather honey', day: 7, season: 1, home: [bees, bees] });
   expect($('[data-winter-shelf] .is-new')).toBeTruthy();
   expect(Math.max(probe.bees, probe.base)).toBe(bees);
   for (let i = 0; i < 8 && probe.phase === 'night'; i++) next();
@@ -884,6 +884,36 @@ test('bee sight in a fight: slows them down, everyone goes for the one picked ou
   g.openSlot(1);
   expect(root.querySelector('.hg-pop')!.textContent).toContain('Stopped so far');
 }, 20000);
+
+test('a pure harvest: 3 quarters from one flower gets a better pick, and older honey waters it down', async () => {
+  seed(12);
+  const { root, probe } = await openGame();
+  const $ = (s: string) => root.querySelector<HTMLElement>(s)!;
+  const next = () => { if (($('[data-morning]') as HTMLButtonElement).disabled) root.querySelector<HTMLElement>('[data-gift]')?.click(); $('[data-morning]').click(); };
+  const to = (step: string) => { for (let i = 0; i < 9 && $(`[data-step="${step}"]`).hidden; i++) next(); };
+  const take = (n: number) => { const el = $('[data-hv-take]') as HTMLInputElement; el.value = String(n); el.dispatchEvent(new Event('input', { bubbles: true })); };
+  probe.beginDays(true, false, BEES);
+  probe.day = 7;
+  probe.base = 12;
+  Object.assign(probe.season(), { from: 1, honey: 300, flowers: { gorse: 80, heather: 20 } });
+  probe.save.bank = 900;
+  probe.evening();
+  probe.goIn();
+  to('harvest');
+  // 3 jars is more than they made, so most of the gorse is lost in the older honey
+  take(681);
+  expect($('[data-hv-mix]').textContent).toContain('1 jar would be pure.');
+  take(227);
+  expect($('[data-hv-mix]').textContent).toBe("80% gorse, 20% heather. That's pure.");
+  expect($('[data-hv-gets]').textContent).toContain('Pure, so it gets you 1 better thing');
+  next();
+  expect(probe.save.jars[0]).toMatchObject({ n: 227, key: 'gorse', name: 'Pure gorse honey', pure: true, mix: [['gorse', 0.8], ['heather', 0.2]] });
+  expect($('[data-winter-jar]').textContent).toContain('1 of 15 pure honeys');
+  expect(probe.save.owed).toBe(2);
+  to('gift');
+  expect($('[data-gift-say]').textContent).toContain('Pure gorse honey gets you 1 of these');
+  expect([...root.querySelectorAll<HTMLElement>('[data-gift]')].map((b) => b.dataset.gift)).toEqual(['stores', 'door', 'guards']);
+});
 
 test('3 seasons: spring eases off, and someone with an ordinary aim can get there', async () => {
   seed(7);
