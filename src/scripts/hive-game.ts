@@ -63,7 +63,7 @@ import { fillingJar, jarHTML, loadJars, packHTML, paintJars } from './hive/jars'
 import { createMusic } from './hive/music/player';
 import type { PartKey } from './hive/music/score';
 import { createWildflowers } from './hive/wildflowers';
-import { CREDITS, type Entry, GUIDE, photo } from './hive/guide';
+import { basketFill, CREDITS, type Entry, GUIDE, LEG_PIC, photo } from './hive/guide';
 import { barsOf, FLORA } from './hive/flora';
 import { mapSVG as worldSVG } from './hive/world';
 import { type Gone, LOST, listOf, type NightReport, plural, storyOf, WHO } from './hive/night';
@@ -1934,9 +1934,9 @@ export function createHiveGame(o: Opts) {
     </div>
     <div class="hg-bar">
       <span class="hg-stat hg-honeyp" title="Honey: pays for upgrades and mite treatment. In the morning, the nectar coming home sits beside it"><i class="hg-hex"></i><span class="hg-lbl">Honey</span> <b data-honey>0</b><small class="hg-tospend" data-spend></small><span class="hg-nec" data-nec-stat hidden><i class="hg-drop"></i><b>+<span data-nec>0</span></b><span class="hg-lbl">nectar</span></span></span>
+      <span class="hg-stat hg-pol" data-pol hidden title="Pollen, carried home in the baskets on their back legs. Every 3 raises a bee overnight">${LEG_PIC}<b>+<span data-pol-n>0</span></b><span class="hg-lbl">pollen</span></span>
       <span class="hg-stat hg-hive">Hive <b data-hive>${HIVE_HP}</b></span>
       <span class="hg-stat hg-beestat" title="Bees in the swarm"><i class="hg-beeic"></i><span class="hg-lbl">Bees</span> <b data-bees>1</b></span>
-      <span class="hg-stat hg-brood" data-brood hidden title="Every 3 pollen raises a bee overnight"><i class="hg-broodcell" data-brood-cell><s data-brood-fill></s></i><span class="hg-lbl">Brood</span> <b data-brood-n>0</b></span>
       <span class="hg-stat hg-queens" data-queens hidden title="Spare queens: if the hive falls, one takes over. Or split the hive and she starts another"><svg class="hg-crown" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 15h14l1-9-4.5 3.5L10 4 6.5 9.5 2 6z"/></svg><span class="hg-lbl">Spare queens</span> <b>0</b></span>
       <button class="hg-x hg-menub" type="button" data-pause-open aria-keyshortcuts="Escape" aria-label="Pause"><i aria-hidden="true"></i><span>Pause</span></button>
     </div>
@@ -2130,9 +2130,9 @@ export function createHiveGame(o: Opts) {
   o.root.appendChild(hud);
   const $ = <T extends HTMLElement>(s: string) => hud.querySelector<T>(s)!;
   const elTag = $('[data-patchtag]'), elTagName = $('[data-pt-name]'), elTagNote = $('[data-pt-note]'), elTagBar = $('[data-pt-bar]'), elTagRisk = $('[data-pt-risk]');
-  const elNecStat = $('[data-nec-stat]'), elNec = $('[data-nec]'), elBrood = $('[data-brood]'), elBroodCell = $('[data-brood-cell]'), elBroodFill = $('[data-brood-fill]'), elBroodN = $('[data-brood-n]');
+  const elNecStat = $('[data-nec-stat]'), elNec = $('[data-nec]'), elPol = $('[data-pol]'), elPolLeg = $('[data-pol-leg]'), elPolFill = $('[data-pol-fill]'), elPolN = $('[data-pol-n]');
   // what the bees drink flies home as dots: amber nectar into the nectar count, yellow pollen into
-  // the brood cell. The counts only go up as the dots land, so you can see what each flower is worth
+  // the basket on the bee's leg, which holds 3 and then empties: that's another bee tonight. The counts only go up as the dots land, so you can see what each flower is worth
   type Dot = { el: HTMLElement; k: 'n' | 'p'; amt: number; sx: number; sy: number; cx: number; cy: number; t: number; dur: number };
   const dots: Dot[] = [];
   let flyN = 0, flyP = 0, broodWas = 0, fedAt = { n: 0, p: 0 };
@@ -7421,7 +7421,7 @@ export function createHiveGame(o: Opts) {
       const on = drinkK > 0.5 && pt.at.some((f) => f.on > 0);
       const worth = pt.max >= 30 ? 'Very rich' : pt.max >= 20 ? 'Rich' : pt.max >= 12 ? 'Good' : 'A little';
       const pollenToo = spc.pollen > 0 || (spc.pb ?? 0) >= 0.1;
-      const note = dry ? 'Drunk dry' : on ? `Drinking${pt.danced ? ' fast' : ''} · ${Math.max(1, Math.round(left * 100))}% left` : `${worth} nectar${spc.pollen >= 1 ? ' (all pollen)' : pollenToo ? ', and pollen' : ''}${pt.danced ? ' · you know the way in' : ''}`;
+      const note = dry ? 'Drunk dry' : on ? `Drinking${pt.danced ? ' fast' : ''} · ${Math.max(1, Math.round(left * 100))}% left` : `${worth} ${spc.pollen >= 1 ? 'pollen, no nectar' : `nectar${pollenToo ? ', and pollen' : ''}`}${pt.danced ? ' · you know the way in' : ''}`;
       if (elTagNote.textContent !== note) elTagNote.textContent = note;
       const guards = pt.watch ? enemies.filter((e) => e.alive && e.guard === patches.indexOf(pt)).length : 0;
       const risk = guards ? `${guards} on guard` : '';
@@ -7445,7 +7445,7 @@ export function createHiveGame(o: Opts) {
     // the haul, flying home
     const gathering = onStage && (phase === 'forage' || phase === 'home');
     elNecStat.hidden = !(gathering || necPour > 0); // nectar is only nectar until it's home, then it pours into the honey
-    elBrood.hidden = !gathering;
+    elPol.hidden = !gathering;
     // the top bar only carries what matters now. The hive's health is by the hive in the
     // afternoon, the venom's round the swarm and its size floats over it, so none of them go up here
     elHive.parentElement!.hidden = true;
@@ -7468,7 +7468,7 @@ export function createHiveGame(o: Opts) {
       fightT += dtRaw;
     } else { sunAt = 0; fightT = 0; }
     if (!gathering || o.reduceMotion) { dotN = 0; dotP = 0; }
-    const nr = elNecStat.getBoundingClientRect(), cr = elBroodCell.getBoundingClientRect();
+    const nr = elNecStat.getBoundingClientRect(), cr = elPolLeg.getBoundingClientRect();
     const goal = { n: { x: nr.left - rr.left + 16, y: nr.top - rr.top + nr.height / 2 }, p: { x: cr.left - rr.left + cr.width / 2, y: cr.top - rr.top + cr.height / 2 } };
     const flyHome = (k: 'n' | 'p', amt: number) => {
       if (!tagPatch || dots.length >= 80) return false;
@@ -7491,7 +7491,7 @@ export function createHiveGame(o: Opts) {
         d.el.remove(); dots.splice(i, 1);
         if (d.k === 'n') flyN -= d.amt; else flyP -= d.amt;
         // a little pulse where it lands, not one per dot
-        const el = d.k === 'n' ? elNecStat : elBroodCell;
+        const el = d.k === 'n' ? elNecStat : elPolLeg;
         if (gathering && now - fedAt[d.k] > 140) { fedAt[d.k] = now; el.classList.remove('is-fed'); void el.offsetWidth; el.classList.add('is-fed'); }
         continue;
       }
@@ -7503,9 +7503,14 @@ export function createHiveGame(o: Opts) {
     if (!dots.length) { flyN = 0; flyP = 0; }
     const shownP = Math.max(0, pollen - flyP - dotP), brood = Math.floor(shownP / 3 + 1e-6);
     if (!necPour) elNec.textContent = String(Math.floor(Math.max(0, nectar - flyN - dotN) + 1e-6));
-    elBroodN.textContent = String(brood);
-    elBroodFill.style.height = `${(((shownP / 3) % 1) * 100).toFixed(0)}%`;
-    if (brood > broodWas && gathering) { bump(elBrood, true); elBroodCell.classList.remove('is-full'); void elBroodCell.offsetWidth; elBroodCell.classList.add('is-full'); }
+    elPolN.textContent = String(Math.floor(shownP + 1e-6));
+    basketFill(elPolFill, Math.max(0, shownP / 3 - brood));
+    if (brood > broodWas && gathering) {
+      bump(elPol, true);
+      elPolLeg.classList.remove('is-full'); void elPolLeg.getBoundingClientRect(); elPolLeg.classList.add('is-full');
+      toast(`Basket full: +${plural(brood, 'bee')} tonight`);
+      found('basket');
+    }
     broodWas = brood;
     if (onStage && phase !== 'forage' && Math.abs(hiveHp - lastHp) > 0.01) {
       const d = hiveHp - lastHp;

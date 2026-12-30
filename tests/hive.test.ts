@@ -1020,3 +1020,29 @@ test('nothing grows out in the field but flowers with nectar in them, wherever y
     game.stop();
   }
 }, 60000);
+
+test('the pollen basket fills with what the bees bring, and empties into a bee tonight', async () => {
+  seed(4);
+  const { game, root, probe } = await openGame();
+  probe.save.tips = [...TAUGHT];
+  let t = 0;
+  const run = (s: number) => { for (let i = 0; i < s * 30; i++) game.update(1 / 30, (t += 1 / 30)); };
+  const $ = (sel: string) => root.querySelector(sel) as HTMLElement;
+  const n = () => Number($('[data-pol-n]').textContent), fill = () => Number($('[data-pol-fill]').getAttribute('height'));
+  probe.beginDays(true, false, BEES);
+  run(0.5);
+  expect($('[data-pol]').hidden).toBe(false);
+  expect([n(), fill()]).toEqual([0, 0]);
+  const poppies = probe.patches.find((p: any) => p.sp === 4);
+  let top = 0;
+  for (let i = 0; i < 60 && n() < 3; i++) { probe.P.tx = probe.P.x = poppies.x; probe.P.tz = probe.P.z = poppies.z; run(0.2); if (n() < 3) top = Math.max(top, fill()); }
+  // nearly full just before the third, then nearly empty again, and it's in the guide
+  expect(n()).toBe(3);
+  expect(top).toBeGreaterThan(6);
+  expect(fill()).toBeLessThan(top / 2);
+  expect(probe.save.guide.filter((k: string) => k === 'basket').length).toBe(1);
+  // it's the morning's, so it's gone by the afternoon
+  probe.afternoon();
+  run(0.5);
+  expect($('[data-pol]').hidden).toBe(true);
+}, 60000);

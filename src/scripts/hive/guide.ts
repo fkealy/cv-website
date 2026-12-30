@@ -25,6 +25,7 @@ export const GUIDE: Entry[] = [
   { key: 'heat', kind: 'bee', name: 'Heat ball', col: '#ff8a3c', fact: "Honeybees can cook a hornet. They ball up round it and shiver until it's about 46°C, which they can survive and it can't.", does: 'Clears everything near the swarm.' },
   { key: 'venom', kind: 'bee', name: 'Venom', col: '#f5b942', fact: "A worker's sting is barbed. In a mammal's skin the barbs catch, the sting tears out when she pulls away, and she dies. In another insect it slides back out, so she can sting again.", does: 'Runs low while the swarm stings, and fills again when it stops.' },
   { key: 'swarm', kind: 'bee', name: 'Swarming', col: '#f5b942', fact: 'When a hive gets crowded, the workers raise a new queen. Then the old queen leaves with about half the bees to find a new home.', does: "Look for a queen cell at night. The night after, keep the new queen, split the hive or go with the swarm." },
+  { key: 'basket', kind: 'bee', name: 'Pollen basket', col: '#fff07a', fact: "The proper name is a corbicula. It's a smooth hollow on each back leg with stiff hairs round it. She combs the pollen off her fur, wets it with a little nectar and packs it in.", does: 'Every 3 pollen fills a basket, and raises another bee overnight.' },
   { key: 'queen', kind: 'bee', name: 'The queen', col: '#f5b942', fact: "A queen never forages. She stays in the hive and can lay up to 2,000 eggs a day in summer.", does: 'She waits at the hive while the swarm goes out.' },
   { key: 'nuc', kind: 'bee', name: 'Nuc', col: '#e0a24a', fact: 'A small box of bees with a spare queen, kept in case a hive loses its own.', does: 'If the hive falls, she takes over. Or split the hive, and she starts another.' },
   { key: 'varroa', kind: 'foe', name: 'Varroa mite', col: '#b5523a', fact: "A mite about the size of a pinhead. It rides on adult bees, breeds in the cells with the young, and spreads a virus that leaves bees with crumpled wings.", does: 'Shortens every bee\'s life. Treat for them at night, or swarm: a swarm leaves most of them behind.' },
@@ -65,6 +66,16 @@ export const CREDITS: Record<string, { by: string; licence: string; url: string 
 };
 // CREDITS:END
 export const STING_PIC = '<svg class="hg-photo" viewBox="0 0 40 40" aria-hidden="true"><path d="M8 20h18l8-0.6v1.2L26 20" fill="none" stroke="#f5b942" stroke-width="2.2" stroke-linecap="round"/><path d="M14 20l-2.4-2.2M18 20l-2.4-2.2M22 20l-2.4-2.2M14 20l-2.4 2.2M18 20l-2.4 2.2M22 20l-2.4 2.2" stroke="#f5b942" stroke-width="1.3" stroke-linecap="round"/></svg>';
+// A honeybee's back leg for the top bar, with a basket that fills from the bottom (basketFill).
+// The guide's picture of one is a render (models/basket.py)
+const LOAD = 'cx="13.4" cy="8.6" rx="3.9" ry="5.6" transform="rotate(-35 13.4 8.6)"';
+export const LEG_PIC = `<svg class="hg-leg" data-pol-leg viewBox="0 0 24 24" fill="none" aria-hidden="true"><clipPath id="hg-load"><rect data-pol-fill x="6" width="15" y="14.2" height="0"/></clipPath><g stroke="#c4935f" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12.5L8.2 3.6" stroke-width="2.7"/><path d="M8.6 3.4L10.2 3.2L17 12.2L13.6 14.8z" fill="#c4935f" stroke-width="1.6"/><path d="M15.8 14.6l1.3 3.7" stroke-width="2.9"/><path d="M17.6 19.6l1.6 1.7l2.6 0.5" stroke-width="1.3"/></g><ellipse ${LOAD} fill="#2a1b10" stroke="#e8c21d" stroke-width="1.1"/><ellipse ${LOAD} fill="#ffe94a" clip-path="url(#hg-load)"/></svg>`;
+/** how full the basket is, 0 to 1 */
+export const basketFill = (el: Element, k: number) => {
+  const h = 11.2 * Math.min(1, k);
+  el.setAttribute('height', h.toFixed(1));
+  el.setAttribute('y', (14.2 - h).toFixed(1));
+};
 // the evening's visitors are pictures out of the game
 export const photo = (g: Entry) => g.key === 'venom' ? STING_PIC : `<img class="hg-photo" src="/assets/hive/guide/${g.key}.webp" alt="${g.name}" width="240" height="240" loading="lazy" decoding="async">`;
 export const glyph = (g: Entry | null) => {
