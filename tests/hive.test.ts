@@ -315,6 +315,14 @@ test('one hive in the light: the one the button is for, or the one you point at'
   expect(lit()).toEqual([her]);
   tag.click();
   expect(lit()).toEqual([tag.querySelector('b')!.firstChild!.textContent]);
+  // and from there, on to every other place in turn with the chevron, and back to where it began
+  const names = [...root.querySelectorAll<HTMLElement>('.hg-ap3-tag:not([hidden])')].length, seen = new Set<string>();
+  const on = () => root.querySelector('.hg-ap3-tag.is-sel') as HTMLElement, first = on();
+  for (let i = 0; i < names; i++) { (root.querySelector('[data-ap3-next="1"]') as HTMLElement).click(); seen.add(on().style.cssText + on().textContent + [...on().parentElement!.children].indexOf(on())); }
+  expect(seen.size).toBe(names);
+  expect(on()).toBe(first);
+  (root.querySelector('[data-ap3-back]') as HTMLElement).click();
+  expect((root.querySelector('[data-ap3-next="1"]') as HTMLElement).hidden).toBe(true);
 });
 
 test('nothing in an old save turns up as new', async () => {
@@ -410,18 +418,19 @@ test('giving a hive up is asked first, and only that one goes', async () => {
   probe.beginDays(true, true, BEES);
   game.stop(); game.start();
   click('[data-title-look]');
+  const ask = () => { click('[data-ap3-in]'); click('[data-look-give]'); }; // from inside, and answered outside
   click('.hg-ap3-tag');
-  click('[data-ap3-give="ask"]');
+  ask();
   expect(cols()).toBe(2);
   click('[data-ap3-give="no"]');
   expect(cols()).toBe(2);
-  click('[data-ap3-give="ask"]');
+  ask();
   click('[data-ap3-give="yes"]');
   expect(cols()).toBe(1);
   expect(root.querySelectorAll('.hg-ap3-tag:not(.is-mark, .is-shed)').length).toBe(1);
 });
 
-test('a hive is split with a spare queen and half its bees, and two in one place share the flowers', async () => {
+test('a hive is split once it is too full, by a spare queen and half its bees, and two in one place share the flowers', async () => {
   seed(5);
   const { root, probe, game } = await openGame();
   const $ = (sel: string) => root.querySelector(sel) as HTMLElement, click = (sel: string) => $(sel).click();
@@ -431,19 +440,19 @@ test('a hive is split with a spare queen and half its bees, and two in one place
   probe.beginDays(true, false, BEES);
   game.stop(); game.start();
   click('[data-title-look]');
-  ask();
-  expect($('[data-ap3-split="go"]')).toBeNull(); // no spare queen, so it only says what's needed
+  click('.hg-ap3-tag');
+  expect($('[data-ap3-split="ask"]')).toBeNull(); // there's room, so it isn't mentioned
   const w = world(), bee = w.cols[0].bees[0];
-  Object.assign(w.cols[0], { queens: 1, base: 12, day: 9, breed: 'buckfast', bees: Array.from({ length: 11 }, (_, i) => ({ ...bee, n: `Bee ${i}`, born: 9 - i })) });
+  Object.assign(w.cols[0], { queens: 1, base: 16, day: 9, breed: 'buckfast', bees: Array.from({ length: 15 }, (_, i) => ({ ...bee, n: `Bee ${i}`, born: 9 - i })) });
   localStorage.setItem('fk-hive-world', JSON.stringify(w));
-  click('[data-ap3-split="no"]'); click('[data-ap3-pick=""]');
+  click('[data-ap3-back]');
   ask();
   click('[data-ap3-split="go"]');
   for (let i = 0; i < 2; i++) click('[data-setup-next]');
   const [was, is] = world().cols;
-  expect([was.bees.length, was.queens, was.base, was.day]).toEqual([6, 0, 6, 9]);
+  expect([was.bees.length, was.queens, was.base, was.day]).toEqual([8, 0, 8, 9]);
   expect([is.day, is.place, is.breed, is.queen.mum]).toEqual([1, 0, 'buckfast', was.queen.id]);
-  expect(is.bees.slice(0, 5).map((b: { n: string; born: number }) => [b.n, b.born])).toEqual([1, 3, 5, 7, 9].map((i) => [`Bee ${i}`, 1 - i]));
+  expect(is.bees.slice(0, 7).map((b: { n: string; born: number }) => [b.n, b.born])).toEqual([1, 3, 5, 7, 9, 11, 13].map((i) => [`Bee ${i}`, 1 - i]));
   expect(world().active).toBe(is.id);
   // out of the new hive, it's her own sheet and not the split still being asked
   probe.views.go({ height: 'inside', hive: is.id }); probe.views.go({ height: 'apiary' });

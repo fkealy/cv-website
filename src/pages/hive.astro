@@ -1142,20 +1142,38 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-ap3-bank .hg-hex { width: 0.7rem; height: 0.8rem; }
   .hg-ap3-sheet { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: min(100%, 36rem); max-height: 46%; overflow-y: auto; overscroll-behavior: contain; pointer-events: auto; padding: 1rem 1.1rem calc(1rem + env(safe-area-inset-bottom)); border-radius: 18px 18px 0 0; border: 1px solid rgba(245, 185, 66, 0.25); border-bottom: 0; background: rgba(16, 12, 8, 0.94); backdrop-filter: blur(8px); display: grid; gap: 0.7rem; align-content: start; }
   .hg-ap3-sheet.is-hive { max-height: 58%; }
+  /* a hive you've picked: only the buttons, straight on the picture */
+  .hg .hg-ap3-sheet.is-dock { width: min(100%, 27rem); padding: 1.6rem 1rem calc(0.9rem + env(safe-area-inset-bottom)); border: 0; border-radius: 0; background: none; backdrop-filter: none; gap: 0.6rem; overflow: visible; pointer-events: none; }
+  .hg-ap3-sheet.is-dock > * { pointer-events: auto; }
+  .hg .hg-ap3-sheet.is-dock .hg-ap3-more button { min-height: 3.4rem; gap: 0.1rem; border-color: rgba(245, 185, 66, 0.4); background: rgba(16, 12, 8, 0.84); }
+  .hg-ap3-day { display: flex; align-items: center; gap: 0.6rem; }
+  .hg-ap3-day .hg-ap3-go { flex: 1; min-height: 3.25rem; }
+  .hg .hg-ap3-in { position: relative; flex: none; display: grid; place-items: center; width: 3.25rem; height: 3.25rem; padding: 0; border-radius: 50%; border: 1px solid rgba(245, 185, 66, 0.5); background: rgba(16, 12, 8, 0.88); }
+  .hg-ap3-in svg { width: 1.7rem; height: 1.7rem; fill: none; stroke: #f5b942; stroke-width: 1.5; stroke-linejoin: round; }
+  .hg-ap3-in em { position: absolute; top: -0.3rem; right: -0.3rem; min-width: 1.3rem; box-sizing: border-box; padding: 0 0.3rem; border-radius: 999px; background: #f2efe8; color: #1a1206; font-style: normal; font-weight: 700; font-size: 0.75rem; line-height: 1.3rem; }
+  .hg-ap3-now { display: flex; justify-content: center; flex-wrap: wrap; gap: 0.5rem; }
+  .hg .hg-ap3-now button { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 2.75rem; padding: 0 1.1rem 0 0.9rem; border-radius: 999px; border: 1px solid rgba(245, 185, 66, 0.5); background: rgba(16, 12, 8, 0.88); font-size: 0.9rem; }
+  .hg-ap3-now svg { width: 1.3rem; height: 1.3rem; }
+  .hg-ap3-now button:not([data-ap3-def]) svg { fill: none; stroke: #f5b942; stroke-width: 1.5; stroke-linejoin: round; }
+  @media (hover: hover) { .hg :is(.hg-ap3-in, .hg-ap3-now button):hover { border-color: #f5b942; } }
+  .hg-ap3.is-spend .hg-ap3-head p { font-size: 0.8rem; }
+  .hg-ap3-sheet.is-dock .hg-ap3-go { box-shadow: 0 4px 18px rgba(16, 12, 8, 0.45); }
+  .hg-ap3-top > * { transition: opacity 0.25s; }
+  /* back out to all of it, and on to the next place either side */
+  .hg .hg-ap3-back[data-ap3-back]:not([hidden]) { display: inline-flex; align-items: center; gap: 0.15rem; width: auto; padding: 0 1rem 0 0.6rem; border-radius: 999px; font-size: 0.9rem; font-weight: 600; }
+  .hg .hg-ap3-next { position: absolute; right: clamp(0.6rem, 3vw, 2rem); top: 46%; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border-radius: 50%; border: 1px solid rgba(245, 185, 66, 0.4); background: rgba(14, 11, 7, 0.72); color: #f5b942; pointer-events: auto; }
+  .hg .hg-ap3-next.is-l { right: auto; left: clamp(0.6rem, 3vw, 2rem); }
+  .hg .hg-ap3-next[hidden] { display: none; }
+  .hg-ap3-next svg { width: 1.3rem; height: 1.3rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .hg .hg-ap3-next:active { transform: scale(0.92); }
+  @media (hover: hover) { .hg .hg-ap3-next:hover { border-color: #f5b942; background: rgba(14, 11, 7, 0.9); } }
+  .hg-ap3.is-close .hg-ap3-top { background: none; }
+  .hg-ap3.is-close .hg-ap3-top > :is(div, .hg-ap3-guide), .hg-ap3.is-close:not(.is-spend) .hg-ap3-bank { opacity: 0; visibility: hidden; }
   /* the overview: no sheet, just one line along the bottom */
   .hg-ap3-sheet:not(.is-hive) { width: min(calc(100% - 1.5rem), 34rem); bottom: calc(0.75rem + env(safe-area-inset-bottom)); padding: 0.65rem 0.65rem 0.65rem 1rem; border-radius: 18px; border-bottom: 1px solid rgba(245, 185, 66, 0.25); gap: 0.4rem; }
   .hg-ap3-brief { display: flex; align-items: center; gap: 0.8rem; }
   .hg-ap3-brief > :first-child { flex: 1; }
   .hg-ap3-brief p { margin: 0; font-size: 0.9rem; line-height: 1.4; }
-  .hg-ap3-brief h3 { margin: 0 0 0.15rem; font-family: var(--font-display); font-weight: 800; font-size: 1.5rem; line-height: 1; text-transform: uppercase; }
-  /* what there is to know about a hive before you choose it */
-  .hg-ap3-facts { display: grid; margin: 0; font-size: 0.8rem; line-height: 1.35; }
-  .hg-ap3-facts > div { display: grid; grid-template-columns: 6.4rem 1fr; gap: 0.6rem; padding: 0.35rem 0; border-top: 1px solid rgba(242, 239, 232, 0.1); }
-  .hg-ap3-facts dt { color: rgba(242, 239, 232, 0.6); }
-  .hg-ap3-facts dd { margin: 0; }
-  .hg-ap3-facts .is-0 dd { color: #9fd58a; }
-  .hg-ap3-facts .is-1 dd { color: #f5b942; }
-  .hg-ap3-facts .is-2 dd { color: #ff8a73; }
   /* a season: 7 cells and a jar */
   .hg-season { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 0.6rem; }
   .hg-season > span { display: inline-flex; align-items: center; gap: 0.15rem; }
@@ -1197,7 +1215,7 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-ap3-head > div { flex: 1; min-width: 0; }
   .hg-ap3-head small { font-size: 0.75rem; letter-spacing: 0.12em; text-transform: uppercase; color: #f5b942; }
   .hg-ap3-head h3 { margin: 0.1rem 0 0.2rem; font-size: 1.3rem; }
-  .hg-ap3-head p { margin: 0; font-size: 0.8rem; color: rgba(242, 239, 232, 0.65); }
+  .hg-ap3-head p { margin: 0; font-size: 0.9rem; line-height: 1.4; color: #f2efe8; }
   .hg-ap3-fc { margin: 0; padding: 0.6rem 0.75rem; border-radius: 12px; font-size: 0.8rem; line-height: 1.45; background: rgba(242, 239, 232, 0.04); border-left: 3px solid #9fd58a; }
   .hg-ap3-fc.is-1 { border-left-color: #f5b942; }
   .hg-ap3-fc.is-2 { border-left-color: #e2614a; background: rgba(226, 97, 74, 0.08); }
@@ -1998,10 +2016,8 @@ import V2Layout from '../layouts/V2Layout.astro';
     .hg-nightin[data-at='spend'] .hg-night-go { min-height: 2.75rem; font-size: 1.3rem; }
     .hg:has(.hg-foes.is-on) .hg-guideb { visibility: hidden; }
     .hg-ap3-sheet.is-hive { max-height: 88%; gap: 0.45rem; padding-bottom: 0.6rem; }
+    .hg .hg-ap3-sheet.is-dock { padding: 0.5rem 0.8rem 0.6rem; gap: 0.45rem; }
     .hg-coach.is-top.is-on ~ .hg-guideb { visibility: hidden; }
-    .hg-ap3-facts > div { grid-template-columns: 5rem 1fr; padding: 0.25rem 0; }
-    .hg-ap3-facts .hg-season { flex-wrap: nowrap; }
-    .hg-ap3-facts .hg-season i { width: 0.5rem; height: 0.58rem; }
     .hg-ap3-fc { padding: 0.45rem 0.7rem; }
     .hg .hg-ap3-more button { min-height: 3.5rem; gap: 0.1rem; }
     .hg-panel { padding-block: 1rem; }

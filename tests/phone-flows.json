@@ -135,7 +135,7 @@
     "steps": [
       [
         "empty apiary",
-        "await tap('[data-title-look]', 900); for (let i = 0; i < 2; i++) { await tap('.hg-ap3-tag', 700); await tap('[data-ap3-give=\"ask\"]', 300); await tap('[data-ap3-give=\"yes\"]', 700); }"
+        "await tap('[data-title-look]', 900); for (let i = 0; i < 2; i++) { await tap('.hg-ap3-tag', 700); await tap('[data-ap3-in]', 700); await tap('[data-look-give]', 700); await tap('[data-ap3-give=\"yes\"]', 700); }"
       ],
       [
         "setup bees",
@@ -159,12 +159,8 @@
     "save": "two",
     "steps": [
       [
-        "split needs",
-        "await tap('[data-title-look]', 900); await tap('.hg-ap3-tag:not(.is-active)', 900); await tap('[data-ap3-split=\"ask\"]', 600);"
-      ],
-      [
         "split",
-        "await tap('[data-ap3-split=\"no\"]', 300); await tap('[data-ap3-pick=\"\"]', 700); await tap('.hg-ap3-tag.is-active', 900); await tap('[data-ap3-split=\"ask\"]', 600);"
+        "const w = JSON.parse(localStorage.getItem('fk-hive-world')), c = w.cols.find((x) => x.id === w.active); while (c.bees.length < 15) c.bees.push({ ...c.bees[0], n: 'Bee ' + c.bees.length }); localStorage.setItem('fk-hive-world', JSON.stringify(w)); await tap('[data-title-look]', 900); await tap('.hg-ap3-tag.is-active', 900); await tap('[data-ap3-split=\"ask\"]', 600);"
       ],
       [
         "split setup",
@@ -596,19 +592,19 @@
       ],
       [
         "trouble ruin",
-        "if (innerHeight < 500) return; await tap('[data-ap3-pick=\"\"]', 900); await tap('.hg-ap3-tag.is-ruin', 1200);"
+        "if (innerHeight < 500) return; await tap('[data-ap3-back]', 900); await tap('.hg-ap3-tag.is-ruin', 1200);"
       ],
       [
         "trouble unexplored",
-        "if (innerHeight < 500) return; await tap('[data-ap3-pick=\"\"]', 900); await tap('.hg-ap3-tag.is-dark', 1200);"
+        "if (innerHeight < 500) return; await tap('[data-ap3-back]', 900); await tap('.hg-ap3-tag.is-dark', 1200);"
       ],
       [
         "trouble empty",
-        "if (innerHeight < 500) return; await tap('[data-ap3-pick=\"\"]', 900); __hive.probe.save.places.push(1); await tap('.hg-ap3-tag.is-dark', 900); if (!document.querySelector('[data-ap3-sheet] h3').textContent.includes('Nobody')) throw new Error('not the empty place');"
+        "if (innerHeight < 500) return; await tap('[data-ap3-back]', 900); __hive.probe.save.places.push(1); await tap('.hg-ap3-tag.is-dark', 900); if (!document.querySelector('[data-ap3-sheet]').textContent.includes('no hive')) throw new Error('not the empty place');"
       ],
       [
         "trouble shed",
-        "await tap('[data-ap3-pick=\"\"]', 900); await tap('.hg-ap3-tag.is-shed', 1200);"
+        "await tap('[data-ap3-back]', 900); await tap('.hg-ap3-tag.is-shed', 1200);"
       ],
       [
         "trouble jars",
@@ -713,7 +709,7 @@
     "steps": [
       [
         "apiary with gifts",
-        "await tap('[data-title-look]', 900); for (let i = 0; i < 2; i++) { await tap('.hg-ap3-tag', 700); await tap('[data-ap3-give=\"ask\"]', 300); await tap('[data-ap3-give=\"yes\"]', 700); }"
+        "await tap('[data-title-look]', 900); for (let i = 0; i < 2; i++) { await tap('.hg-ap3-tag', 700); await tap('[data-ap3-in]', 700); await tap('[data-look-give]', 700); await tap('[data-ap3-give=\"yes\"]', 700); }"
       ],
       [
         "setup 6 bees",

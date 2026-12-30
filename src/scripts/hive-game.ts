@@ -2030,11 +2030,12 @@ export function createHiveGame(o: Opts) {
     <div class="hg-ap3" data-ap3 hidden>
       <div class="hg-ap3-layer" data-ap3-layer></div>
       <div class="hg-ap3-top">
-        <button type="button" class="hg-ap3-back" data-ap3-saves aria-label="Settings and saves">${ICON.gear}</button><button type="button" class="hg-ap3-back" data-ap3-back aria-label="Back" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <button type="button" class="hg-ap3-back" data-ap3-saves aria-label="Settings and saves">${ICON.gear}</button><button type="button" class="hg-ap3-back" data-ap3-back aria-label="Back to the map" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Map</span></button>
         <div><h2>The apiary<span class="dot">.</span></h2><p data-ap3-strip></p></div>
         <span class="hg-ap3-bank" data-ap3-bank title="Honey banked"></span>
         <button type="button" class="hg-ap3-guide" data-ap3-book aria-label="Your queens">${ICON.line}<span>Your queens</span></button>
       </div>
+      <button type="button" class="hg-ap3-next is-l" data-ap3-next="-1" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" class="hg-ap3-next" data-ap3-next="1" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
       <div class="hg-ap3-sheet" data-ap3-sheet></div>
     </div>
     <div class="hg-nightin" data-night hidden>
@@ -2235,6 +2236,7 @@ export function createHiveGame(o: Opts) {
     models: hiveModels, tree: oakGeo, lime: limeGeo, pale: appleGeo, light, leafMat, env: o.env,
     layer: $('[data-ap3-layer]'), reduceMotion: o.reduceMotion,
     onPick: (id) => apPick(id),
+    onSwipe: (dir) => goNext(dir),
     onSocket: (i) => apSocket(i),
   });
   let apSocket: (i: number) => void = () => {};
@@ -2856,7 +2858,7 @@ export function createHiveGame(o: Opts) {
     const w = loadWorld();
     return w.cols.map((c): ApHive => ({
       id: c.id!, place: c.place ?? 0, kind: hiveOf(c), lvl: levelOf(c), name: herName(c), say: tagOf(fateFor(c)), active: c.id === w.active, bees: (c.bees?.length ?? c.base) + 1, spares: c.queens ?? 0,
-      flags: [...(c.weak && fateFor(c).lvl < 2 ? [{ k: 'weak', say: 'Weakened' }] : []), ...(c.due || isHarvest(c.day) ? [{ k: 'ripe', say: seasonSay(c) }] : [])],
+      flags: [...(c.weak && fateFor(c).lvl < 2 ? [{ k: 'weak', say: 'Weakened' }] : []), ...((c.mites ?? 4) >= 40 ? [{ k: 'weak', say: 'Bad with mites' }] : []), ...(c.due || isHarvest(c.day) ? [{ k: 'ripe', say: seasonSay(c) }] : [])],
     }));
   };
   // the hives that fell, the places nobody's reached, and the ones with nobody in them
@@ -2871,16 +2873,13 @@ export function createHiveGame(o: Opts) {
   const apShow = () => ap3.show(apHives(), save.places, apSel, apMarks());
   // ---- splitting a hive: a spare queen and half the bees go off to start another ----
   let apSplit = false, splitTo = 0;
-  const SPLIT_BEES = 8; // workers, so there are 4 to each hive
+  /** a hive with no room left, and a spare queen to lead half of them off: the only time it can be split */
+  const tooFull = (c: Run) => (c.queens ?? 0) > 0 && (c.bees?.length ?? c.base) + 1 >= CROWD - (hiveOf(c) === 'skep' ? 3 : 0);
   const splitPlaces = () => { const w = loadWorld(); return save.places.filter((p) => hivesAt(p, w) < SPOTS.length).sort((a, b) => hivesAt(a, w) - hivesAt(b, w) || a - b); };
   const splitHTML = (c: Run) => {
     const n = c.bees?.length ?? c.base, w = loadWorld(), to = splitPlaces(), q = `Queen ${c.queen?.n ?? 'unknown'}`;
-    const need = [
-      ...((c.queens ?? 0) < 1 ? ["a spare queen. A full hive raises one, and you can keep her"] : []),
-      ...(n < SPLIT_BEES ? [`${SPLIT_BEES} workers. There are ${n}`] : []),
-    ];
     const head = `<div class="hg-ap3-head"><div><small>Split the hive</small><h3>${q}</h3></div></div>`;
-    if (need.length || !to.length) return `${head}<p class="hg-ap3-fc">${to.length ? `To split, this hive needs ${need.join('. It also needs ')}.` : "There's no room for another hive in the places you've reached."}</p><button type="button" class="hg-ap3-go" data-ap3-split="no">Back</button>`;
+    if (!to.length) return `${head}<p class="hg-ap3-fc">There's no room for another hive in the places you've reached.</p><button type="button" class="hg-ap3-go" data-ap3-split="no">Back</button>`;
     const go = Math.floor(n / 2);
     return `${head}<p class="hg-ap3-fc">A spare queen leaves with ${go} of the ${n} workers and starts a hive of her own. ${q} keeps the rest, and the defences.</p>
       <div class="hg-ap3-to" role="group" aria-label="Where the new hive goes">${to.map((p) => { const k = hivesAt(p, w); return `<button type="button" data-ap3-split="to" data-at="${p}" aria-pressed="${p === splitTo}"><b>${PLACES[p].short}</b><small>${k ? `Shares the flowers: ${lessBy(k + 1)} less honey each` : 'Flowers to itself'}</small></button>`; }).join('')}</div>
@@ -2889,23 +2888,19 @@ export function createHiveGame(o: Opts) {
   const apSheetHTML = () => {
     const w = loadWorld();
     const sel = w.cols.find((c) => c.id === apSel);
-    const close = '<button type="button" class="hg-ap3-x" data-ap3-pick="" aria-label="Back to the whole apiary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
     const ruin = apSel.startsWith('r:') ? save.ruins[Number(apSel.slice(2))] : undefined;
     if (ruin) {
       const l = save.line.find((x) => x.id === ruin.id);
-      return `<div class="hg-ap3-head"><div><small>${PLACES[ruin.at].short}, fell on day ${ruin.day}</small><h3>Queen ${ruin.n}'s old hive</h3>
-        <p>She had it for ${plural(ruin.days, 'day')}.${l ? ` Her ${OWN[flowerOf(save.line, ruin.id)].name} still grow round it.` : ''}</p></div>${close}</div>
+      return `<div class="hg-ap3-head"><p>She had it for ${plural(ruin.days, 'day')}.${l ? ` Her ${OWN[flowerOf(save.line, ruin.id)].name} still grow round it.` : ''}</p></div>
         ${l ? `<button type="button" class="hg-ap3-go" data-ap3-line="${ruin.id}">Her story</button>` : ''}`;
     }
-    if (apSel === 'shed') return `<div class="hg-ap3-head"><div><small>By the meadow</small><h3>Your shed</h3><p>${save.jars.length ? `${plural(save.jars.length, 'jar')} on the shelf.` : 'No jars on the shelf yet.'} The guide has ${save.guide.length} of ${GUIDE.length} pages filled in.</p></div>${close}</div>
-      <div class="hg-ap3-more"><button type="button" data-ap3-jars>${ICON.jar}<b>Jars</b></button><button type="button" data-ap3-guide>${GUIDE_ART}<b>Field guide</b><em data-guide-new hidden></em></button></div>`;
+    if (apSel === 'shed') return `<div class="hg-ap3-more"><button type="button" data-ap3-jars>${ICON.jar}<b>Jars</b></button><button type="button" data-ap3-guide>${GUIDE_ART}<b>Field guide</b><em data-guide-new hidden></em></button></div>`;
     const at = apSel.startsWith('p:') ? Number(apSel.slice(2)) : -1;
-    if (at >= 0 && save.places.includes(at)) return `<div class="hg-ap3-head"><div><small>${PLACES[at].short}</small><h3>Nobody here now</h3><p>There's room for a hive, with the flowers to itself. Split one of yours and send the new queen here.</p></div>${close}</div>`;
+    if (at >= 0 && save.places.includes(at)) return `<div class="hg-ap3-head"><p>All these flowers and no hive. A full one can split, and send a queen here.</p></div>`;
     if (at >= 0) {
-      const fresh = PLACES[at].flowers.filter((f) => !save.guide.includes(f)).length;
       const full = [...w.cols].map((c) => ({ c, n: (c.bees?.length ?? c.base) + 1, of: CROWD - (hiveOf(c) === 'skep' ? 3 : 0) })).sort((a, b) => b.n / b.of - a.n / a.of)[0];
-      return `<div class="hg-ap3-head"><div><small>Unexplored</small><h3>No bee's been here yet</h3><p>${fresh ? `${plural(fresh, 'flower')} here that ${fresh === 1 ? "isn't" : "aren't"} in your guide. ` : ''}Bees find new places by swarming. Fill a hive, wait for its new queen, then follow a scout.</p></div>${close}</div>
-        ${full ? `<div class="hg-ap3-full"><p>Your fullest hive is ${herName(full.c)}'s: <b>${Math.min(full.n, full.of)} of ${full.of}</b> bees.</p><span><s style="width:${Math.min(100, (full.n / full.of) * 100)}%"></s></span></div>` : ''}`;
+      return `<div class="hg-ap3-head"><p>Bees only get here by swarming. Fill a hive, and a scout will lead the way.</p></div>
+        ${full ? `<div class="hg-ap3-full"><p>${herName(full.c)}: <b>${Math.min(full.n, full.of)} of ${full.of}</b> bees</p><span><s style="width:${Math.min(100, (full.n / full.of) * 100)}%"></s></span></div>` : ''}`;
     }
     if (!sel) {
       // where to go today: the choice, the hive that needs it most, and what that leaves
@@ -2916,36 +2911,22 @@ export function createHiveGame(o: Opts) {
       if (!worst) return `${news}<div class="hg-ap3-brief"><p>An empty apiary. Nothing to look after, and no honey either.</p><button type="button" class="hg-ap3-goto" data-ap3-new>Start a colony${chev}</button></div>`;
       // with one hive there's nothing to choose between, so it's straight to its day
       if (!rest.length) return `${news}<div class="hg-ap3-brief"><div>${seasonHTML(worst)}</div><button type="button" class="hg-ap3-goto" data-play="${worst.id}">${worst.due ? 'Take the harvest' : `Start day ${worst.day}`}${chev}</button></div>`;
-      const bad = rest.filter((c) => fateFor(c).lvl === 2), then = bad.length > 1 ? `${bad.length} other hives are in trouble` : bad.length ? `${herName(bad[0])}'s hive ${thenOf(fateFor(bad[0]))}` : `the ${rest.length > 1 ? 'others get' : 'other gets'} by`;
-      return `${news}<div class="hg-ap3-brief"><div><h3>Where to today?</h3><p>You can only be at 1 hive a day. Go to ${herName(worst)} and ${then}.</p></div>
+      return `${news}<div class="hg-ap3-brief"><p>You can only be at 1 hive a day.</p>
         <button type="button" class="hg-ap3-goto" data-ap3-pick="${worst.id}">Go to ${herName(worst)}${chev}</button></div>`;
     }
     if (apSplit) return splitHTML(sel);
-    const fate = fateFor(sel), mt = sel.mites ?? 4, spares = sel.queens ?? 0, pl = PLACES[sel.place ?? 0];
-    const isActive = sel.id === w.active, here = hivesAt(sel.place ?? 0, w);
-    const act = `<button type="button" class="hg-ap3-go" data-play="${sel.id}">${sel.due ? 'Take the harvest' : 'Spend today here'}</button>`;
-    const n = (sel.bees?.length ?? sel.base) + 1;
+    if (apAsk) return `<div class="hg-ap3-ask"><p>Give up Queen ${sel.queen?.n ?? 'unknown'}'s hive? The bees and their defences go for good.</p><button type="button" data-ap3-give="yes">Give it up</button><button type="button" data-ap3-give="no">Keep it</button></div>`;
+    // No table: how it'll do without you, a harvest and mites are on its tag, the bees are
+    // round it, who's coming is at midday, and the rest is inside
     const can = upsShown().filter((u) => save.up[u.key] < u.max && save.bank >= u.cost(save.up[u.key])).length;
-    // the rest of what you can do here, smaller than going there
-    const more = `<div class="hg-ap3-more">
-        ${sel.queen ? `<button type="button" data-ap3-in>${ICON.comb}<b>Look inside</b>${can ? `<em aria-label="${plural(can, 'upgrade')} you can afford">${can}</em>` : ''}</button>` : ''}
-        ${isActive ? '' : `<button type="button" data-ap3-def>${iconOf('guard')}<b>Send defences</b></button>`}
-        <button type="button" data-ap3-split="ask">${ICON.split}<b>Split hive</b>${(sel.queens ?? 0) > 0 && (sel.bees?.length ?? sel.base) >= SPLIT_BEES ? '<em aria-label="ready">1</em>' : ''}</button>
-        <button type="button" data-ap3-line="${qKey(sel)}">${ICON.line}<b>Her family</b></button>
-      </div>`;
-    return `<div class="hg-ap3-head">
-        <div><small>${pl.short}, day ${sel.day}</small><h3>Queen ${sel.queen?.n ?? 'unknown'}</h3>
-        <p>${plural(n, 'bee')}, ${sel.towers.length ? plural(sel.towers.length, 'defence') : 'no defences'}${sel.reducer ? ', reducer fitted' : ''}${here > 1 ? `. Shares its flowers: ${lessBy(here)} less honey` : ''}</p></div>
-        ${close}
-      </div>
-      <dl class="hg-ap3-facts">
-        <div class="is-${fate.lvl}"><dt>Without you</dt><dd>${sayOf(fate, !!sel.weak)}</dd></div>
-        <div${sel.weak || mt >= 40 ? ' class="is-2"' : ''}><dt>The hive</dt><dd>${sel.weak ? 'Weakened' : 'Strong'}, with ${spares ? plural(spares, 'spare queen') : 'no spare queen'}.${mt >= 40 ? ' Bad with mites.' : mt >= 15 ? ' Mites building up.' : ''}</dd></div>
-        <div><dt>Raiders</dt><dd>${raidersOf(sel)}</dd></div>
-        <div><dt>Season</dt><dd>${seasonHTML(sel)}</dd></div>
-      </dl>
-      ${act}${more}
-      ${apAsk ? `<div class="hg-ap3-ask"><p>Give up Queen ${sel.queen?.n ?? 'unknown'}'s hive? The bees and their defences go for good.</p><button type="button" data-ap3-give="yes">Give it up</button><button type="button" data-ap3-give="no">Keep it</button></div>` : '<button type="button" class="hg-ap3-link" data-ap3-give="ask">Give up this hive</button>'}`;
+    // sending help and splitting only turn up when there's a reason to
+    const now = [
+      ...(sel.id !== w.active && fateFor(sel).lvl === 2 ? [`<button type="button" data-ap3-def>${iconOf('guard')}<b>Send defences</b></button>`] : []),
+      ...(tooFull(sel) ? [`<button type="button" data-ap3-split="ask">${ICON.split}<b>Too full: split it</b></button>`] : []),
+    ];
+    return `${now.length ? `<div class="hg-ap3-now">${now.join('')}</div>` : ''}<div class="hg-ap3-day">
+        ${sel.queen ? `<button type="button" class="hg-ap3-in" data-ap3-in aria-label="Look inside${can ? `: ${plural(can, 'upgrade')} you can afford` : ''}">${ICON.comb}${can ? `<em>${can}</em>` : ''}</button>` : '<button type="button" class="hg-ap3-link" data-ap3-give="ask">Give up</button>'}
+        <button type="button" class="hg-ap3-go" data-play="${sel.id}">${sel.due ? 'Take the harvest' : `Start day ${sel.day} here`}</button></div>`;
   };
   // what's new in the guide, on the shed it's kept in
   const shedSay = () => (unread().length ? `${unread().length} new` : 'Jars and guide');
@@ -2955,6 +2936,16 @@ export function createHiveGame(o: Opts) {
     if (el) { el.textContent = String(n); el.hidden = !n; el.closest('button')!.setAttribute('aria-label', `Field guide${n ? `: ${n} new` : ''}`); }
   };
   let apOffer = '';
+  // on to the next place along, left or right, without going back out to the map
+  const elNext = [...elAp3.querySelectorAll<HTMLElement>('[data-ap3-next]')];
+  const nextUp = () => elNext.forEach((b) => {
+    const to = apSel && !apSplit && !apAsk && !apDef ? ap3.beside(Number(b.dataset.ap3Next)) : null;
+    b.hidden = !to;
+    if (to) b.setAttribute('aria-label', `On to ${to.name === 'Unexplored' ? 'somewhere unexplored' : to.name === 'Your shed' ? 'your shed' : to.name}`);
+  });
+  const goNext = (dir: number) => { if (apDef || apSplit || apAsk || going) return; const to = ap3.beside(dir); if (to) apPick(to.id); };
+  elNext.forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); goNext(Number(b.dataset.ap3Next)); }));
+  const sel0 = () => loadWorld().cols.find((c) => c.id === apSel);
   const apDraw = () => {
     const w = loadWorld();
     elAp3.querySelector('[data-ap3-strip]')!.textContent = `${plural(w.cols.length, 'hive')} · ${save.places.length} of ${PLACES.length} places reached`;
@@ -2965,6 +2956,10 @@ export function createHiveGame(o: Opts) {
     const go = elAp3Sheet.querySelector<HTMLElement>('.hg-ap3-goto');
     apOffer = go?.dataset.ap3Pick ?? go?.dataset.play ?? '';
     elAp3Sheet.classList.toggle('is-hive', !!apSel);
+    elAp3Sheet.classList.toggle('is-dock', (apSel === 'shed' || !!sel0()) && !apSplit && !apAsk);
+    nextUp();
+    elAp3.classList.toggle('is-close', !!apSel); // the name and the buttons along the top make way for her
+    elAp3.classList.remove('is-spend');
     const sh = elAp3Sheet;
     sh.querySelectorAll<HTMLElement>('[data-ap3-pick]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); apPick(b.dataset.ap3Pick!); }));
     sh.querySelectorAll<HTMLElement>('[data-play]').forEach((b) => b.addEventListener('click', (e) => {
@@ -3025,6 +3020,7 @@ export function createHiveGame(o: Opts) {
     elAp3Sheet.scrollTop = 0;
     apFit();
     ap3.select(id);
+    nextUp();
   };
   const giveUp = (id: string) => {
     const w = loadWorld(), c = w.cols.find((x) => x.id === id);
@@ -3071,6 +3067,9 @@ export function createHiveGame(o: Opts) {
     if (!c) { apDef = false; return; }
     elAp3Sheet.innerHTML = apDefHTML(c);
     elAp3Sheet.classList.add('is-hive');
+    elAp3Sheet.classList.remove('is-dock');
+    nextUp();
+    elAp3.classList.add('is-spend'); // what there is to spend is worth knowing here
     elAp3Sheet.querySelector('[data-ap3-done]')?.addEventListener('click', (e) => { e.stopPropagation(); apDefEnd(); });
     elAp3Sheet.querySelectorAll<HTMLElement>('[data-stock]').forEach((b) => b.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -3103,6 +3102,7 @@ export function createHiveGame(o: Opts) {
   // The same comb as at night, with nothing happening in it: whose hive it is,
   // her daughters to meet, and the upgrades round the queen when you ask
   let look: Run | null = null;
+  let giving = false; // asked for from inside it: the question's put outside, by the hive
   const openLook = (id: string) => {
     const c = loadWorld().cols.find((x) => x.id === id);
     if (!c?.queen) return;
@@ -3110,9 +3110,11 @@ export function createHiveGame(o: Opts) {
     views.open({ height: 'inside', sheet: 'look', hive: id });
     elNight.classList.toggle('is-arriving', !o.reduceMotion);
     const n = c.bees?.length ?? 0, skep = hiveOf(c) === 'skep', m = Math.round(c.mites ?? 4);
-    $('[data-look-say]').innerHTML = `<p>${plural(n, 'daughter')} at home. The young ones stay by her; the foragers work out by the door.</p><p>${skep ? 'Mites: no telling, in a skep.' : `Mites at ${m}%.`}</p><p class="hg-nmeet">${coarse ? 'Tap' : 'Click'} a bee to meet her. Drag to look round.</p>`;
+    $('[data-look-say]').innerHTML = `<p>${plural(n, 'daughter')} at home, the oldest out by the door. ${skep ? 'No telling about mites, in a skep.' : `Mites at ${m}%.`}</p><p class="hg-nmeet">${coarse ? 'Tap' : 'Click'} a bee to meet her. Drag to look round.</p>`;
     hud.querySelectorAll('[data-bank]').forEach((x) => (x.textContent = String(save.bank)));
     nightComb.show({ ...dress(c.breed ?? 'local', c.queen.id), settled: true, ws: inside().ws, q: c.queen, d: c.day, gone: [], raised: 0, bank: save.bank, banked: 0, mites: skep ? null : m, cell: skep ? 0 : c.cell ?? 0 });
+    $('[data-look-say]').insertAdjacentHTML('beforeend', '<button type="button" class="hg-ap3-link" data-look-give>Give up this hive</button>');
+    $('[data-look-give]').addEventListener('click', (e) => { e.stopPropagation(); giving = true; closeLook(); });
     showStep('look');
   };
   const closeLook = () => { if (step === 'spend') showStep('look'); else seam(elNight, 'is-leaving', 420, () => views.at.sheet === 'look', () => views.back()); };
@@ -3130,12 +3132,15 @@ export function createHiveGame(o: Opts) {
   // the country drawn afresh. In from the meadow, up from the hive you're on;
   // out of a hive, back up from its door. still: the camera's here already
   const apArrive = (at = '', still = false) => {
-    apDef = apAsk = apSplit = false;
+    apDef = apSplit = false;
     apSel = at && loadWorld().cols.some((c) => c.id === at) ? at : '';
+    apAsk = giving && !!apSel;
+    giving = false;
     stockRing = -1;
     apDraw();
     apFit();
     apShow();
+    nextUp();
     if (!still) { if (apSel) ap3.leave(apSel); else ap3.enter(); }
     apFocus();
   };
@@ -5993,6 +5998,7 @@ export function createHiveGame(o: Opts) {
       if (down && k === 'Escape') { e.preventDefault(); apBack(); }
       else if (down && k === 'KeyG') { e.preventDefault(); openBook('guide'); }
       else if (down && k.startsWith('Arrow') && !apSel) { e.preventDefault(); ap3.step(k); }
+      else if (down && (k === 'ArrowLeft' || k === 'ArrowRight') && !e.repeat) { e.preventDefault(); goNext(k === 'ArrowLeft' ? -1 : 1); }
       return;
     }
     if (sheet === 'menu') {

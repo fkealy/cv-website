@@ -37,6 +37,8 @@ export type ApDeps = {
   layer: HTMLElement; // the names go in here
   reduceMotion: boolean;
   onPick: (id: string) => void;
+  /** swiped while close on somewhere: on to the next, 1 to the right */
+  onSwipe: (dir: number) => void;
   onSocket: (i: number) => void; // a ring tapped, while sending defences
 };
 export type ApSocket = { i: number; dx: number; dz: number; html: string; cls: string; label: string };
@@ -385,7 +387,7 @@ export function createApiary3D(d: ApDeps) {
     if (p && sockFor === p) Object.assign(goal, { x: p.x, z: p.z + DEF_VIEW.dz, dist: defDist(), pitch: DEF_VIEW.pitch });
     else if (p) {
       // close on it, with it in the middle of the band above the sheet
-      const dist = p.h.kind === 'dark' ? 24 : aspect < 0.8 ? 13 : 12; // cloud's better from further off
+      const dist = p.h.kind === 'dark' ? 24 : aspect < 0.8 ? 17 : 14; // cloud's better from further off
       Object.assign(goal, { x: p.x, z: p.z, dist, pitch: 0.6 });
     } else Object.assign(goal, { x: over.x, z: over.z, dist: overDist, pitch: high });
     placed.forEach((pp) => { pp.tag.classList.toggle('is-sel', pp.h.id === id); pp.tag.setAttribute('aria-pressed', String(pp.h.id === id)); });
@@ -451,6 +453,11 @@ export function createApiary3D(d: ApDeps) {
   d.layer.addEventListener('pointerup', (e) => {
     const was = down;
     down = null;
+    // close on somewhere, a swipe goes on to the next
+    if (was?.moved && sel && !sockFor && e.pointerType !== 'mouse') {
+      const dx = e.clientX - was.x;
+      if (Math.abs(dx) > 44) d.onSwipe(dx < 0 ? 1 : -1);
+    }
     if (!was || was.moved) return;
     d.onPick(under(e)?.h.id ?? '');
   });
@@ -464,6 +471,11 @@ export function createApiary3D(d: ApDeps) {
     over1 = null;
     pointed = p?.h.id ?? '';
     d.layer.classList.toggle('is-over', !!p);
+  };
+  /** the next place along from the one that's picked, left or right across the map and round again */
+  const beside = (dir: number) => {
+    const all = placed.filter((p) => !p.tag.hidden).sort((a, b) => a.x - b.x || a.z - b.z), i = all.findIndex((p) => p.h.id === sel);
+    return i < 0 || all.length < 2 ? null : all[(i + dir + all.length) % all.length].h;
   };
   /** the arrow keys: on to the nearest name that way */
   const step = (key: string) => {
@@ -548,7 +560,7 @@ export function createApiary3D(d: ApDeps) {
       cur.pitch += (goal.pitch - cur.pitch) * k;
     }
     cur.yaw = d.reduceMotion ? 0 : Math.sin(t * 0.07) * 0.06;
-    if (!down && !d.reduceMotion) yawDrag *= 1 - Math.min(1, dt * 0.4);
+    if (!down && !d.reduceMotion) yawDrag *= 1 - Math.min(1, dt * (sel ? 5 : 0.4));
     place(cur);
     // the haze starts past what the camera's on, however far back it is
     const fog = scene.fog as THREE.Fog;
@@ -593,5 +605,5 @@ export function createApiary3D(d: ApDeps) {
   // where the tilt-shift's sharp band goes: on what the camera's looking at
   const focus = () => (v3.set(cur.x, land.height(cur.x, cur.z) + 0.4, cur.z).project(camera).y + 1) / 2;
 
-  return { scene, camera, show, select, enter, dive, leave, rise, drop, update, resize, focus, sockets, restyle, step, offer: (id: string) => { offered = id; }, clear: clearHives };
+  return { scene, camera, show, select, enter, dive, leave, rise, drop, update, resize, focus, sockets, restyle, step, beside, offer: (id: string) => { offered = id; }, clear: clearHives };
 }
