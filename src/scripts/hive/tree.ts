@@ -1,10 +1,14 @@
 // The queens' family tree: a drawing on the shed's wall, in ink and watercolour,
 // that grows with the family. A queen's portrait hangs where her bough forks, her
 // daughters grow out of her, and she has 1 blossom of her own flower for each day
-// she reigned. Round it on the boards are the pictures you've hung and the records.
+// she reigned. To the left of it are the pictures you've hung, to the right the
+// rosettes for the records. It's 1 stretch of wall, 2 m by 1.42, laid out in
+// millimetres (`WALL`) and the same on every screen: from across the shed (`far`)
+// and up close are the same thing made by the same code, only bigger. The sheet's
+// always the same size, so a big family's painted smaller and you stand nearer.
 // It's all worked out from who the queens are, with dice of its own for each, so
 // it's the same drawing every time and a new queen only adds to it.
-// The boards, paper, frames and rosettes are renders (public/assets/hive/tree/).
+// The boards, paper, frames and rosettes are renders (models/tree.py).
 import { handLong, loadHand, write } from './hand';
 import type { Page, TreeDeps, TreeQueen } from './pages';
 
@@ -20,7 +24,7 @@ const dice = (of: string) => { let s = 7; for (const c of of) s = (Math.imul(s, 
 const mix = (a: number, b: number, k: number) => a + (b - a) * k, clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
 const bez = (a: P, b: P, c: P, d: P, n: number): P[] => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, u = 1 - t; return [0, 1].map((k) => u * u * u * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t * t * t * d[k]) as P; });
 
-// ---- where everyone goes: the same for the drawing and the small one in its frame ----
+// ---- where everyone goes ----
 /** The first queen's at the top, as on any family tree, and her daughters hang below her, off a bough along the top.
  *  u: how far apart 2 queens are across, v: down. thick: how heavy the wood is. top: above the bough, foot: below the last of them */
 function plan(queens: TreeQueen[], o: { u: number; v: number; stem: number; thick: number; w: number; h: number; foot: number; top: number; side: number }): Plan {
@@ -96,70 +100,6 @@ const twigsOf = (s: Spot) => {
   return out;
 };
 const daysOf = (q: TreeQueen) => clamp(Math.round(q.days ?? 0), 0, 40);
-
-/** The tree for the frame on the shed's wall, done quickly in pen: 1 line a bough gone over once, a scribble for each queen, and a
- *  dab of the paint she's marked with. No names: they're on the real one, and this small they'd only be marks */
-const SKETCH = { w: 200, h: 244 };
-export async function treeArt(el: HTMLCanvasElement, queens: TreeQueen[]) {
-  await loadHand();
-  const g = el.getContext?.('2d');
-  if (!g) return;
-  const sig = JSON.stringify(queens.map((q) => [q.id, q.now]));
-  if (el.dataset.sig === sig) return;
-  el.dataset.sig = sig;
-  const { w: W, h: H } = SKETCH, K = 3, top = 58, end = H - 46;
-  el.width = W * K; el.height = H * K;
-  g.setTransform(K, 0, 0, K, 0, 0);
-  const p = plan(queens, { u: 40, v: 40, stem: 34, thick: 0.62, w: 1, h: 1, foot: 0, top: 0, side: 0 }), R = dice(`sketch${queens[0]?.id ?? ''}`), J = (n: number) => (R() - 0.5) * 2 * n;
-  const xs = p.spots.map((s) => s.x), lo = Math.min(W, ...xs), hi = Math.max(-W, ...xs), low = Math.max(1, ...p.spots.map((s) => s.y));
-  // as big as fits, but never so big a new family looks like a poster
-  const k = Math.min(1.25, (end - top) / low), kx = Math.min(k * 1.6, (W - 58) / Math.max(1, hi - lo)), z = clamp(Math.min(k, kx) * 1.05, 0.6, 1);
-  const put = (x: number, y: number): P => [W / 2 + (x - (lo + hi) / 2) * kx, top + y * k];
-  /** 1 pull of the pen through these points: it leans in, lifts off thin, and never quite lands on them */
-  const pen = (q: P[], w = 1, al = 0.85, c = INK) => {
-    const f = R() * 9, n = 9, at: P[] = [], P0 = [q[0], ...q, q[q.length - 1]];
-    for (let i = 1; i < P0.length - 2; i++) for (let m = 0; m < n; m++) { const t = m / n, [a, b, d, e] = [P0[i - 1], P0[i], P0[i + 1], P0[i + 2]]; at.push([0, 1].map((o) => 0.5 * (2 * b[o] + (d[o] - a[o]) * t + (2 * a[o] - 5 * b[o] + 4 * d[o] - e[o]) * t * t + (3 * b[o] - a[o] - 3 * d[o] + e[o]) * t ** 3)) as P); }
-    at.push(q[q.length - 1]);
-    g.strokeStyle = c; g.lineCap = 'round'; g.globalAlpha = al;
-    for (let i = 1; i < at.length; i++) { const t = i / at.length; g.lineWidth = w * (0.5 + 0.6 * Math.sin(Math.PI * Math.min(1, t * 1.15 + 0.12)) + 0.16 * Math.sin(i * 0.4 + f)); g.beginPath(); g.moveTo(...at[i - 1]); g.lineTo(...at[i]); g.stroke(); }
-    g.globalAlpha = 1;
-  };
-  /** a wet dab, off to one side of whatever it's meant to be on */
-  const dab = (x: number, y: number, r: number, c: string, al: number) => {
-    g.save(); g.globalCompositeOperation = 'multiply'; g.fillStyle = c; g.globalAlpha = al / 2;
-    for (let n = 0; n < 3; n++) { const f = R() * 9; g.beginPath(); for (let i = 0; i <= 18; i++) { const t = (i / 18) * TAU, d = r * (1 + 0.13 * Math.sin(t * 2 + f) + 0.09 * Math.sin(t * 3 + f * 2)) * (1 - n * 0.12); g[i ? 'lineTo' : 'moveTo'](x + Math.cos(t) * d * 1.15, y + Math.sin(t) * d * 0.9); } g.fill(); }
-    g.restore();
-  };
-  // colour first and in a hurry: green for the ones there now, straw for the rest
-  for (const s of p.spots) { const [x, y] = put(s.x, s.y); dab(x + J(3), y + 2 + J(3), (s.q.now ? 15 : 12.5) * z, s.q.now ? '#8fb04a' : '#dfc27a', s.q.now ? 0.8 : 0.55); }
-  dab(W * 0.3, top, 13, '#a9ba62', 0.4); dab(W * 0.68, top - 2, 11, '#a9ba62', 0.4);
-  // the bough, gone over
-  const bough = (o: number): P[] => [[14 + J(3), top + 3 + o], [60, top - 3 + J(1.5) + o], [116, top + 2.5 + J(1.5) + o], [160, top - 2 + J(1) + o * 0.5], [187 + J(3), top - 5]];
-  pen(bough(-1.8), 1.7); pen(bough(1.8), 1.9); pen(bough(0.6), 0.8, 0.45);
-  for (const [x, a] of [[34, -1], [78, -1.2], [132, -0.9], [166, -1.1], [176, 0.7]] as const) { const l = 9 + R() * 4, X = x + Math.cos(a) * l, Y = top + Math.sin(a) * l; pen([[x, top], [mix(x, X, 0.5) - 1, mix(top, Y, 0.5)], [X, Y]], 0.8); for (const o of [-0.7, 0.8]) pen([[X, Y], [X + Math.cos(a + o) * 3 - 1, Y + Math.sin(a + o) * 3], [X + Math.cos(a + o * 0.6) * 6.5, Y + Math.sin(a + o * 0.6) * 6.5], [X + 0.4, Y + 0.3]], 0.65, 0.75); }
-  // down from each mother to her daughters
-  for (const s of p.spots) {
-    const m = s.mum, [bx, by] = put(s.x, s.y), [ax, ay] = m ? put(m.x, m.y) : [bx + J(6), top], w = clamp(0.8 + s.load * 0.16, 1, 2.2), from = m ? 5 * z : 0, sway = J(4) * z;
-    const way = (o: number): P[] => [[ax + (bx - ax) * 0.1 + o, ay + from], [mix(ax, bx, 0.62) + sway + o, mix(ay, by, 0.4)], [bx + sway * 0.3 + o * 0.6, by - 5 * z]];
-    pen(way(0), w); pen(way(1.1 + R() * 0.7), w * 0.55, 0.6);
-    if (s.load > 4 && !m) pen(way(3.2), w * 0.8, 0.8);
-  }
-  // the queens: round once and a bit, wings, 2 stripes
-  for (const s of p.spots) {
-    const [x, y] = put(s.x, s.y), a = 6.4 * z, b = 4.3 * z, tip = -0.25 + J(0.25), t0 = R() * TAU, on = (u: number, v: number): P => [x + Math.cos(tip) * u - Math.sin(tip) * v, y + Math.sin(tip) * u + Math.cos(tip) * v];
-    g.fillStyle = '#efe3c8'; g.globalAlpha = 0.92; g.beginPath(); g.ellipse(x, y, a, b, tip, 0, TAU); g.fill(); g.globalAlpha = 1;
-    dab(...on(1.2 * z, 0.4), b * 0.95, '#e2a02e', 0.95);
-    pen(Array.from({ length: 11 }, (_, i) => { const t = t0 + (i / 10) * 7.3, d = 1 + i * 0.012 + J(0.05); return on(Math.cos(t) * a * d, Math.sin(t) * b * d); }), 0.95 * z + 0.15, 0.9);
-    for (const u of [0.15, 0.52]) pen([on(a * u, -b * 0.95), on(a * (u + 0.1), 0), on(a * u, b * 0.95)], 1.1 * z, 0.85);
-    pen([on(-a * 0.2, -b * 0.8), on(-a * 0.1, -b * 2.1), on(a * 0.45, -b * 1.9), on(a * 0.15, -b * 0.85)], 0.75 * z, 0.75);
-    g.fillStyle = s.q.dot; g.beginPath(); g.ellipse(...on(-a * 0.52, 0), 1.9 * z, 1.75 * z, 0, 0, TAU); g.fill();
-    pen([on(-a * 0.95, -b * 0.2), on(-a * 1.3, -b * 0.7), on(-a * 1.45, -b * 0.6)], 0.6 * z, 0.8);
-    // gone round in crayon if she's there now
-    if (s.q.now) pen(Array.from({ length: 13 }, (_, i) => { const t = (i / 12) * 8 - 1.3; return [x + Math.cos(t) * (a * 1.75 + i * 0.12 + J(0.6)), y + Math.sin(t) * (b * 2 + i * 0.1 + J(0.6))] as P; }), 1.7, 0.85, '#cf7d14');
-  }
-  const head = 'My queens', hl = handLong(head, 21);
-  if (hl) { write(g, head, W / 2 - hl / 2, 28, 21, R); pen([[W / 2 - hl / 2 - 3, 33.5], [W / 2, 32], [W / 2 + hl / 2 + 6, 33]], 1.1); }
-}
 
 // ---- the brush and the pen ----
 type G = CanvasRenderingContext2D;
@@ -297,117 +237,208 @@ function ink(im: HTMLImageElement, W: number): HTMLCanvasElement {
   return c;
 }
 
-// ---- the page ----
+// ---- the wall, in millimetres ----
+const WALL = { w: 2000, h: 1420 }, SHEET = { x: 362, y: 20, w: 1200, h: 1380 }, PICS = 330, WINS = { x: 1590, w: 405, h: 345 };
+/** the renders: how big, and how much of the left and top is only shadow */
+const SIZE = { sheet: [1300, 1480, 35, 35], card: [302, 217, 12, 12], rosette: [205, 285], slip: [222, 84, 12, 12] };
 const FRAMES = [
   { f: 'oak', r: 1.0158, hole: [18.94, 30.28, 62.11, 50.47] }, { f: 'oval', r: 1.0318, hole: [17.59, 29.3, 64.81, 52.55] },
   { f: 'pine', r: 0.9686, hole: [19.16, 29.56, 61.69, 51.89] }, { f: 'green', r: 0.868, hole: [21.28, 28.74, 57.43, 52.79] },
 ], ROSETTES = ['red', 'blue', 'gold', 'moss'];
+type Win = { name: string; say: string; id: string };
+const mm = (x: number, y: number, w: number, h: number) => `left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;width:${w.toFixed(1)}px;height:${h.toFixed(1)}px`;
+/** a thing on the wall: pressed up close, and only looked at from across the shed */
+const thing = (live: boolean, cls: string, data: string, style: string, inside: string) => (live ? `<button type="button" class="${cls}" ${data} style="${style}">${inside}</button>` : `<span class="${cls}" style="${style}">${inside}</span>`);
+/** something to be written by hand (`letter`). size: of the letters. wide: where the line turns */
+const pencil = (text: string, size: number, wide = 0, more = '') => `<span class="tr-say" data-hand="${size}"${wide ? ` data-wide="${wide}"` : ''} ${more}>${text}</span>`;
+
+/** The tree at the size that fills the sheet. f: millimetres to 1 of the drawing's own pixels. A few queens are painted big, with
+ *  room to breathe, and the more there are the smaller and closer they get */
+function fit(queens: TreeQueen[]): { p: Plan; f: number } {
+  const bare = plan(queens, { u: 1, v: 1, stem: 0, thick: 1, w: 0, h: 0, foot: 0, top: 0, side: 0 }), across = bare.W, down = bare.H, U = 112, V = 140, side = 104, stem = 104, foot = 120, note = 118;
+  const f = Math.min(2.2, SHEET.w / (across * U + side * 2), (SHEET.h - note) / (74 + stem + down * V + foot)), W = SHEET.w / f, H = SHEET.h / f, top = Math.max(62, 84 / f);
+  const u = across ? Math.min(U * 1.7, (W - side * 2) / across) : U, room = H - note / f - top - foot, v = down ? Math.min(V * 1.9, (room - stem) / down) : V;
+  return { f, p: plan(queens, { u, v, stem: clamp(room - down * v, stem, stem * (down ? 1.9 : 2.3)), thick: 1, w: W, h: H, foot: 0, top, side: 0 }) };
+}
+/** where the pictures go: 1 to a nail down the wall, side to side a bit as they get smaller, then in 2s and 3s */
+function hangs(up: TreeQueen[]) {
+  const n = up.length, size = (cols: number) => Math.min(PICS / cols, (WALL.h - 20) / Math.ceil(n / cols) - 52);
+  const cols = [1, 2, 3, 4].reduce((a, b) => (size(b) > size(a) + 1 ? b : a)), s = Math.max(60, size(cols)), rows = Math.ceil(n / cols), step = Math.min((WALL.h - 20) / rows, s + 96), y0 = 10 + (WALL.h - 20 - step * rows) * 0.34;
+  let last = -1;
+  return up.map((q, i) => {
+    const R = dice(q.id), col = i % cols, slack = PICS / cols - s; let k = (R() * 4) | 0; if (k === last) k = (k + 1) % 4; last = k;
+    const F = FRAMES[k], w = Math.min(s, (s + 6) * F.r);
+    return { q, F, w, h: w / F.r, x: (col * PICS) / cols + (cols > 1 ? slack / 2 : (i % 2 ? 0.85 : 0.15) * slack) + (s - w) / 2, y: y0 + Math.floor(i / cols) * step + (cols > 1 && col % 2 ? 18 : 0) + (R() - 0.5) * 14, tip: (R() < 0.5 ? -1 : 1) * (0.6 + R() * 1.4) };
+  });
+}
+const hungHTML = (all: TreeQueen[], live: boolean) => {
+  const frame = (F: (typeof FRAMES)[number], cls: string, data: string, at: string, inside: string, under: string) => thing(live && !!data, `tr-pic is-${F.f}${cls}`, data, at, `<span class="tr-in" style="left:${F.hole[0]}%;top:${F.hole[1]}%;width:${F.hole[2]}%;height:${F.hole[3]}%">${inside}</span><img src="${DIR}${F.f}.webp" alt="" draggable="false">${under}`);
+  const up = hangs(all.filter((q) => q.hung));
+  if (!up.length) return frame(FRAMES[2], ' is-bare', '', `${mm(0, 250, PICS, PICS / FRAMES[2].r)};--tip:-1.6deg`, pencil(all.length ? 'Tap a queen to hang her picture here.' : 'Room for a favourite.', 31, 186, 'data-mid'), '');
+  return up.map(({ q, F, w, h, x, y, tip }) => frame(F, '', `data-pic="${q.id}" aria-label="Queen ${q.n}'s picture"`, `${mm(x, y, w, h)};--tip:${tip.toFixed(2)}deg`, `<canvas aria-hidden="true" data-of="${q.id}"></canvas>`, `<span class="tr-slip">${pencil(q.n, clamp(w * 0.12, 26, 36))}</span>`)).join('');
+};
+const winsHTML = (wins: Win[], all: TreeQueen[], live: boolean) => {
+  const y0 = 10 + (WALL.h - 20 - WINS.h * wins.length) * 0.3, [cw, ch] = SIZE.card, [rw, rh] = SIZE.rosette;
+  return wins.map((r, i) => {
+    // turn and turn about: the ribbon on the left of its card, then on the right
+    const back = i % 2 === 1, x = WINS.x + [4, 0, 10, 2][i % 4], q = all.find((o) => o.id === r.id), cx = back ? 0 : WINS.w - cw - 6, rx = back ? WINS.w - rw - 12 : 0;
+    return thing(live, `tr-win${back ? ' is-back' : ''}`, `data-win="${r.id}" aria-label="${r.name}: ${r.say}${q ? `, Queen ${q.n}` : ''}"`, `${mm(x, y0 + i * WINS.h, WINS.w - 10, WINS.h - 20)}`,
+      `<span class="tr-note" style="${mm(cx, 62, cw, ch)};background-image:url(${DIR}card${(i % 2) + 1}.webp);--tip:${[-1.6, 1.3, 0.9, -1.1][i % 4]}deg">${pencil(r.name, 29, 160)}${pencil(r.say, r.say.length > 6 ? 46 : 52)}${q ? pencil(`Queen ${q.n}`, 29, 175) : ''}</span><img src="${DIR}${ROSETTES[i % 4]}.webp" alt="" draggable="false" style="${mm(rx, 0, rw, rh)};--tip:${[3, -4, -2, 5][i % 4]}deg">`);
+  }).join('');
+};
+/** everything on the wall, near or far */
+function wallHTML(all: TreeQueen[], p: Plan, f: number, wins: Win[], totals: string, live: boolean) {
+  const [sw, sh, sl, st] = SIZE.sheet, named = (s: Spot) => `<canvas aria-hidden="true" data-oval="${s.q.id}"></canvas>${pencil(s.q.n, 23, 0, `data-slip="${s.q.now ? '#efbf57' : '#f8f0dc'}"`)}`;
+  return `<div class="tr-hung" data-hung>${hungHTML(all, live)}</div>
+    <div class="tr-sheet" style="${mm(SHEET.x, SHEET.y, SHEET.w, SHEET.h)}"${live ? ' data-sheet role="group" aria-label="The family tree"' : ''}><i class="tr-paper" style="${mm(-sl, -st, sw, sh)}"></i>
+      <div class="tr-tree" style="width:${p.W.toFixed(1)}px;height:${p.H.toFixed(1)}px;transform:scale(${f.toFixed(4)})"><canvas data-big aria-hidden="true"></canvas>
+        ${p.spots.map((s) => thing(live, `tr-q${s.q.now ? ' is-now' : ''}`, `data-queen="${s.q.id}" aria-label="Queen ${s.q.n}${s.q.now ? ', reigning now' : ''}${s.mum ? `, daughter of Queen ${s.mum.q.n}` : ''}"`, `left:${s.x.toFixed(1)}px;top:${s.y.toFixed(1)}px`, named(s))).join('')}
+        ${p.kinds.map((k) => `<p class="tr-kind" style="left:${k.x.toFixed(1)}px;top:${p.floor.toFixed(1)}px"${live ? ` data-kind="${k.name}"` : ''}>${pencil(k.name, 23, 0, 'data-aloud')}</p>`).join('')}</div>
+      <p class="tr-total${all.length ? '' : ' is-none'}">${all.length ? pencil(totals, 31, 830, 'data-mid data-aloud') : pencil('No queens yet. Start day 1.', 52, 830, 'data-mid data-aloud')}</p></div>
+    <div class="tr-wins">${winsHTML(wins, all, live)}</div>`;
+}
+
+const context = (c: HTMLCanvasElement, w: number, h: number, k: number) => { c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k)); c.style.width = `${w}px`; c.style.height = `${h}px`; const g = c.getContext('2d'); if (g) { g.setTransform(k, 0, 0, k, 0, 0); g.imageSmoothingQuality = 'high'; } return g; };
+const sharp = () => Math.min(2, window.devicePixelRatio || 1);
+
+/** her in an oval, as she is on the tree. The name's under it. k: how sharp */
+const oval = (c: HTMLCanvasElement, q: TreeQueen, k: number) => {
+  const w = 88, h = 74, g = context(c, w, h, k);
+  if (!g) return;
+  const go = (pic: HTMLCanvasElement | null) => {
+    const b = brush(g, dice(`${q.id}o`)), x = w / 2, y = h / 2 + 4, a = 39, z = 30;
+    g.clearRect(0, 0, w, h);
+    const edge = b.ring(x, y, a, z, 0.018, 60);
+    g.fillStyle = '#f8f0dc'; b.path(edge, true); g.fill();
+    g.save(); b.path(edge, true); g.clip(); b.wash(x + 5, y + 4, a * 0.86, z * 0.8, q.flower.col, q.now ? 0.5 : 0.32); b.wash(x + 10, y + 14, a * 0.7, z * 0.4, '#b99a63', 0.3); g.restore();
+    if (pic) g.drawImage(pic, x - 32, y - 21, 64, 42.2);
+    const shut = (r: P[]) => [...r, r[0], r[1]];
+    if (q.now) { b.pen(shut(edge), 5, 1, '#d29a2e'); b.pen(shut(b.ring(x, y, a + 2.4, z + 2.4, 0.016, 60)), 1.2, 0.9); b.pen(shut(b.ring(x, y, a - 2.6, z - 2.6, 0.016, 60)), 0.9, 0.8); } else { b.pen(shut(edge), 1.7, 0.9); b.pen(shut(b.ring(x, y, a - 3, z - 3, 0.02, 60)), 0.7, 0.6); }
+    if (q.now) { const C: P[] = [[-11, 0], [-13, -9.5], [-6, -4.4], [0, -11.5], [6, -4.4], [13, -9.5], [11, 0]].map(([m, n]) => [x + m, 12 + n] as P); g.fillStyle = '#eab43c'; b.path(C, true); g.fill(); const line: P[] = []; [...C, C[0]].forEach((o, i, r) => { if (i) line.push([(o[0] + r[i - 1][0]) / 2, (o[1] + r[i - 1][1]) / 2]); line.push(o); }); b.pen(line, 1.3, 0.95); }
+  };
+  go(null);
+  if (q.face) void sketch(q.face, 256).then((pic) => pic && go(pic));
+};
+/** a bigger drawing of her, on paper, with her flower round it */
+const study = (c: HTMLCanvasElement, q: TreeQueen, w: number, h: number, size: number, garland: boolean, k = 2) => {
+  const g = context(c, w, h, k);
+  if (!g) return;
+  const go = (pic: HTMLCanvasElement | null) => {
+    const b = brush(g, dice(`${q.id}s`)), cols = q.now ? GREEN : FADED, x = w / 2, y = h / 2;
+    g.clearRect(0, 0, w, h);
+    b.wash(x - size * 0.1, y, size * 0.52, h * 0.36, q.flower.col, 0.34, 0.16); b.wash(x + size * 0.16, y + h * 0.1, size * 0.42, h * 0.26, q.now ? '#b9cb79' : '#d8cba6', 0.5, 0.16);
+    if (garland) for (const s of [-1, 1]) for (const [a, l, o] of [[-0.55, 0.42, 0], [-1.05, 0.56, 5], [-0.16, 0.34, 9]] as const) {
+      const L = Math.min(w * 0.42, h * 1.3) * l * 1.5, X = x + s * (w / 2 - 14 - o), line = b.twig(X, h - 8 - o, s > 0 ? Math.PI - a : a, L, s * 0.5, { from: 0.15, leaves: 8, size: 15, cols, al: q.now ? 0.95 : 0.8 });
+      for (const n of [12, 7]) b.bloom(line[n][0], line[n][1], 8.5, q.flower.col, q.now ? 1 : 0.85);
+    }
+    b.wash(x + 4, y + size * 0.28, size * 0.36, 6, '#8f7a5a', 0.4, 0.05);
+    if (pic) g.drawImage(pic, x - size / 2, y - size * 0.33, size, size * 0.66);
+  };
+  go(null);
+  if (q.face) void sketch(q.face, size > 160 || k > 2 ? 512 : 256).then((pic) => pic && go(pic));
+};
+
+/** The beekeeper writes it, a word at a time, so no 2 words are quite level. The letters have no commas or colons, so those are
+ *  2 flicks of the pen. Anything else there's no letter for stays in type */
+function letter(e: HTMLElement, k: number) {
+  const text = e.textContent ?? '', size = Number(e.dataset.hand), turn = Number(e.dataset.wide) || 1e9, slip = e.dataset.slip, gap = size * 0.24;
+  const long = (w: string) => { const bits = w.split(/([,:])/).filter(Boolean).map((b) => (b === ',' ? size * 0.17 : b === ':' ? size * 0.22 : handLong(b, size))); return bits.includes(0) ? 0 : bits.reduce((a, b) => a + b, 0); };
+  const words = text.split(' '), all = words.map(long), whole = all.reduce((a, b) => a + b + gap, 0), lines: { w: string[]; l: number }[] = [];
+  if (all.includes(0)) return;
+  // a long sentence comes out in lines about as long as each other, never with 1 word left over
+  const even = turn > 300 && whole > turn ? (whole / Math.ceil(whole / turn)) * 1.06 : turn;
+  for (const [i, w] of words.entries()) { const l = all[i], at = lines[lines.length - 1]; if (at && at.l + gap + l <= even) { at.w.push(w); at.l += gap + l; } else lines.push({ w: [w], l }); }
+  const pad = slip ? 9 : 3, lead = size * 0.92, W = Math.ceil(Math.max(...lines.map((l) => l.l)) + pad * 2), H = Math.ceil(lead * lines.length + size * 0.18) + (slip ? 6 : 0), c = document.createElement('canvas'), g = context(c, W, H, k);
+  if (!g) return;
+  const R = dice(`${text}n`), b = brush(g, R);
+  if (slip) {
+    // a slip of paper stuck on over the paint
+    const q: P[] = ([[3, 4], [W * 0.34, 3], [W * 0.7, 3.8], [W - 4, 2.6], [W - 4.6, H * 0.5], [W - 3.4, H - 5], [W * 0.6, H - 4], [W * 0.28, H - 4.8], [3.4, H - 3.8], [3.8, H * 0.5]] as P[]).map(([x, y]) => [x + b.J(0.7), y + b.J(0.6)]);
+    g.save(); g.shadowColor = 'rgba(58,32,10,.5)'; g.shadowBlur = 3 * k; g.shadowOffsetX = 0.8 * k; g.shadowOffsetY = 1.4 * k; g.fillStyle = slip; b.path(q, true); g.fill(); g.restore();
+    const shade = g.createLinearGradient(0, 0, W * 0.3, H); shade.addColorStop(0, 'rgba(255,255,255,.4)'); shade.addColorStop(0.5, 'rgba(255,255,255,0)'); shade.addColorStop(1, 'rgba(120,80,30,.16)'); g.fillStyle = shade; b.path(q, true); g.fill();
+  }
+  lines.forEach((l, i) => {
+    let x = 'mid' in e.dataset ? (W - l.l) / 2 : pad; const y = lead * i + size * 0.74 + (slip ? 2 : 0);
+    for (const w of l.w) {
+      for (const s of w.split(/([,:])/).filter(Boolean)) {
+        if (s === ',' || s === ':') {
+          g.strokeStyle = INK; g.lineCap = 'round'; g.lineWidth = size * (s === ':' ? 0.1 : 0.065); g.beginPath();
+          if (s === ',') { g.moveTo(x + size * 0.08, y - size * 0.05); g.quadraticCurveTo(x + size * 0.1, y + size * 0.05, x + size * 0.02, y + size * 0.13); } else for (const o of [0.02, 0.24]) { g.moveTo(x + size * 0.12, y - size * o); g.lineTo(x + size * 0.125, y - size * (o + 0.01)); }
+          g.stroke(); x += size * (s === ':' ? 0.22 : 0.17);
+        } else { write(g, s, x, y + b.J(size * 0.02), size, R); x += handLong(s, size); }
+      }
+      x += gap;
+    }
+  });
+  if ('aloud' in e.dataset) { c.setAttribute('role', 'img'); c.setAttribute('aria-label', text); } else c.setAttribute('aria-hidden', 'true');
+  e.classList.add('is-hand'); e.replaceChildren(c);
+}
+/** the paint and the writing on what `wallHTML` laid out. k: pixels of the screen to a millimetre */
+function dress(on: ParentNode, all: TreeQueen[], f: number, k: number) {
+  const of = (id?: string) => all.find((q) => q.id === id)!;
+  on.querySelectorAll<HTMLCanvasElement>('canvas[data-oval]').forEach((c) => oval(c, of(c.dataset.oval), k * f));
+  on.querySelectorAll<HTMLCanvasElement>('canvas[data-of]').forEach((c) => { study(c, of(c.dataset.of), 132, 108, 100, false, Math.min(4, (k * (c.parentElement!.offsetWidth || 132)) / 132)); c.style.width = c.style.height = ''; });
+  void loadHand().then(() => on.querySelectorAll<HTMLElement>('[data-hand]').forEach((e) => { if (!e.querySelector('canvas')) letter(e, e.closest('.tr-tree') ? k * f : k); }));
+}
+const paintTree = (c: HTMLCanvasElement, p: Plan, k: number) => { const g = context(c, p.W, p.H, Math.min(k, Math.sqrt(1.2e7 / (p.W * p.H)))); if (g) paint(g, p); };
+
+// ---- the page ----
 const esc = (id: string) => id.replace(/["\\]/g, '\\$&');
 
 export function createTree(root: HTMLElement, d: TreeDeps): Page {
-  let all: TreeQueen[] = [], p: Plan | null = null, on = '', sig = '', seen: Set<string> | null = null, fresh = '', trip = 0;
+  let all: TreeQueen[] = [], p: Plan | null = null, wins: Win[] = [], on = '', sig = '', seen: Set<string> | null = null, fresh = '', trip = 0;
+  /** how near you are, in pixels to a millimetre, and how much wall there is past the edges */
+  let near = { z: 1, l: 0, t: 0, f: 1 }, farSig = '', farK = 1;
   const $ = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!;
   const of = (id: string) => all.find((q) => q.id === id);
-  const context = (c: HTMLCanvasElement, w: number, h: number, k: number) => { c.width = Math.round(w * k); c.height = Math.round(h * k); c.style.width = `${w}px`; c.style.height = `${h}px`; const g = c.getContext('2d'); g?.setTransform(k, 0, 0, k, 0, 0); return g; };
-  const sharp = () => Math.min(2, window.devicePixelRatio || 1);
-
-  /** her in an oval, as she is on the tree. The name's under it in type */
-  const oval = (c: HTMLCanvasElement, q: TreeQueen) => {
-    const w = 88, h = 74, g = context(c, w, h, 2);
-    if (!g) return;
-    const go = (pic: HTMLCanvasElement | null) => {
-      const b = brush(g, dice(`${q.id}o`)), x = w / 2, y = h / 2 + 4, a = 39, z = 30;
-      g.clearRect(0, 0, w, h);
-      const edge = b.ring(x, y, a, z, 0.018, 60);
-      g.fillStyle = '#f8f0dc'; b.path(edge, true); g.fill();
-      g.save(); b.path(edge, true); g.clip(); b.wash(x + 5, y + 4, a * 0.86, z * 0.8, q.flower.col, q.now ? 0.5 : 0.32); b.wash(x + 10, y + 14, a * 0.7, z * 0.4, '#b99a63', 0.3); g.restore();
-      if (pic) g.drawImage(pic, x - 32, y - 21, 64, 42.2);
-      const shut = (r: P[]) => [...r, r[0], r[1]];
-      if (q.now) { b.pen(shut(edge), 5, 1, '#d29a2e'); b.pen(shut(b.ring(x, y, a + 2.4, z + 2.4, 0.016, 60)), 1.2, 0.9); b.pen(shut(b.ring(x, y, a - 2.6, z - 2.6, 0.016, 60)), 0.9, 0.8); } else { b.pen(shut(edge), 1.7, 0.9); b.pen(shut(b.ring(x, y, a - 3, z - 3, 0.02, 60)), 0.7, 0.6); }
-      if (q.now) { const C: P[] = [[-11, 0], [-13, -9.5], [-6, -4.4], [0, -11.5], [6, -4.4], [13, -9.5], [11, 0]].map(([m, n]) => [x + m, 12 + n] as P); g.fillStyle = '#eab43c'; b.path(C, true); g.fill(); const line: P[] = []; [...C, C[0]].forEach((o, i, r) => { if (i) line.push([(o[0] + r[i - 1][0]) / 2, (o[1] + r[i - 1][1]) / 2]); line.push(o); }); b.pen(line, 1.3, 0.95); }
-    };
-    go(null);
-    if (q.face) void sketch(q.face, 256).then((pic) => pic && go(pic));
-  };
-  /** a bigger drawing of her, on paper, with her flower round it */
-  const study = (c: HTMLCanvasElement, q: TreeQueen, w: number, h: number, size: number, garland: boolean) => {
-    const g = context(c, w, h, 2);
-    if (!g) return;
-    const go = (pic: HTMLCanvasElement | null) => {
-      const b = brush(g, dice(`${q.id}s`)), cols = q.now ? GREEN : FADED, x = w / 2, y = h / 2;
-      g.clearRect(0, 0, w, h);
-      b.wash(x - size * 0.1, y, size * 0.52, h * 0.36, q.flower.col, 0.34, 0.16); b.wash(x + size * 0.16, y + h * 0.1, size * 0.42, h * 0.26, q.now ? '#b9cb79' : '#d8cba6', 0.5, 0.16);
-      if (garland) for (const s of [-1, 1]) for (const [a, l, o] of [[-0.55, 0.42, 0], [-1.05, 0.56, 5], [-0.16, 0.34, 9]] as const) {
-        const L = Math.min(w * 0.42, h * 1.3) * l * 1.5, X = x + s * (w / 2 - 14 - o), line = b.twig(X, h - 8 - o, s > 0 ? Math.PI - a - (a === -0.16 ? 0 : 0) : a, L, s * 0.5, { from: 0.15, leaves: 8, size: 15, cols, al: q.now ? 0.95 : 0.8 });
-        for (const k of [12, 7]) b.bloom(line[k][0], line[k][1], 8.5, q.flower.col, q.now ? 1 : 0.85);
-      }
-      b.wash(x + 4, y + size * 0.28, size * 0.36, 6, '#8f7a5a', 0.4, 0.05);
-      if (pic) g.drawImage(pic, x - size / 2, y - size * 0.33, size, size * 0.66);
-    };
-    go(null);
-    if (q.face) void sketch(q.face, size > 160 ? 512 : 256).then((pic) => pic && go(pic));
-  };
-
-  const herName = (q: TreeQueen) => `<span class="tr-name" data-name="${q.id}">${q.n}</span>`;
-  /** her name in the beekeeper's hand, once the letters have come. One it can't write stays as it is */
-  const sign = async (from: ParentNode) => {
-    await loadHand();
-    from.querySelectorAll<HTMLElement>('.tr-name[data-name], .tr-name[data-kind]').forEach((e) => {
-      const say = e.dataset.kind ?? of(e.dataset.name!)?.n ?? '', long = handLong(say, 23), c = document.createElement('canvas');
-      if (!long || e.querySelector('canvas')) return;
-      const g = context(c, Math.ceil(long) + 6, 22, Math.max(2, sharp()));
-      if (!g) return;
-      write(g, say, 2, 17, 23, dice(`${e.dataset.name ?? say}n`));
-      // a queen's button says who she is itself, but this is all there is of a kind's name
-      if (e.dataset.kind) { c.setAttribute('role', 'img'); c.setAttribute('aria-label', say); } else c.setAttribute('aria-hidden', 'true');
-      e.classList.add('is-hand'); e.replaceChildren(c);
-    });
-  };
-  const frames = () => {
-    const up = all.filter((q) => q.hung); let last = -1;
-    $('[data-hung]').innerHTML = up.length ? up.map((q) => { const R = dice(q.id); let k = (R() * 4) | 0; if (k === last) k = (k + 1) % 4; last = k; const f = FRAMES[k], [l, t, w, h] = f.hole, tip = (R() < 0.5 ? -1 : 1) * (0.7 + R() * 1.6);
-      return `<button type="button" class="tr-pic is-${f.f}" data-pic="${q.id}" aria-label="Queen ${q.n}'s picture" style="--r:${f.r};--tip:${tip.toFixed(2)}deg"><span class="tr-in" style="left:${l}%;top:${t}%;width:${w}%;height:${h}%"><canvas aria-hidden="true"></canvas></span><img src="${DIR}${f.f}.webp" alt="" draggable="false"><b>${q.n}</b></button>`; }).join('')
-      : `<div class="tr-pic is-bare" style="--r:${FRAMES[2].r};--tip:-1.6deg"><span class="tr-in" style="left:19.16%;top:29.56%;width:61.69%;height:51.89%"><span>${all.length ? 'Tap a queen to hang her picture here.' : 'Room for a favourite.'}</span></span><img src="${DIR}pine.webp" alt="" draggable="false"></div>`;
-    $('[data-hung]').querySelectorAll<HTMLElement>('[data-pic]').forEach((b) => { const q = of(b.dataset.pic!)!, c = b.querySelector('canvas')!; study(c, q, 132, 116, 112, false); c.style.width = c.style.height = ''; });
-  };
 
   const wall = () => $('[data-wall]');
-  const goTo = (x: number, y: number, ms: number) => {
+  /** to this place on the wall, in millimetres, as near the middle of the screen as it'll go. up: how far down the screen */
+  const goTo = (x: number, y: number, ms: number, up = 0.5) => {
     const w = wall(), x0 = w.scrollLeft, y0 = w.scrollTop, t = ++trip;
-    x = clamp(x, 0, Math.max(0, w.scrollWidth - w.clientWidth)); y = clamp(y, 0, Math.max(0, w.scrollHeight - w.clientHeight));
+    x = clamp(near.l + x * near.z - spare(), 0, Math.max(0, w.scrollWidth - w.clientWidth)); y = clamp(near.t + y * near.z - w.clientHeight * up, 0, Math.max(0, w.scrollHeight - w.clientHeight));
     if (d.still || !ms || !w.clientWidth) { w.scrollLeft = x; w.scrollTop = y; return; }
     const t0 = performance.now(), go = () => { if (t !== trip) return; const k = clamp((performance.now() - t0) / ms, 0, 1), e = k < 0.5 ? 4 * k ** 3 : 1 - (2 - 2 * k) ** 3 / 2; w.scrollLeft = mix(x0, x, e); w.scrollTop = mix(y0, y, e); if (k < 1) requestAnimationFrame(go); };
     requestAnimationFrame(go);
   };
-  /** the middle of a thing on the wall. Not from its box on screen: the page may still be growing in */
-  const where = (el: HTMLElement) => { let x = el.offsetWidth / 2, y = el.offsetHeight / 2; if (el.matches('.tr-q')) x = y = 0; for (let e: HTMLElement | null = el; e && e !== wall(); e = e.offsetParent as HTMLElement | null) { x += e.offsetLeft; y += e.offsetTop; } return { x, y }; };
+  /** the middle of a thing on the wall, in millimetres. Measured against the wall, so it's right whatever size the page is on its way in */
+  const where = (el: HTMLElement) => { const a = $('[data-world]').getBoundingClientRect(), b = el.getBoundingClientRect(), k = WALL.w / (a.width || 1); return { x: (b.left + b.width / 2 - a.left) * k, y: (b.top + b.height / 2 - a.top) * k }; };
   /** with the card up on a wide screen, the middle of what's left */
   const spare = () => (on && wall().clientWidth >= 900 ? (wall().clientWidth - 470) / 2 : wall().clientWidth / 2);
-  const show = (el: HTMLElement | null, ms = 420) => { if (!el || !wall().clientWidth) return; const at = where(el), h = wall().clientHeight, row = el.matches('.tr-pic, .tr-win') && !root.querySelector('.is-wide') ? where(el.parentElement!).x : at.x; goTo(row - spare(), at.y - Math.max(h * 0.45, el.offsetHeight / 2 + 74), ms); };
+  const show = (el: HTMLElement | null, ms = 420) => { if (!el || !wall().clientWidth) return; const at = where(el); goTo(at.x, at.y, ms, 0.47); };
   const spotEl = (id: string) => root.querySelector<HTMLElement>(`[data-queen="${esc(id)}"]`);
   /** where you come in: whoever reigns, the furthest down */
   const first = () => p?.spots.filter((s) => s.q.now).sort((a, b) => b.y - a.y)[0] ?? p?.spots[p.spots.length - 1];
 
+  // ---- the paper signs at the edges: what's off that way, and a way there ----
+  const stops = () => {
+    const box = (s: string) => [...root.querySelectorAll<HTMLElement>(s)].map((e) => ({ at: where(e), h: e.offsetHeight })), pics = box('.tr-pic'), won = box('.tr-win'), q = first();
+    const span = (a: typeof pics) => [Math.min(...a.map((o) => o.at.y - o.h / 2)), Math.max(...a.map((o) => o.at.y + o.h / 2))];
+    const y = q ? SHEET.y + q.y * near.f : WALL.h / 2;
+    return [{ l: 0, r: PICS, x: PICS / 2 - 20, y: span(pics), say: 'Pictures' }, { l: SHEET.x, r: SHEET.x + SHEET.w, x: q ? SHEET.x + q.x * near.f : SHEET.x + SHEET.w / 2, y: [y, y], say: 'Queens' }, ...(won.length ? [{ l: WINS.x, r: WINS.x + WINS.w, x: WINS.x + WINS.w / 2, y: span(won), say: 'Rosettes' }] : [])];
+  };
+  let off: ReturnType<typeof stops> = [];
+  const next = (dir: number) => {
+    const w = wall(), l = (w.scrollLeft - near.l) / near.z, wide = w.clientWidth / near.z, mid = l + wide / 2;
+    // hidden enough to need saying: less than half of what could be seen of it is
+    const gone = off.filter((s) => Math.min(s.r, l + wide) - Math.max(s.l, l) < Math.min(s.r - s.l, wide) * 0.45 && ((s.l + s.r) / 2 - mid) * dir > 0);
+    return w.clientWidth ? (dir < 0 ? gone.at(-1) : gone[0]) : undefined;
+  };
+  const sign = () => root.querySelectorAll<HTMLElement>('[data-tr-go]').forEach((b) => { const to = next(Number(b.dataset.trGo)); b.hidden = !to || !!on; if (to) b.querySelector('span')!.textContent = to.say; });
+
   const draw = () => {
-    all = d.queens();
-    const vw = root.clientWidth || 390, vh = root.clientHeight || 650, wide = vw >= 900;
-    p = plan(all, { u: wide ? 124 : 102, v: wide ? 144 : 138, stem: 112, thick: 1, w: wide ? 560 : vw - 34, h: wide ? vh - 110 : all.length ? Math.min(vh - 120, 560) : 330, foot: 214, top: 62, side: wide ? 104 : 84 });
-    const { W, H, floor, spots } = p, start = first(), one = Math.min(vw, 460), room = Math.max(0, W + 34 - vw);
-    // on a phone the pictures hang over the first of them, and the records under whoever reigns, so neither's off to one side
-    const under = clamp((start?.x ?? W / 2) + 17 - vw / 2, 0, room), over = clamp((spots[0]?.x ?? W / 2) + 17 - vw / 2, 0, room);
-    root.innerHTML = `<div class="tr-wall" data-long data-wall><div class="tr-world${wide ? ' is-wide' : ''}" style="--w:${W}px;--h:${H}px;--vw:${vw}px;--one:${one}px;--over:${over}px;--under:${under}px">
-      <div class="tr-hung" data-hung></div>
-      <div class="tr-sheet" data-sheet role="group" aria-label="The family tree"><canvas data-big aria-hidden="true"></canvas>
-        ${spots.map((s) => `<button type="button" class="tr-q${s.q.now ? ' is-now' : ''}" data-queen="${s.q.id}" aria-label="Queen ${s.q.n}${s.q.now ? ', reigning now' : ''}${s.mum ? `, daughter of Queen ${s.mum.q.n}` : ''}" style="left:${s.x.toFixed(1)}px;top:${s.y.toFixed(1)}px"><canvas aria-hidden="true"></canvas>${herName(s.q)}</button>`).join('')}
-        ${p.kinds.map((k) => `<p class="tr-kind" style="left:${k.x.toFixed(1)}px;top:${floor}px"><span class="tr-name" data-kind="${k.name}">${k.name}</span></p>`).join('')}
-        ${all.length ? `<p class="tr-total" style="left:${clamp(start!.x, one / 2 - 17, W - one / 2 + 17)}px;top:${H - 78}px">${d.totals()}</p>` : `<p class="tr-none" style="top:${floor + 110}px">No queens yet. Start day 1.</p>`}
-        <i class="tr-pin"></i><i class="tr-pin"></i><i class="tr-pin"></i><i class="tr-pin"></i></div>
-      <div class="tr-wins">${d.records().map((r, i) => `<button type="button" class="tr-win" data-win="${r.id}" style="--tip:${[-1.4, 1.1, 0.8, -0.9][i % 4]}deg"><img src="${DIR}${ROSETTES[i % 4]}.webp" alt="" draggable="false"><span>${r.name}<b>${r.say}</b>${of(r.id) ? `Queen ${of(r.id)!.n}` : ''}</span></button>`).join('')}</div>
-    </div></div><article class="tr-card" data-card tabindex="-1" hidden></article>`;
-    const big = $<HTMLCanvasElement>('[data-big]'), k = Math.min(sharp(), Math.sqrt(9e6 / (W * H))), g = context(big, W, H, k);
-    if (g) paint(g, p);
-    spots.forEach((s) => oval(spotEl(s.q.id)!.querySelector('canvas')!, s.q));
-    frames(); wire(); void sign(root);
+    all = d.queens(); wins = d.records();
+    const vw = root.clientWidth || 390, vh = root.clientHeight || 650, got = fit(all), { f } = got;
+    p = got.p;
+    // near enough that a queen's as big as your thumb, and never so far off that the cards can't be read
+    const z = Math.max((vw < 900 ? 0.84 : 0.9) / f, vw < 900 ? 0.6 : 0.52, Math.min((vw - 40) / WALL.w, (vh - 30) / WALL.h)), W = WALL.w * z, H = WALL.h * z, l = Math.max(22, (vw - W) / 2), t = Math.max(l >= 94 ? 14 : 66, (vh - H) / 2), foot = Math.max(16, vh - H - t); // clear of the Back button
+    near = { z, l, t, f };
+    root.innerHTML = `<div class="tr-wall" data-long data-wall><div class="tr-room" data-room style="width:${W + l * 2}px;height:${H + t + foot}px;--z:${z};--l:${l}px;--t:${t}px"><div class="tr-world" data-world style="transform:scale(${z})">${wallHTML(all, p, f, wins, d.totals(), true)}</div></div></div>
+      <button type="button" class="tr-sign is-l" data-tr-go="-1" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span></span></button><button type="button" class="tr-sign" data-tr-go="1" hidden><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      <article class="tr-card" data-card tabindex="-1" hidden></article>`;
+    paintTree($<HTMLCanvasElement>('[data-big]'), p, z * sharp() * f);
+    dress($('[data-world]'), all, f, z * sharp());
+    wire(); off = stops();
     sig = `${vw}x${vh}`;
   };
 
@@ -429,13 +460,15 @@ export function createTree(root: HTMLElement, d: TreeDeps): Page {
       ${bees.length ? `<h4>Her bees, remembered</h4><ul class="tr-bees">${bees.map((b) => `<li><b>${b.n}</b> ${b.say}</li>`).join('')}</ul>` : ''}</div>`;
     const was = el.hidden; el.hidden = false; root.classList.add('is-close');
     const w = Math.max(240, (el.clientWidth || 340) - 24); study($<HTMLCanvasElement>('[data-study]'), q, w, 176, Math.min(236, w * 0.66), true);
-    el.querySelectorAll<HTMLElement>('[data-kin]').forEach((b) => { oval(b.querySelector('canvas')!, of(b.dataset.kin!)!); b.addEventListener('click', () => card(b.dataset.kin!)); });
+    el.querySelectorAll<HTMLElement>('[data-kin]').forEach((b) => { oval(b.querySelector('canvas')!, of(b.dataset.kin!)!, 2); b.addEventListener('click', () => card(b.dataset.kin!)); });
     const hang = $('[data-hang]'), say = () => { hang.textContent = of(id)!.hung ? 'Take her picture down' : 'Hang her picture up'; };
     say();
-    hang.addEventListener('click', () => { const up = !of(id)!.hung; d.hang(id, up); all = d.queens(); fresh = up ? id : ''; say(); frames(); wirePics(); });
+    hang.addEventListener('click', () => { const up = !of(id)!.hung; d.hang(id, up); all = d.queens(); fresh = up ? id : ''; say(); $('[data-hung]').innerHTML = hungHTML(all, true); dress($('[data-hung]'), all, near.f, near.z * sharp()); wirePics(); off = stops(); });
     root.querySelectorAll('.tr-q.is-on').forEach((x) => x.classList.remove('is-on'));
     const at = spotEl(id); at?.classList.add('is-on');
-    show(at);
+    // more wall to the right on a wide screen, so the last of them can come out from under the card
+    if (wall().clientWidth >= 900) $('[data-room]').style.paddingRight = '470px';
+    show(at); sign();
     // it comes off the tree towards you
     const src = (from ? root.querySelector<HTMLElement>(`[data-pic="${esc(from)}"]`) : at)?.getBoundingClientRect(), box = el.getBoundingClientRect();
     if (!d.still && box.width && src) el.animate(was ? [{ transform: `translate(${src.left + src.width / 2 - box.left - box.width / 2}px,${src.top + src.height / 2 - box.top - box.height / 2}px) scale(.18) rotate(-4deg)`, opacity: 0 }, { opacity: 1, offset: 0.5 }, { transform: 'none' }] : [{ transform: 'translateX(14px) rotate(.8deg)', opacity: 0.4 }, { transform: 'none', opacity: 1 }], { duration: was ? 340 : 200, easing: 'cubic-bezier(.2,.7,.2,1)' });
@@ -447,16 +480,20 @@ export function createTree(root: HTMLElement, d: TreeDeps): Page {
     // straight to the picture you've just hung, which is still swinging
     const pic = fresh ? root.querySelector<HTMLElement>(`[data-pic="${esc(fresh)}"]`) : null; fresh = '';
     if (pic) { show(pic, 600); pic.focus({ preventScroll: true }); if (!d.still) pic.animate([0, 5, -3.6, 2.2, -1, 0].map((a) => ({ transform: `rotate(calc(var(--tip) + ${a}deg))` })), { duration: 1300, delay: 260, easing: 'ease-in-out' }); } else spotEl(id)?.focus({ preventScroll: true });
+    sign();
   };
 
   let dragged = false;
-  const wirePics = () => root.querySelectorAll<HTMLElement>('[data-pic]').forEach((b) => b.addEventListener('click', () => { if (!dragged) card(b.dataset.pic!, b.dataset.pic!); }));
+  const wirePics = () => root.querySelectorAll<HTMLElement>('[data-pic]').forEach((b) => { b.addEventListener('click', () => { if (!dragged) card(b.dataset.pic!, b.dataset.pic!); }); b.addEventListener('focus', () => { if (b.matches(':focus-visible')) show(b, 260); }); });
   const wire = () => {
     root.querySelectorAll<HTMLElement>('[data-queen], [data-win]').forEach((b) => b.addEventListener('click', () => { if (!dragged) card(b.dataset.queen ?? b.dataset.win!); }));
     root.querySelectorAll<HTMLElement>('[data-queen], [data-win]').forEach((b) => b.addEventListener('focus', () => { if (b.matches(':focus-visible')) show(b, 260); }));
     wirePics();
+    // up and down only as far as it has to go: the rosettes run the height of the wall, and you're level with 1 of them already
+    root.querySelectorAll<HTMLElement>('[data-tr-go]').forEach((b) => b.addEventListener('click', () => { const to = next(Number(b.dataset.trGo)), w = wall(), half = w.clientHeight / 2 / near.z, y = (w.scrollTop - near.t) / near.z + half; if (to) goTo(to.x, to.y[1] - to.y[0] < half * 2 ? (to.y[0] + to.y[1]) / 2 : clamp(y, to.y[0] + half * 0.8, to.y[1] - half * 0.8), 700); }));
     // a finger scrolls the wall as it would anything, and the mouse drags it
     const w = wall(); let from: { x: number; y: number; l: number; t: number; id: number } | null = null;
+    w.addEventListener('scroll', sign, { passive: true });
     w.addEventListener('pointerdown', (e) => { trip++; dragged = false; if (e.pointerType === 'mouse' && e.button === 0) from = { x: e.clientX, y: e.clientY, l: w.scrollLeft, t: w.scrollTop, id: e.pointerId }; });
     w.addEventListener('wheel', () => { trip++; }, { passive: true });
     w.addEventListener('pointermove', (e) => { if (!from) return; const dx = e.clientX - from.x, dy = e.clientY - from.y; if (!dragged && Math.hypot(dx, dy) < 6) return; if (!dragged) { dragged = true; w.setPointerCapture?.(from.id); w.classList.add('is-drag'); } w.scrollLeft = from.l - dx; w.scrollTop = from.t - dy; });
@@ -465,38 +502,28 @@ export function createTree(root: HTMLElement, d: TreeDeps): Page {
     w.addEventListener('click', () => { if (on && !dragged) shut(); }, true);
   };
   for (const e of ['click', 'pointerdown', 'wheel'] as const) root.addEventListener(e, (x) => x.stopPropagation(), { passive: true });
-  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { if (root.clientWidth && sig && sig !== `${root.clientWidth}x${root.clientHeight}`) { const at = on; draw(); land(0); if (at) card(at); } }).observe(root);
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { if (root.clientWidth && sig && sig !== `${root.clientWidth}x${root.clientHeight}`) { const at = on; draw(); land(); if (at) card(at); } }).observe(root);
 
-  /** to whoever reigns now */
-  const land = (ms: number) => {
-    const s = first(), at = s && where(spotEl(s.q.id)!), top = $('[data-sheet]').offsetTop - 128;
-    if (!at) { goTo(0, top, 0); return; }
-    // near enough to the top of the sheet, the foot of the pictures shows too, so you know they're there
-    const y = at.y - wall().clientHeight * 0.45; goTo(at.x - spare(), Math.abs(y - top) < 150 ? top : y, ms);
+  /** to whoever reigns now, at once: the shed's coming in to just here */
+  const land = () => { const s = first(); goTo(s ? SHEET.x + s.x * near.f : SHEET.x + SHEET.w / 2, s ? SHEET.y + s.y * near.f : 0, 0, 0.46); sign(); };
+  /** whoever's new since you were last here pops out once you're in */
+  const greet = () => {
+    const was = seen; seen = new Set(all.map((q) => q.id));
+    if (d.still || !was || !wall().clientWidth) return;
+    const news = all.filter((q) => !was.has(q.id));
+    news.forEach((q, i) => spotEl(q.id)?.animate([{ transform: 'translate(-50%,-50%) scale(0)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.08)', opacity: 1, offset: 0.7 }, { transform: 'translate(-50%,-50%) scale(1)' }], { duration: 380, delay: 700 + i * Math.min(120, 900 / news.length), fill: 'backwards', easing: 'ease-out' }));
   };
-  /** the first time in, the whole tree comes down off the bough. After that only whoever's new does */
-  const grow = () => {
-    const is = new Set(all.map((q) => q.id)), was = seen; seen = is;
-    const news = was ? all.filter((q) => !was.has(q.id)) : all;
-    if (d.still || !p || !wall().clientWidth || !news.length) { land(0); return; }
-    const pop = (id: string, delay: number) => spotEl(id)?.animate([{ transform: 'translate(-50%,-50%) scale(0)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.08)', opacity: 1, offset: 0.7 }, { transform: 'translate(-50%,-50%) scale(1)' }], { duration: 380, delay, fill: 'backwards', easing: 'ease-out' });
-    if (was) { land(0); news.forEach((q, i) => pop(q.id, 350 + i * Math.min(120, 900 / news.length))); return; }
-    const x = p.spots[0].x, y = p.floor, far = Math.hypot(Math.max(x, p.W - x), p.H - y) + 20, ms = 1500;
-    wall().scrollTop = 0; wall().scrollLeft = where(spotEl(p.spots[0].q.id)!).x - wall().clientWidth / 2;
-    $('[data-big]').animate([{ clipPath: `circle(0px at ${x}px ${y}px)` }, { clipPath: `circle(${far}px at ${x}px ${y}px)` }], { duration: ms, easing: 'linear', fill: 'backwards' });
-    p.spots.forEach((s) => pop(s.q.id, (Math.hypot(s.x - x, s.y - y) / far) * ms - 60));
-    land(ms);
-  };
-  /** the nearest one that way from where you are */
+  /** The nearest one that way from where you are. Up and down keep to the tree, or to the pictures or rosettes if you're there. Left and right go between them */
   const along = (dx: number, dy: number) => {
-    const el = document.activeElement as HTMLElement | null, here = p?.spots.find((s) => s.q.id === el?.dataset?.queen);
-    if (!p?.spots.length) return;
-    const to = here ? p.spots.filter((s) => s !== here).map((s) => { const x = s.x - here.x, y = s.y - here.y, fwd = x * dx + y * dy, off = Math.abs(x * dy - y * dx); return { s, k: fwd > 12 ? fwd + off * 2.2 : 1e9 }; }).sort((a, b) => a.k - b.k).find((o) => o.k < 1e9)?.s : first();
-    if (to) { const b = spotEl(to.q.id); b?.focus({ preventScroll: true }); show(b, 260); }
+    const el = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-queen], [data-pic], [data-win]') ?? null, inHere = el && root.contains(el) ? el : null, kind = inHere?.className.slice(0, 4);
+    if (!inHere) { const s = first(); if (s) { const b = spotEl(s.q.id); b?.focus({ preventScroll: true }); show(b, 260); } return; }
+    const here = where(inHere);
+    const to = [...root.querySelectorAll<HTMLElement>('[data-queen], [data-pic], [data-win]')].filter((b) => b !== inHere && (dx || b.className.slice(0, 4) === kind)).map((b) => { const at = where(b), x = at.x - here.x, y = at.y - here.y, fwd = x * dx + y * dy; return { b, k: fwd > 14 ? fwd + Math.abs(x * dy - y * dx) * 2.2 : 1e9 }; }).sort((a, b) => a.k - b.k)[0];
+    if (to && to.k < 1e9) { to.b.focus({ preventScroll: true }); show(to.b, 260); }
   };
 
   return {
-    open(at = '') { trip++; on = ''; fresh = ''; root.classList.remove('is-close'); draw(); if (at && of(at)) { seen = new Set(all.map((q) => q.id)); show(spotEl(at), 0); card(at); } else grow(); },
+    open(at = '') { trip++; on = ''; fresh = ''; root.classList.remove('is-close'); draw(); land(); if (at && of(at)) { seen = new Set(all.map((q) => q.id)); show(spotEl(at), 0); card(at); } else greet(); },
     back() { if (!on) return false; shut(); return true; },
     key(code) {
       const way = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, [number, number]>)[code];
@@ -507,5 +534,23 @@ export function createTree(root: HTMLElement, d: TreeDeps): Page {
       else { const i = all.findIndex((q) => q.id === on), to = all[i + way[0]]; if (to) card(to.id); }
       return true;
     },
+    far(box) {
+      const w = box.clientWidth, h = box.clientHeight;
+      if (!w || !h) return;
+      const z = Math.min(w / WALL.w, h / WALL.h), k = z * sharp(), queens = d.queens(), records = d.records(), totals = d.totals(), now = JSON.stringify([queens, records, totals]);
+      let on = box.querySelector<HTMLElement>('.tr-world');
+      // only painted again if something's changed, or it's a good bit bigger or smaller
+      if (!on || farSig !== now || Math.abs(k / farK - 1) > 0.08) {
+        const { p: P, f } = fit(queens);
+        farSig = now; farK = k; box.setAttribute('aria-hidden', 'true');
+        box.innerHTML = `<div class="tr-world is-far">${wallHTML(queens, P, f, records, totals, false)}</div>`;
+        on = box.firstElementChild as HTMLElement;
+        paintTree(on.querySelector<HTMLCanvasElement>('[data-big]')!, P, k * f);
+        dress(on, queens, f, k);
+      }
+      on.style.transform = `translate(${(w - WALL.w * z) / 2}px,0) scale(${z})`;
+    },
+    // worked out and not measured, so it's right even while the page is still coming in
+    spot() { const w = wall(); let x = near.l - w.scrollLeft, y = near.t - w.scrollTop; for (let e: HTMLElement | null = root; e; e = e.offsetParent as HTMLElement | null) { x += e.offsetLeft; y += e.offsetTop; } return new DOMRect(x, y, WALL.w * near.z, WALL.h * near.z); },
   };
 }

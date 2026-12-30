@@ -13,6 +13,12 @@ export type Page = {
   back(): boolean;
   /** a key, by its code. True if it was used */
   key(code: string): boolean;
+  /** The same thing seen from across the room: draws it to fill this box on the shed's wall, just as it is up close, only
+   *  smaller. Nothing in it can be pressed. Called again whenever something's changed or the box is a new size */
+  far?(box: HTMLElement): void;
+  /** Where on the screen all of that box has come to, now you're up close (most of it's usually off the edges). The shed
+   *  moves in to exactly there, so the 2 line up all the way. Right as soon as `open` returns */
+  spot?(): DOMRect;
 };
 
 // ---- the family tree (tree.ts) ----

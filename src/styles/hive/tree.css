@@ -1,60 +1,61 @@
-/* The family tree: a drawing on the shed's boards (src/scripts/hive/tree.ts). Everything's under .hg-page.is-tree */
-.hg-page.is-tree { background: #4a331f; }
+/* The queens' wall (src/scripts/hive/tree.ts). `.tr-world` is the wall itself, 2000 by 1420 to the millimetre, and is the
+   same across the shed (`.is-far`) as up close, so what's in it never goes by `.is-tree` or the size of the screen */
+.tr-world { position: absolute; left: 0; top: 0; width: 2000px; height: 1420px; transform-origin: 0 0; color: #2a211a; text-align: left; line-height: 1.2; }
+.tr-world.is-far { pointer-events: none; }
+.tr-world :is(img, canvas) { display: block; max-width: none; pointer-events: none; }
+.hg .tr-world button { box-sizing: border-box; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; min-height: 0; cursor: pointer; }
+.tr-say { font-weight: 600; }
+.tr-say.is-hand { display: block; line-height: 0; }
+
+/* the sheet, and the tree on it in pixels of its own */
+.tr-sheet { position: absolute; }
+.tr-paper { position: absolute; background: url(/assets/hive/tree/sheet.webp) 0 0 / 100% 100%; }
+.tr-tree { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.tr-tree > canvas { position: absolute; left: 0; top: 0; clip-path: inset(3px 4px); }
+.hg .tr-world .tr-q { position: absolute; display: grid; justify-items: center; width: 92px; margin-top: 7px; transform: translate(-50%, -50%); }
+.tr-q .tr-say { margin-top: -8px; font-size: 14px; font-weight: 700; white-space: nowrap; }
+@media (hover: hover) { .tr-q:hover .tr-say { filter: brightness(1.07) saturate(0.8); } }
+.hg .tr-world .tr-kind { position: absolute; margin: 0; padding: 5px 22px 7px 19px; transform: translate(-50%, -50%) rotate(-1.4deg); background: url(/assets/hive/tree/plate.webp) 0 0 / 100% 100%; font-size: 14px; white-space: nowrap; pointer-events: none; }
+.hg .tr-world .tr-total { position: absolute; left: 50%; top: 1268px; display: grid; place-items: center; width: 860px; height: 80px; margin: 0; transform: translateX(-50%); font-size: 24px; line-height: 1.3; text-align: center; }
+.hg .tr-world .tr-total.is-none { top: 560px; font-size: 40px; }
+
+/* the pictures. Each swings from its nail */
+.hg .tr-world .tr-pic { position: absolute; display: block; transform: rotate(var(--tip)); transform-origin: 50% 6%; }
+.tr-pic img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tr-in { position: absolute; overflow: hidden; display: grid; place-items: center; background: #f3e8cd url(/assets/hive/tree/paper.webp) 40% 40% / 300%; font-size: 24px; text-align: center; }
+.tr-pic.is-oval .tr-in { border-radius: 50%; }
+.tr-in > canvas { width: 100%; height: 100%; object-fit: contain; }
+.tr-slip { position: absolute; left: 50%; top: 85%; min-width: 34%; display: grid; justify-items: center; padding: 8px 20px 12px 16px; transform: translateX(-50%) rotate(-0.8deg); background: url(/assets/hive/tree/slip.webp) 0 0 / 100% 100%; font-size: 24px; white-space: nowrap; }
+
+/* who holds each record: a rosette over the corner of its card */
+.hg .tr-world .tr-win { position: absolute; display: block; }
+.tr-win img { position: absolute; transform: rotate(var(--tip)); transform-origin: 47% 34%; }
+.tr-note { position: absolute; box-sizing: border-box; display: grid; align-content: center; justify-items: start; padding: 34px 18px 20px 98px; transform: rotate(var(--tip)); background: 0 0 / 100% 100%; font-size: 22px; }
+.is-back .tr-note { padding: 34px 104px 20px 32px; }
+
+/* ---- up close. Everything from here's under .hg-page.is-tree ---- */
+/* the integrator's 1 knob: the boards are multiplied by this, to match them to the picture of the shed */
+.hg-page.is-tree { --boards: #fff; background: #4a331f; }
 .is-tree .tr-wall { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: none; cursor: grab; user-select: none; -webkit-user-select: none; }
 .is-tree .tr-wall::-webkit-scrollbar { display: none; }
 .is-tree .tr-wall.is-drag, .is-tree .tr-wall.is-drag * { cursor: grabbing; }
-/* the bulb's light stays where you're looking, and the corners of the room are dark */
-.hg-page.is-tree::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 90% at 46% 34%, rgba(255, 214, 140, 0.1), rgba(30, 14, 4, 0) 45%, rgba(24, 11, 3, 0.62)); transition: background-color 0.25s; }
+/* the boards are to the same scale as what's on them */
+.is-tree .tr-room { position: relative; box-sizing: content-box; overflow: hidden; overflow: clip; background: linear-gradient(var(--boards), var(--boards)), url(/assets/hive/tree/boards.webp) var(--l) var(--t) / calc(2000px * var(--z)) auto; background-blend-mode: multiply; }
+.is-tree .tr-world { left: var(--l); top: var(--t); }
+/* the light's from up on the left, and falls off into the corners */
+.hg-page.is-tree::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(130% 110% at 34% 22%, rgba(255, 214, 140, 0.08), rgba(30, 14, 4, 0) 45%, rgba(24, 11, 3, 0.5)); transition: background-color 0.25s; }
 .hg-page.is-tree.is-close::after { background-color: rgba(24, 11, 3, 0.45); }
-.is-tree .tr-world { position: relative; box-sizing: border-box; width: max(100%, calc(var(--w) + 34px)); min-height: 100%; padding: 4.6rem 0 2.4rem; background: url(/assets/hive/tree/boards.webp) 0 0 / 820px auto; }
-.is-tree .tr-sheet { position: relative; width: var(--w); height: var(--h); margin: 0 auto; background: url(/assets/hive/tree/paper.webp) 50% 50% / 100% 100%; box-shadow: 0 1px 1px rgba(20, 8, 0, 0.5), 3px 5px 7px rgba(20, 8, 0, 0.42), 9px 16px 30px rgba(20, 8, 0, 0.4); }
-.is-tree .tr-sheet > canvas { position: absolute; left: 0; top: 0; }
 .is-tree .tr-pin { position: absolute; width: 24px; height: 24px; background: url(/assets/hive/tree/pin.webp) center / contain no-repeat; pointer-events: none; }
-.is-tree .tr-sheet .tr-pin:nth-last-child(1) { left: 7px; top: 8px; }
-.is-tree .tr-sheet .tr-pin:nth-last-child(2) { right: 9px; top: 6px; }
-.is-tree .tr-sheet .tr-pin:nth-last-child(3) { left: 9px; bottom: 7px; }
-.is-tree .tr-sheet .tr-pin:nth-last-child(4) { right: 7px; bottom: 9px; }
-
-/* a queen on it: her oval, and her name on a slip of paper */
-.hg .is-tree .tr-q { position: absolute; display: grid; justify-items: center; width: 92px; margin-top: 7px; padding: 0; border: 0; background: none; transform: translate(-50%, -50%); color: var(--ink); cursor: pointer; }
-.is-tree .tr-q canvas { display: block; pointer-events: none; }
-.is-tree .tr-name { margin-top: -5px; padding: 1px 8px 2px; background: #f8f0dc; clip-path: polygon(0 9%, 34% 0, 71% 6%, 100% 0, 98% 52%, 100% 94%, 60% 100%, 28% 95%, 1% 100%, 2% 48%); font-size: 0.875rem; font-weight: 700; line-height: 1.25; white-space: nowrap; }
-.is-tree .tr-name.is-hand { padding: 0 4px; line-height: 0; }
-.is-tree .tr-q.is-now .tr-name { background: #efbf57; }
 .hg .is-tree button:focus-visible { outline: 3px solid #1d120b; outline-offset: 3px; border-radius: 6px; box-shadow: 0 0 0 3px #f5b942; }
-.hg .is-tree .tr-q:focus-visible { outline: 0; box-shadow: none; }
-.is-tree .tr-q:focus-visible canvas, .is-tree .tr-q.is-on canvas { filter: drop-shadow(0 0 0 #1d120b) drop-shadow(0 0 5px #e08a00) drop-shadow(0 0 2px #e08a00); }
-.is-tree .tr-q:focus-visible .tr-name, .is-tree .tr-q.is-on .tr-name { background: #fffaf0; box-shadow: none; }
-@media (hover: hover) { .is-tree .tr-q:hover .tr-name { background: #fffaf0; } }
-/* the kind of bee, on a plate tacked to the bough over that family */
-.hg .is-tree .tr-kind { position: absolute; margin: 0; transform: translate(-50%, -50%) rotate(-1.4deg); filter: drop-shadow(0 2px 2px rgba(30, 14, 4, 0.45)); pointer-events: none; }
-.is-tree .tr-kind .tr-name { display: block; margin: 0; padding: 3px 14px; background: radial-gradient(circle at 6px 50%, #3a2a1c 1.6px, transparent 2.2px), radial-gradient(circle at calc(100% - 6px) 50%, #3a2a1c 1.6px, transparent 2.2px), #e8d6ac; }
-.hg .is-tree .tr-total, .hg .is-tree .tr-none { position: absolute; box-sizing: border-box; margin: 0; width: calc(var(--one) - 84px); transform: translateX(-50%); text-align: center; text-wrap: balance; font-size: 0.875rem; line-height: 1.4; color: #4a3b2c; }
-.hg .is-tree .tr-none { left: 50%; font-size: 1.05rem; font-weight: 700; color: var(--ink); }
+.hg .is-tree .tr-world button:focus-visible { outline: 0; border-radius: 0; box-shadow: none; filter: drop-shadow(0 0 2px #1d120b) drop-shadow(0 0 5px #ffb52e) drop-shadow(0 0 3px #ffb52e); }
+.is-tree .tr-q.is-on > canvas { filter: drop-shadow(0 0 5px #e08a00) drop-shadow(0 0 2px #e08a00); }
 
-/* what's hung beside it */
-.is-tree .tr-hung { box-sizing: border-box; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.2rem 0.7rem; width: var(--vw); margin: 0 0 0.5rem var(--over); padding: 0 0.6rem; }
-.hg .is-tree .tr-pic { position: relative; display: block; width: 9.4rem; aspect-ratio: var(--r); margin-bottom: 0.9rem; padding: 0; border: 0; background: none; color: var(--ink); transform: rotate(var(--tip)); transform-origin: 50% 6%; }
-.is-tree button.tr-pic { cursor: pointer; }
-.is-tree .tr-pic img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.is-tree .tr-in { position: absolute; overflow: hidden; display: grid; place-items: center; background: #f3e8cd url(/assets/hive/tree/paper.webp) 40% 40% / 300%; }
-.is-tree .is-oval .tr-in { border-radius: 50%; }
-.is-tree .tr-in canvas { width: 100%; height: 100%; object-fit: contain; }
-.is-tree .tr-in span { padding: 0.4rem 0.2rem 0; font-size: 0.8rem; font-weight: 600; line-height: 1.2; text-align: center; }
-.is-tree .tr-pic b { position: absolute; left: 50%; bottom: -0.35rem; padding: 0 0.5rem 1px; transform: translateX(-50%); background: #f1e6ca; box-shadow: 1px 2px 3px rgba(20, 8, 0, 0.5); font-size: 0.8rem; line-height: 1.4; white-space: nowrap; }
-
-/* who holds each record */
-.is-tree .tr-wins { box-sizing: border-box; display: grid; grid-template-columns: 1fr 1fr; gap: 1.1rem 0.7rem; width: min(var(--one), 26rem); margin: 1.6rem 0 0 calc(var(--under) + (var(--vw) - min(var(--one), 26rem)) / 2); padding: 0 0.9rem; }
-.is-tree .tr-wins:empty { display: none; }
-.hg .is-tree .tr-win { position: relative; display: block; min-height: 5.6rem; padding: 0.7rem 0.5rem 0.7rem 3.6rem; border: 0; background: #f1e6ca url(/assets/hive/tree/paper.webp) 30% 60% / 420%; box-shadow: 1px 2px 2px rgba(20, 8, 0, 0.45), 4px 7px 12px rgba(20, 8, 0, 0.35); color: var(--ink); text-align: left; transform: rotate(var(--tip)); cursor: pointer; }
-.is-tree .tr-win img { position: absolute; left: -0.5rem; top: -0.4rem; width: 4.1rem; pointer-events: none; }
-.is-tree .tr-win span { display: block; font-size: 0.8rem; line-height: 1.25; }
-.is-tree .tr-win b { display: block; font-family: var(--font-display); font-weight: 800; font-size: 1.5rem; line-height: 1.05; }
-
-/* a wide wall: pictures to the left of it and rosettes to the right */
-.is-tree .tr-world.is-wide { display: grid; grid-template-columns: minmax(17rem, 1fr) var(--w) minmax(17rem, 1fr); align-items: start; width: max(100%, calc(var(--w) + 34rem)); padding: 2.6rem 0 3rem; }
-.is-tree .is-wide .tr-hung { width: auto; max-width: 22rem; margin: 2.6rem auto 0; }
-.is-tree .is-wide .tr-wins { grid-template-columns: 1fr; gap: 1.6rem; width: 13.5rem; margin: 2.2rem auto 0; padding: 0; }
+/* on a narrow screen, a paper sign at the edge says what's off it, as in the shed */
+.hg .is-tree .tr-sign { position: absolute; right: 0; top: max(4.4rem, 12%); display: inline-flex; align-items: center; gap: 0.3rem; min-height: 2.75rem; padding: 0 0.6rem 0 0.9rem; border: 1px solid #cdbb8f; border-right: 0; border-radius: 6px 0 0 6px; background: #f1e6ca; color: #2a211a; font: inherit; font-size: 0.85rem; font-weight: 700; box-shadow: 0 3px 10px rgba(16, 8, 2, 0.5); cursor: pointer; z-index: 1; }
+.hg .is-tree .tr-sign.is-l { left: 0; right: auto; padding: 0 0.9rem 0 0.6rem; border: 1px solid #cdbb8f; border-left: 0; border-radius: 0 6px 6px 0; }
+.hg .is-tree .tr-sign[hidden] { display: none; }
+.is-tree .tr-sign svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: #7d4f00; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+@media (hover: hover) { .hg .is-tree .tr-sign:hover { background: #f5b942; } }
 
 /* her picture, taken down to look at */
 .is-tree .tr-card { position: absolute; z-index: 3; left: 10px; right: 10px; top: 4.4rem; bottom: 10px; background: url(/assets/hive/tree/paper.webp) 50% 50% / 100% 100%; box-shadow: 0 2px 3px rgba(20, 8, 0, 0.5), 0 14px 40px rgba(20, 8, 0, 0.65); color: var(--ink); rotate: -0.35deg; }

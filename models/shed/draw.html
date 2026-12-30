@@ -1,17 +1,26 @@
 <!doctype html><meta charset="utf8"><title>The shed's papers</title>
-<!-- What's drawn for models/shed.py. Open with ?k=map, ?k=family or ?k=guide and save the picture as models/shed/{k}.png.
+<!-- What's drawn for models/shed.py: the map (?k=map) and the field guide open at its contents (?k=guide), as src/scripts/hive/notebook.ts
+     shows it. Run bun models/shed/draw.ts, which saves both beside this.
      The handwriting is Caveat (SIL Open Font Licence), and only ever in the picture, never on the page -->
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&display=block" rel="stylesheet">
 <style>body{margin:0;background:#222}canvas{display:block}</style><canvas id="c"></canvas><script src="draw.js"></script>
 <script>
-const k=new URLSearchParams(location.search).get('k'),[W,H,u]={map:[393,640,2],family:[330,400,2],guide:[900,600,1]}[k];
-c.width=W*u;c.height=H*u;const g=c.getContext('2d');g.scale(u,u);
-const pic=new Image();pic.src='../../public/assets/hive/guide/lavender.webp';
-Promise.all([document.fonts.load('700 20px Caveat'),pic.decode()]).then(()=>{
-  if(k==='map')return draw(g,W,H,'bare');
-  const s=Sheet(g);s.paper(W,H);if(k==='family')return;
-  g.drawImage(pic,50,60,360,320);s.text('Lavender',50,460,66,{al:'left'});
-  for(let i=0;i<2;i++)s.pen([[52,505+i*34],[380-i*90,503+i*34]],3,{a:.5});
-  for(let i=0;i<8;i++)s.pen([[500,100+i*56],[840-(i*67)%150,98+i*56]],3,{a:.5});
-});
+const k=new URLSearchParams(location.search).get('k')??'map',[W,H,u]={map:[393,640,2],guide:[1036,744,1.9]}[k];
+c.width=Math.round(W*u);c.height=Math.round(H*u);const g=c.getContext('2d');g.scale(u,u);
+const load=async(f)=>{const i=new Image();i.src='../../public/assets/hive/notebook/'+f+'.webp';await i.decode();return i};
+// the contents, a page each side: what's been found is written in, and the rest is still a pencil line
+const LEFT=[['Flowers',0,170,['Lavender','Knapweed','Ox-eye daisies','Poppies','White clover','Foxgloves',0,0,0,0,0,0,0,0,0]]];
+const RIGHT=[['Enemies',1,52,['Asian hornet',0,'Common wasp','Varroa mite']],['The colony',2,222,[0,'Heat ball',0,'Swarming',0,'The queen','Nuc']],['Evening visitors',3,484,[0,0,0,0,0]]];
+async function guide(){const[paper,marks]=await Promise.all([load('paper'),load('marks')]),s=Sheet(g),R=s.R;
+ const hand=(t,x,y,f)=>{g.fillStyle='#2a211a';g.font=`700 ${f}px Caveat`;for(const ch of t){const w=g.measureText(ch).width;g.save();g.translate(x,y+(R()-.5)*f*.03);g.rotate((R()-.5)*.05);g.globalAlpha=.88+.12*R();g.fillText(ch,0,0);g.restore();x+=w*.97}g.globalAlpha=1;return x};
+ g.drawImage(paper,0,0,W/2,H);g.save();g.translate(W,0);g.scale(-1,1);g.drawImage(paper,0,0,W/2,H);g.restore();
+ let no=2;const part=(x,[name,mark,y,lines])=>{const r=x+434;g.drawImage(marks,mark*96,0,96,96,x,y-28,32,32);hand(name,x+41,y,33);s.pen([[x,y+9],[r-200,y+8],[r,y+7]],1.5,{a:.85,wob:.35});
+  lines.forEach((n,i)=>{const Y=y+35+i*31;let e;if(n)e=hand(n,x+4,Y,29)+8;else{e=x+112+R()*40;s.pen([[x+3,Y-6],[e-8,Y-7]],2.6,{c:'#8d8172',a:.4,wob:.8})}
+   g.fillStyle=n?'#6b5f51':'#a2967f';for(let X=e;X<r-34;X+=4.4)g.fillRect(X,Y-1,1.7,1.7);hand(String(no++),r-22,Y,22)})};
+ hand('Field guide',48,68,53);LEFT.forEach(p=>part(50,p));RIGHT.forEach(p=>part(566,p));hand('Credits',570,680,29);
+ // the slip taped in at the top, with what's new
+ g.save();g.translate(48,88);g.rotate(-.008);g.shadowColor='rgba(60,34,10,.4)';g.shadowBlur=5;g.shadowOffsetY=2.5;g.fillStyle='#fffaf0';g.fillRect(0,0,434,44);g.shadowColor='transparent';s.pen([[14,23],[100,22]],3,{c:'#a92e1b',a:.75});s.pen([[128,23],[250,22]],2.4,{a:.6});g.fillStyle='rgba(222,196,130,.75)';g.fillRect(356,-10,62,19);g.restore();
+ // into the middle, where the pages go down
+ const e=g.createLinearGradient(W/2-90,0,W/2+90,0);for(const[t,a]of[[0,0],[.35,.12],[.5,.5],[.65,.12],[1,0]])e.addColorStop(t,`rgba(84,50,18,${a})`);g.fillStyle=e;g.fillRect(W/2-90,0,180,H)}
+document.fonts.load('700 20px Caveat').then(()=>k==='map'?draw(g,W,H,'bare'):guide()).then(()=>{window.done=c.toDataURL('image/png')});
 </script>

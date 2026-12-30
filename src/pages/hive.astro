@@ -397,23 +397,30 @@ import '../styles/hive/post.css';
   /* the shed: a wall you drag along, with what you own on it (hive/shed.ts) */
   .hg .hg-shed { inset: 0; left: 0; top: 0; transform: none; width: auto; padding: 0; border-radius: 0; background: #1d120b; backdrop-filter: none; overflow: hidden; text-align: left; }
   .hg .hg-shed.is-ready { background: none; }
-  .hg-shed-view { position: absolute; inset: 0; display: flex; align-items: center; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior: contain; touch-action: pan-x; cursor: grab; }
+  /* The view scrolls, .hg-shed-walk is how far, and the stage stays put in it while the room's moved past (hive/shed.ts).
+     --shed-u is a metre of wall: all of its height fits, and on a wide screen both ends do */
+  /* the shadow is what's past its edges, for when it comes nearer (`near`) */
+  .hg-shed-view { position: absolute; inset: 0; box-shadow: 0 0 0 100vmax #0c0704; container-type: size; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior: contain; touch-action: pan-x; cursor: grab; }
   .hg-shed-view::-webkit-scrollbar { display: none; }
   .hg-shed-view.is-held { cursor: grabbing; }
-  .hg-shed-view.is-held .hg-shed-it { pointer-events: none; }
-  /* as high as the screen, or as wide if that's more. Never a gap */
-  .hg-shed-room { position: relative; flex: none; height: max(100%, 100vw / 2.1818); aspect-ratio: 2.1818; user-select: none; -webkit-user-select: none; }
-  .hg-shed-room > img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; pointer-events: none; }
-  .hg-shed-bit { position: absolute; background-repeat: no-repeat; pointer-events: none; }
-  .hg .hg-shed-it { position: absolute; display: block; padding: 0; border: 0; border-radius: 6px; background: none; color: #2a211a; font: inherit; cursor: pointer; }
+  .hg-shed-view.is-held .hg-shed-room > .hg-shed-it { pointer-events: none; }
+  .hg-shed-walk { --shed-u: max(100cqh / var(--shed-h), 100cqw / var(--shed-span)); width: calc(var(--shed-u) * var(--shed-span)); height: 100%; user-select: none; -webkit-user-select: none; }
+  .hg-shed-stage { position: sticky; left: 0; width: 100cqw; height: 100%; overflow: hidden; overflow: clip; perspective: calc(var(--shed-u) * var(--shed-eye)); perspective-origin: 50% 50%; }
+  .hg-shed-room { position: absolute; left: 0; top: calc(50% - var(--shed-u) * var(--shed-h) / 2); width: calc(var(--shed-u) * var(--shed-span)); height: calc(var(--shed-u) * var(--shed-h)); transform-style: preserve-3d; will-change: transform; }
+  .hg-shed-room.is-near-you { pointer-events: none; }
+  .hg-shed-room.is-near-you > button { pointer-events: auto; }
+  .hg-shed-room > img { position: absolute; max-width: none; pointer-events: none; }
+  .hg-shed-bits { position: absolute; inset: 0; transform-style: preserve-3d; pointer-events: none; }
+  .hg-shed-bit { position: absolute; transform-origin: 0 0; background-repeat: no-repeat; backface-visibility: hidden; -webkit-backface-visibility: hidden; pointer-events: none; }
+  .hg .hg-shed-it { position: absolute; display: block; transform-origin: 0 0; padding: 0; border: 0; border-radius: 6px; background: none; color: #2a211a; font: inherit; cursor: pointer; }
   .hg .hg-shed-it { min-height: 2.75rem; }
   .hg .hg-shed-it[hidden], .hg-shed [hidden] { display: none; }
   .hg .hg-shed-it:disabled { cursor: inherit; }
   .hg .hg-shed-it:focus-visible { outline: 2px solid #f5b942; outline-offset: 4px; }
-  .hg-shed-tag { position: absolute; left: 50%; bottom: -1.1rem; translate: -50% 0; display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.28rem 0.6rem; border-radius: 5px; border: 1px solid #cdbb8f; background: #f1e6ca; color: #2a211a; font-size: 0.8rem; font-weight: 700; line-height: 1.2; white-space: nowrap; box-shadow: 0 2px 6px rgba(16, 8, 2, 0.5); }
+  .hg-shed-tag { position: absolute; left: 50%; bottom: -1.1rem; translate: -50% 0; scale: var(--k, 1); display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.28rem 0.6rem; border-radius: 5px; border: 1px solid #cdbb8f; background: #f1e6ca; color: #2a211a; font-size: 0.8rem; font-weight: 700; line-height: 1.2; white-space: nowrap; box-shadow: 0 2px 6px rgba(16, 8, 2, 0.5); }
   .hg-shed-tag em { padding: 0 0.35rem; border-radius: 999px; background: #3f6157; color: #fff6e2; font-style: normal; font-size: 0.75rem; }
   @media (hover: hover) { .hg-shed-it:hover .hg-shed-tag { background: #f5b942; border-color: #f5b942; } }
-  .hg-shed-it.is-jars .hg-shed-tag { bottom: auto; top: calc(7.47vh + 0.5rem); }
+  .hg-shed-it.is-jars .hg-shed-tag { bottom: -0.8rem; }
   .hg-shed-it.is-slate .hg-shed-tag { bottom: -1.5rem; }
   .hg-shed-it.is-post .hg-shed-tag { bottom: -0.9rem; }
   .hg-shed-it.is-nucs .hg-shed-tag { bottom: -0.8rem; }
@@ -426,19 +433,28 @@ import '../styles/hive/post.css';
   .hg .hg-shed-sign:focus-visible { outline: 2px solid #f5b942; outline-offset: 3px; }
   @media (hover: hover) { .hg .hg-shed-sign:hover { background: #f5b942; } }
   @media (prefers-reduced-motion: reduce) { .hg .hg-shed-sign { animation: none; } }
-  .hg-shed-tree { position: absolute; left: 6%; top: 5%; width: 88%; height: 90%; object-fit: contain; }
+  .hg-shed-far { position: absolute; transform-origin: 0 0; pointer-events: none; }
   /* up close to something in the shed (hive/pages.ts): it fills the screen, and each has its own styles in src/styles/hive */
   .hg .hg-panel.hg-colony { inset: 0; left: 0; top: 0; transform: none; display: block; width: auto; max-width: none; height: auto; max-height: none; padding: 0; border-radius: 0; background: #1d120b; backdrop-filter: none; overflow: hidden; text-align: left; }
   .hg .hg-panel.hg-colony[hidden], .hg-page[hidden] { display: none; }
-  .hg-page { position: absolute; inset: 0; --paper: #f1e6ca; --ink: #2a211a; color: var(--ink); transform-origin: var(--px, 50%) var(--py, 50%); animation: hg-page-in 0.42s cubic-bezier(0.2, 0.7, 0.2, 1); }
-  @keyframes hg-page-in { from { scale: 0.35; opacity: 0; } }
+  .hg-page { position: absolute; inset: 0; --paper: #f1e6ca; --ink: #2a211a; color: var(--ink); animation: hg-page-in 0.25s; }
+  @keyframes hg-page-in { from { opacity: 0; } }
+  /* on the way up to it from across the shed, or back, both are drawn (`near` in hive/shed.ts) */
+  .hg .hg-panel.hg-shed.is-near { display: block; }
+  .hg .hg-panel.hg-colony.is-moving { display: block; background: none; pointer-events: none; }
+  .hg-colony.is-moving .hg-page { animation: none; }
+  /* the shade in the corners and the signs belong to standing there, so they come once you are */
+  .hg-page::before, .hg-page::after { transition: opacity 0.3s; }
+  .hg-colony.is-moving .hg-page::before, .hg-colony.is-moving .hg-page::after, .hg-colony.is-moving [class*='-sign'] { opacity: 0 !important; }
+  .hg-colony.is-moving .hg-page-back, .hg-shed.is-near > :not(.hg-shed-view) { opacity: 0; }
+  .hg-shed.is-near .hg-shed-tag { opacity: 0; transition: opacity 0.15s; }
   @media (prefers-reduced-motion: reduce) { .hg-page { animation: none; } }
   .hg .hg-page-back { position: absolute; left: 0.9rem; top: 0.9rem; z-index: 5; display: inline-flex; align-items: center; gap: 0.3rem; min-height: 2.75rem; padding: 0 1rem 0 0.6rem; border-radius: 999px; border: 1px solid rgba(245, 185, 66, 0.5); background: rgba(16, 9, 5, 0.88); color: #f2efe8; font: inherit; font-size: 0.9rem; font-weight: 700; }
   .hg-page-back svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: #f5b942; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .hg-shed-chalk { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; color: #e9e6da; }
   .hg-shed-chalk b { font-family: var(--font-display); font-weight: 800; font-size: clamp(1.25rem, 4.6vh, 2.6rem); line-height: 1; text-transform: uppercase; }
   .hg-shed-chalk small { padding-inline: 12%; font-size: 0.75rem; line-height: 1.3; text-align: center; text-wrap: balance; color: #cfccbf; }
-  .hg-shed-it.is-slate canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .hg-shed-it.is-slate canvas { position: absolute; left: 5%; top: 9%; width: 90%; height: 82%; }
   .hg-shed-top { position: absolute; inset: 0 0 auto; padding: 0.9rem clamp(0.9rem, 3vw, 1.6rem) 2rem; background: linear-gradient(rgba(12, 7, 4, 0.8), rgba(12, 7, 4, 0)); pointer-events: none; }
   .hg .hg-shed-top h2 { margin: 0; font-size: clamp(1.6rem, 4vw, 2.2rem); line-height: 0.95; }
   .hg .hg-shed-top p { margin: 0.3rem 0 0; font-size: 0.8rem; line-height: 1.3; }

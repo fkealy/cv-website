@@ -10,8 +10,8 @@ def mul(a, b): x = N.new('ShaderNodeMixRGB'); x.blend_type = 'MULTIPLY'; x.input
 W = (1, 1, 1, 1)
 c = ramp(noise(1.6, 5, dist=1.2), .35, .7, lin('f4e9cf'), lin('eee0c0'))
 c = mul(c, ramp(noise(90, 4), .3, .7, lin('f7f3ea'), W)); c = mul(c, ramp(noise(60, 2, (1, 9, 1), .6, 3), .66, .72, W, lin('ede3d0'))); c = mul(c, ramp(noise(55, 2, (8, 1, 1), .6, 7), .68, .73, W, lin('eadfca')))
-c = mul(c, ramp(noise(1.7, 8, dist=.3, off=9), .55, .8, W, lin('e6d2a8')))
+c = mul(c, ramp(noise(1.7, 8, dist=.3, off=9), .55, .8, W, lin('f0e4c8')))
 g = N.new('ShaderNodeTexGradient'); g.gradient_type = 'SPHERICAL'; mp = N.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (1.15, 1.15, 1); L(co.outputs['Object'], mp.inputs[0]); L(mp.outputs[0], g.inputs[0])
-c = mul(c, ramp(g.outputs[0], .16, .52, lin('e2cda2'), W)); L(c, em.inputs[0])
+c = mul(c, ramp(g.outputs[0], .16, .52, lin('ead9b6'), W)); L(c, em.inputs[0])
 cam = bpy.data.cameras.new('c'); cam.type = 'ORTHO'; cam.ortho_scale = 1.2; k = bpy.data.objects.new('c', cam); sc.collection.objects.link(k); k.location = (0, 0, 2); sc.camera = k
-sc.view_settings.view_transform = 'Standard'; sc.render.resolution_x = 1000; sc.render.resolution_y = 1200; sc.render.filepath = OUT + '/paper.png'; bpy.ops.render.render(write_still=True)
+sc.view_settings.view_transform = 'Standard'; sc.render.resolution_x = 1500; sc.render.resolution_y = 1800; sc.render.filepath = OUT + '/paper.png'; bpy.ops.render.render(write_still=True)

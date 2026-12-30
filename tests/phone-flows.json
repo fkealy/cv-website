@@ -194,7 +194,7 @@
       ],
       [
         "queens card",
-        "document.querySelector('.tr-q.is-now').click(); await wait(1200); if (document.querySelector('.tr-card').hidden) throw new Error('no card');"
+        "document.querySelector('[data-queen].is-now').click(); await wait(1200); if (document.querySelector('.tr-card').hidden) throw new Error('no card');"
       ],
       [
         "queens hung",
@@ -408,7 +408,7 @@
       ],
       [
         "harvest pure",
-        "await tap('[data-colony-back]', 700); document.querySelector('.sh-vial').scrollIntoView(); await wait(500); if (document.querySelectorAll('.sh-vial').length !== 15) throw new Error('not 15 honeys');"
+        "await tap('[data-colony-back]', 700); document.querySelector('.hg-page .sh-vial').scrollIntoView(); await wait(500); if (document.querySelectorAll('.hg-page .sh-vial').length !== 15) throw new Error('not 15 honeys');"
       ]
     ]
   },
@@ -726,7 +726,7 @@
       ],
       [
         "shed left",
-        "const shown = (s) => { const r = document.querySelector(s).getBoundingClientRect(); return r.left > -30 && r.right < innerWidth + 30; }; if (innerWidth < 700) { await tap('[data-shed-go=\"-1\"]', 900); if (!shown('[data-shed-line]')) throw new Error('the sign did not go to the queens'); await tap('[data-shed-go=\"1\"]', 900); if (!shown('[data-shed-slate]')) throw new Error('the sign did not come back'); await tap('[data-shed-go=\"-1\"]', 900); } await tap('[data-shed-line]', 900); await tap('[data-colony-back]', 500);"
+        "const shown = (s) => { const r = document.querySelector(s).getBoundingClientRect(); const m = (r.left + r.right) / 2; return m > innerWidth * 0.2 && m < innerWidth * 0.8; }; if (innerWidth < 700) { for (let i = 0; i < 3 && !shown('[data-shed-line]'); i++) await tap('[data-shed-go=\"-1\"]', 900); if (!shown('[data-shed-line]')) throw new Error('the signs did not go to the queens'); for (let i = 0; i < 3 && !shown('[data-shed-slate]'); i++) await tap('[data-shed-go=\"1\"]', 900); if (!shown('[data-shed-slate]')) throw new Error('the sign did not come back'); await tap('[data-shed-go=\"-1\"]', 900); } await tap('[data-shed-line]', 900); await tap('[data-colony-back]', 500);"
       ],
       [
         "shed right",

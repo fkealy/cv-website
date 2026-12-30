@@ -1,248 +1,608 @@
 # The beekeeper's shed: a wall of boards, a long bench, and everything you own on it.
-# It's one wide picture (src/scripts/hive/shed.ts drags it along and puts your real
-# things in it), with a hole where the window is, so what's behind it shows through.
+# It's built whole and lit once, then taken apart: the wall, the top and front of the bench,
+# the end walls, and each thing that stands out from them is a picture of its own, and the
+# page (src/scripts/hive/shed.ts) puts them back at their real depths, so moving along the
+# bench has real perspective. The window's a hole, so what's behind it shows through.
 #
-#   /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P models/shed.py -- out=<dir> [only=room | nucs | post | desk | pale:12 ...] [spp=96]
+#   /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P models/shed.py -- out=<dir> [only=wall,top,radio...] [spp=96] [ppm=836]
 #   bun models/shed-sheet.ts <dir>    puts them in public/assets/hive/shed/, and says where everything is
 #
-# The room's rendered with an empty shelf. The spare queens' boxes and the full jars are
-# the same view again, cut out, so each lies exactly over its place. The papers are
-# drawn in models/shed/draw.html.
-import bpy, math, sys, random
-from mathutils import Vector, Matrix
+# ppm is pixels to a metre: 250 with spp=24 is a quick look at all of it. only=view with at=-2
+# (metres along) is the whole room as the page should show it, to compare.
+# The boards left of the map and right of the window are bare: the queens' tree and the jars
+# are drawn over them by the page. The papers are drawn by models/shed/draw.ts.
+# The suit's cloth is hung by Blender, which takes a minute, and is kept in <dir> for next time.
+import bpy, math, sys, os, random, json
+from mathutils import Vector as V, Matrix, noise as NZ
+from mathutils.geometry import delaunay_2d_cdt
 arg = dict(a.split('=', 1) for a in sys.argv[sys.argv.index('--') + 1:] if '=' in a)
-import os, json
-REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); A = REPO + '/models/shed'; OUT = arg['out']; ONLY = arg.get('only'); HGT = int(arg.get('h', 1500)); SPP = int(arg.get('spp', 96)); rnd = random.Random(5)
-mine = arg
-src = open(REPO + '/models/jar.py').read().split('# ---- light:')[0]
-sys.argv = ['x', '--', 'out=/tmp', 'spp=%d' % SPP]
-exec(src)                       # the game's own jar: glass, honey, label, linen lid
-OUT, ONLY, SPP = mine['out'], mine.get('only'), int(mine.get('spp', 96))   # it has its own
-from mathutils import Vector as V
-coll = sc.collection
-JS = .058                       # how big a jar is in here
-for m in honey_mat.values():
-    for n in m.node_tree.nodes:
-        if 'Density' in n.inputs: n.inputs['Density'].default_value /= JS
-proto = [glass, label, *lid]
-for o in proto: o.hide_render = True
-def put(ob, loc, s=1, rz=0):
-    n = ob.copy(); coll.objects.link(n); n.hide_render = False; n.matrix_world = Matrix.Translation(V(loc)) @ Matrix.Rotation(rz, 4, 'Z') @ Matrix.Scale(s, 4) @ ob.matrix_basis; return n
-def jar(x, y, z, fill=0, tone='amber', shut=False, named=True):
-    r = rnd.uniform(-.25, .25); put(glass, (x, y, z), JS, r)
-    if named: put(label, (x, y, z), JS, r)
-    if fill:
-        h, _ = honey(fill, tone); put(h, (x, y, z), JS); h.hide_render = True
-    if shut: [put(l, (x, y, z), JS, r) for l in lid]
-def wood(name, dark, light, sc_=(1.2, 14, 14), rough=.7, bump=.35):
-    m = mat(name, Roughness=rough); t = m.node_tree; bs = t.nodes['Principled BSDF']
-    co, mp, no, rp, ob, ad = (t.nodes.new('ShaderNode' + k) for k in ('TexCoord', 'Mapping', 'TexNoise', 'ValToRGB', 'ObjectInfo', 'VectorMath'))
-    mp.inputs['Scale'].default_value = sc_; no.inputs['Scale'].default_value = 2.4; no.inputs['Detail'].default_value = 8; no.inputs['Distortion'].default_value = .7
-    ad.operation = 'MULTIPLY_ADD'; ad.inputs[1].default_value = (9, 9, 9)
-    rp.color_ramp.elements[0].position = .3; rp.color_ramp.elements[0].color = (*dark, 1); rp.color_ramp.elements[1].position = .72; rp.color_ramp.elements[1].color = (*light, 1)
-    hs = t.nodes.new('ShaderNodeHueSaturation'); mr = t.nodes.new('ShaderNodeMapRange'); mr.inputs[3].default_value = .72; mr.inputs[4].default_value = 1.25
-    bu = t.nodes.new('ShaderNodeBump'); bu.inputs['Strength'].default_value = bump; bu.inputs['Distance'].default_value = .004
-    L = t.links.new; L(ob.outputs['Random'], ad.inputs[0]); L(co.outputs['Object'], ad.inputs[2]); L(ad.outputs[0], mp.inputs[0]); L(mp.outputs[0], no.inputs['Vector']); L(no.outputs[0], rp.inputs[0]); L(rp.outputs[0], hs.inputs['Color']); L(ob.outputs['Random'], mr.inputs[0]); L(mr.outputs[0], hs.inputs['Value']); L(hs.outputs[0], bs.inputs['Base Color']); L(no.outputs[0], bu.inputs['Height']); L(bu.outputs[0], bs.inputs['Normal'])
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); ART = REPO + '/models/shed'
+OUT, ONLY, PPM, SPP = arg['out'], arg['only'].split(',') if 'only' in arg else None, int(arg.get('ppm', 836)), int(arg.get('spp', 96))
+os.makedirs(OUT, exist_ok=True); rnd = random.Random(5); pi = math.pi
+bpy.ops.wm.read_factory_settings(use_empty=True)
+sc = bpy.context.scene; coll = sc.collection; sc.render.engine = 'CYCLES'
+cy = sc.cycles; cy.samples = SPP; cy.use_denoising = True; cy.max_bounces = 9; cy.diffuse_bounces = 5; cy.transparent_max_bounces = 16; cy.sample_clamp_indirect = 5; cy.adaptive_threshold = .02
+try:
+    p = bpy.context.preferences.addons['cycles'].preferences; p.compute_device_type = 'METAL'; p.get_devices()
+    for d in p.devices: d.use = d.type == 'METAL'
+    cy.device = 'GPU'
+except Exception as e: print('on the processor:', e)
+
+# ---- what things are made of ----
+def mat(name, **kw):
+    m = bpy.data.materials.new(name); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']
+    for k, x in kw.items(): b.inputs[k.replace('_', ' ')].default_value = (*x, 1) if isinstance(x, tuple) and len(x) == 3 else x
     return m
-UP = (14, 14, 1.2)
-W_WALL = wood('wall', (.075, .047, .03), (.23, .155, .10), UP); W_BENCH = wood('bench', (.13, .062, .025), (.40, .22, .105)); W_NEW = wood('new', (.42, .25, .115), (.70, .48, .26)); W_NEWU = wood('newu', (.42, .25, .115), (.70, .48, .26), UP)
-W_DARK = wood('dark', (.05, .022, .01), (.15, .072, .035)); W_FRAME = wood('fr', (.50, .47, .40), (.72, .69, .60), rough=.55); W_NUC = [wood('n%d' % i, tuple(x * .72 for x in c), c, rough=.6) for i, c in enumerate([(.30, .44, .42), (.72, .56, .27), (.60, .30, .22)])]
-def box(x, y, z, a, b, c, m, bev=.006, r=(0, 0, 0)):
-    bpy.ops.mesh.primitive_cube_add(size=1, location=(x, y, z), rotation=r); o = bpy.context.object; o.scale = (a, b, c); bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-    if bev: q = o.modifiers.new('b', 'BEVEL'); q.width = bev; q.segments = 2
-    o.data.materials.append(m); return o
-def cyl(x, y, z, r, h, m, rot=(0, 0, 0), n=40, r2=None):
-    bpy.ops.mesh.primitive_cone_add(radius1=r, radius2=r if r2 is None else r2, depth=h, vertices=n, location=(x, y, z), rotation=rot); o = bpy.context.object; o.data.materials.append(m)
-    bpy.ops.object.shade_auto_smooth() if hasattr(bpy.ops.object, 'shade_auto_smooth') else bpy.ops.object.shade_smooth(); return o
-def tex(name, path, crop=(0, 0, 1, 1), emit=0, rough=.85):
-    m = mat(name, Roughness=rough); t = m.node_tree; im = t.nodes.new('ShaderNodeTexImage'); im.image = bpy.data.images.load(path); b = t.nodes['Principled BSDF']
-    t.links.new(im.outputs[0], b.inputs['Base Color'])
-    if emit: t.links.new(im.outputs[0], b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = emit; b.inputs['Base Color'].default_value = (0, 0, 0, 1); t.links.remove(b.inputs['Base Color'].links[0])
-    m['crop'] = crop; return m
-def sheet(x, y, z, w, h, m, r=(math.pi / 2, 0, 0), curl=0, n=24):
-    vs, fs, uv = [], [], []; a, b, c, d = m['crop']
-    for j in range(n + 1):
-        for i in range(n + 1):
-            u, v = i / n, j / n; e = curl * (max(0, abs(u - .5) * 2 - .55) ** 2 * 1.6 + max(0, .35 - v) ** 2 * 3 * (.4 + u)); vs.append(((u - .5) * w, (v - .5) * h, e)); uv.append((a + (c - a) * u, 1 - (d + (b - d) * v)))
-    for j in range(n):
-        for i in range(n): k = j * (n + 1) + i; fs.append((k, k + 1, k + n + 2, k + n + 1))
-    me = bpy.data.meshes.new('s'); me.from_pydata(vs, [], fs); l = me.uv_layers.new()
-    for p in me.polygons:
-        p.use_smooth = True
-        for li in p.loop_indices: l.data[li].uv = uv[me.loops[li].vertex_index]
-    me.materials.append(m); o = bpy.data.objects.new('s', me); coll.objects.link(o); o.location = (x, y, z); o.rotation_euler = r; return o
-def tube(pts, r, m, res=10):
-    c = bpy.data.curves.new('c', 'CURVE'); c.dimensions = '3D'; c.bevel_depth = r; c.bevel_resolution = 5; s = c.splines.new('NURBS'); s.points.add(len(pts) - 1); s.use_endpoint_u = True; s.order_u = 4; s.resolution_u = res
+class G:   # writes a material's nodes as sums
+    def __init__(s, m): s.m, s.t = m, m.node_tree; s.b = s.t.nodes['Principled BSDF']; s.co = s.new('TexCoord').outputs['Object']
+    def new(s, k, **kw):
+        n = s.t.nodes.new('ShaderNode' + k)
+        for a, v in kw.items(): setattr(n, a, v)
+        return n
+    def put(s, i, v):
+        if isinstance(v, bpy.types.NodeSocket): s.t.links.new(v, i)
+        elif v is not None: i.default_value = (*v, 1) if isinstance(v, tuple) and len(v) == 3 and i.type == 'RGBA' else v
+    def f(s, op, a, b=None, c=None, clamp=False):
+        n = s.new('Math', operation=op, use_clamp=clamp); [s.put(i, v) for i, v in zip(n.inputs, (a, b, c))]; return n.outputs[0]
+    def v(s, op, a, b=None, c=None):
+        n = s.new('VectorMath', operation=op); [s.put(i, v) for i, v in zip(n.inputs, (a, b, c))]; return n.outputs[1 if op in ('LENGTH', 'DOT_PRODUCT') else 0]
+    def xyz(s, v): return s.t.nodes[s._sep(v)].outputs
+    def _sep(s, v): n = s.new('SeparateXYZ'); s.put(n.inputs[0], v); return n.name
+    def vec(s, *a): n = s.new('CombineXYZ'); [s.put(i, v) for i, v in zip(n.inputs, a)]; return n.outputs[0]
+    def noise(s, at, scale=(1, 1, 1), detail=4, rough=.55, dist=0):
+        n = s.new('TexNoise'); s.put(n.inputs['Vector'], s.v('MULTIPLY', at, scale)); n.inputs['Scale'].default_value = 1; n.inputs['Detail'].default_value = detail; n.inputs['Roughness'].default_value = rough; n.inputs['Distortion'].default_value = dist; return n.outputs[0]
+    def step(s, x, a, b, to=(0, 1)):
+        n = s.new('MapRange', interpolation_type='SMOOTHSTEP'); [s.put(i, v) for i, v in zip(n.inputs, (x, a, b, *to))]; return n.outputs[0]
+    def mix(s, k, a, b, how='MIX'):
+        n = s.new('Mix', data_type='RGBA', blend_type=how); s.put(n.inputs[0], k); s.put(n.inputs[6], a); s.put(n.inputs[7], b); return n.outputs[2]
+    def edge(s, r):   # 1 where it turns a corner, for wear
+        n = s.new('Bevel'); n.samples = 4; n.inputs[0].default_value = r; g = s.new('NewGeometry'); return s.f('SUBTRACT', 1, s.v('DOT_PRODUCT', n.outputs[0], g.outputs['Normal']))
+    def tuck(s, d):   # 1 deep in a corner, for dirt
+        n = s.new('AmbientOcclusion'); n.samples = 6; n.inputs['Distance'].default_value = d; return s.f('SUBTRACT', 1, n.outputs['AO'])
+    def bump(s, h, dist=.001, k=1): n = s.new('Bump'); n.inputs['Strength'].default_value = k; n.inputs['Distance'].default_value = dist; s.put(n.inputs['Height'], h); s.put(s.b.inputs['Normal'], n.outputs[0])
+    def end(s, **kw): [s.put(s.b.inputs[k.replace('_', ' ')], v) for k, v in kw.items()]; return s.m
+# Timber's a solid thing: year rings round the heart of the tree, cut through by the board, so
+# faces, edges and ends all agree. The grain runs along x. Each board says where its heart was
+# (`heart`) and where its knots are (`k1` to `k3`), and the rings go round those
+def wood(name, early, late, ring=190, wear=.5, dirt=.7, rough=.62, checks=.6, pale=(.62, .47, .31), vary=.3, paint=None, chip=.5, relief=1, grime=.35):
+    g = G(mat(name)); me = g.new('ObjectInfo').outputs['Random']; P = g.v('ADD', g.co, g.vec(g.f('MULTIPLY', me, 37), g.f('MULTIPLY', me, 11), g.f('MULTIPLY', me, 53)))
+    X, Y, Z = g.xyz(g.co)[:3]; attr = lambda n: g.xyz(g.new('Attribute', attribute_type='OBJECT', attribute_name=n).outputs['Vector'])[:3]
+    hy, hz, sl = attr('heart'); w1 = g.f('MULTIPLY', g.f('SUBTRACT', g.noise(P, (1.3, 5, 5), 3), .5), .05); w2 = g.f('MULTIPLY', g.f('SUBTRACT', g.noise(P, (4, 22, 22), 2), .5), .009)
+    yy = g.f('ADD', g.f('SUBTRACT', g.f('SUBTRACT', Y, hy), g.f('MULTIPLY', X, sl)), g.f('ADD', w1, w2)); zz = g.f('ADD', g.f('SUBTRACT', Z, hz), w1)
+    t = g.f('MULTIPLY', g.f('SQRT', g.f('ADD', g.f('MULTIPLY', yy, yy), g.f('MULTIPLY', zz, zz))), ring); knot = 0; kd = 9
+    for k in ('k1', 'k2', 'k3'):
+        kx, ky, ks = attr(k); dx, dy = g.f('SUBTRACT', X, kx), g.f('ADD', g.f('SUBTRACT', Y, ky), w2); d = g.f('DIVIDE', g.f('SQRT', g.f('ADD', g.f('MULTIPLY', g.f('MULTIPLY', dx, dx), .55), g.f('MULTIPLY', dy, dy))), g.f('MAXIMUM', ks, .0001))
+        long = g.f('DIVIDE', g.f('SQRT', g.f('ADD', g.f('MULTIPLY', g.f('MULTIPLY', dx, dx), .13), g.f('MULTIPLY', dy, dy))), g.f('MAXIMUM', ks, .0001))
+        t = g.f('ADD', t, g.f('MULTIPLY', g.f('EXPONENT', g.f('MULTIPLY', g.f('MULTIPLY', long, long), -.28)), g.f('MULTIPLY', ks, ring * 1.5))); kd = g.f('MINIMUM', kd, d)
+    knot = g.step(kd, 1.08, .92); rim = g.f('MULTIPLY', g.step(kd, .72, .95), g.step(kd, 1.35, 1.0))
+    f = g.f('FRACT', g.f('ADD', t, g.f('MULTIPLY', g.noise(P, (3, 90, 90), 2), .5))); line = g.f('MULTIPLY', g.step(f, .25, .9), g.step(f, 1.0, .93))
+    line = g.f('MULTIPLY', line, g.step(g.noise(P, (.9, 9, 9), 2), .3, .62, (.45, 1))); kr = g.f('PINGPONG', g.f('ADD', g.f('MULTIPLY', kd, 2.6), w1), .5)
+    fine, mid = g.noise(P, (9, 620, 620), 2), g.noise(P, (2.2, 130, 130), 4, .65); blot = g.noise(P, (1.1, 5, 5), 4); crack = g.step(g.noise(P, (1.5, 105, 105), 2, .4), .70, .76); crack = g.f('MULTIPLY', crack, checks)
+    c = g.mix(g.f('MULTIPLY', line, .85), early, late); c = g.mix(1, c, g.mix(mid, (.62, .60, .58), (1.32, 1.34, 1.36)), 'MULTIPLY'); c = g.mix(1, c, g.mix(fine, (.80, .79, .78), (1.18, 1.18, 1.18)), 'MULTIPLY')
+    c = g.mix(1, c, g.mix(g.step(blot, .3, .7), (.72, .68, .64), (1.16, 1.15, 1.13)), 'MULTIPLY')
+    kc = g.mix(g.step(kr, .08, .42), tuple(v * .28 for v in late), tuple(v * 1.0 for v in late)); c = g.mix(knot, c, kc); c = g.mix(g.f('MULTIPLY', rim, .75), c, tuple(v * .16 for v in late))
+    hs = g.new('HueSaturation'); g.put(hs.inputs['Color'], c); g.put(hs.inputs['Value'], g.f('ADD', 1 - vary / 2, g.f('MULTIPLY', me, vary))); g.put(hs.inputs['Hue'], g.f('ADD', .4975, g.f('MULTIPLY', g.f('FRACT', g.f('MULTIPLY', me, 7.3)), .003))); g.put(hs.inputs['Saturation'], g.f('ADD', .80, g.f('MULTIPLY', g.f('FRACT', g.f('MULTIPLY', me, 3.7)), .14))); c = hs.outputs[0]
+    c = g.mix(crack, c, (.012, .007, .004)); h = g.f('ADD', g.f('ADD', g.f('MULTIPLY', line, .55), g.f('MULTIPLY', mid, .55)), g.f('SUBTRACT', g.f('MULTIPLY', fine, .3), g.f('MULTIPLY', crack, 2.2))); h = g.f('SUBTRACT', h, g.f('MULTIPLY', rim, .8)); ro = g.f('ADD', rough - .1, g.f('MULTIPLY', mid, .25))
+    e = g.f('MULTIPLY', g.step(g.edge(.007), .015, .16), g.step(g.noise(P, (14, 40, 40), 4), .36, .6)) if wear or paint else 0
+    if wear: c = g.mix(g.f('MULTIPLY', e, wear), c, pale)
+    if paint:
+        gone = g.step(g.f('ADD', g.noise(P, (7, 34, 34), 5, .62), g.f('ADD', g.f('MULTIPLY', e, .45), g.f('MULTIPLY', crack, .3))), .74 - chip * .16, .755 - chip * .16)
+        pc = g.mix(1, paint, g.mix(g.noise(P, (3, 60, 60), 3), (.84, .83, .80), (1.08, 1.08, 1.08)), 'MULTIPLY'); c = g.mix(gone, pc, c); h = g.f('ADD', g.f('MULTIPLY', h, .35), g.f('MULTIPLY', g.f('SUBTRACT', 1, gone), .9)); ro = g.f('ADD', g.f('MULTIPLY', gone, .3), rough - .12)
+    if dirt: c = g.mix(g.f('MULTIPLY', g.step(g.tuck(.09), .3, .95), dirt), c, g.mix(1, c, (.20, .15, .11), 'MULTIPLY'))
+    if grime: c = g.mix(g.f('MULTIPLY', g.step(g.noise(P, (2.5, 9, 9), 6, .7), .56, .74), grime), c, g.mix(1, c, (.34, .28, .22), 'MULTIPLY'))
+    g.bump(h, .0011 * relief, .8); return g.end(Base_Color=c, Roughness=ro)
+W_WALL = wood('wall', (.158, .105, .066), (.074, .044, .026), 230, .35, .85, .74, .8, (.34, .25, .17), .34)
+W_BEAM = wood('beam', (.150, .080, .040), (.055, .025, .012), 130, .5, .8, .7, 1, (.34, .21, .115), .2)
+W_BENCH = wood('bench', (.36, .195, .088), (.170, .076, .031), 220, .75, .7, .46, .7, (.60, .40, .22), .26, grime=.75)
+W_DARK = wood('dark', (.085, .042, .022), (.030, .013, .007), 170, .5, .6, .6, .6, (.22, .12, .06), .3)
+W_NEW = wood('new', (.66, .44, .235), (.43, .235, .098), 210, .25, .5, .6, .12, (.75, .56, .36), .16, grime=.08, relief=.6)
+W_OLD = wood('old', (.40, .27, .155), (.19, .105, .05), 180, .7, .8, .68, .8, (.62, .47, .31), .3, grime=.6)
+W_FRAME = wood('frame', (.40, .27, .155), (.19, .105, .05), 180, 0, .75, .5, .9, paint=(.66, .60, .46), chip=.42, grime=.4)
+W_NUC = [wood(f'nuc{i}', (.44, .29, .165), (.22, .12, .055), 180, 0, .7, .52, .6, paint=c, chip=.36, grime=.3) for i, c in enumerate([(.20, .33, .30), (.62, .43, .13), (.46, .17, .10)])]
+def metal(name, col, dull, rough=.34, spots=.3, scale=1, bump=.0004):
+    g = G(mat(name, Metallic=1.0)); P = g.v('ADD', g.co, g.vec(g.f('MULTIPLY', g.new('ObjectInfo').outputs['Random'], 9), 0, 0)); a = g.noise(P, (14 * scale,) * 3, 6, .68); s_ = g.noise(P, (30, 30, 500), 3); d = g.f('MAXIMUM', g.f('MULTIPLY', g.step(a, .46, .66), spots), g.f('MULTIPLY', g.step(g.tuck(.04), .35, .9), .85))
+    c = g.mix(d, col, dull); g.bump(g.f('ADD', g.noise(P, (22, 22, 22), 2), g.f('MULTIPLY', s_, .12)), bump * 4, .5)
+    return g.end(Base_Color=c, Roughness=g.f('ADD', g.f('ADD', rough - .08, g.f('MULTIPLY', d, .3)), g.f('MULTIPLY', s_, .16)), Metallic=g.f('SUBTRACT', .82, g.f('MULTIPLY', d, .4)))
+TIN = metal('tin', (.66, .66, .64), (.36, .35, .33)); BRASS = metal('brass', (.78, .52, .20), (.23, .125, .045), .27, .45); IRON = metal('iron', (.13, .125, .12), (.12, .052, .024), .48, .6); STEEL = metal('steel', (.52, .52, .51), (.20, .125, .08), .3, .45, 2); COPPER = metal('copper', (.74, .33, .18), (.20, .09, .05), .3, .5)
+def plain(name, col, rough=.6, var=.12, scale=9, bump=0, **kw):   # paint, card, leather: 1 colour, never quite even
+    g = G(mat(name, **kw)); n = g.noise(g.co, (scale,) * 3, 6, .65); lo, hi = tuple(v * (1 - var * 1.6) for v in col), tuple(min(1, v * (1 + var)) for v in col); c = g.mix(g.step(n, .3, .7), lo, hi); c = g.mix(g.f('MULTIPLY', g.step(g.tuck(.05), .35, .95), .6), c, tuple(v * .3 for v in col))
+    if bump: g.bump(g.noise(g.co, (scale * 14,) * 3, 5, .7), bump, .6)
+    return g.end(Base_Color=c, Roughness=g.f('ADD', rough - .08, g.f('MULTIPLY', n, .16)))
+def enamel(name, col, chip=.5, inside=None):   # glossy, with the odd knock down to black iron
+    g = G(mat(name, Coat_Weight=.5, Coat_Roughness=.08)); n = g.noise(g.co, (26, 26, 26), 4, .6); k = g.step(g.f('ADD', n, g.f('MULTIPLY', g.step(g.edge(.004), .02, .2), .16 * chip)), .70, .715); c = g.mix(k, g.mix(g.f('MULTIPLY', g.step(g.tuck(.05), .3, .9), .6), g.mix(g.noise(g.co, (5, 5, 5)), tuple(v * .88 for v in col), col), tuple(v * .35 for v in col)), (.020, .013, .010)); return g.end(Base_Color=c, Roughness=g.f('ADD', .24, g.f('MULTIPLY', k, .5)))
+def cloth(name, col, weave=420, folds=0, sheen=.25):
+    g = G(mat(name, Roughness=.95, Sheen_Weight=sheen)); x, y, z = g.xyz(g.co)[:3]; th = g.f('MULTIPLY', g.f('ADD', g.f('SINE', g.f('MULTIPLY', x, weave * 6.283)), g.f('SINE', g.f('MULTIPLY', z, weave * 6.283))), .25); n = g.noise(g.co, (7, 7, 7), 6, .62)
+    c = g.mix(g.step(n, .34, .7), tuple(v * .80 for v in col), col); c = g.mix(g.f('MULTIPLY', g.step(g.noise(g.co, (3, 3, 3), 5, .7), .58, .74), .35), c, (.42, .28, .13)); c = g.mix(g.f('MULTIPLY', g.step(g.tuck(.05), .3, .95), .55), c, tuple(v * .34 for v in col))
+    g.bump(g.f('ADD', th, g.f('ADD', g.f('MULTIPLY', g.noise(g.co, (260, 260, 40), 3), .5), g.f('MULTIPLY', g.noise(g.co, (30, 30, 30), 4), folds))), .0009, .7); return g.end(Base_Color=c)
+COTTON = cloth('cotton', (.74, .67, .53), 380, 1.5); LINEN = cloth('linen', (.66, .56, .40), 300, 1.2); LEATHER = plain('leather', (.17, .075, .032), .5, .3, 18, .0006); TWINE = plain('twine', (.52, .36, .185), .95, .25, 160, .0006); CARD = plain('card', (.46, .32, .19), .9, .1, 12, .0002)
+WAX = plain('wax', (.80, .50, .13), .42, .14, 16, .0005, Subsurface_Weight=.35, Subsurface_Scale=.012); PROP = plain('propolis', (.16, .058, .014), .3, .4, 60, .0004, Coat_Weight=.4); BLACK = mat('black', Base_Color=(.004, .003, .002), Roughness=1); GREEN = enamel('green', (.030, .085, .060)); CREAM = enamel('cream', (.80, .74, .60)); BLUE = plain('blue', (.03, .07, .20), .3)
+def straw(name, turn, col=(.68, .47, .20)):   # coiled and stitched: the coils are the shape, this is the strands
+    g = G(mat(name)); x, y, z = g.xyz(g.co)[:3]; a = g.f('ARCTAN2', y, x); s_ = g.noise(g.vec(g.f('MULTIPLY', a, turn), g.f('MULTIPLY', z, 700), g.f('MULTIPLY', g.f('SQRT', g.f('ADD', g.f('MULTIPLY', x, x), g.f('MULTIPLY', y, y))), 700)), (1, 1, 1), 3, .6)
+    c = g.mix(g.step(s_, .3, .7), tuple(v * .42 for v in col), tuple(v * 1.12 for v in col)); c = g.mix(g.f('MULTIPLY', g.step(g.tuck(.018), .3, .9), .8), c, tuple(v * .18 for v in col)); g.bump(s_, .0012, .9); return g.end(Base_Color=c, Roughness=.75)
+HAT, SKEP = straw('hat', 26, (.74, .54, .27)), straw('skep', 14, (.62, .41, .16))
+def picture(name, path, rough=.88, through=0):
+    g = G(mat(name, Roughness=rough)); im = g.new('TexImage'); im.image = bpy.data.images.load(path); c = im.outputs[0]; g.bump(g.noise(g.co, (90, 90, 90), 6, .7), .0005, .5); g.end(Base_Color=c); return g.m
+
+# ---- shapes ----
+def mesh(name, vs, fs, m, uv=None, smooth=True):
+    me = bpy.data.meshes.new(name); me.from_pydata(vs, [], fs); me.polygons.foreach_set('use_smooth', [smooth] * len(fs))
+    if uv:
+        l = me.uv_layers.new()
+        for i, lo in enumerate(me.loops): l.data[i].uv = uv[lo.vertex_index]
+    me.update(); me.materials.append(m); o = bpy.data.objects.new(name, me); coll.objects.link(o); return o
+def block(l, w, t, m, r=.004, wob=0, knots=None):   # a piece l long (x), w wide (y) and t thick (z), every edge rounded, and knocked about by `wob`
+    r = min(r, t * .45, w * .45); N = 3; sd = rnd.random() * 90
+    def ring(ins):
+        o = []; rr = max(r - ins, r * .12)
+        for cx, cy_, a0 in ((1, 1, 0), (-1, 1, 1), (-1, -1, 2), (1, -1, 3)):
+            q = [(cx * (w / 2 - r) + math.cos((a0 + i / N) * pi / 2) * rr, cy_ * (t / 2 - r) + math.sin((a0 + i / N) * pi / 2) * rr) for i in range(N + 1)]; k = min(.6 * r, .001 + .2 * r)
+            a, b = (a0 * pi / 2), ((a0 + 1) * pi / 2); o += [(q[0][0] + math.sin(a) * k, q[0][1] - math.cos(a) * k), *q, (q[-1][0] - math.sin(b) * k, q[-1][1] + math.cos(b) * k)]
+        return o
+    xs = [(-l / 2 + r * (1 - math.sin(i / N * pi / 2)), r * (1 - math.cos(i / N * pi / 2))) for i in range(N, 0, -1)]; xs = [(-l / 2 + r * (1 - math.sin(a * pi / 2)), r * (1 - math.cos(a * pi / 2))) for a in (1, .66, .33, 0)]; n = max(1, int(l / .012)) if wob else 1
+    st = xs + [(-l / 2 + r + (l - 2 * r) * i / (n + 1) if n > 1 else -l / 2 + r * 1.6 + (l - 3.2 * r) * i, 0) for i in (range(1, n + 1) if n > 1 else (0, 1))] + [(-x, i) for x, i in reversed(xs)]
+    vs, fs = [], []; c = len(ring(0))
+    for x, ins in st:
+        for j, (y, z) in enumerate(ring(ins)):
+            if wob:
+                q = V((x * 5 + sd, y * 5, z * 5)); d = NZ.noise(q); cor = j % (N + 3) not in (0, N + 2); dent = max(0, NZ.noise(V((x * 26 + sd, y * 14, z * 14))) - .22) * wob * 3.2 + max(0, NZ.noise(V((x * 90, sd, y * 40))) - .3) * wob * 1.4 if cor else 0
+                y += d * wob - math.copysign(dent, y); z += NZ.noise(q + V((40, 0, 0))) * wob * .6 - math.copysign(dent * .8, z)
+            vs.append((x, y, z))
+    for i in range(len(st) - 1): fs += [(i * c + j, i * c + (j + 1) % c, (i + 1) * c + (j + 1) % c, (i + 1) * c + j) for j in range(c)]
+    fs += [tuple(reversed(range(c))), tuple(range((len(st) - 1) * c, len(st) * c))]; o = mesh('b', vs, fs, m); o.data.polygons[-1].use_smooth = o.data.polygons[-2].use_smooth = False
+    o['heart'] = (rnd.uniform(-.55, .55) * w, -rnd.choice((.02, .035, .06, .10)) - t / 2, rnd.uniform(-.03, .03)); kn = knots if knots is not None else (sum(rnd.random() < l / 1.3 for _ in range(3)) if w > .05 else 0)
+    for i in range(3): o[f'k{i + 1}'] = (rnd.uniform(-.46, .46) * l, rnd.uniform(-.40, .40) * w, rnd.uniform(.006, .015) * min(1, w / .12) if i < kn else 0.0) if i < kn else (50.0, 50.0, .0001)
+    return o
+AX = {'x': V((1, 0, 0)), 'y': V((0, 1, 0)), 'z': V((0, 0, 1))}
+def box(x, y, z, a, b, c, m, r=.004, rot=(0, 0, 0), grain=None, wob=0, knots=None):   # the same, by where it is and how big in the room. The grain goes the long way
+    s_ = {'x': a, 'y': b, 'z': c}; k = grain or max(s_, key=s_.get); rest = [q for q in 'xyz' if q != k]; th = min(rest, key=s_.get); wd = [q for q in rest if q != th][0]; o = block(s_[k], s_[wd], s_[th], m, r, wob, knots)
+    X, Z = AX[k], AX[th] * (-1 if th == 'y' else 1); Y = Z.cross(X); o.matrix_world = Matrix.Translation(V((x, y, z))) @ (Matrix.Rotation(rot[2], 4, 'Z') @ Matrix.Rotation(rot[1], 4, 'Y') @ Matrix.Rotation(rot[0], 4, 'X')) @ Matrix((X, Y, Z)).transposed().to_4x4(); return o
+def smooth(pts, steps=6):
+    out = []
+    for i in range(len(pts) - 1):
+        a, b, c, d = pts[max(0, i - 1)], pts[i], pts[i + 1], pts[min(len(pts) - 1, i + 2)]
+        for s in range(steps): t = s / steps; out.append(tuple(.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t ** 3) for k in range(len(b))))
+    return out + [pts[-1]]
+def lathe(prof, m, n=96, f=None, at=(0, 0, 0)):   # f(r, z, angle, how far along) can push it about
+    vs, fs, s = [], [], 0
+    for i, (r, z) in enumerate(prof):
+        if i: s += math.hypot(r - prof[i - 1][0], z - prof[i - 1][1])
+        for j in range(n): a = j / n * math.tau; q, w = f(r, z, a, s) if f else (r, z); vs.append((math.cos(a) * q, math.sin(a) * q, w))
+    for k in range(len(prof) - 1): fs += [(k * n + i, k * n + (i + 1) % n, (k + 1) * n + (i + 1) % n, (k + 1) * n + i) for i in range(n)]
+    o = mesh('l', vs, fs, m); o.location = at; return o
+def can(r, h, bev=.002): return [(0, 0), (r - bev * 1.5, 0), (r - bev, 0), (r - bev * .3, bev * .3), (r, bev), (r, bev * 1.6), (r, h - bev * 1.6), (r, h - bev), (r - bev * .3, h - bev * .3), (r - bev, h), (r - bev * 1.5, h), (0, h)]
+def cyl(x, y, z, r, h, m, rot=(0, 0, 0), n=48, r2=None, bev=.002):
+    p = [(a, b - h / 2) for a, b in can(r, h, min(bev, r * .3, h * .3))]; p = p if r2 is None else [(a * (1 + (r2 / r - 1) * (b / h + .5)), b) for a, b in p]; o = lathe(p, m, n); o.rotation_euler = rot; o.location = (x, y, z); return o
+def tube(pts, r, m, res=10, flat=0):
+    c = bpy.data.curves.new('c', 'CURVE'); c.dimensions = '3D'; c.bevel_depth = r; c.bevel_resolution = 4; s = c.splines.new('NURBS'); s.points.add(len(pts) - 1); s.use_endpoint_u = True; s.order_u = min(4, len(pts)); s.resolution_u = res; c.use_fill_caps = True
     for p, q in zip(s.points, pts): p.co = (*q[:3], 1); p.radius = q[3] if len(q) > 3 else 1
     o = bpy.data.objects.new('c', c); coll.objects.link(o); c.materials.append(m); return o
-iron = mat('iron', Base_Color=(.05, .05, .055, 1), Roughness=.45, Metallic=.9); tin = mat('tin', Base_Color=(.55, .57, .58, 1), Roughness=.32, Metallic=1.0); brass = mat('brass', Base_Color=(.72, .47, .16, 1), Roughness=.3, Metallic=1.0)
-# ---- the room: x is along the wall, y into it (wall at 0), z up. Bench top at .92
-X0, X1, TOP = -3.3, 3.3, .92
-WX, WZ, WW, WH = -.02, 1.66, 1.06, .74   # the window
-x = X0
-while x < X1:
-    w = rnd.uniform(.15, .2); cx = x + w / 2; a, b = WX - WW / 2, WX + WW / 2
-    if cx > a - .02 and cx < b + .02:
-        box(cx, 0, (WZ - WH / 2) / 2, w - .006, .03, WZ - WH / 2, W_WALL, .004); box(cx, 0, (WZ + WH / 2 + 3.4) / 2, w - .006, .03, 3.4 - WZ - WH / 2, W_WALL, .004)
-    else: box(cx, 0, 1.7, w - .006, .03, 3.4, W_WALL, .004)
-    x += w
-for i in range(21): box(-3.4 + i * .34, -.75, -.02, .33, 2.6, .04, W_DARK, .004)
-box(0, -.05, 2.84, 6.8, .09, .12, W_DARK)
-# felt behind the boards, so the only daylight's at the window
-felt = mat('felt', Base_Color=(.012, .008, .006, 1), Roughness=1)
-for xa, xb, za, zb in ((X0, WX - WW / 2, 0, 3.4), (WX + WW / 2, X1, 0, 3.4), (WX - WW / 2, WX + WW / 2, 0, WZ - WH / 2), (WX - WW / 2, WX + WW / 2, WZ + WH / 2, 3.4)): box((xa + xb) / 2, .03, (za + zb) / 2, xb - xa, .02, zb - za, felt, 0)
-# window
-for (a, b, c, d) in ((0, WH / 2 + .03, WW + .12, .06), (0, -WH / 2 - .025, WW + .2, .05)): box(WX + a, -.03, WZ + b, c, .07, d, W_FRAME)
-box(WX, -.075, WZ - WH / 2 - .01, WW + .22, .15, .03, W_FRAME)
-for s in (-1, 1): box(WX + s * (WW / 2 + .03), -.03, WZ, .06, .07, WH, W_FRAME)
-box(WX, -.01, WZ, .028, .04, WH, W_FRAME); box(WX, -.012, WZ + .02, WW, .046, .028, W_FRAME)
-# bench
-for i, y in enumerate((-.14, -.36, -.58)): box(0, y, TOP - .03, 6.6, .212, .06, W_BENCH, .008)
-box(0, -.66, TOP - .12, 6.6, .035, .13, W_BENCH)
-for x in (-2.75, -.95, .85, 2.65):
-    for y in (-.6, -.08): box(x, y, .42, .09, .09, .84, W_BENCH)
-box(0, -.35, .2, 6.5, .5, .035, W_DARK)
-# shelf over the window: the jars, filled and waiting
-def shelf(xa, xb, z, d=.19): 
-    box((xa + xb) / 2, -d / 2 - .015, z - .014, xb - xa, d, .028, W_BENCH)
-    for x in (xa + .1, xb - .1): box(x, -.07, z - .07, .025, .11, .09, W_DARK)
-shelf(-.86, .84, 2.2)
-SLOTS = [-.72 + i * .2 for i in range(8)]
-JARS = []
-for x_ in SLOTS:
-    n0 = set(coll.objects); jar(x_, -.11, 2.2, named=True); JARS += [o for o in coll.objects if o not in n0]
-# the guide, open on the bench
-bk = tex('bk', A + '/guide.png'); cover = mat('cover', Base_Color=(.10, .17, .10, 1), Roughness=.6); paper = mat('pg', Base_Color=(.80, .72, .55, 1), Roughness=.9)
-bt = math.radians(26); BM = Matrix.Translation(V((-.4, -.4, TOP + .09))) @ Matrix.Rotation(bt, 4, 'X')
-def on(o, l): o.rotation_euler = (0, 0, 0); o.location = (0, 0, 0); o.matrix_world = BM @ Matrix.Translation(V(l)) @ o.matrix_basis; return o
-on(box(0, 0, 0, .56, .385, .012, cover, .005), (0, 0, -.026)); on(box(0, 0, 0, .54, .365, .03, paper, .008), (0, 0, -.006)); on(sheet(0, 0, 0, .54, .36, bk), (0, 0, .012))
-box(-.4, -.26, TOP + .06, .4, .05, .12, W_DARK); tube([(-.41, -.56, TOP + .015), (-.4, -.45, TOP + .1), (-.39, -.3, TOP + .18), (-.39, -.24, TOP + .2)], .0035, mat('rib', Base_Color=(.55, .04, .03, 1), Roughness=.6))
-# left: the family in its frame, the map, the slate, the radio, spare nucs underneath
-def frame(x, z, w, h, m, fm, bw=.035, tilt=0):
-    sheet(x, -.03, z, w, h, m, (math.pi / 2, tilt, 0))
-    for a, b, c, d in ((0, h / 2 + bw / 2, w + 2 * bw, bw), (0, -h / 2 - bw / 2, w + 2 * bw, bw), (-w / 2 - bw / 2, 0, bw, h), (w / 2 + bw / 2, 0, bw, h)): box(x + a, -.035, z + b, c, .035, d, fm, .006)
-frame(-1.93, 1.86, .66, .8, tex('fam', A + '/family.png'), W_BENCH)
-sheet(-1.17, -.022, 1.78, .55, .88, tex('mp', A + '/map.png'), (math.pi / 2, .025, 0), .05)
-pin = mat('pin', Base_Color=(.6, .06, .04, 1), Roughness=.3)
-for a, b in ((-.24, .415), (.25, .41)): bpy.ops.mesh.primitive_uv_sphere_add(radius=.011, location=(-1.17 + a, -.035, 1.78 + b)); bpy.context.object.data.materials.append(pin)
-SX_, SW, SH = .33, .56, .32   # the slate, with nothing written on it
-chalk = mat('chalk', Base_Color=(.018, .026, .022, 1), Roughness=.8)
-sheet(SX_, -.2, TOP + .18, SW, SH, chalk, (math.radians(82), 0, 0), n=2) if False else None
-def lean(o): o.matrix_world = Matrix.Translation(V((SX_, -.17, TOP))) @ Matrix.Rotation(math.radians(-8), 4, 'X') @ Matrix.Translation(o.location); return o
-lean(box(0, 0, SH / 2 + .025, SW, .012, SH, chalk, 0))
-for a, b, c, d in ((0, SH + .037, SW + .05, .025), (0, .013, SW + .05, .025), (-SW / 2 - .012, SH / 2 + .025, .025, SH + .05), (SW / 2 + .012, SH / 2 + .025, .025, SH + .05)): lean(box(a, -.004, b, c, .024, d, W_NEW, .004))
-rad = mat('rad', Base_Color=(.42, .09, .05, 1), Roughness=.35); box(-1.14, -.2, TOP + .1, .32, .13, .2, rad, .03); cl = mat('cl', Base_Color=(.62, .5, .3, 1), Roughness=.9); box(-1.2, -.268, TOP + .1, .15, .012, .14, cl, .01)
-for i in range(6): box(-1.2, -.276, TOP + .05 + i * .02, .14, .004, .004, W_DARK, 0)
-cyl(-1.055, -.268, TOP + .12, .034, .02, brass, (math.pi / 2, 0, 0)); cyl(-1.055, -.27, TOP + .05, .014, .02, brass, (math.pi / 2, 0, 0)); tube([(-1.02, -.18, TOP + .2), (-.97, -.14, TOP + .4), (-.94, -.12, TOP + .5)], .003, tin)
-hole = mat('hole', Base_Color=(.004, .003, .002, 1), Roughness=1)
-def nuc(x, y, z, m, r=0):
-    q = Matrix.Translation(V((x, y, z))) @ Matrix.Rotation(r, 4, 'Z')
-    for o in (box(0, 0, .12, .25, .46, .24, m, .006), box(0, 0, .252, .275, .485, .03, tin, .006), box(0, -.235, .02, .2, .05, .018, W_NEW, .003), cyl(0, -.231, .07, .02, .012, hole, (math.pi / 2, 0, 0)), box(0, -.236, .17, .1, .014, .022, m, .004)): o.matrix_world = q @ o.matrix_world
-NX = [-2.32, -1.95, -1.58]; NUCS = []
-for i_, x_ in enumerate(NX):
-    n0 = set(coll.objects); nuc(x_, -.36, TOP, W_NUC[i_ % 3], (.03, -.04, .02)[i_]); NUCS.append([o for o in coll.objects if o not in n0])
+def ball(x, y, z, r, m, s=(1, 1, 1), lump=0):
+    n, k, sd = 28, 16, rnd.random() * 50; o = lathe([(math.sin(i / k * pi) * r, -math.cos(i / k * pi) * r) for i in range(k + 1)], m, n)
+    if lump:
+        for v in o.data.vertices: v.co *= 1 + lump * NZ.noise(v.co / r * 1.3 + V((sd, 0, 0)))
+    o.scale = s; o.location = (x, y, z); return o
+def surf(w, h, m, f, n=40, k=40, crop=(0, 0, 1, 1)):   # a sheet of paper, w by h, lifted by f(across, up)
+    vs, fs, uv = [], [], []; a, b, c, d = crop
+    for j in range(k + 1):
+        for i in range(n + 1): u, v = i / n, j / k; q = f(u, v); vs.append(((u - .5) * w, (v - .5) * h, q) if not isinstance(q, tuple) else q); uv.append((a + (c - a) * u, 1 - (d + (b - d) * v)))
+    for j in range(k): fs += [(j * (n + 1) + i, j * (n + 1) + i + 1, (j + 1) * (n + 1) + i + 1, (j + 1) * (n + 1) + i) for i in range(n)]
+    return mesh('s', vs, fs, m, uv)
+class made:   # moves everything made inside it, together
+    def __init__(s, M): s.M = M
+    def __enter__(s): s.was = set(coll.objects); s.all = []; return s
+    def __exit__(s, *_):
+        bpy.context.view_layer.update(); s.all = [o for o in coll.objects if o not in s.was]
+        for o in s.all: o.matrix_world = s.M @ o.matrix_world
+SETS = {}
+class kept(made):   # everything made inside it is one thing, with a picture of its own
+    def __init__(s, *names): s.M, s.names = Matrix(), names
+    def __exit__(s, *_):
+        for n in s.names: SETS.setdefault(n, []).extend(o for o in coll.objects if o not in s.was)
+def T(x, y, z, turn=0, tip=0, roll=0): return Matrix.Translation(V((x, y, z))) @ Matrix.Rotation(turn, 4, 'Z') @ Matrix.Rotation(tip, 4, 'X') @ Matrix.Rotation(roll, 4, 'Y')
 
-# right: a hive half built, the suit, then the packing end
-def fin(x, y, z, w, d, h, t=.022):
-    for s in (-1, 1): box(x + s * (w / 2 - t / 2), y, z + h / 2, t, d, h, W_NEW, .003); box(x, y + s * (d / 2 - t / 2), z + h / 2, w - 2 * t, t, h, W_NEW, .003)
-HX = 1.2; fin(HX, -.36, TOP + .03, .4, .4, .2); box(HX, -.36, TOP + .015, .43, .44, .03, W_NEW)
-box(HX, -.572, TOP + .15, .11, .016, .022, W_NEW)
-wx = mat('wx', Base_Color=(.80, .52, .16, 1), Roughness=.5)
-for i in range(4):
-    X = HX - .13 + i * .042; up = .1 if i == 2 else 0; box(X, -.36, TOP + .225 + up, .02, .4, .018, W_NEW, .003); box(X, -.36, TOP + .13 + up, .012, .33, .17, wx, .002)
-box(1.62, -.34, TOP + .012, .4, .1, .022, W_NEW, .003, (0, 0, .35)); box(1.6, -.42, TOP + .034, .38, .09, .02, W_NEW, .003, (0, 0, .15))
-tube([(1.44, -.6, TOP + .02), (1.54, -.585, TOP + .02), (1.68, -.565, TOP + .02)], .012, W_NEW); box(1.7, -.56, TOP + .024, .035, .1, .034, iron, .006, (0, 0, .15))
-for i in range(9): o = cyl(1.38 + rnd.random() * .3, -.52 - rnd.random() * .08, TOP + .003, .0022, .035, tin, (math.pi / 2, 0, rnd.random() * 3), 8)
-# the suit on its hook, with the hat over it
-cot = mat('cot', Base_Color=(.80, .74, .60, 1), Roughness=.95, Sheen_Weight=.3); t = cot.node_tree; no = t.nodes.new('ShaderNodeTexNoise'); no.inputs['Scale'].default_value = 7; no.inputs['Detail'].default_value = 5; bu = t.nodes.new('ShaderNodeBump'); bu.inputs['Strength'].default_value = .5; bu.inputs['Distance'].default_value = .02; t.links.new(no.outputs[0], bu.inputs['Height']); t.links.new(bu.outputs[0], t.nodes['Principled BSDF'].inputs['Normal'])
-SX = 1.72
-def fold(r, z, a): k = max(0, 1.98 - z); return r * (1 + .05 * math.sin(7 * a + z * 5) * min(1, k * 2.5) + .02 * math.sin(13 * a)), z
-body = lathe('suit', smooth([(.0, 1.985), (.05, 1.98), (.075, 1.955), (.15, 1.92), (.19, 1.86), (.185, 1.7), (.178, 1.5), (.2, 1.3), (.215, 1.2), (.2, 1.195), (.0, 1.2)], 6), 160, fold); body.scale = (1, .42, 1); body.location = (SX, -.1, 0); body.data.materials.append(cot)
-for s in (-1, 1): tube([(SX + s * .13, -.1, 1.9, 1.0), (SX + s * .2, -.11, 1.84, 1.15), (SX + s * .245, -.13, 1.66, 1.05), (SX + s * .25, -.15, 1.48, 1), (SX + s * .235, -.16, 1.33, .82), (SX + s * .232, -.16, 1.3, .78)], .058, cot); cyl(SX + s * .233, -.16, 1.3, .047, .03, mat('cf%d' % s, Base_Color=(.55, .48, .36, 1), Roughness=.9))
-tube([(SX, -.19, 1.95), (SX + .004, -.186, 1.7), (SX, -.19, 1.45), (SX, -.195, 1.22)], .0045, brass); box(SX - .085, -.186, 1.72, .095, .01, .1, cot, .004)
-straw = mat('straw', Base_Color=(.70, .50, .22, 1), Roughness=.85); t = straw.node_tree; wv = t.nodes.new('ShaderNodeTexWave'); wv.wave_type = 'RINGS'; wv.rings_direction = 'Z'; wv.inputs['Scale'].default_value = 30; co = t.nodes.new('ShaderNodeTexCoord'); bu = t.nodes.new('ShaderNodeBump'); bu.inputs['Strength'].default_value = .5; bu.inputs['Distance'].default_value = .004; t.links.new(co.outputs['Object'], wv.inputs['Vector']); t.links.new(wv.outputs[1], bu.inputs['Height']); t.links.new(bu.outputs[0], t.nodes['Principled BSDF'].inputs['Normal'])
-hat = lathe('hat', smooth([(0, .12), (.06, .118), (.095, .1), (.105, .05), (.108, .008), (.14, 0), (.2, -.006), (.235, .004), (.2, -.014), (.108, -.006)], 6), 90); hat.data.materials.append(straw); hat.location = (SX, -.17, 2.08); hat.rotation_euler = (.42, .04, 0)
-band = lathe('band', [(.109, .012), (.1115, .012), (.1105, .04), (.107, .04)], 60); band.data.materials.append(W_DARK); band.location = hat.location; band.rotation_euler = hat.rotation_euler
-veil = mat('veil', Base_Color=(.015, .015, .018, 1), Roughness=.9, Alpha=.3); ve = lathe('veil', smooth([(.2, -.01), (.185, -.06), (.165, -.13), (.17, -.19)], 6), 120, lambda r, z, a: (r * (1 + .05 * math.sin(11 * a) * min(1, -z * 6)), z)); ve.scale = (1, .55, 1); ve.data.materials.append(veil); ve.location = (SX, -.15, 2.07)
-cyl(SX, -.05, 2.13, .012, .12, iron, (math.pi / 2, 0, 0))
-# smoker
-SM = (.83, -.26); cyl(SM[0], SM[1], TOP + .085, .05, .17, tin); cyl(SM[0], SM[1], TOP + .2, .05, .07, tin, r2=.014); tube([(SM[0], SM[1], TOP + .22), (SM[0] - .015, SM[1] - .03, TOP + .25), (SM[0] - .04, SM[1] - .06, TOP + .265)], .013, tin); box(SM[0] + .085, SM[1], TOP + .1, .05, .1, .15, W_DARK, .008)
-shelf(2.15, 3.05, 1.62)
-for i in range(4): jar(2.3 + i * .2, -.11, 1.62, 0, '', False, False)
-# the finished hive, waiting under the bench
-bpy.ops.import_scene.gltf(filepath=REPO + '/public/assets/hive/models/hive.glb'); hv = [o for o in bpy.context.selected_objects]
-hc = mat('hc', Roughness=.65); t = hc.node_tree; at = t.nodes.new('ShaderNodeVertexColor'); L_ = t.links.new(at.outputs[0], t.nodes['Principled BSDF'].inputs['Base Color'])
-ms = [o for o in hv if o.type == 'MESH']; bb = [o.matrix_world @ V(c) for o in ms for c in o.bound_box]; lo = V([min(p[i] for p in bb) for i in range(3)]); hi = V([max(p[i] for p in bb) for i in range(3)]); k = .5 / (hi.z - lo.z)
-q = Matrix.Translation(V((1.75, -.4, .22))) @ Matrix.Rotation(math.pi + .12, 4, 'Z') @ Matrix.Scale(k, 4) @ Matrix.Translation(V((-(lo.x + hi.x) / 2, -(lo.y + hi.y) / 2, -lo.z)))
-for o in ms:
-    if o.data.color_attributes: at.layer_name = o.data.color_attributes[0].name
-    w0 = o.matrix_world.copy(); o.parent = None; o.matrix_world = q @ w0; o.data.materials.clear(); o.data.materials.append(hc)
-# ---- light: morning in at the window, and a bulb on a flex
-# the post, leaning on the window: 1 letter, or a few
-ENV = mat('env', Base_Color=(.74, .66, .49, 1), Roughness=.9); FOLD = mat('fold', Base_Color=(.40, .32, .20, 1), Roughness=.9); WAX = mat('wax', Base_Color=(.62, .27, .02, 1), Roughness=.35)
-SILL = WZ - WH / 2 + .005
-def letter(x, y, turn, seal=True, w=.25, h=.165):
-    n0 = set(coll.objects); box(0, 0, h / 2, w, .007, h, ENV, .003)
-    tube([(-w / 2 + .006, -.005, h - .005), (0, -.007, h * .42), (w / 2 - .006, -.005, h - .005)], .0016, FOLD)
-    for s in (-1, 1): tube([(s * (w / 2 - .006), -.004, .005), (s * .022, -.004, h * .44)], .0009, FOLD)
-    if seal: cyl(0, -.011, h * .42, .021, .009, WAX, (math.pi / 2, 0, 0), 14)
-    bpy.context.view_layer.update(); new = [o for o in coll.objects if o not in n0]
-    for o in new: o.matrix_world = Matrix.Translation(V((x, y, SILL))) @ Matrix.Rotation(turn, 4, 'Y') @ Matrix.Rotation(math.radians(-14), 4, 'X') @ o.matrix_world
-    return new
-PX = WX - WW / 2 + .2
-POST = [letter(PX, -.115, .03), letter(PX + .11, -.095, .13) + letter(PX - .05, -.075, -.07)]
-def area(loc, look, size, power, col, sy=None):
-    l = bpy.data.lights.new('l', 'AREA'); l.energy = power; l.color = col; l.size = size
-    if sy: l.shape = 'RECTANGLE'; l.size_y = sy
-    o = bpy.data.objects.new('l', l); coll.objects.link(o); o.location = loc; o.rotation_euler = (V(look) - V(loc)).to_track_quat('-Z', 'Y').to_euler(); o.visible_camera = False; o.visible_glossy = False; return o
-area((WX, -.12, WZ), (WX - .1, -1.4, .9), WW, 26, (1, .86, .62), WH)
-area((-3.0, -3.4, 3.1), (-.4, 0, 1.3), 2.6, 78, (1, .80, .56)); area((3.4, -3.2, 2.5), (.8, 0, 1.2), 2.2, 44, (1, .70, .45)); area((0, -3.4, .8), (0, 0, .6), 3.5, 14, (.75, .82, 1))
-bulb = mat('bulb', Base_Color=(1, .8, .5, 1)); b = bulb.node_tree.nodes['Principled BSDF']; b.inputs['Emission Color'].default_value = (1, .66, .3, 1); b.inputs['Emission Strength'].default_value = 14
-for X in (-1.5, 1.42):
-    tube([(X, -.5, 3.4), (X, -.5, 2.7), (X, -.5, 2.56)], .005, iron); cyl(X, -.5, 2.54, .02, .05, brass); bpy.ops.mesh.primitive_uv_sphere_add(radius=.034, location=(X, -.5, 2.49)); bpy.context.object.data.materials.append(bulb); bpy.ops.object.shade_smooth()
-    p = bpy.data.lights.new('p', 'POINT'); p.energy = 13; p.color = (1, .68, .36); p.shadow_soft_size = .05; o = bpy.data.objects.new('p', p); coll.objects.link(o); o.location = (X, -.56, 2.4)
-w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (.03, .024, .02, 1)
-cam = bpy.data.cameras.new('cam'); cam.lens = 50; cam.sensor_fit = 'VERTICAL'; cam.sensor_height = 24; co = bpy.data.objects.new('cam', cam); coll.objects.link(co); sc.camera = co
-# the whole height of the picture is VH metres of wall, and no more than that is ever seen
-D, VH, MID = 6.0, 2.75, 1.68; cam.lens = 24 * D / VH; co.location = (0, -D, MID); co.rotation_euler = (math.radians(90), 0, 0)
-sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'; sc.view_settings.exposure = .55
-sc.render.film_transparent = True; sc.cycles.samples = SPP; sc.render.resolution_y = HGT; sc.render.resolution_x = int(HGT * 6 / VH)
-sc.render.image_settings.file_format = 'PNG'; sc.render.image_settings.color_mode = 'RGBA'
-def at(x, y, z): k = D / (D + y); return (.5 + x * k / 6, .5 - (z - MID) * k / VH)   # where it comes out, 0 to 1 across and down
-def rect(xa, xb, y, za, zb): a, b = at(xa, y, zb), at(xb, y, za); X, Y = sc.render.resolution_x, sc.render.resolution_y; l, t, r_, b_ = round(a[0] * X), round(a[1] * Y), round(b[0] * X), round(b[1] * Y); return [round(v, 6) for v in (l / X, t / Y, (r_ - l) / X, (b_ - t) / Y)]   # whole pixels, so a cut-out lies exactly over its place
-where = {'window': rect(WX - WW / 2, WX + WW / 2, 0, WZ - WH / 2, WZ + WH / 2), 'family': rect(-2.26, -1.6, -.03, 1.46, 2.26), 'map': rect(-1.445, -.895, -.022, 1.34, 2.22),
-         'slate': rect(SX_ - SW / 2, SX_ + SW / 2, -.17, TOP + .025, TOP + .025 + SH), 'guide': rect(-.7, -.1, -.42, TOP, TOP + .22), 'radio': rect(-1.31, -.97, -.26, TOP, TOP + .21),
-         'jars': rect(-.82, .78, -.11, 2.19, 2.39), 'nucs': rect(-2.5, -1.25, -.6, TOP - .02, TOP + .31),
-         'post': rect(PX - .22, PX + .3, -.11, SILL - .012, SILL + .23)}
-for i, x_ in enumerate(SLOTS): where['jar%d' % i] = rect(x_ - .1, x_ + .1, -.11, 2.2, 2.39)
-json.dump(where, open(OUT + '/where.json', 'w'), indent=1)
-def shoot(name, r=None):
-    sc.render.use_border = sc.render.use_crop_to_border = bool(r)
-    if r: sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = [v + .3 / n for v, n in ((r[0], sc.render.resolution_x), (r[0] + r[2], sc.render.resolution_x), (1 - r[1] - r[3], sc.render.resolution_y), (1 - r[1], sc.render.resolution_y))]
-    sc.render.filepath = OUT + '/' + name + '.png'; bpy.ops.render.render(write_still=True)
-for o in sum(NUCS + POST, []): o.hide_render = True
-if ONLY in (None, 'room'): shoot('room')
-if ONLY in (None, 'nucs'):   # 1 box, then 2, then 3
-    for n_, box_ in enumerate(NUCS):
-        for o in box_: o.hide_render = False
-        shoot(f'nucs-{n_ + 1}', where['nucs'])
-    for o in sum(NUCS, []): o.hide_render = True
-if ONLY in (None, 'post'):
-    for n_, some in enumerate(POST):
-        for o in some: o.hide_render = False
-        shoot(f'post-{n_ + 1}', where['post'])
-    for o in sum(POST, []): o.hide_render = True
-for o in JARS: o.hide_render = True
-for tone in TONES:
-    for f in (6, 12):
-        if ONLY not in (None, f'{tone}:{f}'): continue
-        n0 = set(coll.objects)
-        for x_ in SLOTS: jar(x_, -.11, 2.2, f, tone, f == 12)
-        new = [o for o in coll.objects if o not in n0]
-        shoot(f'{tone}-{f}', where['jars'])
-        for o in new: o.hide_render = True
-if ONLY in (None, 'desk'):   # the bench from above, for opening the post on. Big enough for a phone
-    for i in range(9): box(30, (i - 4) * .262, rnd.uniform(-.002, .002), 3, .257, .05, W_BENCH, .006)
-    area((28.6, 1.3, 2.4), (30, 0, 0), 1.2, 70, (1, .78, .54)); area((31.8, -1.2, 2.6), (30, 0, 0), 2, 16, (1, .82, .66))
-    co.location = (30, 0, 4); co.rotation_euler = (0, 0, 0); cam.lens = 24 * 4 / 1.9; sc.render.resolution_y = 1200; sc.render.resolution_x = 1200; sc.view_settings.exposure = .1
-    shoot('desk')
+# ---- the room: x is along the wall, y into it (wall at 0), z up. Bench top at .92 ----
+W, VH, D, MID = 7.2, 2.75, 3.2, 1.68   # this many metres of wall, seen from this far and this high
+TOP = .92; WX, WZ, WW, WH = 0, 1.66, 1.06, .74   # the window
+QUEENS, JARS = (-3.35, -1.35, 1.30, 2.72), (.82, 1.92, .92, 2.72)   # the page draws what's here: the family tree on bare boards, and a case of shelves standing on the bench, CASE deep
+CASE, CTOP = .20, 2.455; TREE = (.175, .194, .158, .206, .177, .168, .198, .154, .192, .210, .168)   # the widths of the boards in the tree's own picture, so they're the same boards up close
+WL, WR, WB, WT = WX - WW / 2, WX + WW / 2, WZ - WH / 2, WZ + WH / 2
+with kept('wall'):
+    nails = []; WIDE = [.17, .165, .18, .175, .16, *TREE]; x = -3.35 - sum(WIDE[:5])
+    while x < 4.2:
+        w = WIDE.pop(0) if WIDE else rnd.uniform(.150, .200); cx = x + w / 2; g_ = .004 if rnd.random() < .8 else .007; y = rnd.uniform(-.0015, .0015); rz = rnd.uniform(-.007, .007)
+        KN = rnd.choice((0, 0, 0, 1, 1))
+        if cx + w / 2 > WL - .03 and cx - w / 2 < WR + .03: box(cx, y, WB / 2, w - g_, .024, WB, W_WALL, .0035, (0, 0, rz), wob=.0008); box(cx, y, (WT + 3.3) / 2, w - g_, .024, 3.3 - WT, W_WALL, .0035, (0, 0, rz), wob=.0008)
+        else: box(cx, y, 1.65, w - g_, .024, 3.3, W_WALL, .0035, (0, 0, rz), wob=.0008, knots=KN)
+        for z in (.62, 1.595, 2.300, 2.70):
+            if not (WB - .1 < z < WT + .08 and WL - .1 < cx < WR + .1): nails += [(cx + s * w * .3 + rnd.uniform(-.006, .006), -.0125, z + rnd.uniform(-.008, .008)) for s in (-1, 1)]
+        x += w
+    for n_ in nails: o = cyl(*n_, .0042 + rnd.random() * .0008, .003, IRON, (pi / 2 + rnd.uniform(-.2, .2), 0, 0), 12, bev=.0012)
+    felt = mat('felt', Base_Color=(.010, .007, .005), Roughness=1)   # behind the boards, so the only daylight's at the window, and 1 or 2 cracks
+    for xa, xb, za, zb in ((-6, WL, 0, 6), (WR, 6, 0, 6), (WL, WR, 0, WB), (WL, WR, WT, 6)): box((xa + xb) / 2, .032, (za + zb) / 2, xb - xa, .02, zb - za, felt, .001, knots=0)
+    def crack(x, za, zb, k):   # the sun behind a gap in the boards
+        e = mat('sun', Base_Color=(0, 0, 0)); b = e.node_tree.nodes['Principled BSDF']; b.inputs['Emission Color'].default_value = (1, .62, .26, 1); b.inputs['Emission Strength'].default_value = k; box(x, .0195, (za + zb) / 2, .012, .002, zb - za, e, .0005, knots=0)
+    box(0, -.055, 2.835, 8.4, .11, .125, W_BEAM, .007, wob=.004)
+    for x in (-3.1, -1.2, .72, 2.62): cyl(x, -.113, 2.835 + rnd.uniform(-.015, .015), .009, .006, IRON, (pi / 2, 0, 0), 20)
+    # window: painted a long time ago, and the paint's going
+    box(WX, -.034, WT + .034, WW + .15, .05, .068, W_FRAME, .005, wob=.0008); box(WX, -.044, WT + .075, WW + .19, .072, .018, W_FRAME, .005, wob=.0008)
+    for s in (-1, 1): box(WX + s * (WW / 2 + .034), -.030, WZ, .068, .046, WH, W_FRAME, .005, wob=.0008); box(WX + s * (WW / 2 - .009), .018, WZ, .018, .05, WH, W_FRAME, .003)
+    box(WX, .018, WT - .009, WW, .05, .018, W_FRAME, .003); box(WX, .018, WB + .009, WW, .05, .018, W_FRAME, .003)
+    box(WX, .012, WZ, .026, .036, WH, W_FRAME, .005); [box(WX + s * (WW / 4 + .002), .010, WZ + .02, WW / 2 - .022, .034, .024, W_FRAME, .005) for s in (-1, 1)]
+SILL = WB + .004
+with kept('sill'): box(WX, -.072, WB - .012, WW + .24, .17, .032, W_FRAME, .009, wob=.0016); box(WX, -.03, WB - .055, WW + .15, .036, .055, W_FRAME, .005, wob=.0008)
+# the bench: 3 planks and an apron, with a shelf under it
+with kept('top', 'front'):
+    for i, (y, w) in enumerate(((-.108, .218), (-.325, .21), (-.545, .222))): box(.3 - i * .3, y, TOP - .0275, 9, w - .004, .055, W_BENCH, .007, wob=.0022)
+    box(.1, -.628, TOP - .118, 9, .028, .12, W_BENCH, .005, wob=.0018)
+with kept('front'):
+    for x in (-2.72, -.92, .88, 2.70):
+        for y in (-.585, -.08): box(x, y, .42, .092, .085, .84, W_BEAM, .006, wob=.002)
+        for z in (-.09, -.145): cyl(x + (z + .11) * .5, -.643, TOP + z, .0055, .004, IRON, (pi / 2, 0, 0), 14)
+with kept('top'): box(0, -.33, TOP - .040, 9, .60, .02, felt, .001, knots=0)
+# the end walls, and what's overhead
+with kept('ends'):
+    for s_ in (-1, 1):
+        y = .03
+        while y > -2.1: w = rnd.uniform(.145, .195); box(s_ * 3.613, y - w / 2, 1.65, .024, w - .004, 3.3, W_WALL, .0035, wob=.0008, knots=rnd.choice((0, 1, 1, 2))); y -= w
+        box(s_ * 3.63, -1, 1.65, .01, 2.4, 3.4, felt, .001, knots=0); box(s_ * 3.588, -1.05, 2.835, .03, 2.1, .125, W_BEAM, .007, wob=.004); box(s_ * 3.59, -1.02, 1.5, .025, .10, 3, W_BEAM, .006, wob=.003)
+with kept('roof'):
+    box(0, -.4, 3.01, 7.4, 1, .02, felt, .001, knots=0)
+    for i in range(6): box(0, -.05 - i * .15, 2.985, 7.4, .146, .02, W_WALL, .003, wob=.0008)
+    for i in range(9): box(-3.3 + i * .825, -.42, 2.937, .07, .86, .075, W_BEAM, .005, wob=.002)
+with kept('under'):
+    for y in (-.18, -.36, -.54): box(0, y, .24, 8, .165, .024, W_DARK, .004, wob=.001)
+
+# ---- on the bench and the wall, from the left ----
+def screw(x, y, z, r=.005, m=STEEL): cyl(x, y, z, r, .003, m, (pi / 2, 0, 0), 16, bev=.001); box(x, y - .0016, z, r * 1.5, .001, .001, BLACK, .0003, (0, rnd.random() * 3, 0), knots=0)
+def shaving(x, y, z, r, turns, w, tip=0):   # off the plane
+    n = int(turns * 22); a0 = rnd.random() * 6; vs = []
+    for i in range(n + 1): a = a0 + i / 22 * math.tau; q = r * (.55 + .6 * i / n); vs += [(math.cos(a) * q + i / n * r * .5, -w / 2 + i / n * w * .5, math.sin(a) * q), (math.cos(a) * q + i / n * r * .5, w / 2 + i / n * w * .5, math.sin(a) * q)]
+    o = mesh('sh', vs, [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(n)], SHAVE); o['heart'] = (.0, -.05, .1); [o.__setitem__(f'k{i}', (50.0, 50.0, .0001)) for i in (1, 2, 3)]; o.matrix_world = T(x, y, z + r * 1.05, rnd.random() * 6, tip); return o
+SHAVE = plain('shave', (.74, .52, .30), .7, .12, 60, .0003, Transmission_Weight=0.0)
+with kept('crock'), made(T(-3.17, -.25, TOP)):   # a stoneware crock of tools
+    STICK = plain('stick', (.48, .30, .155), .7, .22, 30, .0004); ST = plain('stone', (.42, .33, .22), .38, .16, 14, .0004, Coat_Weight=.35); ST2 = plain('stone2', (.20, .10, .045), .3, .3, 12, .0004, Coat_Weight=.5)
+    wo = lambda r, z, a, s: (r * (1 + .006 * math.sin(z * 240) + .004 * math.sin(a * 3)), z)
+    lathe(smooth([(.0, .002), (.066, .002), (.074, .012), (.079, .06), (.080, .11)], 7), ST, 72, wo); lathe(smooth([(.080, .11), (.078, .145), (.072, .160), (.076, .168), (.077, .176), (.072, .178), (.068, .170), (.068, .10), (.0, .09)], 7), ST2, 72, wo)
+    tube([(.02, .01, .05), (.045, .03, .17), (.075, .045, .265)], .0075, STICK); ball(.088, .052, .29, .025, STICK, (.95, .35, 1.25))
+    tube([(-.02, .01, .05), (-.035, .02, .18), (-.06, .03, .29)], .0065, LEATHER); box(-.068, .033, .318, .032, .006, .06, STEEL, .002, (0, -.22, 0)); tube([(.0, -.02, .05), (.004, -.03, .18), (.012, -.035, .25)], .0065, BLUE); tube([(.012, -.035, .25), (.018, -.037, .325)], .0028, STEEL)
+    for i in range(3): a = i * 1.1; tube([(.01, .03, .1), (.004 + .02 * i, .04, .24), (-.02 + .035 * i, .05, .315 + .01 * i)], .0025, STICK)
+with kept('plane'):
+    with made(T(-2.76, -.42, TOP, .22)):   # a plane, and what it's taken off
+        box(0, 0, .021, .235, .058, .034, W_DARK, .005); box(0, 0, .003, .24, .060, .006, STEEL, .001); box(.025, 0, .056, .006, .046, .085, STEEL, .001, (0, -.62, 0)); box(.006, 0, .050, .055, .040, .022, BRASS, .006, (0, -.62, 0))
+        lathe(smooth([(0, 0), (.010, 0), (.009, .012), (.015, .026), (.014, .036), (0, .043)], 6), W_OLD, 32, at=(-.082, 0, .037)); tube([(.075, 0, .035, 1.3), (.083, 0, .066, 1), (.074, 0, .095, 1.05), (.056, 0, .108, .8)], .0115, W_OLD)
+with kept('top'):
+    for x, y, r in ((-2.95, -.52, .016), (-2.89, -.40, .020), (-3.02, -.44, .013), (-2.60, -.55, .017), (-2.55, -.43, .012), (-2.93, -.30, .015)): shaving(x, y, TOP, r, rnd.uniform(1.2, 2.4), rnd.uniform(.018, .03), rnd.uniform(-.3, .3))
+    for i in range(60): box(rnd.gauss(-2.75, .28), rnd.uniform(-.62, -.1), TOP + .001, rnd.uniform(.004, .012), .0018, .0006, SHAVE, .0002, (0, 0, rnd.random() * 3), knots=0)
+# the radio
+BAK = plain('bakelite', (.36, .050, .024), .22, .22, 7, 0, Coat_Weight=.6, Coat_Roughness=.12)
+with kept('radio'), made(T(2.13, -.24, TOP, -.05)):
+    for s in (-1, 1): box(s * .11, 0, .005, .03, .10, .012, BLACK, .003, knots=0)
+    box(0, 0, .113, .33, .135, .205, BAK, .034, knots=0); box(0, -.0655, .113, .296, .012, .172, CREAM, .005, knots=0)
+    gr = G(mat('grille', Roughness=.95)); u = gr.xyz(gr.co); wv = gr.f('MULTIPLY', gr.f('ADD', gr.f('SINE', gr.f('MULTIPLY', u[0], 1700)), gr.f('SINE', gr.f('MULTIPLY', u[1], 1700))), .25); gr.bump(wv, .001); gr.end(Base_Color=gr.mix(gr.f('ADD', .5, wv), (.26, .16, .07), (.56, .39, .18)))
+    box(-.062, -.0715, .113, .150, .006, .150, gr.m, .003, knots=0)
+    for i in range(7): box(-.062, -.0765, .053 + i * .02, .152, .006, .0055, BRASS, .002, knots=0)
+    DIAL = plain('dial', (.74, .60, .34), .35, .1, 20); cyl(.082, -.0725, .140, .046, .006, BRASS, (pi / 2, 0, 0), 64); cyl(.082, -.0755, .140, .041, .004, DIAL, (pi / 2, 0, 0), 64)
+    for i in range(19): a = math.radians(-120 + i * 13.3); q = .034 if i % 3 else .032; box(.082 + math.sin(a) * q, -.0778, .140 + math.cos(a) * q, .0011, .0006, .0085 if i % 3 == 0 else .005, BLACK, .0002, (0, a, 0), 'z', knots=0)
+    box(.082 + .010, -.0785, .140 + .014, .0015, .001, .036, mat('hand', Base_Color=(.6, .04, .02), Roughness=.4), .0004, (0, .62, 0), 'z', knots=0); cyl(.082, -.080, .140, .006, .006, BRASS, (pi / 2, 0, 0), 24)
+    for x in (.056, .108): cyl(x, -.080, .058, .0155, .018, BRASS, (pi / 2, 0, 0), 40, .0135); box(x, -.0895, .066, .0015, .001, .010, BLACK, .0003, knots=0)
+    tube([(-.10, .0, .205), (-.10, .0, .245), (-.075, 0, .257), (.075, 0, .257), (.10, .0, .245), (.10, .0, .205)], .0065, LEATHER); tube([(.145, .045, .2), (.20, .06, .36), (.235, .065, .47)], .0017, TIN); ball(.235, .065, .472, .0045, TIN)
+# the map, folded in 6 and pinned
+with kept('wall'):
+    MAPX, MAPZ, MW, MH = -.95, 1.78, .52, .83
+    def lie(u, v): cr = lambda t, a: .0035 * max(0, 1 - abs(t - a) * 16); c = max(0, abs(u - .5) * 2 - .5) ** 2; return .004 + cr(u, .5) - cr(v, .333) + cr(v, .667) + .05 * c * max(0, .42 - v) ** 1.2 * (1.6 if u > .5 else .9) + .012 * c * (1 - abs(v - .5)) + .0016 * NZ.noise(V((u * 7, v * 9, 3)))
+    o = surf(MW, MH, picture('map', ART + '/map.png'), lie, 60, 90); o.rotation_euler = (pi / 2, -.012, 0); o.location = (MAPX, -.0135, MAPZ); s_ = o.modifiers.new('s', 'SOLIDIFY'); s_.thickness = .0006
+    PINS = [enamel(f'pin{i}', c, 0) for i, c in enumerate([(.50, .035, .02), (.05, .16, .10), (.62, .40, .06), (.50, .035, .02)])]
+    for m, a, b in zip(PINS, (-.238, .236, -.243, .238), (.395, .391, -.396, -.02)):
+        if m is PINS[3]: continue
+        with made(T(MAPX + a, -.018, MAPZ + b, rnd.uniform(-.3, .3), rnd.uniform(-.25, .1))): lathe(smooth([(0, .022), (.0062, .021), (.0070, .018), (.0042, .013), (.0044, .007), (.0078, .003), (.0076, .001), (0, 0)], 4), m, 24).rotation_euler = (pi / 2, 0, 0)
+    # lavender and seed heads, drying off the beam
+    def dried(x, z, n, l, stem, bud, k, spread=.2):
+        vs, fs, bv, bf = [], [], [], []
+        def tri(p, q, r, V_, F):
+            d = (q - p).normalized(); s = d.orthogonal().normalized(); t = d.cross(s); b = len(V_); V_ += [tuple(c + (s * math.cos(a) + t * math.sin(a)) * w) for c, w in ((p, r), (q, r * .7)) for a in (0, 1.57, 3.14, 4.71)]; F += [(b + i, b + (i + 1) % 4, b + 4 + (i + 1) % 4, b + 4 + i) for i in range(4)] + [(b + 7, b + 6, b + 5, b + 4)]
+        for i in range(n):
+            a, r = rnd.random() * 6.283, math.sqrt(rnd.random()); L = l * rnd.uniform(.8, 1.08); d = V((math.cos(a) * r * spread, math.sin(a) * r * spread * .5, -1)).normalized(); up = V((x - d.x * .12, -.075 - d.y * .12, z + .085)); p0 = up; tie = V((x + d.x * .02 + math.cos(a) * r * .011, -.075 + math.sin(a) * r * .010, z)); tri(p0, tie, .0011, vs, fs); mid = tie + d * L * .5 + V((0, 0, .004)); end = tie + d * L + V((d.x * .02, 0, -.004)); tri(tie, mid, .0011, vs, fs); tri(mid, end, .0010, vs, fs); k(end, (end - mid).normalized(), tri, bv, bf)
+        mesh('st', vs, fs, stem); mesh('bu', bv, bf, bud); [tube([(x + math.cos(j) * .0125, -.075 + math.sin(j) * .0115, z - .006 + c * .004 + j * .0005) for j in range(0, 8)], .0014, TWINE) for c in range(4)]; tube([(x + .004, -.08, z + .01), (x, -.10, z + .10), (x, -.114, z + .16)], .0014, TWINE)
+    def lav(e, d, tri, V_, F):
+        for j in range(17): a = j * 2.4; h = j * .0033; p = e - d * h; o_ = V((math.cos(a), math.sin(a), 0)) * .0034; tri(p + o_ * .4, p + o_ * 1.35 + d * .0045, .0021 * rnd.uniform(.8, 1.2), V_, F)
+    def poppy(e, d, tri, V_, F): [tri(e + d * h, e + d * (h + .0045), r, V_, F) for h, r in ((-.004, .004), (0, .0085), (.004, .0105), (.008, .0105), (.012, .009), (.016, .0105))]
+    dried(-1.055, 2.63, 95, .27, plain('stem', (.24, .25, .13), .9, .2, 40), plain('lavender', (.21, .145, .33), .9, .3, 90), lav, .24); dried(-.80, 2.65, 26, .24, plain('stem2', (.40, .30, .15), .9, .2, 40), plain('poppy', (.38, .29, .16), .8, .25, 70), poppy, .34)
+# the field guide, open at its contents
+TILT = math.radians(21); GX = -.24; BM = T(GX, -.375, TOP + .092, 0, TILT); BW, BH = .56, .40
+def page(u, v): a = abs(u - .5) * 2; return .030 * (1 - math.exp(-a * 11)) * (1 - .55 * a ** 1.6) + .0014 * NZ.noise(V((u * 5, v * 4, 1))) + (.010 * max(0, u - .86) / .14 * max(0, .3 - v) / .3 if u > .5 else 0)
+with kept('guide'):
+    with made(BM):
+        bk = picture('guide', ART + '/guide.png'); g = G(mat('leaves', Roughness=.95)); lz = g.f('SINE', g.f('MULTIPLY', g.f('ADD', g.xyz(g.co)[2], g.f('MULTIPLY', g.noise(g.co, (3, 3, 3)), .003)), 5200)); g.end(Base_Color=g.mix(g.step(lz, -.6, .6), (.40, .29, .16), (.80, .69, .48))); EDGE = g.m
+        CV = plain('cover', (.072, .145, .098), .62, .2, 30, .0006); box(0, 0, -.018, BW + .026, BH + .024, .007, CV, .003, knots=0); surf(BW, BH, bk, page, 90, 24)
+        n = 60; pr = [((i / n - .5) * BW, page(i / n, .0)) for i in range(n + 1)]; pr2 = [((i / n - .5) * BW, page(i / n, 1)) for i in range(n + 1)]   # the edges of all the pages
+        for y, P_ in ((-BH / 2, pr), (BH / 2, pr2)): mesh('e', [(x, y, z) for x, z in P_] + [(x * 1.004, y - .003 * (1 if y < 0 else -1), -.0145) for x, z in P_], [(i, n + 1 + i, n + 2 + i, i + 1) for i in range(n)], EDGE)
+        for s in (0, 1): u = s; mesh('e', [((u - .5) * BW, (j / 20 - .5) * BH, page(u, j / 20)) for j in range(21)] + [((u - .5) * BW * 1.01, (j / 20 - .5) * BH, -.0145) for j in range(21)], [(j, j + 1, 22 + j, 21 + j) for j in range(20)], EDGE)
+        RIB = cloth('ribbon', (.46, .030, .018), 900, .2, .5); vs = []; path = smooth([(.0, .215, .001), (.0, .15, .004), (.001, 0, .004), (.002, -.15, .004), (.003, -.2, .003), (.006, -.222, -.012), (.012, -.245, -.036)], 6); [vs.extend([(x - .0055, y, z), (x + .0055, y, z)]) for x, y, z in path]; mesh('r', vs, [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(len(path) - 1)], RIB)
+box(GX, -.215, TOP + .05, .44, .05, .09, W_OLD, .005)
+PEN = enamel('pencil', (.62, .33, .03), 0)
+def pencil(M):
+    with made(M): cyl(0, 0, 0, .0038, .150, PEN, (0, pi / 2, 0), 6, bev=.0003); cyl(.0815, 0, 0, .0038, .013, W_NEW, (0, pi / 2, 0), 12, .0012, .0003); cyl(.090, 0, 0, .0012, .005, BLACK, (0, pi / 2, 0), 8, .0003, .0001); cyl(-.079, 0, 0, .0041, .010, BRASS, (0, pi / 2, 0), 16); cyl(-.088, 0, 0, .0037, .009, plain('rub', (.60, .22, .17)), (0, pi / 2, 0), 16)
+
+# an enamel mug, still warm, and where it's stood before
+with kept('mug'):
+    with made(T(.70, -.35, TOP, .3)):
+        lathe(smooth([(0, .002), (.034, .002), (.038, .006), (.0405, .02), (.0405, .076), (.0415, .081)], 6), CREAM, 64); lathe([(.0415, .081), (.0432, .0825), (.0432, .0845), (.0415, .0855), (.0398, .084), (.0395, .080)], BLUE, 64); lathe([(.0395, .080), (.0385, .06), (.0385, .02)], CREAM, 64); cyl(0, 0, .066, .0385, .002, plain('tea', (.20, .075, .018), .08, .1), bev=.0002)
+        tube([(.040, 0, .070), (.060, 0, .073), (.070, 0, .056), (.068, 0, .034), (.054, 0, .022), (.040, 0, .024)], .0046, CREAM); tube([(.040, 0, .070), (.052, 0, .0735), (.062, 0, .068)], .0048, BLUE)
+STAIN = G(mat('ring', Base_Color=(.05, .022, .008), Roughness=.35)); STAIN.end(Alpha=STAIN.step(STAIN.noise(STAIN.co, (24, 24, 24), 3), .3, .7, (.1, .75)))
+with kept('top'):
+  pencil(T(.17, -.56, TOP + .0045, .5))
+  for x, y in ((.63, -.52), (-1.95, -.50), (-1.62, -.40), (1.0, -.52)): lathe([(.0345, .0006), (.0375, .0008), (.0385, .0006)], STAIN.m, 64, at=(x, y, TOP + .0012))
+# a hive tool and the brush, by the book, and propolis where it's been scraped off
+def hivetool(M):
+    pr = [(-.128, .019), (-.120, .021), (-.095, .013), (-.03, .0105), (.06, .0115), (.095, .017), (.118, .022), (.125, .0225)]; f = lambda x: .0022 + (.020 * ((-x - .095) / .033) ** 1.6 if x < -.095 else 0) + (.004 * ((x - .09) / .035) ** 2 if x > .09 else 0); P_ = smooth(pr, 8); vs = []
+    for x, w in P_: t = .0014 if x < .1 else .0014 * max(.15, (.126 - x) / .026); vs += [(x, -w, f(x) - t), (x, w, f(x) - t), (x, w, f(x) + t), (x, -w, f(x) + t)]
+    n = len(P_); fs = [(4 * i + j, 4 * i + (j + 1) % 4, 4 * i + 4 + (j + 1) % 4, 4 * i + 4 + j) for i in range(n - 1) for j in range(4)] + [(0, 3, 2, 1), (4 * n - 4, 4 * n - 3, 4 * n - 2, 4 * n - 1)]
+    TL = plain('toolpaint', (.50, .055, .018), .4, .2, 30, .0003, Coat_Weight=.3)
+    with made(M): o = mesh('t', vs, fs, STEEL, None, False); o.data.materials.append(TL); [setattr(q, 'material_index', 1) for q in o.data.polygons if -.085 < q.center.x < .055]; cyl(.108, 0, f(.108) + .0013, .0045, .0008, BLACK, n=20, bev=.0001)
+with kept('top'): hivetool(T(-.72, -.53, TOP + .001, -.20))
+def brush(M, hairs=150):
+    with made(M):
+        box(-.06, 0, 0, .17, .023, .012, W_OLD, .0055); box(.085, 0, 0, .15, .030, .013, W_OLD, .004); cyl(-.128, 0, 0, .004, .0135, BLACK, n=16, bev=.0002); vs, fs = [], []
+        for i in range(hairs * 9):
+            x = .018 + rnd.random() * .135; z = rnd.uniform(-.0045, .0045); l = .062 * rnd.uniform(.86, 1.04); q = rnd.gauss(0, .006); b = len(vs); r = .00042; w = rnd.gauss(0, .004); vs += [(x - r, -.013, z), (x + r, -.013, z), (x + q * .5 + r, -.013 - l * .6, z * 1.5), (x + q * .5 - r, -.013 - l * .6, z * 1.5), (x + q + r * .5, -.013 - l, z * 1.8 + w), (x + q - r * .5, -.013 - l, z * 1.8 + w)]; fs += [(b, b + 1, b + 2, b + 3), (b + 3, b + 2, b + 4, b + 5)]
+        mesh('h', vs, fs, plain('hair', (.72, .55, .30), .7, .3, 60))
+with kept('top'):
+  for i in range(26): x, y = (rnd.gauss(-.55, .16), rnd.gauss(-.53, .05)) if i < 16 else (rnd.gauss(2.6, .2), -.61); ball(x, max(-.63, min(-.42, y)), TOP + .0008, rnd.uniform(.0015, .0055), PROP, (1.2, 1, .4), .5)
+# on nails between the window and the jars: the brush, and a coil of wire
+with kept('wall'):
+    NX_ = .705; cyl(NX_, -.024, 2.085, .0028, .03, IRON, (pi / 2 - .2, 0, 0), 10, bev=.0006); brush(T(NX_, -.028, 1.955, 0, pi / 2) @ Matrix.Rotation(-pi / 2 - .03, 4, 'Z') @ Matrix.Rotation(pi, 4, 'X') @ Matrix.Rotation(pi, 4, 'Z'))
+    cyl(NX_ + .005, -.024, 1.665, .0028, .03, IRON, (pi / 2 - .2, 0, 0), 10, bev=.0006)
+    for i in range(7): r = .058 + rnd.uniform(-.004, .004); ox, oz, sq = rnd.uniform(-.005, .005), rnd.uniform(-.004, .004), rnd.uniform(.94, 1.0); tube([(NX_ + .005 + ox + math.sin(a / 24 * math.tau) * r * sq, -.020 - i * .0012 + .002 * math.sin(a), 1.663 - r + oz + math.cos(a / 24 * math.tau) * r, 1) for a in range(26)], .0011, BRASS if i < 5 else COPPER, 4)
+    tube([(NX_ - .035, -.03, 1.575), (NX_ - .03, -.034, 1.565), (NX_ - .045, -.028, 1.555), (NX_ - .05, -.022, 1.59), (NX_ - .028, -.02, 1.58), (NX_ - .02, -.035, 1.545)], .0011, BRASS)
+# the smoker
+SM = (2.965, -.27)
+with kept('smoker'), made(T(*SM, TOP, .12)):
+    def beat(r, z, a, s): return (r + .0012 * NZ.noise(V((math.cos(a) * 3, math.sin(a) * 3, z * 26))) + (.0016 * math.exp(-((z - .018) / .003) ** 2) + .0016 * math.exp(-((z - .135) / .003) ** 2)) * (r > .04), z)
+    SOOT = metal('soot', (.50, .49, .47), (.045, .036, .028), .42, .8, 2.2); lathe([(0, .004), (.048, .004)] + [(.050, .006 + i * .0025) for i in range(63)] + [(.0515, .164), (.0515, .167), (.049, .168)], SOOT, 72, beat)
+    lathe(smooth([(.0525, .160), (.0535, .163), (.0535, .176), (.051, .180), (.043, .200), (.026, .226), (.017, .240)], 6), SOOT, 72, beat); tube([(-.004, 0, .232, 1.15), (-.012, 0, .252, 1), (-.034, 0, .272, .92), (-.056, 0, .280, .8)], .0165, SOOT); ball(-.060, 0, .281, .0118, BLACK, (.4, 1, 1))
+    for z in (.045, .115): lathe([(.0585, z - .0016), (.0601, z), (.0585, z + .0016), (.0569, z), (.0585, z - .0016)], IRON, 60)
+    for i in range(10): a = i / 10 * math.tau; tube([(math.cos(a) * .0585, math.sin(a) * .0585, .004), (math.cos(a) * .0585, math.sin(a) * .0585, .12)], .0013, IRON)
+    for s, r_ in ((0, -.05), (1, .13)): box(.078 + s * .042, 0, .092, .009, .088, .150, W_OLD, .003, (0, r_, 0))
+    fold = lambda t: abs((t * 4) % 2 - 1); vs = []; K = 28
+    for i in range(17):
+        t = i / 16; X_ = .081 + t * .036; e = .0075 * fold(t)
+        for j in range(K): a = j / K * math.tau; c, s = math.cos(a), math.sin(a); y = math.copysign(min(1, abs(c) * 1.35), c) * (.040 - e); z = math.copysign(min(1, abs(s) * 1.35), s) * (.071 - e); vs.append((X_ + (z * .11 * (t * 2 - .45)), y, .092 + z))
+    mesh('bel', vs, [(i * K + j, i * K + (j + 1) % K, (i + 1) * K + (j + 1) % K, (i + 1) * K + j) for i in range(16) for j in range(K)], LEATHER); cyl(.063, 0, .038, .007, .03, TIN, (0, pi / 2, 0), 20)
+    for z in (.03, .155): cyl(.1275 + (.092 - z) * -.13, 0, z, .003, .003, BRASS, (0, pi / 2, 0), 12)
+# the slate, under the map. What's chalked on it is the page's
+SX_, SW, SH = -.925, .50, .295
+g = G(mat('slate')); n1 = g.noise(g.co, (7, 16, 5), 6, .66, 1.2); n2 = g.noise(g.co, (90, 30, 60), 4); st = g.noise(g.co, (3.5, 60, 22), 3); chalk = g.f('ADD', g.f('MULTIPLY', g.step(n1, .44, .72), .115), g.f('MULTIPLY', g.step(st, .55, .75), .05)); g.bump(n2, .0005); g.end(Base_Color=g.mix(chalk, (.020, .025, .025), (.62, .62, .57)), Roughness=g.f('ADD', .52, chalk)); SLATE = g.m
+LEAN = math.radians(-8)
+with kept('slate'), made(T(SX_, -.215, TOP + .001) @ Matrix.Rotation(LEAN, 4, 'X')):
+    box(0, 0, SH / 2 + .03, SW + .02, .007, SH + .02, SLATE, .0005, knots=0)
+    for s in (-1, 1): box(s * (SW / 2 + .015), -.003, SH / 2 + .03, .034, .020, SH + .062, W_OLD, .0045, wob=.0007); [screw(s * (SW / 2 + .015), -.0135, z, .0032, BRASS) for z in (.013, SH + .046)]
+    for z in (.013, SH + .046): box(0, -.003, z, SW - .005, .018, .034, W_OLD, .0045, wob=.0007)
+CH = plain('chalk', (.80, .78, .70), .95, .08, 60, .0006)
+with kept('top'):
+    for x, y, l, a in ((-1.02, -.40, .042, .3), (-.955, -.43, .024, 1.2)): cyl(x, y, TOP + .0052, .0052, l, CH, (0, pi / 2, a), 18, bev=.001)
+    with made(T(1.42, -.43, TOP + .0005, -.35)): o = surf(.17, .12, LINEN, lambda u, v: .006 + .010 * NZ.noise(V((u * 4, v * 4, 7))) + .007 * NZ.noise(V((u * 9, v * 7, 2))) + .012 * max(0, .7 - abs(u - .5) * 3) * max(0, 1 - abs(v - .4) * 3), 50, 40); s_ = o.modifiers.new('s', 'SOLIDIFY'); s_.thickness = .002
+# the case the jars stand in. Only its ends are used: the page draws its front
+with kept('case'):
+    CW = wood('case', (.21, .125, .060), (.085, .043, .018), 200, .55, .8, .6, .7, (.40, .26, .14), .1); [box((JARS[0] + .040, JARS[1] - .040)[i], -CASE / 2, (TOP + CTOP) / 2, .022, CASE, CTOP - TOP, CW, .003, wob=.0008) for i in (0, 1)]; box((JARS[0] + JARS[1]) / 2, -.012, 1.68, 1.0, .012, 1.50, CW, .002); [box((JARS[0] + JARS[1]) / 2, -CASE / 2, TOP + .03 + i * .232, 1.0, CASE - .01, .022, CW, .003) for i in range(7)]
+# twine, and beeswax cast in a block
+with kept('twine'), made(T(-1.335, -.25, TOP + .045)):
+    ball(0, 0, 0, .042, TWINE)
+    for i in range(46):
+        q = Matrix.Rotation(rnd.random() * 6.3, 4, 'Z') @ Matrix.Rotation(rnd.gauss(1.57, .5), 4, 'X') @ Matrix.Rotation(rnd.random() * 6.3, 4, 'Y'); r = .0425 + rnd.random() * .0025; of = rnd.uniform(-.016, .016); rr = math.sqrt(r * r - of * of); tube([tuple(q @ V((math.cos(a / 16 * math.tau) * rr, math.sin(a / 16 * math.tau) * rr, of))) for a in range(18)], .0015, TWINE, 4)
+    tube([(.03, -.03, -.03), (.06, -.09, -.042), (.02, -.15, -.0435), (-.06, -.17, -.0435), (-.08, -.23, -.0435), (-.02, -.26, -.0435)], .0015, TWINE)
+def waxblock(x, y, z, a=.10, b=.065, c=.034, r=0):
+    with made(T(x, y, z + c / 2, r)): box(0, 0, 0, a, b, c, WAX, .008, wob=.0016, knots=0); [box(0, -b / 2 + .0005, k * .0085, a * .72, .002, .0016, WAX, .0006, knots=0) for k in (-1, 1)]
+with kept('wax'): waxblock(2.37, -.47, TOP, r=.25); waxblock(2.377, -.465, TOP + .034, r=-.12)
+
+# ---- the right: the hive being built, the suit, then the packing end ----
+def jointed(w, d, h, t=.021, n=7):   # a box with its corners cut into fingers, so you see the end grain
+    f = h / n
+    for s in (-1, 1): box(s * (w / 2 - t / 2), 0, h / 2, t, d - 2 * t, h, W_NEW, .0015); box(0, s * (d / 2 - t / 2), h / 2, w - 2 * t, t, h, W_NEW, .0015)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            for i in range(n): box(sx * (w / 2 - t / 2), sy * (d / 2 - t / 2), f * (i + .5), t, t, f - .0008, W_NEW, .0009, grain='xy'[i % 2])
+def hexes():   # wax foundation: 5.4mm cells
+    m = plain('found', (.82, .53, .15), .4, .1, 14, 0, Subsurface_Weight=.3, Subsurface_Scale=.004); g = G(m); x, y, z = g.xyz(g.co)[:3]; s = .0108
+    def lat(a, b): u = g.f('SUBTRACT', g.f('FLOORED_MODULO', g.f('ADD', x, a), s), s / 2); w = g.f('SUBTRACT', g.f('FLOORED_MODULO', g.f('ADD', y, b), s * 1.732), s * .866); return g.f('SQRT', g.f('ADD', g.f('MULTIPLY', u, u), g.f('MULTIPLY', w, w)))
+    d = g.f('MINIMUM', lat(9, 9), lat(9 + s / 2, 9 + s * .866)); g.bump(g.step(d, .0036, .0056), .002, 1); c = g.b.inputs['Base Color'].links[0].from_socket; g.end(Base_Color=g.mix(g.f('MULTIPLY', g.step(d, .0052, .003), .5), c, (.50, .24, .035))); return m
+FOUND = hexes()
+def comb_frame(M):   # 1 frame, hanging by its lugs from the middle of its top bar
+    with made(M):
+        box(0, 0, 0, .43, .022, .014, W_NEW, .0015); box(0, 0, -.216, .355, .018, .012, W_NEW, .0015); [box(s * .173, 0, -.110, .009, .022, .206, W_NEW, .0015) for s in (-1, 1)]; o = block(.337, .200, .0022, FOUND, .0005, knots=0); o.matrix_world = T(0, 0, -.108, 0, pi / 2)
+        for z in (-.05, -.11, -.17): tube([(-.17, -.0016, z), (0, -.0018, z), (.17, -.0016, z)], .0004, TIN)
+HX, HTURN = 2.655, .07
+with kept('hive'), made(T(HX, -.37, TOP, HTURN)):
+    box(0, 0, .011, .436, .436, .022, W_NEW, .003); box(0, -.226, .016, .16, .03, .010, W_NEW, .002)
+    with made(T(0, 0, .022)):
+        jointed(.43, .43, .195); box(0, -.2215, .115, .13, .014, .022, W_NEW, .004); box(0, -.216, .012, .11, .004, .018, BLACK, .001, knots=0)
+        for i in range(3): comb_frame(T(0, .02 + i * .038, .186, 0))
+        with kept('comb'): comb_frame(T(.0, -.05, .262, -.03, 0, .02))
+    for s in (-1, 1): [cyl(s * .20, -.2155, .06 + i * .056, .0022, .002, STEEL, (pi / 2, 0, 0), 10, bev=.0005) for i in range(3)]
+with kept('top'):
+    with made(T(3.04, -.51, TOP, -.35)):   # the hammer
+        tube([(-.15, 0, .016, 1.1), (-.05, 0, .015, .9), (.08, 0, .018, .8), (.13, 0, .019, .8)], .0125, W_OLD); cyl(.13, .018, .020, .013, .062, IRON, (pi / 2, 0, 0), 32); cyl(.13, -.018, .020, .0145, .012, STEEL, (pi / 2, 0, 0), 32); box(.13, .062, .020, .014, .036, .024, IRON, .004, knots=0)
+    for i in range(15): x, y, a = 2.95 + rnd.random() * .3, -.55 - rnd.random() * .075, rnd.random() * 6; cyl(x, y, TOP + .0018, .0011, .034, STEEL, (pi / 2, 0, a), 8, bev=.0002); cyl(x + math.sin(a) * .017, y - math.cos(a) * .017, TOP + .003, .0028, .0010, STEEL, (pi / 2, 0, a), 10, bev=.0002)
+    box(3.0, -.12, TOP + .010, .21, .085, .020, W_NEW, .0015, (0, 0, .16)); box(3.01, -.125, TOP + .029, .17, .06, .018, W_NEW, .0015, (0, 0, -.12))
+# the suit, hung by Blender: a front and a back sewn round the edge, and let go
+SX = 2.42
+def suit():
+    f = f'{OUT}/suit.json'
+    if os.path.exists(f): d = json.load(open(f)); return d['v'], d['f']
+    half = [(0, -.015), (.062, 0), (.075, .004), (.215, -.052), (.245, -.075), (.545, -.50), (.462, -.565), (.232, -.265), (.226, -.42), (.234, -.56), (.248, -.70), (0, -.715)]; ring = half + [(-x, z) for x, z in reversed(half[1:-1])]; B = []
+    for (a, b), (c, d) in zip(ring, ring[1:] + ring[:1]): n = max(1, round(math.hypot(c - a, d - b) / .0095)); B += [(a + (c - a) * i / n, b + (d - b) * i / n) for i in range(n)]
+    seg = [(V((*p, 0)), V((*q, 0))) for p, q in zip(ring, ring[1:] + ring[:1])]
+    def off(p): p = V((*p, 0)); return min((p - (a + (b - a) * max(0, min(1, (p - a).dot(b - a) / (b - a).length_squared)))).length for a, b in seg)
+    def inside(x, z): return sum((b != d) and ((b > z) != (d > z)) and x < (c - a) * (z - b) / (d - b) + a for (a, b), (c, d) in zip(ring, ring[1:] + ring[:1])) % 2
+    I = [(i * .0095 + (j % 2) * .00475, -j * .0082) for i in range(-60, 60) for j in range(-1, 102)]; I = [p for p in I if inside(*p) and off(p) > .005]; pts = B + I
+    v2, _, tr, *_ = delaunay_2d_cdt([V(p) for p in pts], [(i, (i + 1) % len(B)) for i in range(len(B))], [], 1, 1e-6); nb, N = len(B), len(v2)
+    def opening(i): x, z = v2[i]; return i < nb and (z < -.70 or (z > -.012 and abs(x) < .063) or (abs(x) > .45 and abs((z + .5) * .083 + (abs(x) - .545) * -.065) < .002))
+    puff = lambda i: .075 * min(1, off(v2[i]) / .11) ** .6; vs = [(p[0], -puff(i) if i >= nb else -.004 * opening(i), p[1]) for i, p in enumerate(v2)]; back = {}
+    for i in range(N):
+        if i < nb and not opening(i): back[i] = i
+        else: back[i] = len(vs); vs.append((v2[i][0], puff(i) * .6 if i >= nb else .004, v2[i][1]))
+    fs = [tuple(t) for t in tr] + [tuple(reversed([back[i] for i in t])) for t in tr]; o = mesh('suit', vs, fs, COTTON); o.location = (0, -.12, 1.96); pin = o.vertex_groups.new(name='pin')
+    pin.add([i for i, (x, y, z) in enumerate(vs) if z > -.030 - max(0, abs(x) - .07) * .40 - .012 and abs(x) < .205], 1, 'REPLACE')
+    wl = mesh('wl', [(-1, -.018, 0), (1, -.018, 0), (1, -.018, 3), (-1, -.018, 3)], [(0, 1, 2, 3)], BLACK); wl.modifiers.new('c', 'COLLISION'); wl.collision.thickness_outer = .004
+    m = o.modifiers.new('c', 'CLOTH'); s = m.settings; s.quality = 7; s.mass = .22; s.tension_stiffness = s.compression_stiffness = 18; s.shear_stiffness = 6; s.bending_stiffness = .03; s.vertex_group_mass = 'pin'; s.air_damping = 1.5; s.shrink_min = -.10; m.collision_settings.use_self_collision = True; m.collision_settings.self_distance_min = .003; m.collision_settings.distance_min = .004; m.point_cache.frame_end = 90; sc.frame_end = 90
+    for i in range(1, 91): sc.frame_set(i)
+    e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); v = [tuple(round(c, 5) for c in o.matrix_world @ q.co) for q in e.vertices]; json.dump({'v': v, 'f': fs}, open(f, 'w')); bpy.data.objects.remove(o); bpy.data.objects.remove(wl); sc.frame_set(1); return v, fs
+with kept('suit'):
+    sv, sf = suit(); o = mesh('suit', [(x + SX, y, z) for x, y, z in sv], sf, COTTON); SUIT = o; m = o.modifiers.new('s', 'SOLIDIFY'); m.thickness = .0022; m = o.modifiers.new('d', 'SUBSURF'); m.levels = m.render_levels = 1; bpy.context.view_layer.update()
+    from mathutils.bvhtree import BVHTree
+    bvh = BVHTree.FromPolygons([V(p) for p in ((x + SX, y, z) for x, y, z in sv)], sf)
+    def on_suit(x, z, up=.003): h = bvh.ray_cast(V((x, -1, z)), V((0, 1, 0)))[0]; return (x, (h.y if h else -.14) - up, z)
+    zx = lambda z: SX + .004 * math.sin(z * 9); L_ = [on_suit(zx(z), z) for z in [1.925 - i * .0115 for i in range(57)]]; vs = []
+    for q in L_: vs += [(q[0] - .011, q[1] + .0008, q[2]), (q[0], q[1] - .0015, q[2]), (q[0] + .011, q[1] + .0008, q[2])]
+    mesh('tape', vs, [(3 * i + j, 3 * i + j + 1, 3 * i + j + 4, 3 * i + j + 3) for i in range(len(L_) - 1) for j in (0, 1)], LINEN); tube([(x, y - .0022, z) for x, y, z in L_], .0021, BRASS, 3); q = L_[9]; box(q[0], q[1] - .006, q[2] - .012, .007, .003, .026, BRASS, .0012, knots=0)
+    def patch(xa, xb, za, zb, n=16):
+        vs = [on_suit(xa + (xb - xa) * i / n, za + (zb - za) * j / n, .0035) for j in range(n + 1) for i in range(n + 1)]; o = mesh('p', vs, [(j * (n + 1) + i, j * (n + 1) + i + 1, (j + 1) * (n + 1) + i + 1, (j + 1) * (n + 1) + i) for j in range(n) for i in range(n)], COTTON); s = o.modifiers.new('s', 'SOLIDIFY'); s.thickness = .0025
+        tube([on_suit(xa, zb, .0055), on_suit((xa + xb) / 2, zb, .0065), on_suit(xb, zb, .0055)], .0016, LINEN)
+    patch(SX - .150, SX - .050, 1.60, 1.715); patch(SX + .075, SX + .190, 1.33, 1.46); patch(SX - .195, SX - .080, 1.33, 1.46)
+    cyl(SX, -.05, 2.10, .010, .10, W_OLD, (pi / 2 - .15, 0, 0), 24); tube([(SX, -.09, 2.10), (SX, -.1, 2.03), (SX, -.1, 1.965)], .002, IRON)
+    def plait(r, z, a, s): return r + .0016 * math.sin(s * 520) * (r > .02) * .4, z + .0016 * math.sin(s * 520 + .25 * math.sin(a * 90)) + (.006 * math.sin(2 * a + .6) + .004 * math.sin(5 * a)) * max(0, r - .11) / .12
+    hp = smooth([(.0, .118), (.045, .117), (.075, .110), (.094, .092), (.101, .055), (.105, .012), (.112, .001), (.145, -.004), (.19, -.006), (.226, .001), (.231, .000), (.228, -.004), (.19, -.0105), (.112, -.005)], 22); hat = lathe(hp, HAT, 200, plait); HM = T(SX, -.215, 2.055, .1, .50, .05)
+    hat.matrix_world = HM; o = lathe(smooth([(.1075, .008), (.1085, .012), (.1062, .034), (.1045, .036)], 5), LEATHER, 120); o.matrix_world = HM
+    # the veil, rolled up round the brim and down one side
+    g = G(mat('veil', Roughness=.9)); a = g.f('ARCTAN2', g.xyz(g.co)[1], g.xyz(g.co)[0]); net = g.f('MAXIMUM', g.f('ABSOLUTE', g.f('SINE', g.f('MULTIPLY', a, 170))), g.f('ABSOLUTE', g.f('SINE', g.f('MULTIPLY', g.xyz(g.co)[2], 1000)))); g.end(Base_Color=(.018, .016, .016), Alpha=g.step(net, .55, .98, (.22, .62)))
+    ve = lathe(smooth([(.200, .0), (.192, -.04), (.176, -.10), (.168, -.16), (.172, -.215), (.176, -.222)], 8), g.m, 220, lambda r, z, a, s: (r * (1 + .06 * math.sin(9 * a + 14 * z) * min(1, -z * 9) + .025 * math.sin(23 * a) * min(1, -z * 6)), z - .014 + math.sin(a) * r * .33 * (1 + z / .222) + .012 * math.sin(4 * a) * min(1, max(0, -z * 5)))); ve.scale = (1, .62, 1); ve.location = (SX, -.175, 2.035)
+# a shelf: a skep, and tins
+with kept('shelf'):
+    SHX, SHZ = 3.15, 1.70
+    box(SHX, -.125, SHZ - .013, .70, .215, .026, W_OLD, .005, wob=.0015)
+    for x in (SHX - .25, SHX + .25): box(x, -.026, SHZ - .10, .030, .022, .15, W_OLD, .004); box(x, -.10, SHZ - .037, .028, .15, .022, W_OLD, .004); box(x, -.075, SHZ - .092, .020, .018, .135, W_OLD, .003, (.72, 0, 0), 'z')
+    P_ = smooth([(.0, .245), (.055, .236), (.105, .200), (.134, .145), (.142, .08), (.140, .02), (.138, .0), (.120, .0)], 40); PITCH = .0205
+    def coil(r, z, a, s): q = (s + a / math.tau * PITCH) / PITCH; b = abs(math.sin(q * pi)) ** .55; st = .0012 * math.sin(a * 46 + math.floor(q) * 1.7 + (q % 1) * 1.6); k = (b - .6) * .0105 + st * b; return (r + k * min(1, r / .05), z + (k * .6 if r < .1 else 0))
+    lathe(P_, SKEP, 300, coil, (2.985, -.145, SHZ)); lathe(smooth([(.0, .010), (.017, .006), (.021, -.002), (.012, -.012)], 5), SKEP, 40, at=(2.985, -.145, SHZ + .252))
+    o = cyl(2.975, -.285, SHZ + .018, .024, .02, BLACK, (pi / 2, 0, 0), 24)
+    with made(T(3.21, -.13, SHZ)):   # a tin of something, with its paper label
+        lathe(can(.056, .135, .003), GREEN, 72); lathe([(.0585, .110), (.0592, .112), (.0592, .134), (.057, .139), (.0, .1395)], TIN, 72); lathe([(.0567, .030), (.0567, .095)], plain('label', (.70, .60, .40), .9, .15, 24), 72); lathe([(.0569, .036), (.0569, .038)], BLUE, 72); lathe([(.0569, .087), (.0569, .089)], BLUE, 72)
+    lathe(can(.042, .075, .003), COPPER, 64, at=(3.315, -.10, SHZ)); lathe(can(.0435, .014, .002), BRASS, 64, at=(3.315, -.10, SHZ + .072)); waxblock(3.415, -.13, SHZ, .085, .06, .032, .2); waxblock(3.41, -.13, SHZ + .032, .085, .06, .032, -.1); waxblock(3.42, -.125, SHZ + .064, .085, .06, .032, .35)
+# the tank the honey settles in, with a brass gate
+with kept('tank'), made(T(3.31, -.31, TOP)):
+    TK = metal('tank', (.66, .65, .62), (.40, .38, .34), .26, .25, .7, .0007); rib = lambda r, z, a, s: (r + (.0035 * sum(math.exp(-((z - c) / .0045) ** 2) for c in (.05, .235, .395)) + .0012 * NZ.noise(V((math.cos(a) * 2, math.sin(a) * 2, z * 9)))) * (r > .13), z)
+    lathe([(0, .0), (.138, .0)] + [(.142, .004 + i * .0032) for i in range(132)] + [(.1455, .428), (.1455, .431), (.142, .4335)], TK, 120, rib); lathe(smooth([(.149, .420), (.150, .424), (.150, .438), (.147, .443), (.09, .452), (.0, .455)], 6), TK, 120, lambda r, z, a, s: (r, z + .001 * NZ.noise(V((math.cos(a) * r * 30, math.sin(a) * r * 30, 0))))); tube([(-.04, -.03, .452), (-.036, -.03, .478), (0, -.03, .487), (.036, -.03, .478), (.04, -.03, .452)], .0045, TIN)
+    cyl(0, -.158, .068, .026, .045, BRASS, (pi / 2, 0, 0)); cyl(0, -.184, .068, .034, .009, BRASS, (pi / 2, 0, 0)); box(0, -.193, .075, .060, .007, .078, BRASS, .003, knots=0); cyl(.022, -.199, .104, .007, .009, BRASS, (pi / 2, 0, 0), 24); tube([(-.02, -.199, .108), (-.045, -.206, .122), (-.066, -.208, .124)], .0042, BRASS)
+    for s in (-1, 1): tube([(s * .143, -.03, .33), (s * .168, -.035, .335), (s * .172, -.035, .29), (s * .166, -.035, .25), (s * .143, -.03, .255)], .0045, TIN)
+HONEY = mat('honey', Base_Color=(.85, .36, .03), Roughness=.06, Transmission_Weight=.7, IOR=1.48)
+with kept('top'): ball(3.31, -.51, TOP + .022, .0048, HONEY, (1, 1, 1.5)); ball(3.312, -.51, TOP + .0012, .013, HONEY, (1.2, .9, .18), .3)
+with kept('lids'), made(T(2.02, -.51, TOP, .1)):   # lids, cut from linen
+    for i in range(6): o = lathe(smooth([(0, .0022), (.044, .002), (.052, .001), (.053, .0), (0, 0)], 4), LINEN, 60, lambda r, z, a, s: (r * (1 + .012 * math.sin(a * 5 + i) + .006 * math.sin(a * 31)), z + .0012 * math.sin(a * 4 + i * 2) * (r > .03))); o.location = (rnd.uniform(-.004, .004), rnd.uniform(-.004, .004), i * .0034)
+# in the dark under it: the finished hive, supers waiting, a bucket
+with kept('under'):
+    bpy.ops.import_scene.gltf(filepath=REPO + '/public/assets/hive/models/hive.glb'); ms = [o for o in bpy.context.selected_objects if o.type == 'MESH']; bpy.context.view_layer.update()
+    hc = mat('hc', Roughness=.65); t = hc.node_tree; vc = t.nodes.new('ShaderNodeVertexColor'); t.links.new(vc.outputs[0], t.nodes['Principled BSDF'].inputs['Base Color'])
+    bb = [o.matrix_world @ V(c) for o in ms for c in o.bound_box]; lo = V([min(p[i] for p in bb) for i in range(3)]); hi = V([max(p[i] for p in bb) for i in range(3)]); k = .52 / (hi.z - lo.z); q = Matrix.Translation(V((1.98, -.38, .252))) @ Matrix.Rotation(pi + .12, 4, 'Z') @ Matrix.Scale(k, 4) @ Matrix.Translation(V((-(lo.x + hi.x) / 2, -(lo.y + hi.y) / 2, -lo.z)))
+    for o in ms:
+        if o.data.color_attributes: vc.layer_name = o.data.color_attributes[0].name
+        w0 = o.matrix_world.copy(); o.parent = None; o.matrix_world = q @ w0; o.data.materials.clear(); o.data.materials.append(hc)
+    for x, z, w, m in ((-1.9, .252, .44, W_OLD), (-1.92, .405, .44, W_NUC[0]), (-1.88, .558, .44, W_OLD), (.0, .252, .46, W_OLD), (.03, .405, .46, W_NUC[1])): box(x, -.36, z + .074, w, .42, .148, m, .005, (0, 0, rnd.uniform(-.05, .05)), 'x', .0012); box(x, -.572, z + .10, .11, .012, .02, m, .004)
+    with made(T(-.45, -.40, .252)): lathe([(0, .0), (.095, .0), (.098, .004)] + [(.099 + i * .0021, .008 + i * .0125) for i in range(18)] + [(.140, .228), (.139, .234), (.134, .228), (.12, .1)], TIN, 80); tube([(-.135, 0, .215), (-.12, -.09, .10), (0, -.15, .07), (.12, -.09, .10), (.135, 0, .215)], .003, IRON)
+    with made(T(3.15, -.38, .252)): [box(0, -.19, .04 + i * .083, .52, .014, .070, W_OLD, .003) for i in range(3)]; [box(s * .245, 0, .125, .02, .38, .24, W_OLD, .003, grain='y') for s in (-1, 1)]
+    with made(T(-3.0, -.38, .252)): lathe(smooth([(0, 0), (.10, .0), (.125, .03), (.135, .14), (.12, .24), (.07, .285), (.062, .30), (.066, .33), (.05, .335)], 6), ST, 72, wo)
+# what a spider's made of the top corner of the window
+with kept('wall'):
+    def web(cx, cz, sx, sz, y, R=.15):
+        WB_ = mat('web', Base_Color=(.8, .74, .62), Roughness=.6, Alpha=.55); A = [0, .24, .5, .78, 1.05, 1.32, 1.57]; at_ = lambda a, r: (cx + sx * math.cos(a) * r, y + .01 * math.sin(a * 2) * (r / R) ** 2, cz + sz * math.sin(a) * r)
+        for a in A: tube([at_(a, 0), at_(a, R * .5), at_(a, R * (1 + .16 * math.sin(a * 5)))], .00035, WB_, 3)
+        for j in range(2, 9):
+            r = R * j / 9
+            for a, b in zip(A, A[1:]): tube([at_(a, r), at_((a + b) / 2, r * .90), at_(b, r)], .00025, WB_, 3)
+    web(WR - .02, WT - .02, -1, -1, .004); web(3.46, 2.765, -1, -1, -.10, .19)
+
+# ---- what comes and goes: spare queens in boxes, and the post ----
+def nuc(x, y, m, r):
+    with made(T(x, y, TOP, r)) as q:
+        box(0, -.222, .117, .225, .016, .222, m, .003, wob=.0008); box(0, .222, .117, .225, .016, .222, m, .003); [box(s * .112, 0, .117, .016, .455, .222, m, .003, grain='y') for s in (-1, 1)]; box(0, 0, .006, .246, .472, .012, W_OLD, .003)
+        box(0, 0, .237, .247, .474, .022, W_OLD, .003, grain='y'); box(0, 0, .2525, .252, .480, .010, TIN, .004, knots=0); [box(0, s * .2392, .243, .252, .0015, .028, TIN, .0005, knots=0) for s in (-1, 1)]; [box(s * .1253, 0, .243, .0015, .480, .028, TIN, .0005, knots=0) for s in (-1, 1)]
+        cyl(0, -.2305, .062, .0165, .004, BLACK, (pi / 2, 0, 0), 32); lathe([(.0165, 0), (.026, .0), (.027, .0018), (.0165, .0022)], BRASS, 48).matrix_world = T(0, -.2302, .062, 0, pi / 2); box(0, -.246, .030, .10, .032, .010, W_OLD, .003)
+        tube([(-.058, -.231, .168), (-.054, -.244, .165), (0, -.248, .148), (.054, -.244, .165), (.058, -.231, .168)], .0046, TWINE); [ball(s * .059, -.236, .168, .0085, TWINE, lump=.2) for s in (-1, 1)]; [cyl(sx * .098, -.2305, z, .0026, .002, IRON, (pi / 2, 0, 0), 10, bev=.0005) for sx in (-1, 1) for z in (.04, .12, .20)]
+    return q.all
+NX, NT = [-2.27, -1.93, -1.59], (.04, -.05, .03); NUCS = []
+for i, x_ in enumerate(NX):
+    with kept(f'nuc{i + 1}'): NUCS.append(nuc(x_, -.35, W_NUC[i], NT[i]))
+g = G(mat('envelope', Roughness=.92, Subsurface_Weight=.15, Subsurface_Scale=.004)); n = g.noise(g.co, (60, 60, 60), 6, .7); g.bump(n, .0004, .6); ENV = g.end(Base_Color=g.mix(g.step(g.noise(g.co, (9, 9, 9), 4), .3, .7), (.70, .60, .40), (.80, .71, .51))); FLAP = plain('flap', (.84, .755, .56), .92, .06, 9, .0003); FOLD = mat('fold', Base_Color=(.36, .27, .15), Roughness=.9); SEAL = plain('seal', (.62, .255, .022), .3, .15, 40, .0004, Coat_Weight=.4, Subsurface_Weight=.2, Subsurface_Scale=.004); MARK = plain('mark', (.30, .11, .012), .4)
+def letter(x, y, z, turn, tip=-13, w=.25, h=.166):   # as post.ts draws it: a round flap, and a wax seal with a bee in it
+    with made(T(x, y, z) @ Matrix.Rotation(turn, 4, 'Y') @ Matrix.Rotation(math.radians(tip), 4, 'X')) as q:
+        box(0, 0, h / 2, w, .0045, h, ENV, .0016, knots=0); fl = lambda u: h * (1 - .52 * (1 - (2 * u - 1) ** 2) ** .85); n = 40; vs = []
+        for i in range(n + 1): u = i / n; x_ = (u - .5) * (w - .003); b = fl(u); vs += [(x_, -.0030, h - .0008), (x_, -.0044, (h + b) / 2), (x_, -.0040 - .0015 * math.sin(u * pi), b)]
+        o = mesh('fl', vs, [(3 * i + j, 3 * i + 3 + j, 3 * i + 4 + j, 3 * i + 1 + j) for i in range(n) for j in (0, 1)], FLAP); s = o.modifiers.new('s', 'SOLIDIFY'); s.thickness = .0007
+        for s in (-1, 1): tube([(s * (w / 2 - .004), -.0026, .004), (s * .024, -.0026, h * .47)], .0006, FOLD)
+        lathe(smooth([(0, .0045), (.013, .0045), (.0150, .0062), (.0195, .0058), (.0220, .003), (.0225, 0)], 5), SEAL, 60, lambda r, z, a, s: (r * (1 + .05 * math.sin(3 * a + 1) + .035 * math.sin(5 * a)), z)).matrix_world = T(0, -.0052, h * .50, 0, pi / 2)
+        box(0, -.0102, h * .50, .0022, .0016, .020, MARK, .0007, knots=0); [box(0, -.0102, h * .50 + z, l, .0016, .0021, MARK, .0007, knots=0) for z, l in ((.0045, .011), (-.0006, .013), (-.0056, .010))]
+    return q.all
+PX, PY = .40, -.36
+with kept('post1', 'post2'), made(T(PX, PY, TOP, -.05)):   # the rack they stand in
+    box(0, 0, .009, .33, .105, .016, W_OLD, .003, wob=.0006); box(0, .044, .075, .33, .012, .118, W_OLD, .004, (.12, 0, 0), 'x', .0008); box(0, -.045, .034, .33, .010, .036, W_OLD, .003, (0, 0, 0), 'x', .0006); [cyl(s * .148, -.0505, .034, .0032, .002, BRASS, (pi / 2, 0, 0), 14, bev=.0005) for s in (-1, 1)]
+with kept('post1', 'post2'): A_ = letter(PX - .012, PY - .012, TOP + .0195, .035, -9)
+with kept('post2'): B_ = letter(PX + .052, PY + .012, TOP + .0195, .10, -9, h=.180) + letter(PX - .045, PY + .028, TOP + .0195, -.07, -9, h=.190)
+
+# ---- light: a low sun in at the window and along the bench, lamps over it, and the rest soft from the left ----
+def lamp(kind, loc, look, power, col, size=1, sy=None):
+    l = bpy.data.lights.new('l', kind); l.energy = power; l.color = col; o = bpy.data.objects.new('l', l); coll.objects.link(o); o.location = loc; o.rotation_euler = (V(look) - V(loc)).to_track_quat('-Z', 'Y').to_euler(); o.visible_camera = False
+    if kind == 'AREA': l.size = size; l.shape = 'RECTANGLE'; l.size_y = sy or size; o.visible_glossy = False
+    if kind == 'SUN': l.angle = size
+    return o
+SUN = lamp('SUN', (2.1, 2.2, 3.4), (0, 0, 1.1), 11, (1, .72, .40), .012)
+lamp('AREA', (WX, .30, WZ + .12), (WX, -1.2, 1.0), 16, (1, .90, .74), 1.2, .9)
+lamp('AREA', (-3.4, -4.6, 4.0), (-.6, 0, 1.75), 235, (1, .81, .60), 2.6); lamp('AREA', (1.5, -4.8, 3.9), (1.6, 0, 1.8), 78, (1, .81, .60), 2.0); lamp('AREA', (0, -3.6, .3), (0, 0, .6), 18, (.80, .86, 1), 6, 1)
+FIL = mat('bulb'); b = FIL.node_tree.nodes['Principled BSDF']; b.inputs['Emission Color'].default_value = (1, .70, .36, 1); b.inputs['Emission Strength'].default_value = 16
+def pendant(n, X, z, y=-.46):   # an enamel shade on a flex
+    with kept(n), made(T(X, y, z)): lathe(smooth([(.030, .118), (.034, .100), (.050, .088), (.105, .060), (.150, .018), (.166, .0), (.168, -.003)], 7), GREEN, 96); lathe(smooth([(.168, -.003), (.164, -.001), (.148, .015), (.103, .056), (.050, .083), (.0, .092)], 7), CREAM, 96); cyl(0, 0, .135, .021, .045, BRASS); cyl(0, 0, .163, .010, .02, BLACK, n=24); tube([(0, 0, .16), (.002, 0, .4), (0, 0, .56)], .0033, BLACK); ball(0, 0, .028, .031, FIL, (1, 1, 1.2)); cyl(0, 0, .072, .015, .03, BRASS)
+    l = lamp('POINT', (X, y, z - .012), (X, y, 0), 30, (1, .70, .40)); l.data.shadow_soft_size = .035
+pendant('lamp1', .03, 2.36); pendant('lamp2', 2.80, 2.36)
+with kept('wall'): crack(.77, .95, 1.2, 6); crack(2.86, 1.0, 1.6, 6)
+w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (.030, .024, .020, 1)
+
+# ---- the pictures ----
+# Each is a flat sheet in the room: its top left corner, how wide and tall it is, and how it's
+# turned (`a` round the upright, `b` tipped back, 90 for flat). It's shot square on, or, for a
+# thing that stands on its own, by someone standing in front of it (`eye`)
+bpy.context.view_layer.update(); cam = bpy.data.cameras.new('cam'); co = bpy.data.objects.new('cam', cam); coll.objects.link(co); sc.camera = co; cam.clip_end = 40; cam.clip_start = .05
+sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'; sc.view_settings.exposure = float(arg.get('ev', .55))
+R = sc.render; R.film_transparent = True; R.resolution_percentage = 100; R.filter_size = 1.2; R.image_settings.file_format = 'PNG'; R.image_settings.color_mode = 'RGBA'; R.use_persistent_data = True
+LAYERS, everything = {}, [o for o in coll.objects if o.type in ('MESH', 'CURVE')]
+for o in SETS['roof']: o.visible_shadow = o.visible_diffuse = False
+def show(obs, on):
+    for o in obs: o.hide_render = not on
+def shot(name, what, P, w, h, a=0, b=0, eye=False, k=1, z=None, keep=True):
+    a, b = math.radians(a), math.radians(b); r = V((math.cos(a), math.sin(a), 0)); d = V((math.sin(a) * math.sin(b), -math.cos(a) * math.sin(b), -math.cos(b))); n = r.cross(-d); c = V(P) + r * w / 2 + d * h / 2
+    if keep: LAYERS[name] = {'at': [round(v, 5) for v in P], 'size': [round(w, 5), round(h, 5)], 'turn': [round(math.degrees(v), 3) for v in (a, b)]}
+    if ONLY and name not in ONLY: return
+    objs = set(sum((SETS[q] for q in what), []))
+    for o in everything: o.visible_camera = o in objs
+    R.resolution_x, R.resolution_y = max(4, round(w * PPM * k)), max(4, round(h * PPM * k)); cam.sensor_fit = 'HORIZONTAL'; cam.sensor_width = 36; cam.shift_x = cam.shift_y = 0
+    if eye: cam.type = 'PERSP'; cam.lens = 36 * (D + P[1]) / w; cam.shift_y = (c.z - MID) / w; co.matrix_world = Matrix.Translation(V((c.x, -D, MID))) @ Matrix.Rotation(pi / 2, 4, 'X')
+    else: cam.type = 'ORTHO'; cam.ortho_scale = w; co.matrix_world = Matrix.Translation(c + n * 4) @ Matrix((r, -d, n)).transposed().to_4x4()
+    R.filepath = f'{OUT}/{name}.png'; bpy.ops.render.render(write_still=True); print('shot', name, flush=True)
+def card(name, y, xa, xb, za, zb, k=1.12, what=None): shot(name, what or [name], (xa, y, zb), xb - xa, zb - za, eye=True, k=k)
+def solid(name, M, w, d, h, turn, z0=0):   # a box: its front, its sides and its top. w, d, h: how big. M: the middle of its foot
+    q = lambda x, y, z: tuple(M @ V((x, y, z))); t = math.degrees(turn)
+    shot(name + '-front', [name], q(-w / 2, -d / 2, h), w, h - z0, t, k=1.12); shot(name + '-left', [name], q(-w / 2, d / 2, h), d, h - z0, t - 90); shot(name + '-right', [name], q(w / 2, -d / 2, h), d, h - z0, t + 90); shot(name + '-top', [name], q(-w / 2, d / 2, h), w, d, t, 90)
+FRONT, ZT, LAP = -.648, MID + VH / 2, .02   # the long pictures go a bit past the end walls, so there's no gap in the corners
+show(sum(NUCS, []), False); show(B_, False)
+if ONLY and 'view' in ONLY:   # all of it, from where you'd stand
+    show(NUCS[0] + NUCS[1] + B_, True); cam.sensor_fit = 'VERTICAL'; cam.sensor_height = 24; cam.lens = 24 * D / VH; R.resolution_y = round(VH * PPM); R.resolution_x = round(R.resolution_y * 1.6); co.matrix_world = Matrix.Translation(V((float(arg.get('at', 0)), -D, MID))) @ Matrix.Rotation(pi / 2, 4, 'X'); R.filepath = OUT + '/view.png'; bpy.ops.render.render(write_still=True); sys.exit()
+shot('wall', ['wall'], (-W / 2 - LAP, 0, ZT), W + 2 * LAP, VH)
+aside = sum((SETS[q] for q in SETS if q not in ('wall', 'top', 'front', 'ends', 'roof', 'under')), [])
+if not ONLY or 'bare' in ONLY: ONLY = ONLY and ONLY + ['wall-bare', 'top-bare']; was = [o for o in aside if not o.hide_render]; show(was, False); shot('wall-bare', ['wall'], (-W / 2 - LAP, 0, ZT), W + 2 * LAP, VH, keep=False); shot('top-bare', ['top'], (-W / 2 - LAP, 0, TOP), W + 2 * LAP, -FRONT, 0, 90, keep=False); show(was, True)
+shot('sill-top', ['sill'], (-.66, -.0, SILL), 1.32, .155, 0, 90); shot('sill', ['sill'], (-.66, -.155, SILL - .001), 1.32, .085)
+shot('top', ['top'], (-W / 2 - LAP, 0, TOP), W + 2 * LAP, -FRONT, 0, 90); shot('front', ['front'], (-W / 2 - LAP, FRONT, TOP - .0015), W + 2 * LAP, .42); shot('under', ['under'], (-W / 2 - LAP, -.42, .88), W + 2 * LAP, .42, k=.6)
+shot('roof', ['roof'], (-W / 2 - LAP, -.6, 2.899), W + 2 * LAP, .6, 0, -90, k=.6); shot('end-l', ['ends'], (-W / 2, -1.9, ZT + .3), 1.9, VH + .3, 90, k=.75); shot('end-r', ['ends'], (W / 2, 0, ZT + .3), 1.9, VH + .3, -90, k=.75)
+card('crock', -.33, -3.30, -3.02, TOP, TOP + .39); card('plane', -.47, -2.92, -2.60, TOP, TOP + .16); card('radio', -.32, 1.93, 2.40, TOP, TOP + .50); card('mug', -.40, .62, .78, TOP, TOP + .125)
+c_, s_ = math.cos(TILT), math.sin(TILT); BB = V((GX, -.375, TOP + .092)); up_ = V((0, c_, s_)); nn = V((0, -s_, c_)); w, h = BW + .03, BH + .03   # the book's a sheet lying back, and the edge of its pages
+shot('guide', ['guide'], tuple(BB + up_ * (h / 2) + nn * .022 - V((w / 2, 0, 0))), w, h, 0, 90 - math.degrees(TILT), k=1.12); shot('guide-edge', ['guide'], tuple(BB - up_ * (h / 2 - .008) + nn * .030 - V((w / 2, 0, 0))), w, .055, 0, -math.degrees(TILT), k=1.12)
+for n_ in (1, 2): show(B_, n_ == 2); card(f'post{n_}', PY - .055, PX - .20, PX + .235, TOP, TOP + .25)
+show(B_, False); la = -math.degrees(LEAN); sw, sh_ = SW + .066, SH + .064; e = V((SX_ - sw / 2, -.215, TOP + .001)) + Matrix.Rotation(LEAN, 3, 'X') @ V((0, -.013, sh_)); shot('slate', ['slate'], tuple(e), sw, sh_, 0, la, k=1.05)
+card('twine', -.293, -1.41, -1.265, TOP, TOP + .115); card('wax', -.515, 2.29, 2.46, TOP, TOP + .10); card('smoker', -.33, 2.88, 3.12, TOP, TOP + .34); card('suit', -.17, SX - .36, SX + .36, 1.10, 2.26); card('shelf', -.235, 2.77, 3.53, 1.50, 1.985); card('tank', -.455, 3.11, 3.51, TOP, TOP + .53); card('lids', -.564, 1.945, 2.095, TOP, TOP + .05)
+ch = CTOP - TOP; shot('case-left', ['case'], (JARS[0] + .029, 0, TOP + ch), CASE, ch, -90, k=.8); shot('case-right', ['case'], (JARS[1] - .029, -CASE, TOP + ch), CASE, ch, 90, k=.8)
+solid('hive', T(HX, -.37, TOP, HTURN), .436, .440, .219, HTURN); card('comb', -.43, HX - .235, HX + .235, TOP + .217, TOP + .315)
+for i, n_ in enumerate(('lamp1', 'lamp2')): card(n_, -.62, (.03, 2.80)[i] - .19, (.03, 2.80)[i] + .19, 2.33, 2.95)
+SH_ = (-2.5, -1.38)
+for n_ in range(3):
+    show(NUCS[n_], True); shot(f'nucs-top{n_ + 1}', ['top'], (SH_[0], 0, TOP + .001), SH_[1] - SH_[0], -FRONT, 0, 90, k=.7); solid(f'nuc{n_ + 1}', T(NX[n_], -.35, TOP, NT[n_]), .252, .481, .259, NT[n_])
+show(sum(NUCS, []), False)
+json.dump({'room': [W, VH, D, ZT, LAP], 'layers': LAYERS, 'boxes': {'window': [WL, WT, WW, WH, 0], 'family': [QUEENS[0], QUEENS[3], QUEENS[1] - QUEENS[0], QUEENS[3] - QUEENS[2], 0], 'jars': [JARS[0], JARS[3], JARS[1] - JARS[0], JARS[3] - JARS[2], -CASE], 'map': [MAPX - MW / 2 - .005, MAPZ + MH / 2, MW + .01, MH, 0],
+    'radio': [1.95, TOP + .27, .36, .27, -.32], 'guide': [GX - BW / 2 - .02, TOP + .17, BW + .04, .165, -.58], 'post': [PX - .185, TOP + .215, .385, .215, PY - .06], 'nucs': [-2.44, TOP + .262, 1.02, .262, -.61], 'slate': [SX_ - SW / 2, TOP + .35, SW, SH, -.2]}}, open(OUT + '/where.json', 'w'), indent=1)
+if ONLY is None or 'desk' in ONLY:   # the bench from above, for opening the post on. Big enough for a phone
+    SETS['desk'] = [box(30 + rnd.uniform(-.3, .3), (i - 4) * .262, rnd.uniform(-.0015, .0015), 4, .2585, .05, W_BENCH, .006, wob=.0012) for i in range(9)]; everything += SETS['desk']
+    SUN.hide_render = True; lamp('AREA', (28.4, 1.5, 2.2), (30, 0, 0), 62, (1, .78, .54), .9); lamp('AREA', (31.8, -1.2, 2.6), (30, 0, 0), 14, (1, .82, .66), 2); sc.view_settings.exposure = .1; shot('desk', ['desk'], (29.05, .95, .025), 1.9, 1.9, 0, 90, keep=False, k=1.13)

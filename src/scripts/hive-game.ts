@@ -79,7 +79,7 @@ import { createNotebook } from './hive/notebook';
 import type { NoteDeps, NotePage, Page, PostDeps, ShelfDeps, TreeDeps, TreeQueen } from './hive/pages';
 import { createPost, postFor } from './hive/post';
 import { createShelf } from './hive/shelf';
-import { createTree, treeArt } from './hive/tree';
+import { createTree } from './hive/tree';
 import { createViews, type Sheet as SheetName, type Spot } from './hive/views';
 
 type Opts = {
@@ -2938,9 +2938,9 @@ export function createHiveGame(o: Opts) {
     const spares = w.cols.reduce((n, c) => n + (!up && c.id === w.active ? queens : c.queens ?? 0), 0);
     const today = up ? r?.day ?? 1 : today1();
     shed.draw({
-      jars: save.jars, spares, near: out,
+      jars: save.jars.flatMap(jarsOf).filter((j) => j.n).length, spares, near: out,
       post: ((all) => [all.length, all.filter((l) => l.fresh).length] as [number, number])(postDeps.letters()),
-      tree: (on) => void treeArt(on, treeQueens()),
+      far: (what, box) => pages[what].far?.(box),
       chalk: r ? [`Day ${today}`, up ? `${r.queen?.n ?? 'Your hive'}: ${seasonSay(r).toLowerCase()}` : nightsTo(today) ? `Harvest in ${plural(nightsTo(today), 'night')}` : 'Harvest tonight'] : ['', ''],
     });
     elShedSay.hidden = elMap.hidden = true;
@@ -3277,25 +3277,30 @@ export function createHiveGame(o: Opts) {
     letters: () => postFor({ jars: save.jars.length, ruins: save.ruins.length }).map((l) => ({ ...l, fresh: !save.post.includes(l.key) })),
     read: (key) => { if (!save.post.includes(key)) { save.post.push(key); store(save); } },
   };
-  // Up close to 1 of them. It grows out of the thing you touched, if you touched one
+  // Up close to 1 of them. From the shed you move in to it, and back out again (`near` in shed.ts)
   const pageEl = (tab: string) => $(`[data-page="${tab}"]`);
   const pages: Record<string, Page> = { line: createTree(pageEl('line'), treeDeps), jars: createShelf(pageEl('jars'), shelfDeps), guide: createNotebook(pageEl('guide'), noteDeps), post: createPost(pageEl('post'), postDeps) };
+  const SHED_ITS: Record<string, string> = { line: '[data-far="line"]', jars: '[data-far="jars"]', guide: '[data-pause-guide]', post: '[data-shed-post]' };
+  let nearing = false; // on the way up to something, or back from it
   const openBook = (tab: string, at = '') => {
-    const from = document.activeElement?.closest?.('[data-pause]') ? document.activeElement.getBoundingClientRect() : null;
+    if (nearing) return;
     bookTab = tab;
+    const it = SHED_ITS[tab], fromShed = views.at.sheet === 'pause';
     for (const t of Object.keys(pages)) pageEl(t).hidden = t !== tab;
-    elColony.style.setProperty('--px', from ? `${from.left + from.width / 2}px` : '50%');
-    elColony.style.setProperty('--py', from ? `${from.top + from.height / 2}px` : '50%');
     views.open({ height: views.at.height, sheet: 'book' });
     $('[data-colony-back] span').textContent = views.from?.sheet === 'pause' ? 'Shed' : 'Back';
     // a flower you've just found opens at its page. Otherwise it's the contents
     pages[tab].open(at);
+    if (fromShed && !o.reduceMotion) { nearing = true; elColony.classList.add('is-moving'); void shed.near($(it), pageEl(tab), pages[tab].spot?.() ?? null).then(() => { nearing = false; elColony.classList.remove('is-moving'); }); }
   };
   // out of the book, the apiary or a hive, a step at a time, the way you came
   const closeBook = () => {
-    if (pages[bookTab].back()) return;
-    const to = views.back();
-    if (to.sheet === 'pause') $('[data-resume]').focus({ preventScroll: true });
+    if (nearing || pages[bookTab].back()) return;
+    const spot = pages[bookTab].spot?.() ?? null, page = pageEl(bookTab), to = views.back();
+    if (to.sheet === 'pause') {
+      $('[data-resume]').focus({ preventScroll: true });
+      if (!o.reduceMotion) { nearing = true; elColony.classList.add('is-moving'); void shed.near($(SHED_ITS[bookTab]), page, spot, true).then(() => { nearing = false; elColony.classList.remove('is-moving'); }); }
+    }
     else if (to.height === 'apiary') { guideNew(); apFocus(); }
     else if (paused && !to.sheet) unpause(); // opened from the meadow with the Guide button: straight back to it
   };
@@ -6273,6 +6278,11 @@ export function createHiveGame(o: Opts) {
     camera.fov = 84; camera.updateProjectionMatrix(); // only the middle of it's seen
     camera.position.set(-3.4, 1.9, 7.6);
     camera.lookAt(-0.5, 1.25, -2);
+    // As far along as you are, so what's out there slides past the frame. The meadow's seen wider than
+    // the room is, so it's turned back towards the window or you'd see round the end of the sky
+    const along = shed.along();
+    camera.translateX(along * 0.7);
+    camera.rotateY(Math.atan(along * 0.13) - Math.atan(along * 0.655));
     camera.updateMatrixWorld();
   };
   const update = (dtRaw: number, t: number) => {

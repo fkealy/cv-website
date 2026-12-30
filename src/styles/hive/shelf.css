@@ -1,86 +1,103 @@
-/* shelf: see src/scripts/hive/shelf.ts. Everything's under .hg-page.is-shelf */
-.hg-page.is-shelf { --wood: url('/assets/hive/shelf/wall.webp'); --board: 2.75rem; background: #1d120b; overflow: hidden; }
-.is-shelf :is(ul, p, h3) { margin: 0; padding: 0; list-style: none; }
+/* The jar shelves: see src/scripts/hive/shelf.ts. `.sh-stage` is the shelves, the same near (.hg-page.is-shelf) and
+   far (.sh-far, in the shed). Everything in it is in em, and --em is what 1 comes to. The heights are models/shelf.py's */
+.hg-page.is-shelf { background: #2a1a0e; overflow: hidden; }
+/* THE WALL up close, over the boards in wall.webp: change this to match the shed's. The far one has no wall of its own */
+.hg-page.is-shelf { --sh-wall: linear-gradient(100deg, rgba(24, 11, 4, 0.05), rgba(24, 11, 4, 0.2)); }
+.is-shelf :is(ul, p, h3), .sh-stage :is(ul, p, h3) { margin: 0; padding: 0; list-style: none; }
 .hg .hg-page.is-shelf :is(p, h3) { color: var(--ink); font-size: 0.875rem; line-height: 1.35; letter-spacing: 0; }
-.is-shelf .sh-view { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; scroll-padding: 5rem 0 3.5rem; }
+.is-shelf .sh-view { position: absolute; inset: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; scroll-padding: 5rem 0 3.5rem; }
 .is-shelf.is-holding .sh-view { scroll-padding-bottom: 24rem; }
+.is-shelf .sh-view > .sh-stage { min-height: 100%; background: var(--sh-wall), url('/assets/hive/shelf/wall.webp') 50% 0 / 52em 30em; }
+@media (max-width: 480px) { .is-shelf .sh-view > .sh-stage { background-image: var(--sh-wall), url('/assets/hive/shelf/wall-s.webp'); background-size: auto, 22em 30em; } }
 
-/* the wall's the same boards all the way down, so they line up. Each shelf throws its shadow on the bit below it */
-.is-shelf :is(.sh-row, .sh-end) { flex: none; background: linear-gradient(rgba(14, 7, 3, 0.9), rgba(14, 7, 3, 0.3) 2.6rem, rgba(14, 7, 3, 0.42) 60%, rgba(14, 7, 3, 0.66)), var(--wood) 50% 40% / max(100%, 46rem) auto; }
-.is-shelf .sh-top { display: flex; min-height: 3.7rem; padding: 0 0.3rem 0.8rem 7.3rem; }
-.is-shelf .sh-end { flex: 1 0 4rem; }
-.is-shelf .sh-row { position: relative; padding: 1.7rem 0.6rem var(--board); }
-.is-shelf .is-first { padding-top: 0.9rem; background: radial-gradient(90% 100% at 60% 0, rgba(255, 178, 84, 0.26), rgba(14, 7, 3, 0) 80%), linear-gradient(rgba(14, 7, 3, 0.26), rgba(14, 7, 3, 0.6)), var(--wood) 50% 40% / max(100%, 46rem) auto; }
-.is-shelf .sh-row::before { content: ''; position: absolute; inset: auto 0 0; height: var(--board); background: url('/assets/hive/shelf/board.webp') 0 0 / auto 100%; box-shadow: 0 1px 0 #0d0603; }
-.is-shelf .sh-row:nth-of-type(even)::before { background-position-x: -31rem; }
+/* across the room: cut off along the bottom, where it goes down behind the bench, and nowhere else */
+.sh-far { position: absolute; left: 0; top: 0; width: calc(var(--em) * 20.4); transform-origin: 0 0; clip-path: inset(-3em -3em 0); pointer-events: none; text-align: left; }
 
-/* what's to be said about all of it, pinned up */
-.is-shelf .sh-note { position: relative; max-width: 27rem; padding: 0.75rem 0.8rem 0.7rem; background: linear-gradient(170deg, #f6edd6, var(--paper) 60%, #e4d5b0); box-shadow: 0 2px 3px rgba(8, 3, 0, 0.5), 0 8px 14px -4px rgba(8, 3, 0, 0.55); transform: rotate(0.7deg); }
-.is-shelf .sh-note::before { content: ''; position: absolute; left: 50%; top: 0.2rem; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff9a80, #b5301c 45%, #6b1509); box-shadow: 2px 3px 2px rgba(40, 20, 8, 0.45); }
+.sh-stage { --ink: #2a211a; --case: url('/assets/hive/shelf/case.webp'); position: relative; display: flex; flex-direction: column; align-items: center; font-size: var(--em); font-weight: 400; color: var(--ink); }
+.sh-stage .sh-t { display: block; font-size: 0.78em; line-height: 1.28; }
+.hg .sh-stage.sh-stage :is(p, h3) { color: var(--ink); font-size: 0.78em; line-height: 1.28; letter-spacing: 0; text-align: left; text-transform: none; }
+.sh-stage :is(.sh-top, .sh-case, .sh-end) { position: relative; width: 20.4em; }
+.sh-stage .sh-top { z-index: 2; display: flex; align-items: flex-end; justify-content: flex-end; min-height: 4.6em; padding: 0.75em 0.55em 0 6.7em; margin-bottom: -0.55em; }
+
+/* ---- the joinery: 1 picture, 20.4 by 59.65, cut into shelves ---- */
+.sh-stage .sh-case::before { content: ''; position: absolute; inset: 0.6em 0.7em 0.2em; box-shadow: 0.5em 0.5em 0.7em rgba(14, 6, 2, 0.6), 1.6em 1.5em 2.4em rgba(14, 6, 2, 0.5); }
+.sh-stage :is(.sh-crown, .sh-row, .sh-rack, .sh-foot) { position: relative; display: block; background: var(--case) 0 0 / 20.4em 59.65em no-repeat; }
+.sh-stage .sh-crown { height: 0.9em; }
+.sh-stage .sh-row { height: 7.9em; background-position-y: calc(-0.9em - var(--pic) * 7.9em); }
+.sh-stage .sh-row:is([style*='pic:3'], [style*='pic:4']) { background-position-y: calc(-18.85em - var(--pic) * 7.9em); }
+.sh-stage .sh-rack { height: 17.95em; background-position-y: -24.6em; }
+.sh-stage .sh-foot { height: 1.3em; background-position-y: -58.35em; }
+.sh-stage .sh-end { min-height: 5em; padding: 1.8em 0.9em 2.4em; }
+
+/* ---- paper: a picture with its edges, thickness and shadow in it, stretched in the middle ---- */
+.sh-stage :is(.sh-note, .sh-card) { position: relative; z-index: 1; }
+.sh-stage :is(.sh-note, .sh-card) { background: linear-gradient(#d9c295, #d9c295) 50% 50% / calc(100% - 0.16em) calc(100% - 0.16em) no-repeat; } /* behind the joins, which show as hairlines without it */
+.sh-stage :is(.sh-note, .sh-card)::before { content: ''; position: absolute; z-index: -1; inset: -1em; border: solid transparent; border-width: 2em 2.6em 2.6em 2em; border-image: url('/assets/hive/shelf/note.webp') 96 125 125 96 fill; }
+.hg .sh-stage.sh-stage :is(.sh-note, .sh-luggage) { font-size: 1em; }
+.sh-stage .sh-note { max-width: 13.2em; padding: 0.85em 0.8em 0.75em; }
+.sh-stage .sh-pin { position: absolute; left: 50%; top: -0.25em; width: 1.4em; height: 1.4em; margin-left: -0.6em; background: url('/assets/hive/shelf/pin.webp') 0 0 / 100% 100%; }
 
 /* ---- jars ---- */
-.is-shelf .sh-line { position: relative; display: flex; align-items: flex-end; justify-content: center; margin: 0 auto -0.8rem; max-width: 76rem; }
-.is-shelf .sh-spot { position: relative; flex: 0 1 min(11rem, 100% / var(--per, 3)); min-width: 0; }
-.hg .is-shelf .sh-jar { position: relative; display: block; width: 100%; margin: 0; padding: 0 0.25rem; border: 0; background: none; text-align: center; -webkit-tap-highlight-color: transparent; }
-.is-shelf .sh-jar .hg-jarpic { position: relative; max-width: 9.4rem; margin: 0 auto; }
-/* a harvest's jars, side by side, with the day on 1 strip along the edge under all of them */
-.is-shelf .is-made { flex: 0 1 min(11rem * var(--k), 100% * var(--k) / var(--per, 3)); }
-.is-shelf .sh-lot { display: flex; align-items: flex-end; justify-content: center; }
-.is-shelf .sh-lot .sh-jar { flex: 0 1 calc(100% / var(--k)); min-width: 0; padding: 0 0.15rem; }
-/* where it stands: dark under it, and its colour on the wood */
-.is-shelf .sh-jar::before { content: ''; position: absolute; left: 4%; right: 4%; bottom: -0.35rem; height: 1.1rem; background: radial-gradient(closest-side, rgba(10, 4, 0, 0.85), rgba(10, 4, 0, 0)); }
-/* the empty part of a jar is a dark room in the picture. This lets the wall show through it */
-.is-shelf :is(.is-soon, .is-clear) .hg-jarpic { mix-blend-mode: lighten; }
-.is-shelf .sh-glass { position: absolute; left: 50%; bottom: 0; width: min(calc(100% - 0.5rem), 9.4rem); aspect-ratio: 280 / 294; translate: -50% 0; }
-.is-shelf .sh-glass::before, .is-shelf .sh-glass::after { content: ''; position: absolute; inset: 17% 10.5% 3%; border-radius: 24% 24% 16% 16% / 20% 20% 12% 12%; background: rgba(214, 222, 208, 0.07); box-shadow: inset 5px 0 5px -2px rgba(6, 3, 1, 0.75), inset -5px 0 5px -2px rgba(6, 3, 1, 0.75), inset 0 -7px 6px -2px rgba(6, 3, 1, 0.7), inset 0 0 0 1px rgba(226, 214, 190, 0.2); }
-.is-shelf .sh-glass::after { inset: 5% 17% 82%; border-radius: 5px; box-shadow: inset 0 0 0 1px rgba(226, 214, 190, 0.3), inset 0 4px 4px rgba(6, 3, 1, 0.5); }
-.is-shelf .sh-edge { position: relative; z-index: 2; display: block; width: max-content; min-width: calc((var(--k, 1) - 1) / var(--k, 1) * 100%); margin: 0.72rem auto 0; padding: 0 0.5rem; background: #e6d8b4; text-align: center; color: var(--ink); font-size: 0.75rem; font-weight: 600; line-height: 1.15rem; box-shadow: 0 1px 2px rgba(10, 4, 0, 0.6); }
-.is-shelf .sh-spot:has(.sh-edge) { margin-bottom: -1.15rem; }
-.is-shelf .sh-spot:nth-child(3n + 1) .sh-edge { rotate: calc(-0.8deg / var(--k, 1)); }
-.is-shelf .sh-spot:nth-child(3n) .sh-edge { rotate: calc(0.6deg / var(--k, 1)); }
-.is-shelf .sh-seal { width: 1.7rem; height: 1.7rem; filter: drop-shadow(0 1px 1px rgba(20, 5, 0, 0.6)); }
-.is-shelf .sh-jar .sh-seal { position: absolute; right: 15%; bottom: 9%; }
-.hg .is-shelf .is-out > :not(.sh-stuck) { visibility: hidden; }
-.is-shelf .sh-jar.is-out::before { visibility: visible; opacity: 0.45; }
-.hg .is-shelf :is(.sh-jar, .sh-bottle):focus-visible { outline: 2px solid #f5b942; outline-offset: 2px; border-radius: 6px; }
+.sh-stage .sh-line { position: absolute; inset: auto 1.35em 1.02em; display: flex; align-items: flex-end; justify-content: space-evenly; }
+.sh-stage .sh-spot { position: relative; flex: 0 0 5.9em; }
+.sh-stage .is-made { flex-basis: calc(5.9em * var(--k)); }
+.sh-stage .sh-lot { display: flex; }
+.hg .sh-stage .sh-jar { position: relative; display: block; flex: 0 0 5.9em; width: 5.9em; margin: 0; padding: 0 0.12em; border: 0; background: none; font: inherit; text-align: center; translate: var(--dx, 0) calc(-1 * var(--dy, 0em)); -webkit-tap-highlight-color: transparent; }
+.sh-stage .hg-jarpic { position: relative; display: block; width: 100%; height: auto; }
+/* where it stands: its shadow on the wood and up the back, and the light that comes out of the honey */
+.sh-stage .sh-jar::before { content: ''; position: absolute; inset: 24% -0.95em -0.12em 6%; background: radial-gradient(52% 0.42em at 47% calc(100% - 0.36em), rgba(8, 3, 0, 0.95), rgba(8, 3, 0, 0.5) 60%, rgba(8, 3, 0, 0)), radial-gradient(50% 52% at 60% 54%, rgba(8, 3, 0, 0.75), rgba(8, 3, 0, 0.4) 60%, rgba(8, 3, 0, 0)); }
+.sh-stage .is-made .sh-jar::after { content: ''; position: absolute; z-index: -1; inset: 12% -1.1em -0.3em -0.5em; background: radial-gradient(1.7em 0.3em at 76% calc(100% - 0.5em), var(--c), transparent), radial-gradient(56% 50% at 54% 62%, var(--c), transparent); opacity: 0.55; mix-blend-mode: screen; }
+.sh-stage .is-bare .sh-jar::after { display: none; }
+.sh-stage .sh-glass { position: absolute; inset: 0 0.12em; background: url('/assets/hive/shelf/glass.webp') 0 0 / 100% 100%; }
+/* the empty part of a jar is a dark room in its picture. This lets the back of the shelves show through it */
+.sh-stage .is-clear .hg-jarpic { mix-blend-mode: lighten; }
+.sh-stage .sh-seal { width: 1.75em; height: 1.75em; background: url('/assets/hive/shelf/seal.webp') 0 0 / 100% 100%; }
+.sh-stage .sh-jar .sh-seal { position: absolute; right: 0.5em; bottom: 0.35em; }
+/* the day, tacked along the shelf's edge under all of a harvest */
+.sh-stage .sh-edge { position: absolute; z-index: 2; left: 50%; top: calc(100% + 0.03em); min-width: max(3.9em, calc(5.9em * (var(--k) - 1))); translate: -50% 0; font-size: 1em; line-height: 0.95em; text-align: center; white-space: nowrap; background: linear-gradient(#d3bd90, #d3bd90) 50% 50% / calc(100% + 1.1em) 0.8em no-repeat; }
+.sh-stage .sh-edge::before { content: ''; position: absolute; z-index: -1; inset: -0.35em -0.75em -0.4em; border: solid transparent; border-width: 0.6em 0.95em; border-image: url('/assets/hive/shelf/strip.webp') 48 76 fill; }
 
 /* the ones waiting, each with whose it is tied on */
-.is-shelf .is-waiting .sh-spot { flex-basis: min(11rem, 46%); }
-.is-shelf .sh-luggage { position: absolute; z-index: 1; left: 50%; bottom: 17%; display: grid; align-content: center; width: min(88%, 7.4rem); min-height: 40%; translate: -50% 0; padding: 1.05rem 0.3rem 0.4rem; background: linear-gradient(#a98550, #cba873) 50% 0 / 3px 0.5rem no-repeat, radial-gradient(circle at 50% 0.55rem, #2a1a10 0.16rem, #a4683a 0.18rem 0.32rem, transparent 0.34rem), linear-gradient(175deg, #dcbf8b, #c9a56a); clip-path: polygon(16% 0, 84% 0, 100% 0.8rem, 100% 100%, 0 100%, 0 0.8rem); }
-.hg .hg-page.is-shelf .sh-luggage { font-size: 0.75rem; line-height: 1.25; }
-.is-shelf .sh-luggage b { display: block; font-weight: 700; }
-.is-shelf .is-tied .sh-jar::after { content: ''; position: absolute; left: 50%; top: 13%; margin-left: -1.5px; width: 3px; height: 34%; background: linear-gradient(90deg, #cba873 1px, transparent 1px 2px, #a98550 2px); }
-.is-shelf .is-soon:nth-child(odd) .sh-luggage { rotate: -1.6deg; }
-.is-shelf .is-soon:nth-child(even) .sh-luggage { rotate: 1.2deg; }
-.is-shelf .is-ripe .sh-luggage { background: linear-gradient(#a98550, #cba873) 50% 0 / 3px 0.5rem no-repeat, radial-gradient(circle at 50% 0.55rem, #2a1a10 0.16rem, #7a3c10 0.18rem 0.32rem, transparent 0.34rem), linear-gradient(175deg, #ffd06a, #f0a92c); }
+.sh-stage .is-soon .sh-jar { aspect-ratio: 280 / 294; height: auto; }
+.sh-stage .sh-luggage { position: absolute; inset: 0 0.12em; display: flex; flex-direction: column; justify-content: center; padding: 3.1em 0.45em 0.42em; background: url('/assets/hive/shelf/tag.webp') 0 0 / 100% 100%; }
+.sh-stage .is-ripe .sh-luggage { background-image: url('/assets/hive/shelf/ripe.webp'); }
+.sh-stage .is-soon b { font-family: var(--font-display); font-size: 1.25em; font-weight: 800; line-height: 1; letter-spacing: 0.01em; }
+.hg .sh-stage.sh-stage .sh-luggage { text-align: center; }
+.sh-stage .is-soon .sh-t { line-height: 1.12; }
 
-/* ---- the rack: 15 bottles of the pure ones ---- */
-.is-shelf .is-rack { padding-inline: 0.75rem; }
-.is-shelf .sh-card { width: fit-content; max-width: 25rem; margin: 0 auto 0.9rem; padding: 0.6rem 0.9rem 0.7rem; background: linear-gradient(170deg, #f6edd6, var(--paper) 60%, #e4d5b0); box-shadow: 0 2px 3px rgba(8, 3, 0, 0.5), 0 8px 14px -4px rgba(8, 3, 0, 0.55); transform: rotate(-0.5deg); }
-.hg .hg-page.is-shelf h3 { font-family: var(--font-display); font-weight: 800; font-size: 1.5rem; line-height: 0.95; text-transform: uppercase; }
-.is-shelf .sh-card h3 { display: flex; justify-content: space-between; gap: 1rem; margin-bottom: 0.3rem; }
-.is-shelf .sh-card b { color: #8e4a06; font-weight: 800; white-space: nowrap; }
-.is-shelf .sh-rack { position: relative; max-width: 74rem; margin: 0 auto -0.95rem; padding: 0 0.7rem; background: linear-gradient(rgba(12, 6, 2, 0.5), rgba(12, 6, 2, 0.72)); box-shadow: 0 10px 12px -6px rgba(8, 3, 0, 0.8); }
-.is-shelf .sh-rack::before, .is-shelf .sh-rack::after { content: ''; position: absolute; top: -0.4rem; bottom: 0; left: 0; width: 0.75rem; border-radius: 3px 3px 0 0; background: linear-gradient(90deg, #5e3b17, #a9742f 30%, #96652a 70%, #4e2f10); z-index: 3; }
-.is-shelf .sh-rack::after { left: auto; right: 0; }
-.is-shelf .sh-tier { position: relative; display: flex; padding-top: 0.7rem; }
-.is-shelf .sh-tier::after { content: ''; position: absolute; inset: auto 0 0; height: 2.6rem; background: url('/assets/hive/shelf/rail.webp') 0 0 / auto 100%; box-shadow: 0 -3px 6px rgba(8, 3, 0, 0.55), inset 0 -2px 3px rgba(40, 18, 2, 0.5); }
-.is-shelf .sh-tier:nth-child(2)::after { background-position-x: -24rem; }
-.is-shelf .sh-tier:nth-child(3)::after { background-position-x: -47rem; }
-.is-shelf .sh-tier li { flex: 1 1 0; min-width: 0; }
-.hg .is-shelf .sh-bottle { position: relative; display: block; width: 100%; margin: 0; padding: 0 0 2.6rem; border: 0; background: none; -webkit-tap-highlight-color: transparent; }
-.is-shelf .sh-vial { position: relative; display: block; width: min(3.1rem, 84%); aspect-ratio: 170 / 360; margin: 0 auto -1.1rem; background: url('/assets/hive/shelf/empty.webp') 0 0 / 100% 100%; }
-.is-shelf .sh-vial:not(.is-got) { filter: brightness(1.5); }
-.is-shelf .sh-vial.is-got { background-image: url('/assets/hive/shelf/full.webp'); }
-.is-shelf .sh-vial i { display: none; }
-.is-shelf .sh-vial.is-got i { display: block; position: absolute; inset: 0; background: radial-gradient(60% 38% at 46% 66%, rgba(255, 226, 160, 0.26), rgba(255, 244, 205, 0)), url('/assets/hive/shelf/honey.webp') 0 0 / 100% 100%, var(--c); background-blend-mode: normal, multiply; filter: brightness(1.06); -webkit-mask: url('/assets/hive/shelf/honey.webp') 0 0 / 100% 100%; mask: url('/assets/hive/shelf/honey.webp') 0 0 / 100% 100%; }
-.is-shelf .sh-stuck { position: absolute; z-index: 2; left: 50%; bottom: 0.3rem; translate: -50% 0; display: grid; place-content: center; width: calc(100% - 0.35rem); max-width: 4.4rem; min-height: 1.95rem; background: rgba(238, 224, 190, 0.45); color: #2a1608; font-family: var(--font-display); font-size: 0.85rem; font-weight: 700; line-height: 0.95; letter-spacing: 0.01em; text-align: center; }
-.is-shelf .sh-stuck.is-got { background: #f1e6ca; box-shadow: 0 1px 2px rgba(20, 8, 0, 0.5); }
+/* ---- the rack: 15 little bottles, and what they're for ---- */
+.sh-stage .sh-card::before { border-image-source: url('/assets/hive/shelf/card.webp'); }
+.sh-stage .sh-card { position: absolute; left: 1.35em; top: 0.3em; width: 8.9em; padding: 0.85em 0.5em 0.5em 0.65em; rotate: -0.8deg; }
+.hg .sh-stage.sh-stage h3 { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 0.4em; margin-bottom: 0.12em; font-family: var(--font-display); font-weight: 800; font-size: 0.97em; line-height: 1.05; text-transform: uppercase; }
+.sh-stage .sh-card b { color: #7d3c04; font-weight: 800; white-space: nowrap; }
+.hg .sh-stage.sh-stage .sh-card p { line-height: 1.16; }
+.sh-stage .sh-tier { position: absolute; left: 1.35em; right: 1.35em; display: flex; justify-content: flex-end; }
+.sh-stage .sh-tier:nth-of-type(1) { top: 0.7em; } .sh-stage .sh-tier:nth-of-type(2) { top: 7.35em; } .sh-stage .sh-tier:nth-of-type(3) { top: 12.65em; }
+.sh-stage .sh-tier li { flex: 0 0 2.95em; }
+.hg .sh-stage .sh-bottle { position: relative; display: block; width: 100%; height: 5.3em; margin: 0; padding: 0; border: 0; background: none; font: inherit; -webkit-tap-highlight-color: transparent; }
+.sh-stage .sh-tier:nth-of-type(1) .sh-bottle { height: 6.65em; }
+.sh-vial { position: relative; display: block; aspect-ratio: 150 / 240; }
+.sh-vial i { position: absolute; inset: 0; background: url('/assets/hive/shelf/vials.webp') calc(var(--x) * 100% / 6) calc(var(--y) * 50%) / 700% 300%; }
+.sh-stage .sh-vial { position: absolute; left: 50%; bottom: 1.33em; width: 2.35em; margin-left: -1.175em; }
+.sh-stage .sh-vial::before { content: ''; position: absolute; inset: 30% -0.7em 0.05em 0; background: radial-gradient(50% 0.3em at 46% calc(100% - 0.32em), rgba(8, 3, 0, 0.9), rgba(8, 3, 0, 0)), radial-gradient(45% 50% at 60% 55%, rgba(8, 3, 0, 0.6), rgba(8, 3, 0, 0)); }
+.sh-stage .sh-vial:not(.is-got)::before { opacity: 0.5; }
+.sh-stage .sh-vial.is-got::after { content: ''; position: absolute; inset: 20% -0.8em -0.15em -0.5em; background: radial-gradient(0.95em 0.2em at 74% calc(100% - 0.35em), var(--c), transparent), radial-gradient(55% 50% at 52% 62%, var(--c), transparent); opacity: 0.4; mix-blend-mode: screen; }
+/* 4 bits of paper, cut by hand */
+.sh-stage .sh-stuck { position: absolute; z-index: 2; left: 50%; bottom: 0.02em; display: grid; place-content: center; width: 3.12em; height: 1.44em; margin-left: -1.56em; background: url('/assets/hive/shelf/stuck.webp') 0 calc(var(--s) * 100% / 3) / 100% 400%; }
+.sh-stage .sh-stuck span { font-family: var(--font-display); color: #2a1608; font-size: 0.77em; font-weight: 700; line-height: 0.84; letter-spacing: -0.005em; text-align: center; }
+.sh-stage .sh-stuck.is-wide span { scale: 0.88 1; }
+.sh-stage .sh-stuck.is-long { bottom: -0.12em; height: 1.72em; }
+.sh-stage .sh-stuck:not(.is-got) { opacity: 0.72; }
+.hg .is-shelf .is-out > :not(.sh-stuck, .sh-edge) { visibility: hidden; }
+.hg .is-shelf .is-out::after { visibility: hidden; }
+.is-shelf .sh-jar.is-out::before { opacity: 0.35; }
+.hg .is-shelf :is(.sh-jar, .sh-bottle):focus-visible { outline: 2px solid #f5b942; outline-offset: 2px; border-radius: 6px; }
 
 /* ---- picked up ---- */
+.hg .hg-page.is-shelf .sh-paper h3 { font-family: var(--font-display); font-weight: 800; font-size: 1.5rem; line-height: 0.95; text-transform: uppercase; }
 .is-shelf .sh-near { position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; }
 .is-shelf .sh-shade { position: absolute; inset: 0; opacity: 0; transition: opacity 0.3s; background: linear-gradient(rgba(10, 5, 2, 0.25), rgba(10, 5, 2, 0.5) 35%, rgba(10, 5, 2, 0.9) 62%); }
-.is-shelf .sh-bench { position: absolute; inset: auto 0 -0.4rem; height: 5rem; background: url('/assets/hive/shelf/board.webp') -9rem 0 / auto 100%; box-shadow: 0 -10px 24px rgba(8, 3, 0, 0.6); transform: translateY(130%); transition: transform 0.34s cubic-bezier(0.2, 0.8, 0.25, 1); }
+.is-shelf .sh-bench { position: absolute; inset: auto 0 -0.4rem; height: 5rem; background: url('/assets/hive/shelf/bench.webp') 50% 0 / max(100%, 62rem) auto; box-shadow: 0 -10px 24px rgba(8, 3, 0, 0.6); transform: translateY(130%); transition: transform 0.34s cubic-bezier(0.2, 0.8, 0.25, 1); }
 .is-shelf.is-holding .sh-shade { opacity: 1; }
 .is-shelf.is-holding .sh-bench { transform: none; }
 .is-shelf .sh-held { position: absolute; left: 50%; bottom: 1.9rem; translate: -50% 0; display: flex; align-items: flex-end; justify-content: center; width: min(100%, 44rem); padding: 0 0.6rem; }
@@ -89,13 +106,18 @@
 /* there's a faint haze beside the glass in the pictures, which shows on something this dark */
 .is-shelf .sh-pic .hg-jarpic { clip-path: polygon(0 0, 100% 0, 100% 45%, 91% 45%, 91% 100%, 9% 100%, 9% 45%, 0 45%); }
 .is-shelf .is-small .sh-pic { flex: 0 0 6.4rem; }
-.is-shelf .is-small .sh-vial { width: 100%; margin: 0; }
-.is-shelf .sh-tag { flex: 0 0 min(53%, 18.5rem); margin: 0 0 -0.9rem -0.4rem; pointer-events: auto; filter: drop-shadow(0 3px 4px rgba(6, 2, 0, 0.6)) drop-shadow(0 12px 14px rgba(6, 2, 0, 0.4)); rotate: 1.2deg; animation: sh-tag 0.34s 0.12s cubic-bezier(0.2, 0.8, 0.25, 1) backwards; }
-.is-shelf .is-small .sh-tag { flex-basis: 13rem; margin-left: 0.6rem; }
+.is-shelf .is-small .sh-vial { width: 100%; }
+.is-shelf .sh-held { --tw: min(52vw, 18.5rem); --u: calc(var(--tw) / 12); }
+.is-shelf .sh-tag { position: relative; flex: 0 0 var(--tw); margin: 0 0 -0.9rem -0.4rem; pointer-events: auto; filter: drop-shadow(0 0.7rem 0.8rem rgba(6, 2, 0, 0.5)); rotate: 1.2deg; animation: sh-tag 0.34s 0.12s cubic-bezier(0.2, 0.8, 0.25, 1) backwards; }
+.is-shelf .sh-held.is-small { --tw: 13rem; }
+.is-shelf .is-small .sh-paper { min-height: calc(var(--u) * 8.4); align-content: start; }
+.hg-page.is-shelf .is-small .sh-paper::before { border-image-source: url('/assets/hive/shelf/small.webp'); }
+.is-shelf .is-small .sh-tag { margin-left: 0.6rem; }
 /* the string comes over the top and into the hole */
-.is-shelf .sh-tag::before { content: ''; position: absolute; z-index: 1; left: calc(50% - 1.5px); top: -1px; width: 3px; height: 1.25rem; border-radius: 0 0 2px 2px; background: repeating-linear-gradient(20deg, #d9b67c 0 2.5px, #7a5227 2.5px 4px); }
+.is-shelf .sh-tag::before { content: ''; position: absolute; z-index: 1; left: calc(50% - 1.5px); top: -1px; width: 3px; height: calc(var(--u) * 1.08); border-radius: 0 0 2px 2px; background: repeating-linear-gradient(20deg, #d9b67c 0 2.5px, #7a5227 2.5px 4px); }
 @keyframes sh-tag { from { opacity: 0; transform: translateY(1.5rem) rotate(7deg); } }
-.is-shelf .sh-paper { display: grid; gap: 0.45rem; padding: 2.3rem 0.9rem 1rem; background: radial-gradient(circle at 50% 1.2rem, #170d07 0.27rem, #a4683a 0.3rem 0.56rem, #7d4a24 0.57rem 0.62rem, transparent 0.65rem), linear-gradient(172deg, #efdcb0, #e2c88f 55%, #d3b272); clip-path: polygon(17% 0, 83% 0, 100% 2rem, 100% 100%, 0 100%, 0 2rem); }
+.is-shelf .sh-paper { position: relative; display: grid; gap: 0.45rem; padding: calc(var(--u) * 1.75 + 0.35rem) 0.9rem 1rem; }
+.is-shelf .sh-paper::before { content: ''; position: absolute; z-index: -1; inset: calc(var(--u) * -0.6); border: solid transparent; border-width: calc(var(--u) * 3) calc(var(--u) * 2.6) calc(var(--u) * 2.6); border-image: url('/assets/hive/shelf/big.webp') 144 125 125 fill; }
 .is-shelf .sh-paper > * + :not(h3) { padding-top: 0.4rem; border-top: 1px solid rgba(110, 66, 22, 0.35); }
 .is-shelf .sh-paper > h3 + p { padding-top: 0; border-top: 0; }
 .hg .hg-page.is-shelf .sh-honey { font-weight: 700; }
@@ -106,6 +128,6 @@
 .is-shelf .sh-string { animation: sh-in 0.2s 0.34s backwards; }
 @keyframes sh-in { from { opacity: 0; } }
 .is-shelf .is-going :is(.sh-tag, .sh-string) { opacity: 0; transition: opacity 0.12s; animation: none; }
-@media (max-width: 340px) { .is-shelf .sh-stuck { font-size: 0.78rem; } .is-shelf .sh-held { padding: 0 0.4rem; } .is-shelf .sh-paper { gap: 0.3rem; padding: 2.1rem 0.65rem 0.8rem; } .is-shelf .sh-paper > * + :not(h3) { padding-top: 0.25rem; } .is-shelf .sh-tag { flex-basis: 60%; } }
+@media (max-width: 340px) { .is-shelf .sh-held { padding: 0 0.4rem; } .is-shelf .sh-paper { gap: 0.3rem; padding: calc(var(--u) * 1.7 + 0.2rem) 0.65rem 0.8rem; } .is-shelf .sh-paper > * + :not(h3) { padding-top: 0.25rem; } .is-shelf .sh-held { --tw: 57vw; } }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) { .is-shelf :is(.sh-jar .hg-jarpic, .sh-bottle .sh-vial) { transition: transform 0.2s; } .is-shelf :is(.sh-jar:hover .hg-jarpic, .sh-bottle:hover .sh-vial) { transform: translateY(-0.3rem); } }
 @media (prefers-reduced-motion: reduce) { .is-shelf :is(.sh-shade, .sh-bench) { transition: none; } .is-shelf :is(.sh-tag, .sh-string) { animation: none; } }
