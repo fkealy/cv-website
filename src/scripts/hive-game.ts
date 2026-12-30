@@ -2940,7 +2940,7 @@ export function createHiveGame(o: Opts) {
     shed.draw({
       jars: save.jars, spares, near: out,
       post: ((all) => [all.length, all.filter((l) => l.fresh).length] as [number, number])(postDeps.letters()),
-      tree: treeArt(treeQueens()),
+      tree: (on) => void treeArt(on, treeQueens()),
       chalk: r ? [`Day ${today}`, up ? `${r.queen?.n ?? 'Your hive'}: ${seasonSay(r).toLowerCase()}` : nightsTo(today) ? `Harvest in ${plural(nightsTo(today), 'night')}` : 'Harvest tonight'] : ['', ''],
     });
     elShedSay.hidden = elMap.hidden = true;

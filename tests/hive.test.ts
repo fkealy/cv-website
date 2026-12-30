@@ -656,6 +656,12 @@ test('the family tree: every queen is on it, and a favourite stays hung up', asy
   const all = [...root.querySelectorAll<HTMLElement>('[data-queen]')].map((b) => b.dataset.queen!);
   expect(all.length).toBeGreaterThan(1);
   expect(new Set(all).size).toBe(all.length);
+  // the first of them at the top and the rest below, with each breed's name up on the bough once
+  const down = [...root.querySelectorAll<HTMLElement>('[data-queen]')].map((b) => Number(b.getAttribute('style')!.match(/top:([\d.]+)/)![1]));
+  expect(Math.min(...down)).toBe(down[0]);
+  const kinds = [...root.querySelectorAll<HTMLElement>('[data-kind]')].map((b) => b.dataset.kind);
+  expect(kinds.length).toBeGreaterThan(0);
+  expect(new Set(kinds).size).toBe(kinds.length);
   expect(root.querySelector('.is-line [data-jar-open], .is-line [data-shed-jars]')).toBeNull(); // the jars are only on their shelf
   $(`[data-queen="${all[0]}"]`).click();
   expect($('.tr-card').hidden).toBe(false);

@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf8"><title>The beekeeper's hand</title>
+<!-- Every letter, 3 ways, so a name on the family tree is written and not typed. Run models/tree-hand.ts.
+     The handwriting is Caveat (SIL Open Font Licence), and only ever in the picture, never on the page -->
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&display=block" rel="stylesheet"><body>
+<script src="shed/draw.js"></script><script>
+const ABC="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'-.",F=64,C=72,WAYS=3;
+window.go=async()=>{await document.fonts.load('600 64px Caveat');const c=document.createElement('canvas');c.width=C*22;c.height=C*Math.ceil(ABC.length*WAYS/22);const g=c.getContext('2d'),R=rng(9);g.font=`600 ${F}px Caveat`;g.fillStyle='#2c2420';const w=[];
+ [...ABC].forEach((ch,i)=>{w.push(+(g.measureText(ch).width/F).toFixed(3));for(let k=0;k<WAYS;k++){const n=i*WAYS+k,x=(n%22)*C,y=Math.floor(n/22)*C;g.save();g.beginPath();g.rect(x,y,C,C);g.clip();g.translate(x+14,y+50);g.rotate((R()-.5)*.11);g.scale(.95+R()*.1,.93+R()*.14);g.globalAlpha=.86+R()*.14;g.fillText(ch,0,(R()-.5)*3);g.restore()}});
+ return{src:c.toDataURL('image/webp',.86),abc:ABC,w}};
+</script>

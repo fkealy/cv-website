@@ -22,7 +22,7 @@ const thing = (k: 'family' | 'map' | 'jars' | 'guide' | 'radio' | 'slate' | 'nuc
 export const shedHTML = () => `<div class="hg-shed-view" data-shed-view><div class="hg-shed-room" data-shed-room>
   <img alt="" draggable="false" data-shed-pic><div data-shed-bits></div>
   ${thing('nucs', 'data-shed-spares', '<span class="hg-shed-tag" data-shed-n="spares"></span>')}
-  ${thing('family', 'data-shed-line aria-label="Your queens"', '<span class="hg-shed-tree" aria-hidden="true" data-shed-tree></span><span class="hg-shed-tag">Your queens</span>')}
+  ${thing('family', 'data-shed-line aria-label="Your queens"', '<canvas class="hg-shed-tree" aria-hidden="true" data-shed-tree></canvas><span class="hg-shed-tag">Your queens</span>')}
   ${thing('radio', 'data-music data-radio', '<span class="hg-shed-tag"></span>')}
   ${thing('map', 'data-shed-out', '<span class="hg-shed-tag">The map</span>')}
   ${thing('jars', 'data-shed-jars', '<span class="hg-shed-tag" data-shed-n="jars"></span>')}
@@ -38,8 +38,8 @@ export type ShedLook = {
   spares: number;
   /** letters on the sill, and how many haven't been opened */
   post: [all: number, fresh: number];
-  /** the family tree, small, as html */
-  tree: string;
+  /** draws the family tree, small, for its frame */
+  tree: (on: HTMLCanvasElement) => void;
   /** what's chalked on the slate: a big line and a small one */
   chalk: [string, string];
   /** the map of the meadow's on the slate in place of the words */
@@ -135,7 +135,7 @@ export function createShed(root: HTMLElement, still: boolean) {
       $('[data-shed-n="jars"]').textContent = full ? `${full} jar${full > 1 ? 's' : ''}` : 'No jars yet';
       $('[data-shed-spares]').hidden = !boxes;
       $('[data-shed-n="spares"]').textContent = `${l.spares} spare queen${l.spares > 1 ? 's' : ''}`;
-      $('[data-shed-tree]').innerHTML = l.tree;
+      l.tree($<HTMLCanvasElement>('[data-shed-tree]'));
       $('[data-shed-chalk]').innerHTML = `<b>${l.chalk[0]}</b><small>${l.chalk[1]}</small>`;
       $('[data-shed-chalk]').hidden = l.near;
       $('[data-shed-small]').hidden = $('[data-shed-near]').hidden = !l.near;

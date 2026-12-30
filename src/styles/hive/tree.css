@@ -19,12 +19,16 @@
 .hg .is-tree .tr-q { position: absolute; display: grid; justify-items: center; width: 92px; margin-top: 7px; padding: 0; border: 0; background: none; transform: translate(-50%, -50%); color: var(--ink); cursor: pointer; }
 .is-tree .tr-q canvas { display: block; pointer-events: none; }
 .is-tree .tr-name { margin-top: -5px; padding: 1px 8px 2px; background: #f8f0dc; clip-path: polygon(0 9%, 34% 0, 71% 6%, 100% 0, 98% 52%, 100% 94%, 60% 100%, 28% 95%, 1% 100%, 2% 48%); font-size: 0.875rem; font-weight: 700; line-height: 1.25; white-space: nowrap; }
+.is-tree .tr-name.is-hand { padding: 0 4px; line-height: 0; }
 .is-tree .tr-q.is-now .tr-name { background: #efbf57; }
 .hg .is-tree button:focus-visible { outline: 3px solid #1d120b; outline-offset: 3px; border-radius: 6px; box-shadow: 0 0 0 3px #f5b942; }
 .hg .is-tree .tr-q:focus-visible { outline: 0; box-shadow: none; }
 .is-tree .tr-q:focus-visible canvas, .is-tree .tr-q.is-on canvas { filter: drop-shadow(0 0 0 #1d120b) drop-shadow(0 0 5px #e08a00) drop-shadow(0 0 2px #e08a00); }
-.is-tree .tr-q:focus-visible .tr-name, .is-tree .tr-q.is-on .tr-name { background: var(--ink); color: #f8f0dc; }
-@media (hover: hover) { .is-tree .tr-q:hover .tr-name { background: var(--ink); color: #f8f0dc; } }
+.is-tree .tr-q:focus-visible .tr-name, .is-tree .tr-q.is-on .tr-name { background: #fffaf0; box-shadow: none; }
+@media (hover: hover) { .is-tree .tr-q:hover .tr-name { background: #fffaf0; } }
+/* the kind of bee, on a plate tacked to the bough over that family */
+.hg .is-tree .tr-kind { position: absolute; margin: 0; transform: translate(-50%, -50%) rotate(-1.4deg); filter: drop-shadow(0 2px 2px rgba(30, 14, 4, 0.45)); pointer-events: none; }
+.is-tree .tr-kind .tr-name { display: block; margin: 0; padding: 3px 14px; background: radial-gradient(circle at 6px 50%, #3a2a1c 1.6px, transparent 2.2px), radial-gradient(circle at calc(100% - 6px) 50%, #3a2a1c 1.6px, transparent 2.2px), #e8d6ac; }
 .hg .is-tree .tr-total, .hg .is-tree .tr-none { position: absolute; box-sizing: border-box; margin: 0; width: calc(var(--one) - 84px); transform: translateX(-50%); text-align: center; text-wrap: balance; font-size: 0.875rem; line-height: 1.4; color: #4a3b2c; }
 .hg .is-tree .tr-none { left: 50%; font-size: 1.05rem; font-weight: 700; color: var(--ink); }
 

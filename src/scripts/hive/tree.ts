@@ -5,13 +5,14 @@
 // It's all worked out from who the queens are, with dice of its own for each, so
 // it's the same drawing every time and a new queen only adds to it.
 // The boards, paper, frames and rosettes are renders (public/assets/hive/tree/).
+import { handLong, loadHand, write } from './hand';
 import type { Page, TreeDeps, TreeQueen } from './pages';
 
 type P = [number, number];
 type Spot = { q: TreeQueen; x: number; y: number; mum?: Spot; kids: Spot[]; /** how much came from her */ load: number; /** she reigns, or someone who came from her does */ live: boolean; w: number };
 /** a bough, as a line down its middle with a width at each end. root: it stands on the ground */
 type Limb = { to: Spot; pts: P[]; w0: number; w1: number; root: boolean };
-type Plan = { spots: Spot[]; limbs: Limb[]; W: number; H: number; floor: number };
+type Plan = { kinds: { name: string; x: number }[]; spots: Spot[]; limbs: Limb[]; W: number; H: number; floor: number };
 
 const DIR = '/assets/hive/tree/', INK = '#2c2420', PAPER = '#f4e9cf', TAU = Math.PI * 2;
 const GREEN = ['#7f9a3f', '#93a94c', '#66883c', '#a7b45c', '#74903a'], FADED = ['#b3a878', '#a59f72', '#bfa671', '#9a9a74', '#b8aa86'];
@@ -20,7 +21,8 @@ const mix = (a: number, b: number, k: number) => a + (b - a) * k, clamp = (n: nu
 const bez = (a: P, b: P, c: P, d: P, n: number): P[] => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, u = 1 - t; return [0, 1].map((k) => u * u * u * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t * t * t * d[k]) as P; });
 
 // ---- where everyone goes: the same for the drawing and the small one in its frame ----
-/** u: how far apart 2 queens are across, v: up. thick: how heavy the wood is */
+/** The first queen's at the top, as on any family tree, and her daughters hang below her, off a bough along the top.
+ *  u: how far apart 2 queens are across, v: down. thick: how heavy the wood is. top: above the bough, foot: below the last of them */
 function plan(queens: TreeQueen[], o: { u: number; v: number; stem: number; thick: number; w: number; h: number; foot: number; top: number; side: number }): Plan {
   const by = new Map<string, Spot>(), spots: Spot[] = [], roots: Spot[] = [];
   for (const q of queens) {
@@ -33,15 +35,18 @@ function plan(queens: TreeQueen[], o: { u: number; v: number; stem: number; thic
     s.live ||= s.kids.some((k) => k.live);
     s.w = (3.2 + 5.2 * Math.sqrt(s.load)) * o.thick;
   }
+  // each kind of bee has a stretch of the bough to itself, in the order they were first kept
+  const kinds = [...new Set(roots.map((s) => s.q.breed))];
+  roots.sort((a, b) => kinds.indexOf(a.q.breed) - kinds.indexOf(b.q.breed));
   // each family's outline, a row at a time, so the next one can be put as near as it'll go
   type Edge = { l: number[]; r: number[] };
   const lay = (kids: Spot[], gap: number): Edge => {
     const out: Edge = { l: [], r: [] };
-    kids.forEach((k) => {
-      const e = lay(k.kids, 1);
+    kids.forEach((k, n) => {
+      const e = lay(k.kids, 1), room = gap + (!k.mum && n && kids[n - 1].q.breed !== k.q.breed ? 0.8 : 0);
       e.l.unshift(0); e.r.unshift(0);
       let at = 0;
-      if (out.l.length) { at = -9; for (let i = 0; i < Math.min(e.l.length, out.r.length); i++) at = Math.max(at, out.r[i] - e.l[i] + gap); }
+      if (out.l.length) { at = -9; for (let i = 0; i < Math.min(e.l.length, out.r.length); i++) at = Math.max(at, out.r[i] - e.l[i] + room); }
       k.x = at;
       e.l.forEach((n, i) => { out.l[i] = Math.min(out.l[i] ?? 9e9, n + at); out.r[i] = Math.max(out.r[i] ?? -9e9, e.r[i] + at); });
     });
@@ -57,24 +62,25 @@ function plan(queens: TreeQueen[], o: { u: number; v: number; stem: number; thic
     s.y = s.q.gen * o.v + (s.mum ? (n % 2 ? -0.09 : 0.05) * o.v + (R() - 0.5) * 0.1 * o.v : 0);
   }
   const xs = spots.map((s) => s.x * o.u), lo = Math.min(0, ...xs), hi = Math.max(0, ...xs), tall = Math.max(0, ...spots.map((s) => s.y));
-  const W = Math.max(o.w, hi - lo + o.side * 2), H = Math.max(o.h, tall + o.stem + o.foot + o.top), floor = H - o.foot;
-  for (const s of spots) { s.x = s.x * o.u + W / 2 - (lo + hi) / 2; s.y = floor - o.stem - s.y; }
+  const W = Math.max(o.w, hi - lo + o.side * 2), H = Math.max(o.h, tall + o.stem + o.foot + o.top), floor = o.top;
+  for (const s of spots) { s.x = s.x * o.u + W / 2 - (lo + hi) / 2; s.y = floor + o.stem + s.y; }
   const limbs = spots.map((s): Limb => {
     const m = s.mum, R = dice(`${s.q.id}/`), wob = R() * 9, lean = (R() - 0.5) * o.u * 0.3;
-    const a: P = m ? [m.x, m.y] : [s.x + lean, floor + 2], b: P = [s.x, s.y], dx = b[0] - a[0], dy = b[1] - a[1];
+    const a: P = m ? [m.x, m.y] : [s.x + lean, floor], b: P = [s.x, s.y], dx = b[0] - a[0], dy = b[1] - a[1];
     const w0 = m ? Math.min(m.w * 0.8, s.w * 1.2) : s.w * 1.4, pts = bez(a, m ? [a[0] + dx * 0.62, a[1] + dy * 0.18] : [a[0] - lean * 0.2, a[1] + dy * 0.4], [b[0] - (m ? dx * 0.04 : lean * 0.5), b[1] - dy * 0.46], b, 26);
     // nothing that's grown is quite a curve
     return { to: s, w0, w1: s.w * 0.92, root: !m, pts: pts.map(([x, y], i) => { const k = Math.sin((i / 26) * Math.PI) * (1.4 + w0 * 0.1); return [x + Math.sin(i * 0.42 + wob) * k, y + Math.cos(i * 0.31 + wob) * k * 0.5]; }) };
   });
-  return { spots, limbs, W, H, floor };
+  const over = kinds.map((name) => ({ name, x: roots.find((s) => s.q.breed === name)!.x }));
+  return { kinds: over, spots, limbs, W, H, floor };
 }
 /** a bough's 2 sides. f: how far out, in half widths */
 const sides = (l: Limb, f0 = -1, f1 = 1, more = 0): P[] => {
   const n = l.pts.length - 1, a: P[] = [], b: P[] = [];
   l.pts.forEach(([x, y], i) => {
     const t = i / n, [px, py] = l.pts[Math.max(0, i - 1)], [qx, qy] = l.pts[Math.min(n, i + 1)], d = Math.hypot(qx - px, qy - py) || 1, nx = -(qy - py) / d, ny = (qx - px) / d;
-    // a trunk spreads where it goes into the ground
-    const w = (mix(l.w0, l.w1, t ** 0.8) * (l.root ? 1 + 0.9 * Math.max(0, 1 - t / 0.2) ** 2 : 1)) / 2 + more + Math.sin(i * 1.7 + l.w0 * 3) * l.w0 * 0.025;
+    // it's thicker where it comes off the bough
+    const w = (mix(l.w0, l.w1, t ** 0.8) * (l.root ? 1 + 0.8 * Math.max(0, 1 - t / 0.26) ** 2 : 1)) / 2 + more + Math.sin(i * 1.7 + l.w0 * 3) * l.w0 * 0.025;
     a.push([x + nx * w * f0, y + ny * w * f0]); b.push([x + nx * w * f1, y + ny * w * f1]);
   });
   return [...a, ...b.reverse()];
@@ -84,25 +90,75 @@ const twigsOf = (s: Spot) => {
   const R = dice(`${s.q.id}*`), n = s.kids.length ? (s.q.now ? 6 : 4) : s.q.now ? 9 : 7, out: { a: number; l: number; bend: number }[] = [];
   for (let i = 0; i < n; i++) {
     const a = s.kids.length ? (n === 6 ? [-186, -164, -140, -42, -18, 6] : [-174, -148, -32, -6])[i] : mix(-192, 12, i / (n - 1));
-    out.push({ a: ((a + (R() - 0.5) * 16) * Math.PI) / 180, l: (s.q.now ? 1 : 0.86) * (0.86 + R() * 0.3), bend: (R() - 0.5) * 0.7 });
+    // they hang
+    out.push({ a: ((-a + (R() - 0.5) * 16) * Math.PI) / 180, l: (s.q.now ? 1 : 0.86) * (0.86 + R() * 0.3), bend: (R() - 0.5) * 0.7 });
   }
   return out;
 };
 const daysOf = (q: TreeQueen) => clamp(Math.round(q.days ?? 0), 0, 40);
 
-/** the tree, small, for the frame on the shed's wall */
-export function treeArt(queens: TreeQueen[]): string {
-  const p = plan(queens, { u: 25, v: 29, stem: 34, thick: 0.42, w: 116, h: 140, foot: 10, top: 26, side: 24 }), n1 = (n: number) => n.toFixed(1), line = (q: P[]) => q.map(([x, y]) => `${n1(x)} ${n1(y)}`).join('L');
-  const g: string[] = [`<path d="M${n1(p.W * 0.08)} ${n1(p.floor + 2)}Q${n1(p.W / 2)} ${n1(p.floor - 4)} ${n1(p.W * 0.92)} ${n1(p.floor + 2)}L${n1(p.W * 0.8)} ${n1(p.floor + 7)}L${n1(p.W * 0.2)} ${n1(p.floor + 7)}Z" fill="#9aa353" opacity=".5"/>`];
-  for (const s of p.spots) { const R = dice(`${s.q.id}~`); for (let i = 0; i < 3; i++) g.push(`<ellipse cx="${n1(s.x + (R() - 0.5) * 18)}" cy="${n1(s.y - 5 + (R() - 0.5) * 14)}" rx="${n1(12 + R() * 6)}" ry="${n1(10 + R() * 5)}" fill="${(s.q.now ? GREEN : FADED)[i]}" opacity="${s.q.now ? 0.34 : 0.2}"/>`); }
-  g.push(`<path d="${p.limbs.map((l) => `M${line(sides(l, -1, 1, 0.7))}Z`).join('')}" fill="${INK}"/><path d="${p.limbs.map((l) => `M${line(sides(l))}Z`).join('')}" fill="#94683e"/>`);
+/** The tree for the frame on the shed's wall, done quickly in pen: 1 line a bough gone over once, a scribble for each queen, and a
+ *  dab of the paint she's marked with. No names: they're on the real one, and this small they'd only be marks */
+const SKETCH = { w: 200, h: 244 };
+export async function treeArt(el: HTMLCanvasElement, queens: TreeQueen[]) {
+  await loadHand();
+  const g = el.getContext?.('2d');
+  if (!g) return;
+  const sig = JSON.stringify(queens.map((q) => [q.id, q.now]));
+  if (el.dataset.sig === sig) return;
+  el.dataset.sig = sig;
+  const { w: W, h: H } = SKETCH, K = 3, top = 58, end = H - 46;
+  el.width = W * K; el.height = H * K;
+  g.setTransform(K, 0, 0, K, 0, 0);
+  const p = plan(queens, { u: 40, v: 40, stem: 34, thick: 0.62, w: 1, h: 1, foot: 0, top: 0, side: 0 }), R = dice(`sketch${queens[0]?.id ?? ''}`), J = (n: number) => (R() - 0.5) * 2 * n;
+  const xs = p.spots.map((s) => s.x), lo = Math.min(W, ...xs), hi = Math.max(-W, ...xs), low = Math.max(1, ...p.spots.map((s) => s.y));
+  // as big as fits, but never so big a new family looks like a poster
+  const k = Math.min(1.25, (end - top) / low), kx = Math.min(k * 1.6, (W - 58) / Math.max(1, hi - lo)), z = clamp(Math.min(k, kx) * 1.05, 0.6, 1);
+  const put = (x: number, y: number): P => [W / 2 + (x - (lo + hi) / 2) * kx, top + y * k];
+  /** 1 pull of the pen through these points: it leans in, lifts off thin, and never quite lands on them */
+  const pen = (q: P[], w = 1, al = 0.85, c = INK) => {
+    const f = R() * 9, n = 9, at: P[] = [], P0 = [q[0], ...q, q[q.length - 1]];
+    for (let i = 1; i < P0.length - 2; i++) for (let m = 0; m < n; m++) { const t = m / n, [a, b, d, e] = [P0[i - 1], P0[i], P0[i + 1], P0[i + 2]]; at.push([0, 1].map((o) => 0.5 * (2 * b[o] + (d[o] - a[o]) * t + (2 * a[o] - 5 * b[o] + 4 * d[o] - e[o]) * t * t + (3 * b[o] - a[o] - 3 * d[o] + e[o]) * t ** 3)) as P); }
+    at.push(q[q.length - 1]);
+    g.strokeStyle = c; g.lineCap = 'round'; g.globalAlpha = al;
+    for (let i = 1; i < at.length; i++) { const t = i / at.length; g.lineWidth = w * (0.5 + 0.6 * Math.sin(Math.PI * Math.min(1, t * 1.15 + 0.12)) + 0.16 * Math.sin(i * 0.4 + f)); g.beginPath(); g.moveTo(...at[i - 1]); g.lineTo(...at[i]); g.stroke(); }
+    g.globalAlpha = 1;
+  };
+  /** a wet dab, off to one side of whatever it's meant to be on */
+  const dab = (x: number, y: number, r: number, c: string, al: number) => {
+    g.save(); g.globalCompositeOperation = 'multiply'; g.fillStyle = c; g.globalAlpha = al / 2;
+    for (let n = 0; n < 3; n++) { const f = R() * 9; g.beginPath(); for (let i = 0; i <= 18; i++) { const t = (i / 18) * TAU, d = r * (1 + 0.13 * Math.sin(t * 2 + f) + 0.09 * Math.sin(t * 3 + f * 2)) * (1 - n * 0.12); g[i ? 'lineTo' : 'moveTo'](x + Math.cos(t) * d * 1.15, y + Math.sin(t) * d * 0.9); } g.fill(); }
+    g.restore();
+  };
+  // colour first and in a hurry: green for the ones there now, straw for the rest
+  for (const s of p.spots) { const [x, y] = put(s.x, s.y); dab(x + J(3), y + 2 + J(3), (s.q.now ? 15 : 12.5) * z, s.q.now ? '#8fb04a' : '#dfc27a', s.q.now ? 0.8 : 0.55); }
+  dab(W * 0.3, top, 13, '#a9ba62', 0.4); dab(W * 0.68, top - 2, 11, '#a9ba62', 0.4);
+  // the bough, gone over
+  const bough = (o: number): P[] => [[14 + J(3), top + 3 + o], [60, top - 3 + J(1.5) + o], [116, top + 2.5 + J(1.5) + o], [160, top - 2 + J(1) + o * 0.5], [187 + J(3), top - 5]];
+  pen(bough(-1.8), 1.7); pen(bough(1.8), 1.9); pen(bough(0.6), 0.8, 0.45);
+  for (const [x, a] of [[34, -1], [78, -1.2], [132, -0.9], [166, -1.1], [176, 0.7]] as const) { const l = 9 + R() * 4, X = x + Math.cos(a) * l, Y = top + Math.sin(a) * l; pen([[x, top], [mix(x, X, 0.5) - 1, mix(top, Y, 0.5)], [X, Y]], 0.8); for (const o of [-0.7, 0.8]) pen([[X, Y], [X + Math.cos(a + o) * 3 - 1, Y + Math.sin(a + o) * 3], [X + Math.cos(a + o * 0.6) * 6.5, Y + Math.sin(a + o * 0.6) * 6.5], [X + 0.4, Y + 0.3]], 0.65, 0.75); }
+  // down from each mother to her daughters
   for (const s of p.spots) {
-    const R = dice(`${s.q.id}^`), leaf: string[] = [], col = s.q.now ? GREEN : FADED;
-    twigsOf(s).forEach((t) => { for (let i = 0; i < (s.q.now ? 4 : 2); i++) { const d = 7 + i * 3.4 * t.l, a = t.a + (R() - 0.5) * 0.7, x = s.x + Math.cos(a) * d * 1.15, y = s.y + Math.sin(a) * d; leaf.push(`<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="2.6" ry="1.3" fill="${col[(R() * 5) | 0]}" transform="rotate(${Math.round((a * 180) / Math.PI + (R() - 0.5) * 90)} ${n1(x)} ${n1(y)})"/>`); } });
-    for (let i = 0; i < Math.min(9, Math.ceil(daysOf(s.q) / 2)); i++) { const a = -Math.PI * (0.02 + R() * 0.96), d = 8 + R() * 8; leaf.push(`<circle cx="${n1(s.x + Math.cos(a) * d * 1.15)}" cy="${n1(s.y + Math.sin(a) * d)}" r="1.8" fill="${s.q.flower.col}" stroke="${INK}" stroke-width=".35" stroke-opacity=".6"/>`); }
-    g.push(leaf.join(''), `<ellipse cx="${n1(s.x)}" cy="${n1(s.y)}" rx="6" ry="5" fill="#f7eed8" stroke="${s.q.now ? '#c98a1c' : INK}" stroke-width="${s.q.now ? 1.5 : 0.8}"/><circle cx="${n1(s.x)}" cy="${n1(s.y)}" r="2.3" fill="${s.q.dot}" stroke="${INK}" stroke-width=".5"/>`);
+    const m = s.mum, [bx, by] = put(s.x, s.y), [ax, ay] = m ? put(m.x, m.y) : [bx + J(6), top], w = clamp(0.8 + s.load * 0.16, 1, 2.2), from = m ? 5 * z : 0, sway = J(4) * z;
+    const way = (o: number): P[] => [[ax + (bx - ax) * 0.1 + o, ay + from], [mix(ax, bx, 0.62) + sway + o, mix(ay, by, 0.4)], [bx + sway * 0.3 + o * 0.6, by - 5 * z]];
+    pen(way(0), w); pen(way(1.1 + R() * 0.7), w * 0.55, 0.6);
+    if (s.load > 4 && !m) pen(way(3.2), w * 0.8, 0.8);
   }
-  return `<svg viewBox="0 0 ${n1(p.W)} ${n1(p.H)}" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${g.join('')}</svg>`;
+  // the queens: round once and a bit, wings, 2 stripes
+  for (const s of p.spots) {
+    const [x, y] = put(s.x, s.y), a = 6.4 * z, b = 4.3 * z, tip = -0.25 + J(0.25), t0 = R() * TAU, on = (u: number, v: number): P => [x + Math.cos(tip) * u - Math.sin(tip) * v, y + Math.sin(tip) * u + Math.cos(tip) * v];
+    g.fillStyle = '#efe3c8'; g.globalAlpha = 0.92; g.beginPath(); g.ellipse(x, y, a, b, tip, 0, TAU); g.fill(); g.globalAlpha = 1;
+    dab(...on(1.2 * z, 0.4), b * 0.95, '#e2a02e', 0.95);
+    pen(Array.from({ length: 11 }, (_, i) => { const t = t0 + (i / 10) * 7.3, d = 1 + i * 0.012 + J(0.05); return on(Math.cos(t) * a * d, Math.sin(t) * b * d); }), 0.95 * z + 0.15, 0.9);
+    for (const u of [0.15, 0.52]) pen([on(a * u, -b * 0.95), on(a * (u + 0.1), 0), on(a * u, b * 0.95)], 1.1 * z, 0.85);
+    pen([on(-a * 0.2, -b * 0.8), on(-a * 0.1, -b * 2.1), on(a * 0.45, -b * 1.9), on(a * 0.15, -b * 0.85)], 0.75 * z, 0.75);
+    g.fillStyle = s.q.dot; g.beginPath(); g.ellipse(...on(-a * 0.52, 0), 1.9 * z, 1.75 * z, 0, 0, TAU); g.fill();
+    pen([on(-a * 0.95, -b * 0.2), on(-a * 1.3, -b * 0.7), on(-a * 1.45, -b * 0.6)], 0.6 * z, 0.8);
+    // gone round in crayon if she's there now
+    if (s.q.now) pen(Array.from({ length: 13 }, (_, i) => { const t = (i / 12) * 8 - 1.3; return [x + Math.cos(t) * (a * 1.75 + i * 0.12 + J(0.6)), y + Math.sin(t) * (b * 2 + i * 0.1 + J(0.6))] as P; }), 1.7, 0.85, '#cf7d14');
+  }
+  const head = 'My queens', hl = handLong(head, 21);
+  if (hl) { write(g, head, W / 2 - hl / 2, 28, 21, R); pen([[W / 2 - hl / 2 - 3, 33.5], [W / 2, 32], [W / 2 + hl / 2 + 6, 33]], 1.1); }
 }
 
 // ---- the brush and the pen ----
@@ -155,38 +211,38 @@ const brush = (g: G, R: () => number) => {
     }
     return q;
   };
-  const tuft = (x: number, y: number, s: number) => { for (const k of [-1, -0.4, 0.3, 1]) pen([[x + k * 1.8 * s, y], [x + k * 2.6 * s, y - 4 * s], [x + k * 4.2 * s + J(1), y - (9 - Math.abs(k) * 3) * s]], 0.8, 0.62, '#4d5a28'); };
-  return { J, path, ring, wash, pen, leaf, bloom, twig, tuft };
+  return { J, path, ring, wash, pen, leaf, bloom, twig };
 };
 
 /** the big drawing, all but the portraits */
 function paint(g: G, p: Plan) {
-  const R = dice('paper'), b = brush(g, R), mids = p.limbs.filter((l) => l.root).map((l) => l.pts[0][0]);
-  // the ground, and the green behind it all
-  const x0 = Math.min(p.W * 0.5, ...mids) - 130, x1 = Math.max(p.W * 0.5, ...mids) + 130;
-  b.wash((x0 + x1) / 2, p.floor + 13, (x1 - x0) / 2, 17, '#a9ae62', 0.5, 0.07); b.wash((x0 + x1) / 2 + 20, p.floor + 17, (x1 - x0) / 2.8, 9, '#8f7a4a', 0.3, 0.1);
-  for (const s of p.spots) { const Q = dice(`${s.q.id}~`), c = s.q.now ? ['#b9cb79', '#9db95f', '#cdd28a'] : s.live ? ['#d3d3a0', '#cbc894'] : ['#ddd0a8', '#d8cba6']; c.forEach((col, i) => b.wash(s.x + (Q() - 0.5) * 46, s.y - 14 + (Q() - 0.5) * 40, 62 + Q() * 26, 50 + Q() * 22, col, s.q.now ? 0.5 : 0.36)); }
-  for (let i = 0; i < 26; i++) { const s = p.spots[(R() * p.spots.length) | 0]; if (!s) break; g.globalAlpha = 0.35; g.fillStyle = s.q.now ? '#8ea64d' : '#b8a878'; g.beginPath(); g.arc(s.x + b.J(105), s.y - 16 + b.J(86), 0.7 + R() * 1.7, 0, TAU); g.fill(); }
+  const R = dice('paper'), b = brush(g, R), live = !p.spots.length || p.spots.some((s) => s.live), bw = 26 + Math.min(16, p.spots.length * 1.4);
+  // the bough they all hang off: in from the left, thinning out to the right
+  const line = bez([-14, p.floor + 10], [p.W * 0.3, p.floor - 16], [p.W * 0.62, p.floor + 12], [p.W - 30, p.floor - 12], 60).map(([x, y], i) => [x, y + Math.sin(i * 0.5) * 1.6] as P);
+  const bough = { to: { live, q: { id: 'bough' } }, w0: bw * 1.15, w1: bw * 0.2, root: false, pts: line } as unknown as Limb, wood = [...p.limbs, bough];
+  b.wash(p.W * 0.42, p.floor, p.W * 0.5, 34, '#b9c07c', 0.34, 0.09);
+  for (const s of p.spots) { const Q = dice(`${s.q.id}~`), c = s.q.now ? ['#b9cb79', '#9db95f', '#cdd28a'] : s.live ? ['#d3d3a0', '#cbc894'] : ['#ddd0a8', '#d8cba6']; c.forEach((col, i) => b.wash(s.x + (Q() - 0.5) * 46, s.y + 14 + (Q() - 0.5) * 40, 62 + Q() * 26, 50 + Q() * 22, col, s.q.now ? 0.5 : 0.36)); }
+  for (let i = 0; i < 26; i++) { const s = p.spots[(R() * p.spots.length) | 0]; if (!s) break; g.globalAlpha = 0.35; g.fillStyle = s.q.now ? '#8ea64d' : '#b8a878'; g.beginPath(); g.arc(s.x + b.J(105), s.y + 16 + b.J(86), 0.7 + R() * 1.7, 0, TAU); g.fill(); }
   g.globalAlpha = 1;
   // the wood: ink first, then the paint over the middle, so where 2 boughs meet there's no line across
-  for (const l of p.limbs) { g.fillStyle = INK; b.path(sides(l, -1, 1, 1 + l.w0 * 0.012), true); g.fill(); }
-  for (const l of p.limbs) if (l.root) for (const k of [-1, -0.45, 0.5, 1]) { const [x, y] = l.pts[0], L = l.w0 * (0.8 + R() * 0.5); b.pen(bez([x + k * l.w0 * 0.7, y - 5], [x + k * (l.w0 * 0.8 + L * 0.3), y + 1], [x + k * (l.w0 * 0.8 + L * 0.6), y + 3], [x + k * (l.w0 * 0.8 + L), y + 5 + R() * 5], 10), 1.6, 0.85); }
-  for (const l of p.limbs) { g.fillStyle = l.to.live ? '#b98f5d' : '#b5a081'; b.path(sides(l), true); g.fill(); }
+  for (const l of wood) { g.fillStyle = INK; b.path(sides(l, -1, 1, 1 + l.w0 * 0.012), true); g.fill(); }
+  for (const l of wood) { g.fillStyle = l.to.live ? '#b98f5d' : '#b5a081'; b.path(sides(l), true); g.fill(); }
   g.globalCompositeOperation = 'multiply';
-  for (const l of p.limbs) for (const [f0, f1, a] of [[-0.35, 1, 0.3], [0.2, 1, 0.34], [0.62, 1, 0.34]] as const) { g.globalAlpha = a; g.fillStyle = l.to.live ? '#8a5a34' : '#83705a'; b.path(sides(l, f0, f1), true); g.fill(); }
+  for (const l of wood) for (const [f0, f1, a] of [[-0.35, 1, 0.3], [0.2, 1, 0.34], [0.62, 1, 0.34]] as const) { g.globalAlpha = a; g.fillStyle = l.to.live ? '#8a5a34' : '#83705a'; b.path(sides(l, f0, f1), true); g.fill(); }
   g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
   // bark: short lines the way it grew
-  for (const l of p.limbs) {
-    const n = Math.round((l.w0 + l.w1) / 2.6) + 2;
-    for (let i = 0; i < n * 2; i++) { const f = mix(-0.75, 0.92, R() ** 0.7), from = (R() * 18) | 0, len = 4 + ((R() * 7) | 0), side = sides(l, f, f).slice(0, l.pts.length).slice(from, from + len); if (side.length > 2) b.pen(side, 0.8, 0.3 + 0.35 * (f > 0 ? 1 : 0.4)); }
+  for (const l of wood) {
+    const n = Math.round(((l.w0 + l.w1) / 2.6 + 2) * (l === bough ? 2.4 : 1)), long = l.pts.length - 9;
+    for (let i = 0; i < n * 2; i++) { const f = mix(-0.75, 0.92, R() ** 0.7), from = (R() * long) | 0, len = 4 + ((R() * 7) | 0), side = sides(l, f, f).slice(0, l.pts.length).slice(from, from + len); if (side.length > 2) b.pen(side, 0.8, 0.3 + 0.35 * (f > 0 ? 1 : 0.4)); }
     // a knot, on the old wood
-    if (l.w0 > 17) { const [x, y] = l.pts[l.root ? 11 : 9]; b.pen(b.ring(x - l.w0 * 0.08, y, l.w0 * 0.15, l.w0 * 0.2, 0.14, 16), 1.1, 0.75); b.pen(b.ring(x - l.w0 * 0.08, y, l.w0 * 0.07, l.w0 * 0.1, 0.2, 10), 0.9, 0.7); }
+    if (l.w0 > 17) { const [x, y] = l.pts[l === bough ? 24 : l.root ? 11 : 9]; b.pen(b.ring(x - l.w0 * 0.08, y, l.w0 * 0.15, l.w0 * 0.2, 0.14, 16), 1.1, 0.75); b.pen(b.ring(x - l.w0 * 0.08, y, l.w0 * 0.07, l.w0 * 0.1, 0.2, 10), 0.9, 0.7); }
   }
   // a few twigs off the boughs themselves
-  for (const l of p.limbs) { const Q = dice(`${l.to.q.id}-`), n = l.root ? 1 : 2; for (let i = 0; i < n; i++) { const k = 9 + ((Q() * 8) | 0), [x, y] = l.pts[k], side = (i + (Q() < 0.5 ? 1 : 0)) % 2 ? 1 : -1; b.twig(x + (side * l.w1) / 2.4, y, side > 0 ? -0.5 - Q() * 0.4 : Math.PI + 0.5 + Q() * 0.4, 24 + Q() * 14, side * -0.5, { from: 0.35, leaves: l.to.live ? 4 : 2, size: l.to.live ? 11 : 9, cols: l.to.live ? GREEN : FADED, al: l.to.live ? 0.92 : 0.75 }); } }
+  for (const l of p.limbs) { const Q = dice(`${l.to.q.id}-`), n = l.root ? 1 : 2; for (let i = 0; i < n; i++) { const k = 9 + ((Q() * 8) | 0), [x, y] = l.pts[k], side = (i + (Q() < 0.5 ? 1 : 0)) % 2 ? 1 : -1; b.twig(x + (side * l.w1) / 2.4, y, side > 0 ? 0.5 + Q() * 0.4 : Math.PI - 0.5 - Q() * 0.4, 24 + Q() * 14, side * 0.5, { from: 0.35, leaves: l.to.live ? 4 : 2, size: l.to.live ? 11 : 9, cols: l.to.live ? GREEN : FADED, al: l.to.live ? 0.92 : 0.75 }); } }
+  { const Q = dice('leaves'), n = Math.round(p.W / 62); for (let i = 0; i < n; i++) { const t = (i + 0.3 + Q() * 0.5) / n, [x, y] = line[Math.round(t * 58)], up = Q() < 0.62; b.twig(x, y + (up ? -1 : 1) * mix(bw * 0.5, bw * 0.1, t), (up ? -1 : 1) * (0.5 + Q() * 1.1), 30 + Q() * 20, (up ? 1 : -1) * 0.5, { from: 0.3, leaves: 5, size: 13, cols: live ? GREEN : FADED, al: 0.92 }); } b.twig(...line[60], -0.1, 34, 0.3, { from: 0.2, leaves: 5, size: 13, cols: live ? GREEN : FADED, al: 0.92 }); }
   // then hers: in full leaf if she reigns, thin if she's gone, and a blossom for every day
   for (const s of p.spots) {
-    const Q = dice(`${s.q.id}^`), c = brush(g, Q), now = s.q.now, tw = twigsOf(s), lines = tw.map((t) => c.twig(s.x, s.y - 2, t.a, (now ? 86 : 74) * t.l, t.bend, { from: 0.5, leaves: now ? 6 : 3, size: now ? 16 : 12, cols: now ? GREEN : FADED, al: now ? 0.95 : 0.7 }));
+    const Q = dice(`${s.q.id}^`), c = brush(g, Q), now = s.q.now, tw = twigsOf(s), lines = tw.map((t) => c.twig(s.x, s.y + 2, t.a, (now ? 86 : 74) * t.l, t.bend, { from: 0.5, leaves: now ? 6 : 3, size: now ? 16 : 12, cols: now ? GREEN : FADED, al: now ? 0.95 : 0.7 }));
     if (now) lines.forEach((q, i) => { const [x, y] = q[8]; c.twig(x, y, tw[i].a + (i % 2 ? 0.7 : -0.7), 26, 0.3, { from: 0.3, leaves: 3, size: 13, cols: GREEN, al: 0.95 }); });
     const n = daysOf(s.q), at: P[] = [];
     for (let i = 0; i < n; i++) {
@@ -197,10 +253,8 @@ function paint(g: G, p: Plan) {
     }
     at.sort((a, z) => a[1] - z[1]).forEach(([x, y]) => c.bloom(x, y, (now ? 7.4 : 6.2) * (0.86 + Q() * 0.3), s.q.flower.col, now ? 1 : 0.82));
   }
-  // the ground comes up over the feet of it, and grass over that
-  for (const l of p.limbs) if (l.root) { const [x, y] = l.pts[0], w = l.w0 * 1.5; g.fillStyle = '#c3bb82'; g.globalAlpha = 1; b.path(b.ring(x, y + 5, w * 1.05, 8.5, 0.1), true); g.fill(); b.wash(x, y + 5, w * 1.25, 9, '#9aa158', 0.55, 0.1); for (let i = 0; i < 4 + w / 7; i++) b.tuft(x + b.J(w * 0.95), y + 3 + R() * 7, 0.75 + R() * 0.4); }
-  if (!p.spots.length) { const q: P[] = [[p.W / 2, p.floor + 8], [p.W / 2 - 1, p.floor - 4], [p.W / 2 + 1, p.floor - 17]]; b.pen(q, 1.8, 0.9, '#5a6a28'); b.leaf(p.W / 2 + 1, p.floor - 16, -0.5, 17, GREEN[0]); b.leaf(p.W / 2 + 1, p.floor - 16, Math.PI + 0.45, 15, GREEN[1]); }
-  for (let x = x0 + 14; x < x1 - 10; x += 13 + R() * 16) b.tuft(x, p.floor + 6 + R() * 12, 0.8 + R() * 0.5);
+  // nobody yet: a bud where the first of them will be
+  if (!p.spots.length) { const x = p.W / 2, y = p.floor + 8; b.pen([[x, y], [x - 1, y + 10], [x + 2, y + 24]], 1.8, 0.9, '#5a6a28'); b.leaf(x + 2, y + 23, 0.7, 17, GREEN[0]); b.leaf(x + 2, y + 23, Math.PI - 0.6, 15, GREEN[1]); }
 }
 
 /** her picture as if it had been drawn: thinner paint in a few tones, ink where the edges are, and hatching in the dark. The dot keeps its colour */
@@ -294,7 +348,21 @@ export function createTree(root: HTMLElement, d: TreeDeps): Page {
     if (q.face) void sketch(q.face, size > 160 ? 512 : 256).then((pic) => pic && go(pic));
   };
 
-  const herName = (q: TreeQueen) => `<span class="tr-name">${q.n}</span>`;
+  const herName = (q: TreeQueen) => `<span class="tr-name" data-name="${q.id}">${q.n}</span>`;
+  /** her name in the beekeeper's hand, once the letters have come. One it can't write stays as it is */
+  const sign = async (from: ParentNode) => {
+    await loadHand();
+    from.querySelectorAll<HTMLElement>('.tr-name[data-name], .tr-name[data-kind]').forEach((e) => {
+      const say = e.dataset.kind ?? of(e.dataset.name!)?.n ?? '', long = handLong(say, 23), c = document.createElement('canvas');
+      if (!long || e.querySelector('canvas')) return;
+      const g = context(c, Math.ceil(long) + 6, 22, Math.max(2, sharp()));
+      if (!g) return;
+      write(g, say, 2, 17, 23, dice(`${e.dataset.name ?? say}n`));
+      // a queen's button says who she is itself, but this is all there is of a kind's name
+      if (e.dataset.kind) { c.setAttribute('role', 'img'); c.setAttribute('aria-label', say); } else c.setAttribute('aria-hidden', 'true');
+      e.classList.add('is-hand'); e.replaceChildren(c);
+    });
+  };
   const frames = () => {
     const up = all.filter((q) => q.hung); let last = -1;
     $('[data-hung]').innerHTML = up.length ? up.map((q) => { const R = dice(q.id); let k = (R() * 4) | 0; if (k === last) k = (k + 1) % 4; last = k; const f = FRAMES[k], [l, t, w, h] = f.hole, tip = (R() < 0.5 ? -1 : 1) * (0.7 + R() * 1.6);
@@ -317,28 +385,29 @@ export function createTree(root: HTMLElement, d: TreeDeps): Page {
   const spare = () => (on && wall().clientWidth >= 900 ? (wall().clientWidth - 470) / 2 : wall().clientWidth / 2);
   const show = (el: HTMLElement | null, ms = 420) => { if (!el || !wall().clientWidth) return; const at = where(el), h = wall().clientHeight, row = el.matches('.tr-pic, .tr-win') && !root.querySelector('.is-wide') ? where(el.parentElement!).x : at.x; goTo(row - spare(), at.y - Math.max(h * 0.45, el.offsetHeight / 2 + 74), ms); };
   const spotEl = (id: string) => root.querySelector<HTMLElement>(`[data-queen="${esc(id)}"]`);
-  /** where you come in: whoever reigns, the furthest up */
-  const first = () => p?.spots.filter((s) => s.q.now).sort((a, b) => a.y - b.y)[0] ?? p?.spots[p.spots.length - 1];
+  /** where you come in: whoever reigns, the furthest down */
+  const first = () => p?.spots.filter((s) => s.q.now).sort((a, b) => b.y - a.y)[0] ?? p?.spots[p.spots.length - 1];
 
   const draw = () => {
     all = d.queens();
     const vw = root.clientWidth || 390, vh = root.clientHeight || 650, wide = vw >= 900;
-    p = plan(all, { u: wide ? 124 : 102, v: wide ? 144 : 138, stem: 128 + Math.min(60, all.length * 4), thick: 1, w: wide ? 560 : vw - 34, h: wide ? vh - 110 : all.length ? Math.min(vh - 120, 560) : 330, foot: 124, top: 104, side: wide ? 104 : 84 });
+    p = plan(all, { u: wide ? 124 : 102, v: wide ? 144 : 138, stem: 112, thick: 1, w: wide ? 560 : vw - 34, h: wide ? vh - 110 : all.length ? Math.min(vh - 120, 560) : 330, foot: 214, top: 62, side: wide ? 104 : 84 });
     const { W, H, floor, spots } = p, start = first(), one = Math.min(vw, 460), room = Math.max(0, W + 34 - vw);
-    // on a phone the pictures hang over whoever reigns, and the records under the oldest trunk, so neither's off to one side
-    const over = clamp((start?.x ?? W / 2) + 17 - vw / 2, 0, room), under = clamp((spots[0]?.x ?? W / 2) + 17 - vw / 2, 0, room);
+    // on a phone the pictures hang over the first of them, and the records under whoever reigns, so neither's off to one side
+    const under = clamp((start?.x ?? W / 2) + 17 - vw / 2, 0, room), over = clamp((spots[0]?.x ?? W / 2) + 17 - vw / 2, 0, room);
     root.innerHTML = `<div class="tr-wall" data-long data-wall><div class="tr-world${wide ? ' is-wide' : ''}" style="--w:${W}px;--h:${H}px;--vw:${vw}px;--one:${one}px;--over:${over}px;--under:${under}px">
       <div class="tr-hung" data-hung></div>
       <div class="tr-sheet" data-sheet role="group" aria-label="The family tree"><canvas data-big aria-hidden="true"></canvas>
         ${spots.map((s) => `<button type="button" class="tr-q${s.q.now ? ' is-now' : ''}" data-queen="${s.q.id}" aria-label="Queen ${s.q.n}${s.q.now ? ', reigning now' : ''}${s.mum ? `, daughter of Queen ${s.mum.q.n}` : ''}" style="left:${s.x.toFixed(1)}px;top:${s.y.toFixed(1)}px"><canvas aria-hidden="true"></canvas>${herName(s.q)}</button>`).join('')}
-        ${all.length ? `<p class="tr-total" style="left:${clamp(spots[0].x, one / 2 - 17, W - one / 2 + 17)}px;top:${floor + 40}px">${d.totals()}</p>` : `<p class="tr-none" style="top:${floor - 150}px">No queens yet. Start day 1.</p>`}
+        ${p.kinds.map((k) => `<p class="tr-kind" style="left:${k.x.toFixed(1)}px;top:${floor}px"><span class="tr-name" data-kind="${k.name}">${k.name}</span></p>`).join('')}
+        ${all.length ? `<p class="tr-total" style="left:${clamp(start!.x, one / 2 - 17, W - one / 2 + 17)}px;top:${H - 78}px">${d.totals()}</p>` : `<p class="tr-none" style="top:${floor + 110}px">No queens yet. Start day 1.</p>`}
         <i class="tr-pin"></i><i class="tr-pin"></i><i class="tr-pin"></i><i class="tr-pin"></i></div>
       <div class="tr-wins">${d.records().map((r, i) => `<button type="button" class="tr-win" data-win="${r.id}" style="--tip:${[-1.4, 1.1, 0.8, -0.9][i % 4]}deg"><img src="${DIR}${ROSETTES[i % 4]}.webp" alt="" draggable="false"><span>${r.name}<b>${r.say}</b>${of(r.id) ? `Queen ${of(r.id)!.n}` : ''}</span></button>`).join('')}</div>
     </div></div><article class="tr-card" data-card tabindex="-1" hidden></article>`;
     const big = $<HTMLCanvasElement>('[data-big]'), k = Math.min(sharp(), Math.sqrt(9e6 / (W * H))), g = context(big, W, H, k);
     if (g) paint(g, p);
     spots.forEach((s) => oval(spotEl(s.q.id)!.querySelector('canvas')!, s.q));
-    frames(); wire();
+    frames(); wire(); void sign(root);
     sig = `${vw}x${vh}`;
   };
 
@@ -405,15 +474,15 @@ export function createTree(root: HTMLElement, d: TreeDeps): Page {
     // near enough to the top of the sheet, the foot of the pictures shows too, so you know they're there
     const y = at.y - wall().clientHeight * 0.45; goTo(at.x - spare(), Math.abs(y - top) < 150 ? top : y, ms);
   };
-  /** the first time in, the whole tree comes up out of the ground. After that only whoever's new does */
+  /** the first time in, the whole tree comes down off the bough. After that only whoever's new does */
   const grow = () => {
     const is = new Set(all.map((q) => q.id)), was = seen; seen = is;
     const news = was ? all.filter((q) => !was.has(q.id)) : all;
     if (d.still || !p || !wall().clientWidth || !news.length) { land(0); return; }
     const pop = (id: string, delay: number) => spotEl(id)?.animate([{ transform: 'translate(-50%,-50%) scale(0)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.08)', opacity: 1, offset: 0.7 }, { transform: 'translate(-50%,-50%) scale(1)' }], { duration: 380, delay, fill: 'backwards', easing: 'ease-out' });
     if (was) { land(0); news.forEach((q, i) => pop(q.id, 350 + i * Math.min(120, 900 / news.length))); return; }
-    const x = p.spots[0].x, y = p.floor, far = Math.hypot(Math.max(x, p.W - x), y) + 20, ms = 1500;
-    wall().scrollTop = 1e6; wall().scrollLeft = where(spotEl(p.spots[0].q.id)!).x - wall().clientWidth / 2;
+    const x = p.spots[0].x, y = p.floor, far = Math.hypot(Math.max(x, p.W - x), p.H - y) + 20, ms = 1500;
+    wall().scrollTop = 0; wall().scrollLeft = where(spotEl(p.spots[0].q.id)!).x - wall().clientWidth / 2;
     $('[data-big]').animate([{ clipPath: `circle(0px at ${x}px ${y}px)` }, { clipPath: `circle(${far}px at ${x}px ${y}px)` }], { duration: ms, easing: 'linear', fill: 'backwards' });
     p.spots.forEach((s) => pop(s.q.id, (Math.hypot(s.x - x, s.y - y) / far) * ms - 60));
     land(ms);
