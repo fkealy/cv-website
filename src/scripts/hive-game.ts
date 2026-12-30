@@ -843,7 +843,6 @@ export function createHiveGame(o: Opts) {
   const NEAR = [[1, 2], [0, 3], [0, 3], [1, 2]];
   const FAR = [3, 2, 1, 0];
   const MAP_AT = [[112, 196], [116, 74], [296, 200], [292, 78]];
-  const MAP_COL = ['#5f8f3e', '#7d5a78', '#7ea24c', '#3f6236'];
   // The map is comb. Each place is a cluster of cells with its own ground:
   // flowers in the meadow, heather on the heath, blossom trees in rows in the
   // orchard, dark trees along the wood's edge. What the colony hasn't seen is
@@ -2036,8 +2035,6 @@ export function createHiveGame(o: Opts) {
         <span class="hg-ap3-bank" data-ap3-bank title="Honey banked"></span>
         <button type="button" class="hg-ap3-guide" data-ap3-book aria-label="Your queens">${ICON.line}<span>Your queens</span></button>
       </div>
-      <button type="button" class="hg-guideb hg-ap3-guideb" data-ap3-guide${coarse ? '' : ' aria-keyshortcuts="G"'}><span class="hg-guideb-hex">${GUIDE_ART}</span><em data-guide-new hidden></em>${coarse ? '' : '<kbd>G</kbd>'}<span class="hg-call-txt">Guide</span></button>
-      <button type="button" class="hg-guideb hg-ap3-guideb hg-ap3-jars" data-ap3-jars aria-label="Jars of honey"><span class="hg-guideb-hex">${ICON.jar}</span><span class="hg-call-txt" data-ap3-jars-n>Jars</span></button>
       <div class="hg-ap3-sheet" data-ap3-sheet></div>
     </div>
     <div class="hg-nightin" data-night hidden>
@@ -2235,20 +2232,18 @@ export function createHiveGame(o: Opts) {
   const elAp3 = $('[data-ap3]'), elAp3Sheet = $('[data-ap3-sheet]');
   let apPick: (id: string) => void = () => {};
   const ap3 = createApiary3D({
-    models: hiveModels, tree: oakGeo, pale: appleGeo, scrub: scrubGeo, leafMat, env: o.env,
-    places: MAP_AT.map((at, i) => ({ at: at as [number, number], col: MAP_COL[i] })),
+    models: hiveModels, tree: oakGeo, lime: limeGeo, pale: appleGeo, light, leafMat, env: o.env,
     layer: $('[data-ap3-layer]'), reduceMotion: o.reduceMotion,
     onPick: (id) => apPick(id),
     onSocket: (i) => apSocket(i),
   });
   let apSocket: (i: number) => void = () => {};
-  // the island fits between the top bar and the sheet
+  // the country fits between the top bar and the sheet
   const apFit = () => {
-    elAp3.style.setProperty('--sheet', `${elAp3Sheet.offsetHeight}px`); // the guide and the jars sit on top of it
     const top = elAp3.getBoundingClientRect().top;
     // on the title, between the name and the button
     if (views.at.sheet === 'menu') ap3.resize(viewW, viewH, $('[data-title-name]').getBoundingClientRect().bottom - top, top + viewH - $('[data-title-go]').getBoundingClientRect().top);
-    else ap3.resize(viewW, viewH, $('.hg-ap3-top').getBoundingClientRect().bottom - top + 8, elAp3Sheet.offsetHeight + 12, [...elAp3.querySelectorAll<HTMLElement>('.hg-ap3-guideb')].filter((b) => b.offsetHeight).map((b) => ({ l: b.offsetLeft, r: b.offsetLeft + b.offsetWidth, t: b.offsetTop, b: b.offsetTop + b.offsetHeight })));
+    else ap3.resize(viewW, viewH, $('.hg-ap3-top').getBoundingClientRect().bottom - top + 8, elAp3Sheet.offsetHeight + 12);
   };
   const elSetup = $('[data-setup]'), elSaves = $('[data-saves]'), elPause = $('[data-pause]');
   // where the player is, and the only way to move them (see hive/views.ts)
@@ -2855,7 +2850,7 @@ export function createHiveGame(o: Opts) {
     const at = r.due ? SEASON : seasonDay(r.day) + 1;
     return `<span class="hg-season${r.due || isHarvest(r.day) ? ' is-ripe' : ''}"><span aria-hidden="true">${Array.from({ length: SEASON }, (_, i) => `<i${i < at ? ' class="on"' : ''}></i>`).join('')}${ICON.jar}</span>${seasonSay(r)}</span>`;
   };
-  // ---- the 3D apiary's sheet: the island overview, or the hive picked ----
+  // ---- the 3D apiary's sheet: where to today, or what's picked ----
   let apSel = '', apAsk = false; // apAsk: giving up the picked hive, and asked if they're sure
   const apHives = (): ApHive[] => {
     const w = loadWorld();
@@ -2870,6 +2865,7 @@ export function createHiveGame(o: Opts) {
     return [
       ...save.ruins.map((r, i): ApMark => ({ id: `r:${i}`, place: r.at, kind: r.kind, what: 'ruin', name: `Queen ${r.n}`, say: `Fell on day ${r.day}` })).reverse(),
       ...PLACES.flatMap((pl, i): ApMark[] => (lived.has(i) ? [] : save.places.includes(i) ? [{ id: `p:${i}`, place: i, kind: '', what: 'empty', name: pl.short, say: 'Nobody here now' }] : [{ id: `p:${i}`, place: i, kind: '', what: 'dark', name: 'Unexplored', say: '' }])),
+      { id: 'shed', place: 0, kind: '', what: 'shed', name: 'Your shed', say: shedSay() },
     ];
   };
   const apShow = () => ap3.show(apHives(), save.places, apSel, apMarks());
@@ -2901,6 +2897,8 @@ export function createHiveGame(o: Opts) {
         <p>She had it for ${plural(ruin.days, 'day')}.${l ? ` Her ${OWN[flowerOf(save.line, ruin.id)].name} still grow round it.` : ''}</p></div>${close}</div>
         ${l ? `<button type="button" class="hg-ap3-go" data-ap3-line="${ruin.id}">Her story</button>` : ''}`;
     }
+    if (apSel === 'shed') return `<div class="hg-ap3-head"><div><small>By the meadow</small><h3>Your shed</h3><p>${save.jars.length ? `${plural(save.jars.length, 'jar')} on the shelf.` : 'No jars on the shelf yet.'} The guide has ${save.guide.length} of ${GUIDE.length} pages filled in.</p></div>${close}</div>
+      <div class="hg-ap3-more"><button type="button" data-ap3-jars>${ICON.jar}<b>Jars</b></button><button type="button" data-ap3-guide>${GUIDE_ART}<b>Field guide</b><em data-guide-new hidden></em></button></div>`;
     const at = apSel.startsWith('p:') ? Number(apSel.slice(2)) : -1;
     if (at >= 0 && save.places.includes(at)) return `<div class="hg-ap3-head"><div><small>${PLACES[at].short}</small><h3>Nobody here now</h3><p>There's room for a hive, with the flowers to itself. Split one of yours and send the new queen here.</p></div>${close}</div>`;
     if (at >= 0) {
@@ -2949,14 +2947,19 @@ export function createHiveGame(o: Opts) {
       ${act}${more}
       ${apAsk ? `<div class="hg-ap3-ask"><p>Give up Queen ${sel.queen?.n ?? 'unknown'}'s hive? The bees and their defences go for good.</p><button type="button" data-ap3-give="yes">Give it up</button><button type="button" data-ap3-give="no">Keep it</button></div>` : '<button type="button" class="hg-ap3-link" data-ap3-give="ask">Give up this hive</button>'}`;
   };
-  const guideNew = () => { $('[data-ap3-guide]').setAttribute('aria-label', `Field guide${unread().length ? `: ${unread().length} new` : ''}`); const n = unread().length, el = $('[data-guide-new]'); el.textContent = String(n); el.hidden = !n; };
+  // what's new in the guide, on the shed it's kept in
+  const shedSay = () => (unread().length ? `${unread().length} new` : 'Jars and guide');
+  const guideNew = () => {
+    const t = elAp3.querySelector('.hg-ap3-tag.is-shed small'), n = unread().length, el = elAp3.querySelector<HTMLElement>('[data-guide-new]');
+    if (t) t.textContent = shedSay();
+    if (el) { el.textContent = String(n); el.hidden = !n; el.closest('button')!.setAttribute('aria-label', `Field guide${n ? `: ${n} new` : ''}`); }
+  };
   const apDraw = () => {
     const w = loadWorld();
     elAp3.querySelector('[data-ap3-strip]')!.textContent = `${plural(w.cols.length, 'hive')} · ${save.places.length} of ${PLACES.length} places reached`;
     elAp3.querySelector('[data-ap3-bank]')!.innerHTML = `<i class="hg-hex"></i>${save.bank.toLocaleString('en-GB')}`;
-    guideNew();
-    $('[data-ap3-jars-n]').textContent = save.jars.length ? plural(save.jars.length, 'jar') : 'Jars';
     elAp3Sheet.innerHTML = apSheetHTML();
+    guideNew();
     elAp3Sheet.classList.toggle('is-hive', !!apSel);
     const sh = elAp3Sheet;
     sh.querySelectorAll<HTMLElement>('[data-ap3-pick]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); apPick(b.dataset.ap3Pick!); }));
@@ -2964,6 +2967,8 @@ export function createHiveGame(o: Opts) {
       e.stopPropagation();
       visit(b.dataset.play!);
     }));
+    sh.querySelector('[data-ap3-guide]')?.addEventListener('click', (e) => { e.stopPropagation(); openBook('guide'); });
+    sh.querySelector('[data-ap3-jars]')?.addEventListener('click', (e) => { e.stopPropagation(); openBook('jars'); $('[data-colony-back]').focus({ preventScroll: true }); });
     sh.querySelector('[data-ap3-new]')?.addEventListener('click', (e) => { e.stopPropagation(); seam(elAp3, 'is-diving', 420, apOn, newColony); });
     sh.querySelectorAll<HTMLElement>('[data-ap3-split]').forEach((b) => b.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -3036,7 +3041,7 @@ export function createHiveGame(o: Opts) {
       if (wbc && i === WBC_NO_RING) return [];
       const t = c.towers.find((tw) => tw.slot === i);
       const pips = t ? `<span class="hg-sock-pips">${Array.from({ length: topOfKind(t.kind) }, (_, k) => `<i class="${k < t.lvl ? 'on' : ''}"></i>`).join('')}</span>` : '';
-      // the hive on the island faces the other way to the one in the meadow
+      // the hive at the apiary faces the other way to the one in the meadow
       return [{ i, dx: -sl.x * RING_K, dz: -sl.z * RING_K, cls: `${t ? 'is-built' : ''}${t?.form ? ' is-grown' : ''}${stockRing === i ? ' is-sel' : ''}`,
         html: t ? `${iconOf(t.kind)}${pips}` : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v10M7 12h10"/></svg>',
         label: t ? (t.form ? postName(t.form, t.q) : `${TOWERS[t.kind].name}, level ${t.lvl}`) : 'Empty ring' }];
@@ -3118,7 +3123,7 @@ export function createHiveGame(o: Opts) {
       beginDays(false, false, null);
     });
   };
-  // the island drawn afresh. In from the meadow, up from the hive you're on;
+  // the country drawn afresh. In from the meadow, up from the hive you're on;
   // out of a hive, back up from its door. still: the camera's here already
   const apArrive = (at = '', still = false) => {
     apDef = apAsk = apSplit = false;
@@ -6133,8 +6138,6 @@ export function createHiveGame(o: Opts) {
   on('[data-title-look]', titleLook);
   elMenu.addEventListener('click', (e) => { if (!(e.target as HTMLElement).closest('button, .hg-challenge')) titleLook(); });
   on('[data-ap3-book]', () => { lineSel = ''; openBook('line'); });
-  on('[data-ap3-guide]', () => openBook('guide'));
-  on('[data-ap3-jars]', () => { openBook('jars'); $('[data-colony-back]').focus({ preventScroll: true }); });
   on('[data-ap3-saves]', () => openSaves());
   on('[data-saves-menu]', () => menu());
   on('[data-saves-exit]', () => o.onExit());

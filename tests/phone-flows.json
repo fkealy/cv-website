@@ -177,7 +177,7 @@
     "steps": [
       [
         "guide",
-        "await tap('[data-title-look]', 900); await tap('[data-ap3-guide]', 700);"
+        "await tap('[data-title-look]', 900); await tap('.hg-ap3-tag.is-shed', 900); await tap('[data-ap3-guide]', 700);"
       ],
       [
         "guide entry",
@@ -433,7 +433,7 @@
     "steps": [
       [
         "flowers all",
-        "await tap('[data-title-look]', 900); const q = __hive.probe; q.save.guide = q.guideKeys.slice(); q.save.places = [0, 1, 2, 3]; q.save.guide.forEach((k) => { q.save.worked[k] = 50; }); q.save.worked.borage = 0; q.save.worked.apple = 20; await tap('[data-ap3-guide]', 700); if (document.querySelector('.is-reading [data-g-all]')?.checkVisibility()) await tap('[data-g-all]', 500);"
+        "await tap('[data-title-look]', 900); const q = __hive.probe; q.save.guide = q.guideKeys.slice(); q.save.places = [0, 1, 2, 3]; q.save.guide.forEach((k) => { q.save.worked[k] = 50; }); q.save.worked.borage = 0; q.save.worked.apple = 20; await tap('.hg-ap3-tag.is-shed', 900); await tap('[data-ap3-guide]', 700); if (document.querySelector('.is-reading [data-g-all]')?.checkVisibility()) await tap('[data-g-all]', 500);"
       ],
       [
         "flower lavender",
@@ -607,8 +607,12 @@
         "if (innerHeight < 500) return; await tap('[data-ap3-pick=\"\"]', 900); __hive.probe.save.places.push(1); await tap('.hg-ap3-tag.is-dark', 900); if (!document.querySelector('[data-ap3-sheet] h3').textContent.includes('Nobody')) throw new Error('not the empty place');"
       ],
       [
+        "trouble shed",
+        "await tap('[data-ap3-pick=\"\"]', 900); await tap('.hg-ap3-tag.is-shed', 1200);"
+      ],
+      [
         "trouble jars",
-        "await tap('[data-ap3-pick=\"\"]', 900); await tap('[data-ap3-jars]', 900);"
+        "await tap('[data-ap3-jars]', 900);"
       ]
     ]
   },

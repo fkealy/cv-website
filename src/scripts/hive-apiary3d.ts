@@ -1,13 +1,14 @@
-// The apiary, in 3D: the keeper's land as a little model on the table. The
-// four places are cells of comb, each with its own ground and its own things
-// growing; the places the bees haven't reached are bare dark comb. Every
-// colony is its real hive, standing where it lives, with a ring of light round
-// it for how its day will go without the keeper: green holds, amber loses a
-// few bees, red is overrun or falls. Hornets circle the ones in danger; bees come and go from
-// every door, fewer from a weak one. The names float over the hives as
-// buttons, so a hive can be picked by tapping it, its name, or the keyboard.
+// The apiary: the country the hives are in, from high up (hive/country.ts is the
+// land itself). Every colony is its real hive, standing where it lives, and it
+// grows a touch as the view pulls back, but never past the size of a house. Hornets circle
+// the ones in danger; bees come and go from every door, fewer from a weak one.
+// The places the bees haven't reached are under cloud. The names float over the
+// hives as buttons, so a hive can be picked by tapping it, its name, or the
+// keyboard.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { lean, wreck } from './hive/ending';
+import { type Country, HAZE, createCountry } from './hive/country';
 import { type Box, spread, type Spot } from './hive/labels';
 
 export type ApHive = {
@@ -23,16 +24,16 @@ export type ApHive = {
   flags: { k: string; say: string }[]; // weakened, harvest ready
 };
 /** something else with a name on the board: a hive that fell, a place nobody's reached, a place with nobody in it */
-export type ApMark = { id: string; place: number; kind: string; what: 'ruin' | 'dark' | 'empty'; name: string; say: string };
+export type ApMark = { id: string; place: number; kind: string; what: 'ruin' | 'dark' | 'empty' | 'shed'; name: string; say: string };
 type Model = () => { g: THREE.Group };
 export type ApDeps = {
   models: Record<string, Model>;
   tree: THREE.BufferGeometry;
+  lime: THREE.BufferGeometry;
   pale: THREE.BufferGeometry;
-  scrub: THREE.BufferGeometry;
+  light: boolean; // a phone: fewer of everything
   leafMat: THREE.Material;
   env: THREE.Texture;
-  places: { col: string; at: readonly [number, number] }[]; // the 2D map's colour and spot for each place
   layer: HTMLElement; // the names go in here
   reduceMotion: boolean;
   onPick: (id: string) => void;
@@ -40,103 +41,78 @@ export type ApDeps = {
 };
 export type ApSocket = { i: number; dx: number; dz: number; html: string; cls: string; label: string };
 
-const R = 1; // a cell of comb, centre to corner
-const SQ3 = Math.sqrt(3);
 const CROWN = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 15h14l1-9-4.5 3.5L10 4 6.5 9.5 2 6z"/></svg>';
-const ISLAND = 13.5;
-// the 2D map's spots, centred and brought down to the model's size
-const toWorld = (at: readonly [number, number]) => [(at[0] - 204) / 11, (at[1] - 137) / 11] as const;
 // where the hives in one place stand, round its middle
 export const SPOTS = [[0, 0], [2.5, 0.9], [-2.5, 0.9], [0, 2.7], [2.5, -1.7], [-2.5, -1.7], [0, -2.8]];
 const FELL = [[4.4, 1.7], [4.4, -2.4]]; // and the ones that fell
-const RING_COL = [new THREE.Color(0.45, 0.9, 0.35), new THREE.Color(1.6, 1.05, 0.25), new THREE.Color(3.2, 0.55, 0.3)];
+
 
 export function createApiary3D(d: ApDeps) {
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog('#07070b', 34, 80);
+  scene.fog = new THREE.Fog(HAZE, 50, 120);
   scene.environment = d.env;
-  scene.environmentIntensity = 0.45;
-  scene.add(new THREE.HemisphereLight('#ffe1b8', '#21160c', 1.4));
-  const sun = new THREE.DirectionalLight('#ffc48a', 2.2);
-  sun.position.set(-6, 12, 5);
+  scene.environmentIntensity = 0.5;
+  // the sky, paler towards the ground
+  const skyC = document.createElement('canvas');
+  skyC.width = 4;
+  skyC.height = 256;
+  { const x = skyC.getContext('2d')!, f = x.createLinearGradient(0, 0, 0, 256); f.addColorStop(0, '#86b4cf'); f.addColorStop(0.16, '#b9d0d3'); f.addColorStop(0.34, `#${HAZE.getHexString()}`); f.addColorStop(1, `#${HAZE.getHexString()}`); x.fillStyle = f; x.fillRect(0, 0, 4, 256); }
+  const sky = new THREE.CanvasTexture(skyC);
+  sky.colorSpace = THREE.SRGBColorSpace;
+  scene.background = sky;
+  scene.add(new THREE.HemisphereLight('#e2eefc', '#7d7d5c', 1.15));
+  const sun = new THREE.DirectionalLight('#ffe6c4', 1.75);
+  sun.position.set(-7, 9, 6);
   scene.add(sun);
-  const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 200);
+  const camera = new THREE.PerspectiveCamera(44, 1, 0.3, 260);
 
-  // ---- the land: an island of comb ----
-  const cells: { x: number; z: number; own: number; wild: boolean }[] = [];
-  const centres = d.places.map((p) => toWorld(p.at));
-  const wob = (x: number, z: number) => Math.sin(x * 0.7) * 0.9 + Math.sin(z * 0.9 + 1.3) * 0.8;
-  for (let r = -12; r <= 12; r++) for (let q = -14; q <= 14; q++) {
-    const x = SQ3 * R * (q + r / 2), z = 1.5 * R * r;
-    if (Math.hypot(x * 0.82, z) > ISLAND + wob(x, z)) continue;
-    let own = 0, best = Infinity;
-    centres.forEach(([cx, cz], i) => { const dd = Math.hypot(x - cx, z - cz); if (dd < best) { best = dd; own = i; } });
-    cells.push({ x, z, own, wild: best > 6.4 });
-  }
-  const cellGeo = new THREE.CylinderGeometry(R * 0.95, R * 0.95, 1, 6);
-  cellGeo.translate(0, -0.5, 0); // its top at y = 0, so the scale sets the height
-  const cellMesh = new THREE.InstancedMesh(cellGeo, new THREE.MeshStandardMaterial({ roughness: 0.92 }), cells.length);
-  cellMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cells.length * 3), 3);
-  scene.add(cellMesh);
-  // a dark rim underneath, so the island sits on something
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(ISLAND + 1.2, ISLAND + 0.4, 0.8, 48), new THREE.MeshStandardMaterial({ color: '#16100a', roughness: 1 }));
-  base.scale.z = 0.86;
-  base.position.y = -0.95;
-  scene.add(base);
-  const TOPS = { known: 0.42, wild: 0.3, fog: 0.16 };
-  const topOf = (c: { own: number; wild: boolean }, known: Set<number>) => (!known.has(c.own) ? TOPS.fog : c.wild ? TOPS.wild : TOPS.known);
-
-  // what grows: the game's own trees, blossom and scrub, smaller
-  const grow = (geo: THREE.BufferGeometry, n: number) => {
-    const m = new THREE.InstancedMesh(geo, d.leafMat, n);
-    m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3);
-    m.frustumCulled = false;
-    m.count = 0;
-    scene.add(m);
-    return m;
+  // ---- the land. A wide screen has the places further apart, so turning a phone makes it again ----
+  let land!: Country, wide: boolean | null = null, last: Parameters<typeof show> | null = null;
+  const lay = (w: boolean) => {
+    if (w === wide) return false;
+    if (land) land.dispose();
+    land = createCountry({ wide: w, light: d.light, oak: d.tree, lime: d.lime, apple: d.pale, leafMat: d.leafMat });
+    scene.add(land.group);
+    wide = w;
+    return true;
   };
-  const trees = grow(d.tree, 120), pale = grow(d.pale, 80), scrub = grow(d.scrub, 520);
-  const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3(), col = new THREE.Color();
-  const UP = new THREE.Vector3(0, 1, 0);
+  const v3 = new THREE.Vector3();
   let seed = 11;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const put = (m: THREE.InstancedMesh, x: number, y: number, z: number, sx: number, sy: number, c: string) => {
-    if (m.count >= m.instanceMatrix.count) return;
-    q4.setFromAxisAngle(UP, rnd() * 6.3);
-    m4.compose(v3.set(x, y, z), q4, s3.set(sx, sy, sx));
-    m.setMatrixAt(m.count, m4);
-    m.setColorAt(m.count, col.set(c));
-    m.count++;
-  };
-  const FLOWERS = ['#f4f0e6', '#f6d6e4', '#d9c4f0', '#f7e08a', '#f2a7b6'];
-  const HEATHER = ['#c879b8', '#b45ea8', '#d35a9c', '#f2c21d'];
-  const BLOSSOM = ['#ffffff', '#f3e2e7', '#fff4f6'];
-  const FOG = new THREE.Color('#231a10'), WILD = new THREE.Color('#2c3a1a');
 
   // ---- the hives ----
   const hives = new THREE.Group();
   scene.add(hives);
-  const ringGeo = new THREE.RingGeometry(1.3, 1.6, 6);
-  ringGeo.rotateX(-Math.PI / 2);
-  const selGeo = new THREE.RingGeometry(1.8, 1.9, 6);
-  selGeo.rotateX(-Math.PI / 2);
-  const selMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.45, 1.1), toneMapped: false, transparent: true, opacity: 0.85 });
-  const hornetGeo = new THREE.SphereGeometry(0.14, 8, 6);
-  hornetGeo.scale(1, 0.9, 1.7);
-  const hornetMat = new THREE.MeshStandardMaterial({ color: '#c8741e', roughness: 0.5, emissive: new THREE.Color('#5a1e04'), emissiveIntensity: 0.6 });
-  type Placed = { h: ApHive; x: number; y: number; z: number; ring: THREE.Mesh; sel: THREE.Mesh; hornets: THREE.Mesh[]; tag: HTMLButtonElement; line: HTMLElement; w: number; h2: number; off: Spot | null; to: Spot | null; pick: THREE.Object3D };
+  const shadeGeo = new THREE.CircleGeometry(1, 20);
+  shadeGeo.rotateX(-Math.PI / 2);
+  const shadeMat = new THREE.MeshBasicMaterial({ color: '#243318', transparent: true, opacity: 0.34, depthWrite: false });
+  const hornetGeo = (() => {
+    const tint = (g: THREE.BufferGeometry, c: (z: number) => string) => { const p = g.attributes.position, a = new Float32Array(p.count * 3), k = new THREE.Color(); for (let i = 0; i < p.count; i++) { k.set(c(p.getZ(i))); a.set([k.r, k.g, k.b], i * 3); } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+    const tail = new THREE.SphereGeometry(0.1, 10, 14); // striped across, dark at the tip
+    tail.rotateX(Math.PI / 2);
+    tail.scale(1, 0.95, 1.9);
+    tail.translate(0, 0, -0.16);
+    const head = new THREE.SphereGeometry(0.075, 8, 6);
+    head.translate(0, 0.01, 0.2);
+    const chest = new THREE.SphereGeometry(0.095, 8, 6);
+    chest.translate(0, 0.02, 0.08);
+    const wing = (k: number) => { const w = new THREE.SphereGeometry(0.12, 8, 4); w.scale(0.55, 0.06, 1.5); w.rotateY(k * 0.7); w.translate(k * 0.14, 0.1, -0.06); return tint(w, () => '#d8cdb8'); };
+    return mergeGeometries([tint(tail, (z) => (z < -0.29 || Math.sin(z * 48) > 0.25 ? '#2a1408' : '#e08a1e')), tint(head, () => '#d9861f'), tint(chest, () => '#3a1a0a'), wing(1), wing(-1)])!;
+  })();
+  const hornetMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 });
+  type Placed = { h: ApHive; x: number; y: number; z: number; grow: { o: THREE.Object3D; s: number }[]; hornets: THREE.Mesh[]; tag: HTMLButtonElement; line: HTMLElement; w: number; h2: number; off: Spot | null; to: Spot | null; pick: THREE.Object3D };
   let placed: Placed[] = [];
   // bees: points that loop out from each door and back
   const BEES = 160;
   const beeGeo = new THREE.BufferGeometry();
   beeGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(BEES * 3), 3));
-  const beePts = new THREE.Points(beeGeo, new THREE.PointsMaterial({ color: new THREE.Color(1.5, 1.1, 0.35), size: 0.14, toneMapped: false }));
+  const beePts = new THREE.Points(beeGeo, new THREE.PointsMaterial({ color: '#3a2408', size: 0.08 }));
   beePts.frustumCulled = false;
   scene.add(beePts);
   let beeOf: { p: Placed; ph: number; r: number; sp: number; tilt: number }[] = [];
 
   // how far over it a name goes
-  const TALL = (kind: string) => ({ topbar: 1.6, ruin: 1.3, dark: 0.2, empty: 0.2 })[kind] ?? 2;
+  const TALL = (kind: string) => ({ topbar: 1.6, ruin: 1.3, dark: 2.6, empty: 0.4, shed: 2 })[kind] ?? 2;
 
   let sel = '';
   // ---- a hive's rings, for sending defences: sockets on the ground before its door ----
@@ -187,7 +163,7 @@ export function createApiary3D(d: ApDeps) {
     clearSocks();
     sizes.disconnect();
     placed.forEach((p) => { p.tag.remove(); p.line.remove(); });
-    hives.children.slice().forEach((c: THREE.Object3D) => { hives.remove(c); c.traverse((m: THREE.Object3D) => { if (m instanceof THREE.Mesh && m.geometry !== ringGeo && m.geometry !== selGeo && m.geometry !== hornetGeo && m.geometry !== sockGeo) m.geometry.dispose(); }); });
+    hives.children.slice().forEach((c: THREE.Object3D) => { hives.remove(c); c.traverse((m: THREE.Object3D) => { if (m instanceof THREE.Mesh && m.geometry !== shadeGeo && m.geometry !== hornetGeo && m.geometry !== sockGeo) m.geometry.dispose(); }); });
     placed = [];
   };
   // a hive's forecast changed (defences sent): its ring and its label follow
@@ -195,7 +171,6 @@ export function createApiary3D(d: ApDeps) {
     const p = placed.find((pp) => pp.h.id === h.id);
     if (!p) return;
     p.h = { ...p.h, lvl: h.lvl, say: h.say };
-    (p.ring.material as THREE.MeshBasicMaterial).color.copy(RING_COL[h.lvl]);
     p.tag.classList.remove('is-0', 'is-1', 'is-2');
     p.tag.classList.add(`is-${h.lvl}`);
     const sm = p.tag.querySelector('small');
@@ -203,97 +178,70 @@ export function createApiary3D(d: ApDeps) {
   });
 
   // its name, the line to it, and where it all goes
-  const stand = (h: ApHive, x: number, y: number, z: number, ring: THREE.Mesh, selRing: THREE.Mesh, hornets: THREE.Mesh[], tag: HTMLButtonElement, pick: THREE.Object3D) => {
+  const stand = (h: ApHive, x: number, y: number, z: number, grow: Placed['grow'], hornets: THREE.Mesh[], tag: HTMLButtonElement, pick: THREE.Object3D) => {
     const line = document.createElement('span'); // from a name to its hive, when it can't sit right over it
     line.className = `hg-ap3-lead${tag.classList.contains('is-mark') ? ' is-mark' : ''}`;
     d.layer.prepend(line);
     d.layer.appendChild(tag);
-    placed.push({ h, x, y, z, ring, sel: selRing, hornets, tag, line, w: tag.offsetWidth, h2: tag.offsetHeight, off: null, to: null, pick });
+    placed.push({ h, x, y, z, grow, hornets, tag, line, w: tag.offsetWidth, h2: tag.offsetHeight, off: null, to: null, pick });
     sizes.observe(tag);
   };
   const show = (list: ApHive[], known: number[], pick: string, marks: ApMark[] = []) => {
-    const k = new Set(known);
+    last = [list, known, pick, marks];
+    lay(aspect >= 1);
+    const k = new Set(known), centres = land.at;
     list.forEach((h) => k.add(h.place)); // a colony's place is always known
-    // the land
+    land.known(k, d.reduceMotion);
     seed = 11;
-    trees.count = pale.count = scrub.count = 0;
     const hiveSpots: [number, number][] = [];
     const byPlace = new Map<number, ApHive[]>();
     list.forEach((h) => byPlace.set(h.place, [...(byPlace.get(h.place) ?? []), h]));
     byPlace.forEach((hs, pl) => hs.forEach((_, i) => { const [cx, cz] = centres[pl] ?? [0, 0], s = SPOTS[i % SPOTS.length]; hiveSpots.push([cx + s[0], cz + s[1]]); }));
-    // the empty hives, off to the side nearest the middle of the island, out from behind the ones being kept
+    // the empty hives, off to the side nearest the river, out from behind the ones being kept
     const left = new Map<number, number>(), ruinAt = marks.filter((r) => r.what === 'ruin').flatMap((r) => {
       const k2 = left.get(r.place) ?? 0;
       left.set(r.place, k2 + 1);
       if (k2 >= FELL.length) return [];
       const [cx, cz] = centres[r.place] ?? [0, 0];
-      return [{ mark: r, first: !k2, kind: r.kind, x: cx - Math.sign(cx) * FELL[k2][0], z: cz + FELL[k2][1], turn: 5 + k2 }];
+      return [{ mark: r, first: !k2, kind: r.kind, x: cx - Math.sign(cx) * (FELL[k2][0] - 1), z: cz + FELL[k2][1], turn: 5 + k2 }];
     });
-    const clear = (x: number, z: number, r = 1.8) => ruinAt.every((h) => Math.hypot(x - h.x, z - h.z) > r * 0.8) && hiveSpots.every(([hx, hz]) => Math.hypot(x - hx, z - hz) > r);
-    cells.forEach((c, i) => {
-      const top = topOf(c, k) + (k.has(c.own) ? Math.sin(c.x * 1.3 + c.z) * 0.035 : 0);
-      m4.compose(v3.set(c.x, top, c.z), q4.identity(), s3.set(1, top + 0.4, 1));
-      cellMesh.setMatrixAt(i, m4);
-      if (!k.has(c.own)) col.copy(FOG).offsetHSL(0, 0, (rnd() - 0.5) * 0.03);
-      else if (c.wild) col.copy(WILD).offsetHSL(0, 0, (rnd() - 0.5) * 0.04);
-      else if (ruinAt.some((h) => Math.hypot(c.x - h.x, c.z - h.z) < 1.25)) col.set('#4d4232').offsetHSL(0, 0, (rnd() - 0.5) * 0.04); // bare ground where one fell
-      else col.set(d.places[c.own].col).offsetHSL(0, 0, (rnd() - 0.5) * 0.05);
-      cellMesh.setColorAt(i, col);
-      if (!k.has(c.own)) return;
-      // a few things on each cell, kept off the hives
-      const jx = () => c.x + (rnd() - 0.5) * 1.1, jz = () => c.z + (rnd() - 0.5) * 1.1;
-      if (c.wild) {
-        if (rnd() < 0.35) { const x = jx(), z = jz(); if (clear(x, z)) put(rnd() < 0.4 ? trees : scrub, x, top, z, 0.32, 0.32, '#3d5a26'); }
-        return;
-      }
-      if (c.own === 0) for (let n = 0; n < 3; n++) { const x = jx(), z = jz(); if (clear(x, z, 1.6)) put(scrub, x, top, z, 0.2, 0.22, FLOWERS[Math.floor(rnd() * FLOWERS.length)]); }
-      if (c.own === 1) for (let n = 0; n < 2; n++) { const x = jx(), z = jz(); if (clear(x, z)) put(scrub, x, top, z, 0.42, 0.42, HEATHER[Math.floor(rnd() * HEATHER.length)]); }
-      if (c.own === 2 && Math.round(c.z / 1.5) % 2 === 0 && clear(c.x, c.z, 1.9)) put(pale, c.x, top, c.z, 0.42, 0.42, BLOSSOM[Math.floor(rnd() * BLOSSOM.length)]);
-      if (c.own === 3 && rnd() < 0.7) { const x = jx(), z = jz(); if (clear(x, z, 2)) put(trees, x, top, z, 0.48, 0.5 + rnd() * 0.2, '#ffffff'); }
-    });
-    cellMesh.instanceMatrix.needsUpdate = true;
-    cellMesh.instanceColor!.needsUpdate = true;
-    for (const m of [trees, pale, scrub]) { m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; }
-
     // the hives
     clearHives();
+    crowd = Math.max(0, ...[...byPlace.values()].map((hs) => hs.length)) > 1 ? 1.1 : 1.2;
     let n = 0;
     byPlace.forEach((hs, pl) => hs.forEach((h, i) => {
       const [x, z] = hiveSpots[n++];
-      const y = TOPS.known;
+      const y = land.height(x, z);
       void pl; void i;
       const g = (d.models[h.kind] ?? d.models.skep)().g;
-      g.scale.multiplyScalar(h.kind === 'skep' ? 1 : 0.8);
+      g.scale.multiplyScalar(h.kind === 'skep' ? 1.05 : 0.88);
       g.rotation.y = Math.PI; // the door to the front
       g.position.set(x, y, z);
       hives.add(g);
-      const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: RING_COL[h.lvl], toneMapped: false, transparent: true }));
-      ring.position.set(x, y + 0.02, z);
-      const selRing = new THREE.Mesh(selGeo, selMat);
-      selRing.position.copy(ring.position);
-      hives.add(ring, selRing);
-      const hornets = h.lvl === 2 ? [0, 1, 2].map(() => { const m = new THREE.Mesh(hornetGeo, hornetMat); hives.add(m); return m; }) : [];
+      const shade = new THREE.Mesh(shadeGeo, shadeMat);
+      shade.position.set(x + 0.55, y + 0.03, z - 0.35);
+      shade.scale.set(1.25, 1, 0.85);
+      hives.add(shade);
+      const hornets = h.lvl === 2 ? [0, 1, 2, 3, 4].map(() => { const m = new THREE.Mesh(hornetGeo, hornetMat); hives.add(m); return m; }) : [];
       const tag = document.createElement('button');
       tag.type = 'button';
       tag.className = `hg-ap3-tag is-${h.lvl}${h.active ? ' is-active' : ''}`;
       tag.innerHTML = `<b>${h.name}${h.spares ? `<u>${CROWN}${h.spares}</u>` : ''}</b><small>${h.say}</small>${h.flags.map((f) => `<i class="is-${f.k}" style="--k:${n}">${f.say}</i>`).join('')}`;
       tag.setAttribute('aria-label', `${h.name}: ${h.say}${h.flags.map((f) => `. ${f.say}`).join('')}. ${h.spares || 'No'} spare ${h.spares === 1 ? 'queen' : 'queens'}`);
       tag.addEventListener('click', (e) => { e.stopPropagation(); d.onPick(h.id); });
-      stand(h, x, y, z, ring, selRing, hornets, tag, g);
+      stand(h, x, y, z, [{ o: g, s: g.scale.x }, { o: shade, s: 1.25 }], hornets, tag, g);
     }));
     // the rest of the board: hives that fell, and places with nobody in them.
     // Their names are quieter, and get out of the way of the living
     const mark = (r: ApMark, x: number, z: number, g: THREE.Object3D, named = true) => {
-      const y = r.what === 'dark' ? TOPS.fog : TOPS.known, ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ visible: false })), selRing = new THREE.Mesh(selGeo, selMat);
-      selRing.position.set(x, y + 0.02, z);
-      hives.add(selRing);
+      const y = land.height(x, z);
       const tag = document.createElement('button');
       tag.type = 'button';
-      tag.className = `hg-ap3-tag is-mark is-${r.what}`;
+      tag.className = `hg-ap3-tag ${r.what === 'shed' ? '' : 'is-mark '}is-${r.what}`;
       tag.innerHTML = `<b>${r.name}</b>${r.say ? `<small>${r.say}</small>` : ''}`;
       tag.addEventListener('click', (e) => { e.stopPropagation(); d.onPick(r.id); });
       tag.hidden = !named;
-      stand({ id: r.id, place: r.place, kind: r.what, lvl: 0, name: r.name, say: r.say, active: false, bees: 0, spares: 0, flags: [] }, x, y, z, ring, selRing, [], tag, g);
+      stand({ id: r.id, place: r.place, kind: r.what, lvl: 0, name: r.name, say: r.say, active: false, bees: 0, spares: 0, flags: [] }, x, y, z, [], [], tag, g);
     };
     ruinAt.forEach((r) => {
       const g = wreck((d.models[r.kind] ?? d.models.skep)().g, 1.6), out = new THREE.Group();
@@ -301,11 +249,20 @@ export function createApiary3D(d: ApDeps) {
       lean(g, 1);
       out.add(g);
       out.rotation.y = Math.PI + r.turn;
-      out.position.set(r.x, TOPS.known, r.z);
+      out.position.set(r.x, land.height(r.x, r.z), r.z);
       hives.add(out);
       mark(r.mark, r.x, r.z, out, r.first);
     });
-    marks.filter((r) => r.what !== 'ruin' && !ruinAt.some((h) => h.mark.place === r.place)).forEach((r) => { const [x, z] = centres[r.place]; mark(r, x, z, new THREE.Object3D()); });
+    // the shed: its name, and a box round it to tap
+    const shed = marks.find((r) => r.what === 'shed');
+    if (shed) {
+      const [x, z] = land.shed, box = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2, 2.2));
+      box.position.set(x, land.height(x, z) + 1, z);
+      box.visible = false;
+      hives.add(box);
+      mark(shed, x, z, box);
+    }
+    marks.filter((r) => r.what !== 'ruin' && r.what !== 'shed' && !ruinAt.some((h) => h.mark.place === r.place)).forEach((r) => { const [x, z] = centres[r.place]; mark(r, x, z, new THREE.Object3D()); });
     // bees, shared out: more from a strong hive, a trickle from a weak one
     beeOf = [];
     const total = placed.reduce((a, p) => a + Math.min(14, Math.ceil(p.h.bees / (p.h.lvl === 2 ? 3 : 1.5))), 0);
@@ -318,26 +275,27 @@ export function createApiary3D(d: ApDeps) {
     select(pick, true);
   };
 
-  // ---- the camera: the whole island, or close on one hive ----
+  // ---- the camera: the whole country, or close on one hive ----
   let band = 400, blocked: Box[] = []; // buttons the names keep off
   let layW = 1, layH = 1, spreadIn = 0;
   let aspect = 1, padTop = 0.1, padBottom = 0.1;
-  const cur = { x: 0, z: 0.6, dist: 30, pitch: 0.95, yaw: 0 };
-  const goal = { x: 0, z: 0.6, dist: 30, pitch: 0.95 };
-  let overDist = 30, yawDrag = 0;
+  const cur = { x: 0, z: -13, dist: 40, pitch: 0.66, yaw: 0 };
+  const goal = { x: 0, z: -13, dist: 40, pitch: 0.66 };
+  let overDist = 40, high = 0.66, yawDrag = 0;
   const place = (c: typeof cur) => {
     const yaw = c.yaw + yawDrag;
-    camera.position.set(c.x + Math.sin(yaw) * Math.cos(c.pitch) * c.dist, Math.sin(c.pitch) * c.dist, c.z + Math.cos(yaw) * Math.cos(c.pitch) * c.dist);
-    camera.lookAt(c.x, 0, c.z);
+    const y = land.height(c.x, c.z);
+    camera.position.set(c.x + Math.sin(yaw) * Math.cos(c.pitch) * c.dist, y + Math.sin(c.pitch) * c.dist, c.z + Math.cos(yaw) * Math.cos(c.pitch) * c.dist);
+    camera.lookAt(c.x, y, c.z);
     camera.updateMatrixWorld();
   };
-  // the band of the screen the island has to fit in, between the top bar and
+  // the band of the screen the 4 places have to fit in, between the top bar and
   // the sheet (in the offset camera's own terms, the band is the middle)
   const fits = () => {
     const half = 1 - padTop - padBottom, yLo = -half, yHi = half;
-    for (const [x, z] of [[-ISLAND - 1, 0], [ISLAND + 1, 0], [0, -ISLAND * 0.9], [0, ISLAND * 0.9], [-9, 9], [9, 9], [-9, -9], [9, -9]]) {
-      const p = v3.set(x, 0.4, z).project(camera);
-      if (Math.abs(p.x) > 0.96 || p.y < yLo || p.y > yHi) return false;
+    for (const [x, z] of land.at) for (const [a, h, b] of [[-3, 0, 1.6], [3, 0, 1.6], [0, 3.4, 0]]) {
+      const p = v3.set(x + a, land.height(x, z) + h, z + b).project(camera);
+      if (Math.abs(p.x) > 0.97 || p.y < yLo || p.y > yHi) return false;
     }
     return true;
   };
@@ -348,6 +306,7 @@ export function createApiary3D(d: ApDeps) {
     aspect = w / h;
     layW = d.layer.clientWidth || w;
     layH = d.layer.clientHeight || h;
+    if (lay(aspect >= 1) && last) show(...last);
     camera.aspect = aspect;
     camera.fov = aspect < 0.8 ? 44 : 34;
     padTop = top / h;
@@ -355,17 +314,20 @@ export function createApiary3D(d: ApDeps) {
     // the middle of the picture in the middle of the band, not the screen
     camera.setViewOffset(w, h, 0, (bottom - top) / 2, w, h);
     camera.updateProjectionMatrix();
-    // the island, as big as it'll go in the band
-    const c = { x: 0, z: 0.6, dist: 12, pitch: 0.95, yaw: 0 };
-    for (; c.dist < 120; c.dist += 0.5) {
-      place(c);
-      if (fits()) break;
+    // the 4 of them, as big as they'll go in the band
+    high = aspect < 1 ? 0.66 : 0.52;
+    const FAR = 47; // past this it's all fields: a phone on its side lets a cloud run off instead
+    let c = { x: 0, z: -13, dist: FAR, pitch: high, yaw: 0 };
+    for (let z = -5; z >= -22; z -= 1) for (let dist = 16; dist < c.dist; dist += 0.5) {
+      const at = { ...c, z, dist };
+      place(at);
+      if (fits()) { c = at; break; }
     }
     overDist = c.dist;
     over.x = c.x; over.z = c.z;
-    if (!sel) Object.assign(goal, { x: over.x, z: over.z, dist: overDist, pitch: 0.95 });
+    if (!sel) Object.assign(goal, { x: over.x, z: over.z, dist: overDist, pitch: high });
   };
-  const over = { x: 0, z: 0.6 };
+  const over = { x: 0, z: -13 };
   let ride: { from: { x: number; z: number; dist: number; pitch: number }; t: number; dur: number } | null = null;
 
   const select = (id: string, now = false) => {
@@ -376,10 +338,10 @@ export function createApiary3D(d: ApDeps) {
     if (p && sockFor === p) Object.assign(goal, { x: p.x, z: p.z + DEF_VIEW.dz, dist: defDist(), pitch: DEF_VIEW.pitch });
     else if (p) {
       // close on it, with it in the middle of the band above the sheet
-      const dist = Math.max(11, overDist * 0.45);
-      Object.assign(goal, { x: p.x, z: p.z, dist, pitch: 0.82 });
-    } else Object.assign(goal, { x: over.x, z: over.z, dist: overDist, pitch: 0.95 });
-    placed.forEach((pp) => { pp.sel.visible = pp.h.id === id; pp.tag.classList.toggle('is-sel', pp.h.id === id); pp.tag.setAttribute('aria-pressed', String(pp.h.id === id)); });
+      const dist = p.h.kind === 'dark' ? 24 : aspect < 0.8 ? 13 : 12; // cloud's better from further off
+      Object.assign(goal, { x: p.x, z: p.z, dist, pitch: 0.6 });
+    } else Object.assign(goal, { x: over.x, z: over.z, dist: overDist, pitch: high });
+    placed.forEach((pp) => { pp.tag.classList.toggle('is-sel', pp.h.id === id); pp.tag.setAttribute('aria-pressed', String(pp.h.id === id)); });
     if (now || d.reduceMotion) Object.assign(cur, goal);
   };
   // into a hive: down to its door. Out of one: start at its door, rise to it
@@ -414,7 +376,7 @@ export function createApiary3D(d: ApDeps) {
     Object.assign(cur, { x: p.x, z: p.z, dist: 4, pitch: 0.28 });
   };
 
-  // ---- dragging turns the island a little; a tap picks a hive ----
+  // ---- dragging turns the view a little; a tap picks a hive ----
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   let down: { x: number; y: number; yaw: number; moved: boolean } | null = null;
   d.layer.addEventListener('pointerdown', (e) => { if (e.target !== d.layer) return; down = { x: e.clientX, y: e.clientY, yaw: yawDrag, moved: false }; d.layer.setPointerCapture(e.pointerId); });
@@ -422,7 +384,7 @@ export function createApiary3D(d: ApDeps) {
     if (!down) return;
     const dx = e.clientX - down.x;
     if (Math.abs(dx) > 6) down.moved = true;
-    if (down.moved) yawDrag = THREE.MathUtils.clamp(down.yaw - dx * 0.004, -0.7, 0.7);
+    if (down.moved) yawDrag = THREE.MathUtils.clamp(down.yaw - dx * 0.0025, -0.35, 0.35);
   });
   d.layer.addEventListener('pointerup', (e) => {
     const was = down;
@@ -434,15 +396,18 @@ export function createApiary3D(d: ApDeps) {
     const hit = ray.intersectObjects(placed.map((p) => p.pick), true)[0];
     const p = hit && placed.find((pp) => { let o: THREE.Object3D | null = hit.object; while (o) { if (o === pp.pick) return true; o = o.parent; } return false; });
     if (p) { d.onPick(p.h.id); return; }
-    // the dark comb: somewhere nobody's been
-    const on = ray.intersectObject(cellMesh)[0]?.instanceId, there = on != null && placed.find((pp) => pp.h.kind === 'dark' && pp.h.place === cells[on].own);
+    // somewhere with nobody in it: under its cloud, or empty
+    const on = ray.intersectObject(land.land)[0]?.point, there = on && placed.find((pp) => (pp.h.kind === 'dark' || pp.h.kind === 'empty') && Math.hypot(pp.x - on.x, pp.z - on.z) < 5);
     d.onPick(there && !sel ? there.h.id : '');
   });
+
+  // how much bigger a hive is drawn from up high, less where they stand close together
+  let big = 1, crowd = 1.2;
 
   // the names, over their hives, or beside them where hives stand close
   const names = (dt: number) => {
     const seen = placed.map((p) => {
-      const s = v3.set(p.x, p.y + TALL(p.h.kind), p.z).project(camera);
+      const s = v3.set(p.x, p.y + TALL(p.h.kind) * (p.h.kind === 'dark' || p.h.kind === 'empty' ? 1 : big), p.z).project(camera);
       const x = ((s.x + 1) / 2) * layW, y = ((1 - s.y) / 2) * layH, vis = !p.tag.hidden && !(p.h.id === sel ? band < 110 : band < 200 && p.tag.classList.contains('is-mark')) && s.z < 1 && Math.abs(s.x) < 1 && Math.abs(s.y) < 1;
       const foot = ((1 - v3.set(p.x, p.y, p.z).project(camera).y) / 2) * layH;
       return { p, x, y, foot, vis };
@@ -499,19 +464,22 @@ export function createApiary3D(d: ApDeps) {
     cur.yaw = d.reduceMotion ? 0 : Math.sin(t * 0.07) * 0.06;
     if (!down && !d.reduceMotion) yawDrag *= 1 - Math.min(1, dt * 0.4);
     place(cur);
-    // the fog sits just past the island, however far back the camera is
+    // the haze starts past what the camera's on, however far back it is
     const fog = scene.fog as THREE.Fog;
-    fog.near = cur.dist * 1.05;
-    fog.far = cur.dist * 2.1;
-    // the rings breathe; the red ones pulse
+    fog.near = cur.dist + 14;
+    fog.far = cur.dist + 82;
+    land.haze.value.set(fog.near, fog.far);
+    land.update(d.reduceMotion ? 0 : dt, d.reduceMotion ? 0 : t);
+    big = 1 + (crowd - 1) * THREE.MathUtils.smoothstep(cur.dist, 14, 34);
+    (beePts.material as THREE.PointsMaterial).size = 0.075 * big;
     const pos = beeGeo.attributes.position as THREE.BufferAttribute;
     placed.forEach((p) => {
-      const m = p.ring.material as THREE.MeshBasicMaterial;
-      m.opacity = d.reduceMotion ? 0.9 : p.h.lvl === 2 ? 0.55 + 0.45 * Math.abs(Math.sin(t * 2.4)) : 0.75 + 0.15 * Math.sin(t * 1.2 + p.x);
+      p.grow.forEach((k2) => { k2.o.scale.set(k2.s * big, k2.o.scale.y > 0 && k2.o instanceof THREE.Mesh ? 1 : k2.s * big, k2.o instanceof THREE.Mesh ? k2.s * 0.7 * big : k2.s * big); });
       p.hornets.forEach((h, i) => {
-        const a = t * (d.reduceMotion ? 0 : 1.7) + (i * Math.PI * 2) / 3;
-        h.position.set(p.x + Math.cos(a) * 1.7, p.y + 1.7 + Math.sin(t * 3 + i) * 0.18, p.z + Math.sin(a) * 1.7);
+        const a = t * (d.reduceMotion ? 0 : 1.7) + i * 1.257 + Math.sin(i * 7) * 0.3;
+        h.position.set(p.x + Math.cos(a) * 1.5 * big, p.y + 1.3 * big + Math.sin(t * 3 + i * 2) * 0.22 + (i % 3) * 0.16, p.z + Math.sin(a) * 1.5 * big);
         h.rotation.y = -a;
+        h.scale.setScalar(0.85 * big);
       });
     });
     names(dt);
@@ -532,7 +500,7 @@ export function createApiary3D(d: ApDeps) {
     pos.needsUpdate = true;
   };
   // where the tilt-shift's sharp band goes: on what the camera's looking at
-  const focus = () => (v3.set(cur.x, 0.4, cur.z).project(camera).y + 1) / 2;
+  const focus = () => (v3.set(cur.x, land.height(cur.x, cur.z) + 0.4, cur.z).project(camera).y + 1) / 2;
 
   return { scene, camera, show, select, enter, dive, leave, rise, drop, update, resize, focus, sockets, restyle, clear: clearHives };
 }

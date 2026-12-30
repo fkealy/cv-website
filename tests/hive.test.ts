@@ -81,10 +81,12 @@ test('back always gets out: apiary, inside a hive, and Esc', async () => {
   // everything else at home comes back to it too
   for (const sel of ['[data-ap3-book]', '[data-ap3-guide]', '[data-ap3-saves]']) {
     click('[data-title-look]');
+    if (sel === '[data-ap3-guide]') click('.hg-ap3-tag.is-shed'); // it's kept in the shed
     click(sel);
     expect(probe.views.at.sheet).toBeDefined();
     esc();
     expect(probe.views.at).toEqual({ height: 'apiary' });
+    if (sel === '[data-ap3-guide]') esc(); // and out of the shed
     esc();
     expect(probe.views.at).toEqual({ height: 'apiary', sheet: 'menu' });
   }
@@ -302,7 +304,7 @@ test('nothing in an old save turns up as new', async () => {
   // and the apiary's own count is in the apiary, not the button in the meadow
   localStorage.setItem('fk-hive-game', JSON.stringify({ guide: ['queen', 'wasp', 'lavender'], opened: ['queen'] }));
   const { root } = await openGame();
-  expect(root.querySelector('[data-guide-new]')!.textContent).toBe('2');
+  expect(root.querySelector('.hg-ap3-tag.is-shed small')!.textContent).toBe('2 new'); // on the shed, where the guide is
 });
 
 test("a queen's first morning flies out of the door, and the clock waits for it", async () => {
@@ -396,7 +398,7 @@ test('giving a hive up is asked first, and only that one goes', async () => {
   click('[data-ap3-give="ask"]');
   click('[data-ap3-give="yes"]');
   expect(cols()).toBe(1);
-  expect(root.querySelectorAll('.hg-ap3-tag:not(.is-mark)').length).toBe(1);
+  expect(root.querySelectorAll('.hg-ap3-tag:not(.is-mark, .is-shed)').length).toBe(1);
 });
 
 test('a hive is split with a spare queen and half its bees, and two in one place share the flowers', async () => {

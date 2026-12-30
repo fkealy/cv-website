@@ -253,7 +253,7 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg .hg-call.is-ask .hg-call-hex { background: #f5b942; }
   /* the field guide, bottom right. In the meadow it only comes out to catch something new (is-here), and it's in the pause menu the rest of
      the time. The heat ball sits beside it, or under it on a phone */
-  .hg-guideb:not(.hg-ap3-guideb) { opacity: 0; visibility: hidden; transition: opacity 0.35s, visibility 0s 0.35s; }
+  .hg-guideb { opacity: 0; visibility: hidden; transition: opacity 0.35s, visibility 0s 0.35s; }
   .hg.is-playing:not(.is-paused) .hg-guideb.is-here { opacity: 1; visibility: visible; transition: opacity 0.2s; }
   .hg .hg-guideb {
     position: absolute; right: clamp(1rem, 4vw, 3rem); bottom: max(1.2rem, env(safe-area-inset-bottom));
@@ -284,14 +284,6 @@ import V2Layout from '../layouts/V2Layout.astro';
     /* a lesson along the bottom needs the width */
     .hg-coach:not([hidden]):not(.is-top) ~ .hg-guideb { visibility: hidden; }
     .hg-guideb-hex svg { width: 1.7rem; height: 1.7rem; }
-  }
-  /* at the apiary it's the same button, on top of the sheet if there's no room beside it */
-  .hg .hg-guideb.hg-ap3-guideb { visibility: visible; z-index: 1; }
-  .hg .hg-guideb.hg-ap3-jars { right: auto; left: clamp(1rem, 4vw, 3rem); }
-  @media (max-width: 1000px) {
-    .hg .hg-guideb.hg-ap3-guideb { right: 0.75rem; bottom: calc(var(--sheet, 8rem) + 1.4rem); }
-    .hg .hg-guideb.hg-ap3-jars { right: auto; left: 0.75rem; }
-    .hg-ap3:has(.hg-ap3-sheet.is-hive) .hg-ap3-guideb { display: none; }
   }
   @media (prefers-reduced-motion: reduce) { .hg-guideb-hex { transition: none; } }
   @media (max-width: 520px) { .hg-call-hex { width: 3.9rem; height: 4.5rem; } }
@@ -723,7 +715,7 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-bank b { font-family: var(--font-mono); color: #f5b942; letter-spacing: 0; }
   .hg-panel { pointer-events: auto; }
   .hg-actions { flex-wrap: wrap; }
-  /* the title: the name and one button, with the island between them */
+  /* the title: the name and one button, with the country between them */
   .hg-title { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: max(clamp(1.6rem, 6vh, 3.5rem), env(safe-area-inset-top)) 1.2rem max(clamp(1.6rem, 6vh, 3.2rem), env(safe-area-inset-bottom)); text-align: center; background: linear-gradient(rgba(7, 7, 11, 0.8), transparent 45%, transparent 70%, rgba(7, 7, 11, 0.75)); }
   .hg-title[hidden] { display: none; }
   .hg-title > .hg-ap3-back { position: absolute; top: max(0.9rem, env(safe-area-inset-top)); left: clamp(0.9rem, 3vw, 1.6rem); pointer-events: auto; }
@@ -1077,7 +1069,7 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-st-buy .hg-hex { width: 0.6rem; height: 0.7rem; }
   @media (hover: hover) { .hg .hg-st-buy:not(:disabled):hover { border-color: #f5b942; background: rgba(245, 185, 66, 0.14); } }
   .hg .hg-st-buy:disabled { opacity: 0.45; cursor: default; }
-  /* the apiary in 3D: the island fills the screen, the names float over the
+  /* the apiary: the country from high up fills the screen, the names float over the
      hives, a bar along the top and a sheet along the bottom */
   .hg-ap3 { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
   .hg.is-ap3 > :not(.hg-ap3, .hg-door, .hg-panel, .hg-title, .hg-toast) { visibility: hidden; }
@@ -1085,45 +1077,49 @@ import V2Layout from '../layouts/V2Layout.astro';
   /* a queen's first flight: nothing over it but the day's title, and it all comes back as the view lifts */
   :where(.hg > *) { transition: opacity 0.6s ease; }
   .hg.is-flight > :not(.hg-door, .hg-panel, .hg-title, .hg-toast) { opacity: 0 !important; pointer-events: none; transition-duration: 0s; }
-  /* something open over the island: its names and buttons step back */
+  /* something open over the country: its names and buttons step back */
   .hg-ap3 > * { transition: opacity 0.35s ease, visibility 0.35s; }
   .hg.has-sheet .hg-ap3 > * { opacity: 0; visibility: hidden; }
   @media (prefers-reduced-motion: reduce) { .hg-ap3 > * { transition: none; } }
   .hg-ap3[hidden] { display: none; }
   .hg-ap3-layer { position: absolute; inset: 0; container-type: size; pointer-events: auto; touch-action: none; cursor: grab; overflow: hidden; }
   .hg-ap3-layer:active { cursor: grabbing; }
-  .hg .hg-ap3-tag { position: absolute; left: 0; top: 0; display: grid; justify-items: center; gap: 0.05rem; padding: 0.3rem 0.65rem 0.35rem; border-radius: 12px; border: 1px solid rgba(245, 185, 66, 0.35); background: rgba(14, 11, 7, 0.82); color: #f2efe8; font: inherit; line-height: 1.15; white-space: nowrap; cursor: pointer; will-change: transform; transition: border-color 0.15s, background 0.15s; }
+  .hg .hg-ap3-tag { position: absolute; left: 0; top: 0; display: grid; justify-items: center; gap: 0.05rem; padding: 0.3rem 0.65rem 0.35rem; border-radius: 5px; border: 1px solid #cdbb8f; background: #f1e6ca; color: #2a211a; font: inherit; line-height: 1.15; white-space: nowrap; cursor: pointer; will-change: transform; box-shadow: 0 2px 7px rgba(30, 24, 10, 0.38); transition: border-color 0.15s, background 0.15s; }
   .hg-ap3-tag::after { content: ''; position: absolute; left: 50%; bottom: -5px; width: 8px; height: 8px; margin-left: -4px; background: inherit; border-right: 1px solid; border-bottom: 1px solid; border-color: inherit; transform: rotate(45deg); }
   .hg-ap3-layer.is-close .hg-ap3-tag:not(.is-sel) :is(small, i, u) { display: none; }
   .hg-ap3-tag.is-moved::after { display: none; }
   .hg .hg-ap3-tag { min-height: 2.6rem; align-content: center; }
   .hg .hg-ap3-tag[hidden] { display: none; }
-  .hg-ap3-tag u { display: inline-flex; align-items: center; gap: 0.15rem; margin-left: 0.35rem; text-decoration: none; font-family: var(--font-mono); font-weight: 500; color: #f5b942; }
+  .hg-ap3-tag u { display: inline-flex; align-items: center; gap: 0.15rem; margin-left: 0.35rem; text-decoration: none; font-family: var(--font-mono); font-weight: 500; color: #7d4f00; }
   .hg-ap3-tag u svg { width: 0.8rem; height: 0.8rem; fill: currentColor; }
   /* what isn't a hive you keep: one that fell, or somewhere with nobody in it */
-  .hg .hg-ap3-tag.is-mark { border-style: dashed; border-color: rgba(242, 239, 232, 0.28); background: rgba(14, 11, 7, 0.66); }
-  .hg-ap3-tag.is-mark b { font-weight: 500; color: #cfcbd4; }
-  .hg-ap3-tag.is-mark small { color: #a9a5b0; }
+  .hg .hg-ap3-tag.is-mark { border: 1px dashed #a89a78; background: rgba(241, 230, 202, 0.86); box-shadow: none; }
+  .hg-ap3-tag.is-mark b { font-weight: 500; color: #544a3c; }
+  .hg-ap3-tag.is-mark small { color: #61563f; }
   .hg-ap3-tag.is-mark::after { display: none; }
-  .hg-ap3-lead.is-mark { background: rgba(242, 239, 232, 0.35); }
-  .hg-ap3-layer.is-close :is(.hg-ap3-tag, .hg-ap3-lead).is-mark:not(.is-sel) { opacity: 0; pointer-events: none; }
-  .hg-ap3-lead { position: absolute; left: 0; top: -0.75px; height: 1.5px; background: #ffe2a0; transform-origin: 0 50%; pointer-events: none; }
+  .hg-ap3-lead.is-mark { background: rgba(84, 74, 60, 0.6); }
+  .hg-ap3-layer.is-close :is(.hg-ap3-tag.is-mark, .hg-ap3-tag.is-shed, .hg-ap3-lead.is-mark):not(.is-sel) { opacity: 0; pointer-events: none; }
+  /* the shed, painted like its door */
+  .hg .hg-ap3-tag.is-shed { border-color: #2c4a41; background: #3f6157; color: #fff6e2; }
+  .hg-ap3-tag.is-shed small { color: #ffe0a0; }
+  .hg .hg-ap3-tag.is-shed.is-sel { background: #365349; }
+  .hg-ap3-lead { position: absolute; left: 0; top: -0.75px; height: 1.5px; background: #4a3a24; transform-origin: 0 50%; pointer-events: none; }
   .hg-ap3-lead::after { content: ''; position: absolute; right: -3px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: inherit; }
   .hg-ap3-layer.is-def .hg-ap3-lead { display: none; }
-  .hg-ap3-tag b { font-size: 0.8rem; font-weight: 600; }
+  .hg-ap3-tag b { font-size: 0.85rem; font-weight: 700; }
   .hg-ap3-tag small { font-size: 0.75rem; letter-spacing: 0.04em; }
-  .hg-ap3-tag.is-0 small { color: #9fd58a; }
-  .hg-ap3-tag.is-1 small { color: #f5b942; }
-  .hg-ap3-tag.is-2 { border-color: rgba(226, 97, 74, 0.7); }
-  .hg-ap3-tag.is-2 small { color: #ff8a73; }
-  .hg .hg-ap3-tag.is-sel { border-color: #fff2cf; background: rgba(40, 30, 14, 0.94); }
-  @media (hover: hover) { .hg .hg-ap3-tag:hover { border-color: #f5b942; } }
+  .hg-ap3-tag.is-0 small { color: #35611f; }
+  .hg-ap3-tag.is-1 small { color: #7d4f00; }
+  .hg-ap3-tag.is-2 { border-color: #c0442f; }
+  .hg-ap3-tag.is-2 small { color: #a82a18; font-weight: 600; }
+  .hg .hg-ap3-tag.is-sel { border-color: #6b4d12; background: #fff6de; }
+  @media (hover: hover) { .hg .hg-ap3-tag:hover { border-color: #6b4d12; background: #fff6de; } }
   .hg-ap3-top { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 0.8rem; padding: 0.9rem clamp(0.9rem, 3vw, 1.6rem); pointer-events: none; background: linear-gradient(rgba(7, 7, 11, 0.85), rgba(7, 7, 11, 0)); }
   .hg-ap3-top > * { pointer-events: auto; }
   .hg-ap3-top > div { flex: 1; min-width: 0; }
   .hg-ap3-top h2 { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: clamp(1.6rem, 4vw, 2.2rem); line-height: 0.95; text-transform: uppercase; }
   .hg-ap3-top h2 .dot { color: #f5b942; }
-  .hg-ap3-top p { margin: 0.15rem 0 0; font-size: 0.75rem; color: rgba(242, 239, 232, 0.65); }
+  .hg-ap3-top p { margin: 0.15rem 0 0; font-size: 0.75rem; color: #f2efe8; text-shadow: 0 0 6px #07070b; }
   .hg .hg-ap3-back, .hg .hg-ap3-x { flex: none; display: grid; place-items: center; width: 2.6rem; height: 2.6rem; padding: 0; border-radius: 50%; border: 1px solid rgba(245, 185, 66, 0.4); background: rgba(14, 11, 7, 0.8); color: #f5b942; cursor: pointer; }
   .hg-ap3-back svg, .hg-ap3-x svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .hg-ap3-bank { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.35rem 0.75rem; border-radius: 999px; border: 1px solid rgba(245, 185, 66, 0.35); background: rgba(14, 11, 7, 0.8); font-family: var(--font-mono); font-size: 0.9rem; color: #f5b942; }
@@ -1159,7 +1155,6 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg-ap3-full p { margin: 0 0 0.4rem; font-size: 0.8rem; }
   .hg-ap3-full span { display: block; height: 0.45rem; border-radius: 999px; background: rgba(242, 239, 232, 0.12); overflow: hidden; }
   .hg-ap3-full s { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #f0a92a, #ffe08a); }
-  .hg-ap3-jars .hg-guideb-hex svg { fill: none; stroke: #f5b942; stroke-width: 1.5; stroke-linejoin: round; }
   .hg .hg-ap3-goto { flex: none; display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.55rem 0.7rem 0.55rem 0.95rem; border: 0; border-radius: 999px; background: #f5b942; color: #1a1206; font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
   .hg .hg-ap3-goto.is-2 { background: #e2614a; color: #fff6ee; }
   .hg-ap3-goto svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
