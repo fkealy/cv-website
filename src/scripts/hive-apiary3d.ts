@@ -100,7 +100,7 @@ export function createApiary3D(d: ApDeps) {
     return mergeGeometries([tint(tail, (z) => (z < -0.29 || Math.sin(z * 48) > 0.25 ? '#2a1408' : '#e08a1e')), tint(head, () => '#d9861f'), tint(chest, () => '#3a1a0a'), wing(1), wing(-1)])!;
   })();
   const hornetMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 });
-  type Placed = { h: ApHive; x: number; y: number; z: number; grow: { o: THREE.Object3D; s: number }[]; hornets: THREE.Mesh[]; tag: HTMLButtonElement; line: HTMLElement; w: number; h2: number; off: Spot | null; to: Spot | null; pick: THREE.Object3D };
+  type Placed = { h: ApHive; x: number; y: number; z: number; grow: { o: THREE.Object3D; s: number }[]; hornets: THREE.Mesh[]; tag: HTMLButtonElement; line: HTMLElement; w: number; h2: number; off: Spot | null; to: Spot | null; pick: THREE.Object3D; lift: number; hop: number };
   let placed: Placed[] = [];
   // bees: points that loop out from each door and back
   const BEES = 160;
@@ -115,6 +115,39 @@ export function createApiary3D(d: ApDeps) {
   const TALL = (kind: string) => ({ topbar: 1.6, ruin: 1.3, dark: 2.6, empty: 0.4, shed: 2 })[kind] ?? 2;
 
   let sel = '';
+  // ---- the light: a pool of sun on the ground, by 1 hive at a time. It's the one
+  // the button's offering, or the one being pointed at, or the one picked ----
+  let offered = '', pointed = '';
+  const lit = () => {
+    const at = (id: string) => (id ? placed.find((p) => p.h.id === id) : undefined);
+    return sel ? at(sel) : at(pointed) ?? at(offered) ?? placed.find((p) => p.h.active);
+  };
+  const POOL = 14, poolGeo = new THREE.PlaneGeometry(2, 2, POOL, POOL).rotateX(-Math.PI / 2) as THREE.PlaneGeometry;
+  const poolFlat = Float32Array.from(poolGeo.attributes.position.array as Float32Array);
+  const poolC = document.createElement('canvas');
+  poolC.width = poolC.height = 128;
+  { const x = poolC.getContext('2d')!, f = x.createRadialGradient(64, 64, 6, 64, 64, 63); f.addColorStop(0, 'rgba(255,255,255,1)'); f.addColorStop(0.55, 'rgba(255,255,255,0.72)'); f.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = f; x.fillRect(0, 0, 128, 128); }
+  const poolMat = new THREE.MeshBasicMaterial({ color: '#ffcb80', map: new THREE.CanvasTexture(poolC), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+  const pool = new THREE.Mesh(poolGeo, poolMat);
+  pool.frustumCulled = false;
+  scene.add(pool);
+  const poolAt = { x: 0, z: 0, r: 2.6, on: false };
+  /** move it a step nearer, laid over the ground wherever it's got to */
+  const shine = (dt: number) => {
+    const one = lit(), p = one?.tag.classList.contains('is-mark') ? undefined : one, e = d.reduceMotion || !poolAt.on ? 1 : 1 - Math.exp(-dt * 6);
+    poolMat.opacity += ((p ? THREE.MathUtils.lerp(0.26, 0.6, THREE.MathUtils.smoothstep(cur.dist, 13, 32)) : 0) - poolMat.opacity) * (d.reduceMotion ? 1 : 1 - Math.exp(-dt * 6));
+    placed.forEach((q) => q.tag.classList.toggle('is-lit', q === one));
+    if (!p) return;
+    const wide = crowd < 1.15 && p.h.kind !== 'shed' ? 1.9 : 2.9;
+    if (poolAt.on && Math.abs(p.x - poolAt.x) + Math.abs(p.z - poolAt.z) + Math.abs(wide - poolAt.r) < 0.005) return;
+    poolAt.x += (p.x - poolAt.x) * e;
+    poolAt.z += (p.z - poolAt.z) * e;
+    poolAt.r += (wide - poolAt.r) * e;
+    poolAt.on = true;
+    const pos = poolGeo.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) { const x = poolAt.x + poolFlat[i * 3] * poolAt.r, z = poolAt.z + poolFlat[i * 3 + 2] * poolAt.r; pos.setXYZ(i, x, land.height(x, z) + 0.05, z); }
+    pos.needsUpdate = true;
+  };
   // ---- a hive's rings, for sending defences: sockets on the ground before its door ----
   type Sock = ApSocket & { el: HTMLButtonElement; mark: THREE.Mesh };
   let socks: Sock[] = [], sockFor: Placed | null = null;
@@ -165,6 +198,7 @@ export function createApiary3D(d: ApDeps) {
     placed.forEach((p) => { p.tag.remove(); p.line.remove(); });
     hives.children.slice().forEach((c: THREE.Object3D) => { hives.remove(c); c.traverse((m: THREE.Object3D) => { if (m instanceof THREE.Mesh && m.geometry !== shadeGeo && m.geometry !== hornetGeo && m.geometry !== sockGeo) m.geometry.dispose(); }); });
     placed = [];
+    pointed = '';
   };
   // a hive's forecast changed (defences sent): its ring and its label follow
   const restyle = (list: ApHive[]) => list.forEach((h) => {
@@ -183,7 +217,11 @@ export function createApiary3D(d: ApDeps) {
     line.className = `hg-ap3-lead${tag.classList.contains('is-mark') ? ' is-mark' : ''}`;
     d.layer.prepend(line);
     d.layer.appendChild(tag);
-    placed.push({ h, x, y, z, grow, hornets, tag, line, w: tag.offsetWidth, h2: tag.offsetHeight, off: null, to: null, pick });
+    placed.push({ h, x, y, z, grow, hornets, tag, line, w: tag.offsetWidth, h2: tag.offsetHeight, off: null, to: null, pick, lift: 0, hop: 1 });
+    tag.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') pointed = h.id; });
+    tag.addEventListener('pointerleave', () => { if (pointed === h.id) pointed = ''; });
+    tag.addEventListener('focus', () => { if (tag.matches(':focus-visible')) pointed = h.id; });
+    tag.addEventListener('blur', () => { if (pointed === h.id) pointed = ''; });
     sizes.observe(tag);
   };
   const show = (list: ApHive[], known: number[], pick: string, marks: ApMark[] = []) => {
@@ -221,6 +259,7 @@ export function createApiary3D(d: ApDeps) {
       const shade = new THREE.Mesh(shadeGeo, shadeMat);
       shade.position.set(x + 0.55, y + 0.03, z - 0.35);
       shade.scale.set(1.25, 1, 0.85);
+      shade.renderOrder = 1; // over the sunlight
       hives.add(shade);
       const hornets = h.lvl === 2 ? [0, 1, 2, 3, 4].map(() => { const m = new THREE.Mesh(hornetGeo, hornetMat); hives.add(m); return m; }) : [];
       const tag = document.createElement('button');
@@ -299,6 +338,10 @@ export function createApiary3D(d: ApDeps) {
     }
     return true;
   };
+  // the picture's middle sits in the middle of the band, so it slides up as a
+  // sheet opens, along with the view and not ahead of it
+  let shift = 0, shiftTo = 0, full = { w: 0, h: 0 };
+  const slide = (to: number) => { shift = to; camera.setViewOffset(full.w, full.h, 0, shift, full.w, full.h); };
   const resize = (w: number, h: number, top: number, bottom: number, keepOff: Box[] = []) => {
     blocked = keepOff;
     // on a very short screen there's only room for the names of the living, and none for the one whose sheet's up
@@ -312,8 +355,9 @@ export function createApiary3D(d: ApDeps) {
     padTop = top / h;
     padBottom = bottom / h;
     // the middle of the picture in the middle of the band, not the screen
-    camera.setViewOffset(w, h, 0, (bottom - top) / 2, w, h);
-    camera.updateProjectionMatrix();
+    const was = full.w === w && full.h === h && !d.reduceMotion ? shift : null;
+    full = { w, h };
+    slide(shiftTo = (bottom - top) / 2); // where it'll end up, to fit the 4 places by
     // the 4 of them, as big as they'll go in the band
     high = aspect < 1 ? 0.66 : 0.52;
     const FAR = 47; // past this it's all fields: a phone on its side lets a cloud run off instead
@@ -325,12 +369,15 @@ export function createApiary3D(d: ApDeps) {
     }
     overDist = c.dist;
     over.x = c.x; over.z = c.z;
+    if (was !== null) slide(was);
     if (!sel) Object.assign(goal, { x: over.x, z: over.z, dist: overDist, pitch: high });
   };
   const over = { x: 0, z: -13 };
   let ride: { from: { x: number; z: number; dist: number; pitch: number }; t: number; dur: number } | null = null;
 
+  let wait = 0; // the tap's answered first, then the view goes
   const select = (id: string, now = false) => {
+    const fresh = id && id !== sel;
     sel = id;
     d.layer.classList.toggle('is-close', !!id); // close on one: the others are just names
     ride = null; // picked something on the way: go there instead
@@ -342,7 +389,8 @@ export function createApiary3D(d: ApDeps) {
       Object.assign(goal, { x: p.x, z: p.z, dist, pitch: 0.6 });
     } else Object.assign(goal, { x: over.x, z: over.z, dist: overDist, pitch: high });
     placed.forEach((pp) => { pp.tag.classList.toggle('is-sel', pp.h.id === id); pp.tag.setAttribute('aria-pressed', String(pp.h.id === id)); });
-    if (now || d.reduceMotion) Object.assign(cur, goal);
+    if (now || d.reduceMotion) { Object.assign(cur, goal); slide(shiftTo); }
+    else if (p && fresh) { p.hop = 0; wait = 0.14; }
   };
   // into a hive: down to its door. Out of one: start at its door, rise to it
   const dive = (id: string) => {
@@ -354,6 +402,7 @@ export function createApiary3D(d: ApDeps) {
   const leave = (id: string) => {
     const p = placed.find((pp) => pp.h.id === id);
     if (!p || d.reduceMotion) return;
+    slide(shiftTo);
     Object.assign(cur, { x: p.x, z: p.z + 0.4, dist: 2.2, pitch: 0.35 });
   };
   // The two moves with the dark at one end of them: up from the hive you've
@@ -372,6 +421,7 @@ export function createApiary3D(d: ApDeps) {
   // in from the meadow: start low by the hive you're on, then rise
   const enter = () => {
     const p = placed.find((pp) => pp.h.active) ?? placed[0];
+    slide(shiftTo);
     if (!p || d.reduceMotion) { Object.assign(cur, goal); return; }
     Object.assign(cur, { x: p.x, z: p.z, dist: 4, pitch: 0.28 });
   };
@@ -386,20 +436,53 @@ export function createApiary3D(d: ApDeps) {
     if (Math.abs(dx) > 6) down.moved = true;
     if (down.moved) yawDrag = THREE.MathUtils.clamp(down.yaw - dx * 0.0025, -0.35, 0.35);
   });
-  d.layer.addEventListener('pointerup', (e) => {
-    const was = down;
-    down = null;
-    if (!was || was.moved) return;
+  /** the hive under the pointer, or somewhere with nobody in it */
+  const under = (e: PointerEvent) => {
     const r = d.layer.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
     const hit = ray.intersectObjects(placed.map((p) => p.pick), true)[0];
     const p = hit && placed.find((pp) => { let o: THREE.Object3D | null = hit.object; while (o) { if (o === pp.pick) return true; o = o.parent; } return false; });
-    if (p) { d.onPick(p.h.id); return; }
+    if (p) return p;
     // somewhere with nobody in it: under its cloud, or empty
-    const on = ray.intersectObject(land.land)[0]?.point, there = on && placed.find((pp) => (pp.h.kind === 'dark' || pp.h.kind === 'empty') && Math.hypot(pp.x - on.x, pp.z - on.z) < 5);
-    d.onPick(there && !sel ? there.h.id : '');
+    const on = ray.intersectObject(land.land)[0]?.point;
+    return on && !sel ? placed.find((pp) => (pp.h.kind === 'dark' || pp.h.kind === 'empty') && Math.hypot(pp.x - on.x, pp.z - on.z) < 5) : undefined;
+  };
+  d.layer.addEventListener('pointerup', (e) => {
+    const was = down;
+    down = null;
+    if (!was || was.moved) return;
+    d.onPick(under(e)?.h.id ?? '');
   });
+  // the mouse over a hive is the same as over its name. Looked up once a frame, however fast it moves
+  let over1: PointerEvent | null = null;
+  d.layer.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && e.target === d.layer) over1 = e; });
+  d.layer.addEventListener('pointerleave', () => { over1 = null; pointed = ''; d.layer.classList.remove('is-over'); });
+  const look = () => {
+    if (!over1) return;
+    const p = down ? undefined : under(over1);
+    over1 = null;
+    pointed = p?.h.id ?? '';
+    d.layer.classList.toggle('is-over', !!p);
+  };
+  /** the arrow keys: on to the nearest name that way */
+  const step = (key: string) => {
+    const way = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, [number, number]>)[key];
+    if (!way) return;
+    const spot = (p: Placed) => { const q = v3.set(p.x, p.y, p.z).project(camera); return [q.x * layW, -q.y * layH]; };
+    const from = placed.find((p) => p.h.id === pointed) ?? lit();
+    if (!from) return;
+    const [x, y] = spot(from);
+    let best: Placed | null = null, least = Infinity;
+    placed.forEach((p) => {
+      if (p === from || p.tag.hidden || p.tag.style.visibility === 'hidden') return;
+      const [a, b] = spot(p), on = (a - x) * way[0] + (b - y) * way[1], off = Math.abs((a - x) * way[1]) + Math.abs((b - y) * way[0]);
+      if (on > 4 && on + off * 2 < least) { best = p; least = on + off * 2; }
+    });
+    const to = (best ?? from) as Placed;
+    to.tag.focus({ preventScroll: true });
+    pointed = to.h.id;
+  };
 
   // how much bigger a hive is drawn from up high, less where they stand close together
   let big = 1, crowd = 1.2;
@@ -447,7 +530,10 @@ export function createApiary3D(d: ApDeps) {
 
   const update = (dt: number, t: number) => {
     const k = d.reduceMotion ? 1 : 1 - Math.exp(-dt * 2.6);
-    if (ride) {
+    look();
+    if (wait <= 0 && shift !== shiftTo) slide(Math.abs(shiftTo - shift) < 0.3 ? shiftTo : shift + (shiftTo - shift) * k);
+    if (wait > 0) wait -= dt;
+    else if (ride) {
       ride.t = Math.min(1, ride.t + dt / ride.dur);
       const f = ride.from, e = ride.t * ride.t * (3 - 2 * ride.t);
       cur.x = f.x + (goal.x - f.x) * e;
@@ -473,7 +559,12 @@ export function createApiary3D(d: ApDeps) {
     big = 1 + (crowd - 1) * THREE.MathUtils.smoothstep(cur.dist, 14, 34);
     (beePts.material as THREE.PointsMaterial).size = 0.075 * big;
     const pos = beeGeo.attributes.position as THREE.BufferAttribute;
+    shine(dt);
     placed.forEach((p) => {
+      // up a little when it's pointed at, and a small hop when it's picked
+      p.lift += ((p.h.id === pointed && !d.reduceMotion ? 0.2 : 0) - p.lift) * (1 - Math.exp(-dt * 14));
+      p.hop = Math.min(1, p.hop + dt / 0.32);
+      if (p.grow[0]) p.grow[0].o.position.y = p.y + p.lift + Math.sin(p.hop * Math.PI) * 0.38;
       p.grow.forEach((k2) => { k2.o.scale.set(k2.s * big, k2.o.scale.y > 0 && k2.o instanceof THREE.Mesh ? 1 : k2.s * big, k2.o instanceof THREE.Mesh ? k2.s * 0.7 * big : k2.s * big); });
       p.hornets.forEach((h, i) => {
         const a = t * (d.reduceMotion ? 0 : 1.7) + i * 1.257 + Math.sin(i * 7) * 0.3;
@@ -502,5 +593,5 @@ export function createApiary3D(d: ApDeps) {
   // where the tilt-shift's sharp band goes: on what the camera's looking at
   const focus = () => (v3.set(cur.x, land.height(cur.x, cur.z) + 0.4, cur.z).project(camera).y + 1) / 2;
 
-  return { scene, camera, show, select, enter, dive, leave, rise, drop, update, resize, focus, sockets, restyle, clear: clearHives };
+  return { scene, camera, show, select, enter, dive, leave, rise, drop, update, resize, focus, sockets, restyle, step, offer: (id: string) => { offered = id; }, clear: clearHives };
 }

@@ -2918,7 +2918,7 @@ export function createHiveGame(o: Opts) {
       if (!rest.length) return `${news}<div class="hg-ap3-brief"><div>${seasonHTML(worst)}</div><button type="button" class="hg-ap3-goto" data-play="${worst.id}">${worst.due ? 'Take the harvest' : `Start day ${worst.day}`}${chev}</button></div>`;
       const bad = rest.filter((c) => fateFor(c).lvl === 2), then = bad.length > 1 ? `${bad.length} other hives are in trouble` : bad.length ? `${herName(bad[0])}'s hive ${thenOf(fateFor(bad[0]))}` : `the ${rest.length > 1 ? 'others get' : 'other gets'} by`;
       return `${news}<div class="hg-ap3-brief"><div><h3>Where to today?</h3><p>You can only be at 1 hive a day. Go to ${herName(worst)} and ${then}.</p></div>
-        <button type="button" class="hg-ap3-goto is-${levelOf(worst)}" data-ap3-pick="${worst.id}">Go to ${herName(worst)}${chev}</button></div>`;
+        <button type="button" class="hg-ap3-goto" data-ap3-pick="${worst.id}">Go to ${herName(worst)}${chev}</button></div>`;
     }
     if (apSplit) return splitHTML(sel);
     const fate = fateFor(sel), mt = sel.mites ?? 4, spares = sel.queens ?? 0, pl = PLACES[sel.place ?? 0];
@@ -2954,12 +2954,16 @@ export function createHiveGame(o: Opts) {
     if (t) t.textContent = shedSay();
     if (el) { el.textContent = String(n); el.hidden = !n; el.closest('button')!.setAttribute('aria-label', `Field guide${n ? `: ${n} new` : ''}`); }
   };
+  let apOffer = '';
   const apDraw = () => {
     const w = loadWorld();
     elAp3.querySelector('[data-ap3-strip]')!.textContent = `${plural(w.cols.length, 'hive')} · ${save.places.length} of ${PLACES.length} places reached`;
     elAp3.querySelector('[data-ap3-bank]')!.innerHTML = `<i class="hg-hex"></i>${save.bank.toLocaleString('en-GB')}`;
     elAp3Sheet.innerHTML = apSheetHTML();
     guideNew();
+    // the light on the map goes by the hive the button's for
+    const go = elAp3Sheet.querySelector<HTMLElement>('.hg-ap3-goto');
+    apOffer = go?.dataset.ap3Pick ?? go?.dataset.play ?? '';
     elAp3Sheet.classList.toggle('is-hive', !!apSel);
     const sh = elAp3Sheet;
     sh.querySelectorAll<HTMLElement>('[data-ap3-pick]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); apPick(b.dataset.ap3Pick!); }));
@@ -5988,6 +5992,7 @@ export function createHiveGame(o: Opts) {
     if (height === 'apiary' && !sheet) {
       if (down && k === 'Escape') { e.preventDefault(); apBack(); }
       else if (down && k === 'KeyG') { e.preventDefault(); openBook('guide'); }
+      else if (down && k.startsWith('Arrow') && !apSel) { e.preventDefault(); ap3.step(k); }
       return;
     }
     if (sheet === 'menu') {
@@ -6310,7 +6315,7 @@ export function createHiveGame(o: Opts) {
   const update = (dtRaw: number, t: number) => {
     if (active) playMusic(dtRaw);
     if (views.at.height === 'inside') nightComb.update(Math.min(0.1, dtRaw), t);
-    if (apOn()) { wind.value = o.reduceMotion ? 0 : t; ap3.update(Math.min(0.1, dtRaw), t); return; }
+    if (apOn()) { wind.value = o.reduceMotion ? 0 : t; ap3.offer(views.at.sheet === 'menu' ? '' : apOffer); ap3.update(Math.min(0.1, dtRaw), t); return; }
     if (!active) return;
     const dt = paused ? 0 : Math.min(0.05, dtRaw) * slow;
     if (phase === 'over') { slow += (1 - slow) * 0.02; ending?.tick(Math.min(0.05, dtRaw)); eve.tick(dt * 4); tod = eve.hour; lean(hive, ending?.down ?? 0); }

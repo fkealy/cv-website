@@ -297,6 +297,26 @@ test("the first morning's clock waits for a lesson, but not for ever", async () 
   expect(probe.phase).not.toBe('forage');
 }, 30000);
 
+test('one hive in the light: the one the button is for, or the one you point at', async () => {
+  seed(9);
+  localStorage.setItem('fk-hive-world', JSON.parse(await Bun.file(new URL('phone-save.json', import.meta.url)).text())['fk-hive-world']);
+  localStorage.setItem('fk-hive-game', JSON.parse(await Bun.file(new URL('phone-save.json', import.meta.url)).text())['fk-hive-game']);
+  const { root, game } = await openGame();
+  const lit = () => { for (let i = 0; i < 40; i++) game.update(0.05, i * 0.05); return [...root.querySelectorAll('.hg-ap3-tag.is-lit b')].map((b) => b.firstChild!.textContent); };
+  (root.querySelector('[data-title-look]') as HTMLElement).click();
+  await Bun.sleep(400);
+  const go = root.querySelector('.hg-ap3-goto')!.textContent!;
+  const [her] = lit();
+  expect(go).toBe(`Go to ${her}`);
+  const tag = [...root.querySelectorAll<HTMLElement>('.hg-ap3-tag.is-0, .hg-ap3-tag.is-1, .hg-ap3-tag.is-2')].find((t) => !t.classList.contains('is-lit'))!;
+  tag.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+  expect(lit()).toEqual([tag.querySelector('b')!.firstChild!.textContent]);
+  tag.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+  expect(lit()).toEqual([her]);
+  tag.click();
+  expect(lit()).toEqual([tag.querySelector('b')!.firstChild!.textContent]);
+});
+
 test('nothing in an old save turns up as new', async () => {
   localStorage.setItem('fk-hive-game', JSON.stringify({ guide: ['queen', 'wasp', 'lavender'], bestDay: 5 }));
   const { load } = await import('../src/scripts/hive/saves');
