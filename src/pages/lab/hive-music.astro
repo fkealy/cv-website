@@ -10,7 +10,7 @@ import V2Layout from '../../layouts/V2Layout.astro';
   <main class="hm">
     <header>
       <h1>The band<span class="dot">.</span></h1>
-      <p>Flight of the Bumblebee, slowed down for Hold the hive. Two arrangements to choose from. Pick a part of the day and swap the instruments while it plays. Whatever you change here, <a href="/hive/">the game</a> plays too, in this browser only.</p>
+      <p>Flight of the Bumblebee, slowed down for Hold the hive. 3 arrangements to choose from. One piece keeps a single groove going all day, so change part while it plays to hear the layers come and go. Swap the instruments as you listen. Whatever you change here, <a href="/hive/">the game</a> plays too, in this browser only.</p>
     </header>
     <div class="hm-parts hm-styles" role="group" aria-label="Arrangement"></div>
     <div class="hm-parts hm-days" role="group" aria-label="Part of the day"></div>
@@ -62,7 +62,7 @@ import V2Layout from '../../layouts/V2Layout.astro';
   </style>
 
   <script>
-    import { createMusic, renderPart } from '../../scripts/hive/music/player';
+    import { createMusic, renderDay, renderPart } from '../../scripts/hive/music/player';
     import { type Band, loadBand, loadStyle, type PartKey, partOf, PARTS, type Role, ROLES, storeBand, storeStyle, type StyleKey, STYLES, type Tweak } from '../../scripts/hive/music/score';
     import { DRUMS, isVoice, VOICES, type VoiceKey } from '../../scripts/hive/music/voices';
 
@@ -150,6 +150,6 @@ import V2Layout from '../../layouts/V2Layout.astro';
       try { await navigator.clipboard.writeText(JSON.stringify({ [style]: band }, null, 2)); say('Copied. Paste it to Claude, or into score.ts by hand.'); } catch { say("The browser wouldn't let me copy that."); }
     });
     draw();
-    if (import.meta.env.DEV) Object.assign(window, { __band: { renderPart, music, KEYS } });
+    if (import.meta.env.DEV) Object.assign(window, { __band: { renderPart, renderDay, music, KEYS } });
   </script>
 </V2Layout>

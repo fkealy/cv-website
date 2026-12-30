@@ -1,0 +1,315 @@
+---
+// Music made by playing, for Hold the hive: a small meadow to try it in, away
+// from the game. Not linked from anywhere, kept out of search.
+import V2Layout from '../../layouts/V2Layout.astro';
+---
+
+<V2Layout title="Play the meadow (Hold the hive): fkealy" description="A sketch of music for Hold the hive that's made by how you fly." noindex waveAmp={0} nav="none">
+  <main class="hl">
+    <canvas class="hl-field" tabindex="0" aria-label="The meadow. Arrow keys or WASD fly the swarm, and left and right slide it round the hive in the afternoon, when space is the heat ball."></canvas>
+    <div class="hl-open">
+      <h1>Play the meadow<span class="dot">.</span></h1>
+      <p>There's no music until you move. Fly to a flower and stop on it, and it keeps the tune you flew to get there.</p>
+      <div class="hl-go"><button type="button" data-start>Fly</button><button type="button" data-watch>Let it play itself</button></div>
+      <ul>
+        <li><b>Hold and drag</b> to fly. Higher up is higher notes, faster is more of them.</li>
+        <li>On a keyboard, use the arrows or WASD.</li>
+<li><b>At midday</b>, spend the honey from the flowers on the rings round the hive. Each defence has its own sound, and the ring gives it its note.</li>
+        <li><b>In the afternoon</b> the swarm guards the hive. Slide left and right to face the raiders, and it stings by itself. Wasps come first, then hornets. Downing them charges the heat ball: press space or its button.</li>
+      </ul>
+      <p class="hl-say" role="status"></p>
+    </div>
+    <div class="hl-rings" hidden></div>
+    <div class="hl-pick" role="group" aria-label="Build on this ring" hidden></div>
+    <div class="hl-try" id="hl-try" hidden></div>
+    <div class="hl-bar" hidden>
+      <button type="button" data-noon>On to midday</button>
+      <button type="button" data-heat hidden>Heat ball</button>
+      <button type="button" data-self aria-pressed="false">Play itself</button>
+      <button type="button" data-clear>Clear</button>
+      <button type="button" data-try aria-expanded="false" aria-controls="hl-try">Try sounds</button>
+      <button type="button" data-sound aria-pressed="true">Sound</button>
+    </div>
+  </main>
+
+  <style is:global>
+    .hl { position: fixed; inset: 0; overflow: hidden; background: #0a0a0e; color: #f2efe8; z-index: 2; }
+    .hl-field { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
+    .hl-field:focus { outline: none; } .hl-field:focus-visible { outline: 2px solid #ffb000; outline-offset: -4px; }
+    .hl-open { position: absolute; inset: 0; display: grid; align-content: center; justify-items: start; gap: 1.1rem; padding: 1.5rem max(1.5rem, 9vw); background: rgb(10 10 14 / 0.8); overflow: auto; }
+    .hl [hidden] { display: none; }
+    .hl h1 { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: clamp(3rem, 10vw, 6rem); line-height: 0.88; text-transform: uppercase; }
+    .hl .dot { color: #ffb000; }
+    .hl p, .hl ul { max-width: 34rem; margin: 0; padding: 0; line-height: 1.55; list-style: none; } .hl li + li { margin-top: 0.35rem; }
+    .hl-go { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+    .hl button { font: inherit; color: inherit; min-height: 2.75rem; padding: 0.5rem 1rem; border: 1px solid rgb(242 239 232 / 0.35); border-radius: 0.6rem; background: rgb(10 10 14 / 0.7); cursor: pointer; }
+    .hl button:hover { border-color: #ffb000; } .hl button:focus-visible { outline: 2px solid #ffb000; outline-offset: 2px; }
+    .hl :is([data-start], [data-self][aria-pressed='true']) { background: #ffb000; border-color: #ffb000; color: #0a0a0e; font-weight: 600; }
+    .hl [data-sound][aria-pressed='false'] { text-decoration: line-through; }
+    .hl-rings button { position: absolute; width: 3.5rem; height: 3.5rem; min-height: 0; margin: -1.75rem 0 0 -1.75rem; padding: 0; border: 2px dashed #ffb000; border-radius: 50%; background: transparent; color: #ffb000; font-size: 1.5rem; line-height: 1; }
+    .hl-rings button.is-built { border-style: solid; border-color: rgb(255 176 0 / 0.35); color: transparent; } .hl-rings button[aria-expanded='true'] { border-style: solid; border-color: #ffb000; background: rgb(255 176 0 / 0.14); }
+    .hl-pick { position: absolute; left: 0; right: 0; top: max(0.8rem, env(safe-area-inset-top)); width: min(34rem, calc(100% - 1.2rem)); margin: 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; padding: 0.7rem; border-radius: 0.8rem; background: rgb(24 22 26 / 0.96); }
+    .hl-pick p { grid-column: 1 / -1; font-size: 0.95rem; } .hl-pick button { display: grid; gap: 0.1rem; padding: 0.55rem 0.3rem; font-weight: 600; font-size: 0.92rem; } .hl-pick small { font-weight: 400; font-size: 0.8rem; opacity: 0.8; } .hl-pick button:disabled { opacity: 0.4; cursor: default; }
+    .hl-try { position: absolute; left: 0; right: 0; top: max(0.8rem, env(safe-area-inset-top)); z-index: 1; width: min(26rem, calc(100% - 1.2rem)); margin: 0 auto; display: grid; gap: 0.7rem; padding: 0.8rem; border-radius: 0.8rem; background: rgb(24 22 26 / 0.96); }
+    .hl-try[hidden] { display: none; } .hl-try div { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; } .hl-try span { width: 100%; font-size: 0.95rem; } .hl-try button { padding: 0.4rem 0.8rem; font-size: 0.9rem; } .hl-try button[aria-pressed='true'] { border-color: #ffb000; background: rgb(255 176 0 / 0.16); }
+    .hl-bar { position: absolute; left: 0; right: 0; bottom: max(0.8rem, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; padding: 0 0.6rem; pointer-events: none; }
+    .hl-bar button { pointer-events: auto; font-size: 0.9rem; padding: 0.4rem 0.75rem; }
+  </style>
+
+  <script>
+    import { createLoops, type Foe, type Heard, LANDS, type Sting, STINGS, loadBank, type Loops, ROUND } from '../../scripts/hive/music/loops';
+    import { TOWERS } from '../../scripts/hive/catalogue';
+    import { createPilot, createToy, type Input, KINDS_BUILT, REACH, reachOf, TOP, trapHolds, WAVES } from '../../scripts/hive/music/loops-toy';
+    import { hum } from '../../scripts/hive/flight';
+
+    const $ = <T extends Element>(s: string) => document.querySelector<T>(s)!;
+    const field = $<HTMLCanvasElement>('.hl-field'), g = field.getContext('2d')!;
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const TINT: Record<string, string> = { bramble: '#e58aa8', clover: '#f2efe8', foxglove: '#b583d6', lime: '#c8d96a', lavender: '#8b93f0' };
+    const PETALS: Record<string, number> = { bramble: 5, clover: 9, foxglove: 6, lime: 5, lavender: 7 };
+    let W = 1, H = 1, px = 60, dpr = 1;
+    const foot = 4.2; // rem kept clear for the buttons
+    const toy = createToy(16, 9);
+    const size = () => {
+      dpr = Math.min(2, devicePixelRatio || 1);
+      W = innerWidth; H = innerHeight;
+      field.width = W * dpr; field.height = H * dpr;
+      px = Math.max(34, Math.min(76, Math.sqrt(W * H) / 13));
+      toy.size(W / px, (H - foot * 16) / px);
+    };
+    size(); addEventListener('resize', size);
+
+    let ctx: AudioContext | null = null, band: Loops | null = null, self = false, sound = true, last = 0, t = 0;
+    const pilot = createPilot(toy);
+    const lit = new Map<string, number>(), waiting: Heard[] = [], sparks: { x: number; z: number; t: number; c: string; r: number }[] = [];
+    const DECAY = 0.35;
+
+    // ---- hands ----
+    const keys = new Set<string>();
+    let held: { id: number; x: number; y: number; at: number; far: boolean } | null = null;
+    let over: { x: number; y: number } | null = null, dragged = 0, heat = false, landsAt = 0; // the mouse needn't be held in the afternoon, and a finger drags it round from wherever it's put down, as in the game
+    const spot = (x: number, y: number) => ({ x: x / px, z: y / px });
+    const mine = () => { if (self) { self = false; drawSelf(); } };
+    field.addEventListener('pointerdown', (e) => { if (!band) return; mine(); field.focus({ preventScroll: true }); if (held) return; held = { id: e.pointerId, x: e.clientX, y: e.clientY, at: performance.now(), far: false }; field.setPointerCapture(e.pointerId); });
+    field.addEventListener('pointermove', (e) => { if (toy.s.phase !== 'morning') { if (e.pointerType === 'mouse') { over = { x: e.clientX, y: e.clientY }; if (self && e.movementX) mine(); } else if (held?.id === e.pointerId) { dragged += (e.clientX - held.x) / W; held.x = e.clientX; } return; } if (held?.id !== e.pointerId) return; if (Math.hypot(e.clientX - held.x, e.clientY - held.y) > 10) held.far = true; if (held.far || performance.now() - held.at > 180) { held.x = e.clientX; held.y = e.clientY; } });
+    const lift = (e: PointerEvent) => { if (held?.id !== e.pointerId) return; held = null; };
+    field.addEventListener('pointerup', lift); field.addEventListener('pointercancel', lift);
+    const WAY: Record<string, [number, number]> = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] };
+    addEventListener('keydown', (e) => {
+      if (!band || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (WAY[e.code]) { mine(); keys.add(e.code); e.preventDefault(); }
+      if (e.code === 'Space' && toy.s.phase === 'afternoon' && !(e.target instanceof HTMLButtonElement)) { mine(); heat = true; e.preventDefault(); }
+    });
+    addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); held = null; });
+    const hands = (): Input => {
+      let x = 0, z = 0, push = 0;
+      if (toy.s.phase !== 'morning') {
+        const { hive } = toy.s, slide = [...keys].reduce((n, k) => n + WAY[k][0], 0);
+        let to: number | undefined;
+        if (slide) over = null;
+        else if (over) { const q = spot(over.x, over.y); to = Math.atan2(q.x - hive.x, -Math.min(q.z - hive.z, -1.2)); }
+        else if (dragged) to = toy.s.ta + dragged * 2.75;
+        const hot = heat;
+        dragged = 0; heat = false;
+        return { x: 0, z: 0, push: 0, slide, to, heat: hot };
+      }
+      over = null;
+      for (const k of keys) { x += WAY[k][0]; z += WAY[k][1]; }
+      if (x || z) push = 0.9;
+      else if (held && (held.far || performance.now() - held.at > 180)) { const to = spot(held.x, held.y); x = to.x - toy.s.p.x; z = to.z - toy.s.p.z; const d = Math.hypot(x, z); push = d < 0.35 ? 0 : Math.min(1, d / 2.6); }
+      return { x, z, push };
+    };
+
+    // ---- what happened, to the band ----
+    const partOf = (id?: string) => toy.s.blooms.find((b) => b.id === id)!;
+    function move(dt: number, i: Input, m: Loops, now?: number) {
+      const p = toy.s.p;
+      const ring = (o: { x: number; z: number }, c: string, r: number) => sparks.push({ x: o.x, z: o.z, t: 0, c, r });
+      for (const e of toy.step(dt, i)) {
+        const at = { x: ((e.x + 1) / 2) * toy.s.w, z: e.z };
+        if (e.what === 'sip') m.sip(e.id!, partOf(e.id).part);
+        else if (e.what === 'left') m.sip(null);
+        else if (e.what === 'kept') { m.keep(e.id!, partOf(e.id).part, e.x * 0.7, now); ring(at, TINT[e.id!], 2.4); }
+        else if (e.what === 'down' || e.what === 'big') { m.down(e.id as Foe, e.x); ring(at, '#ffb000', e.what === 'big' ? 1.6 : 0.8); }
+        else if (e.what === 'caught') { m.trapped(e.x); ring(at, '#cfe6f0', 0.9); }
+        else if (e.what === 'wave') m.wave(e.x, toy.s.raiders.some((r) => r.kind === 'wasp'), toy.s.raiders.some((r) => r.kind !== 'wasp'));
+        else if (e.what === 'cooked') ring(at, '#ff8a3a', 0.8);
+        else if (e.what === 'ready') { m.ready(now); ring(at, '#ff8a3a', 1.6); }
+        else if (e.what === 'heat') { m.heat(now); landsAt = ctx!.currentTime + LANDS; }
+        else if (e.what === 'landed') { for (const k of [0.5, 0.75, 1]) ring(at, '#ff7a2a', toy.heats() * k); }
+        else if (e.what === 'inside') { m.inside(now); ring(toy.s.hive, '#e0452c', 2.4); }
+        else if (e.what === 'cleared') { m.cleared(now); ring(toy.s.hive, '#ffb000', 4); }
+      }
+      const day = toy.s.phase;
+      if (day !== 'morning') m.sip(null);
+      m.battle({ on: day === 'afternoon', still: day === 'midday', wasps: Math.max(0, toy.near(true)), hornets: Math.max(0, toy.near(false)), fliers: toy.s.raiders.map((r) => ({ id: r.seed, kind: r.kind, pan: (r.x / toy.s.w) * 2 - 1, near: 1 - Math.hypot(r.x - toy.s.hive.x, r.z - toy.s.hive.z) / toy.s.h })), sting: toy.s.stinging > 0 ? 1 : 0, angle: toy.s.a / 1.4, built: toy.s.rings.flatMap((q, i) => (q.kind ? [{ ring: i, kind: q.kind, lvl: q.lvl, pan: (q.x / toy.s.w) * 1.6 - 0.8, on: q.kind === 'trap' ? day === 'afternoon' && toy.s.raiders.length > 0 && q.caught < trapHolds(q.lvl) : q.on > 0 }] : [])) }, now);
+      m.fly({ speed: day === 'morning' ? Math.min(1, Math.hypot(p.vx, p.vz) / TOP) : Math.min(1, Math.abs(toy.s.va) / 2.5), height: 1 - p.z / toy.s.h, pan: (p.x / toy.s.w) * 2 - 1, turn: Math.min(1, Math.abs(p.turn) / 5) }, now);
+    }
+
+    // ---- drawing ----
+    let seen = 1, veil = 1; // the flowers are out of it once the morning's over
+    const hill = (a: number, c: string) => { g.globalAlpha = a * veil; g.fillStyle = c; g.strokeStyle = c; };
+    function draw() {
+      const { s } = toy, dark = s.phase === 'afternoon';
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.globalAlpha = 1; g.fillStyle = dark ? '#0d090c' : '#0a0a0e'; g.fillRect(0, 0, W, H);
+      g.setTransform(dpr * px, 0, 0, dpr * px, 0, 0);
+      g.textAlign = 'center';
+      const want = s.phase === 'morning' ? 1 : s.phase === 'midday' ? 0.3 : 0.1;
+      seen += (want - seen) * 0.06; veil = seen;
+      for (const b of s.blooms) {
+        const r = band?.ring(b.id), on = !!r, c = TINT[b.id], beat = lit.get(b.id) ?? 0, open = 0.3 + (on ? 0.12 : 0) + 0.12 * beat;
+        // the loop itself: a dot for every note, and a hand going round
+        hill(0.16, c); g.lineWidth = 0.02; g.beginPath(); g.arc(b.x, b.z, REACH, 0, 7); g.stroke();
+        if (b.sip && !b.full) { hill(0.9, c); g.lineWidth = 0.07; g.beginPath(); g.arc(b.x, b.z, REACH, -Math.PI / 2, -Math.PI / 2 + b.sip * Math.PI * 2); g.stroke(); }
+        if (r && band) {
+          const now = band.step % ROUND;
+          for (const x of r.tones) { const a = (x.at / ROUND) * Math.PI * 2 - Math.PI / 2, out = REACH + (x.deg - 4) * 0.035, hot = ((now - x.at + ROUND) % ROUND) < 2; hill(0.25 + 0.55 * r.left + (hot ? 0.2 : 0), hot && on ? '#ffb000' : c); g.beginPath(); g.arc(b.x + Math.cos(a) * out, b.z + Math.sin(a) * out, hot && on ? 0.12 : 0.065, 0, 7); g.fill(); }
+        }
+        const n = PETALS[b.id];
+        for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; hill(r ? 0.4 + 0.6 * r.left : 0.32, c); g.beginPath(); g.ellipse(b.x + Math.cos(a) * open * 0.75, b.z + Math.sin(a) * open * 0.75, open * 0.62, open * (2.1 / n), a, 0, 7); g.fill(); }
+        hill(1, '#ffb000'); g.beginPath(); g.arc(b.x, b.z, 0.11 + 0.04 * beat, 0, 7); g.fill();
+        hill(r ? 0.9 : 0.6, '#f2efe8'); g.font = `600 ${14 / px}px Archivo, sans-serif`; g.fillText(b.name, b.x, b.z + REACH + 0.42 + 6 / px); g.globalAlpha *= 0.75; g.font = `400 ${12.5 / px}px Archivo, sans-serif`; g.fillText(b.plays, b.x, b.z + REACH + 0.42 + 22 / px);
+      }
+      veil = 1;
+      if (s.phase !== 'morning') { hill(0.3, '#ffb000'); g.lineWidth = 0.03; g.setLineDash([0.08, 0.16]); g.beginPath(); g.arc(s.hive.x, s.hive.z, s.arc, -Math.PI / 2 - 1.4, -Math.PI / 2 + 1.4); g.stroke(); g.setLineDash([]); }
+      for (const q of sparks) { hill((1 - q.t) * 0.7, q.c); g.lineWidth = 0.05; g.beginPath(); g.arc(q.x, q.z, 0.2 + q.r * (1 - (1 - q.t) ** 2), 0, 7); g.stroke(); }
+      // the hive and its posts
+      const mound = (x: number, z: number, r: number, c: string) => { hill(1, c); for (let k = 0; k < 4; k++) { const w = r * (1 - k * 0.2), y = z - k * r * 0.34; g.beginPath(); g.ellipse(x, y, w, r * 0.26, 0, 0, 7); g.fill(); g.globalAlpha = 0.25; g.strokeStyle = '#0a0a0e'; g.lineWidth = 0.03; g.stroke(); g.globalAlpha = 1; } };
+      mound(s.hive.x, s.hive.z, 0.62, s.hive.hurt > 0.4 ? '#e0452c' : '#c98a2b'); hill(1, '#0a0a0e'); g.beginPath(); g.arc(s.hive.x, s.hive.z + 0.02, 0.12, 0, 7); g.fill();
+s.rings.forEach((q, k) => {
+        if (!q.kind) return;
+        const hit = lit.get(`ring${k}`) ?? 0, r = reachOf(q.kind, q.lvl);
+        hill(q.kind === 'patch' ? 0 : 0.1 + 0.25 * hit, '#ffb000'); g.lineWidth = 0.02; g.beginPath(); g.arc(q.x, q.z, r, 0, 7); g.stroke();
+        if (q.kind === 'guard') { mound(q.x, q.z + 0.1, 0.28 + 0.05 * q.lvl + 0.06 * hit, q.on || s.phase === 'midday' ? '#c98a2b' : '#8a6431'); for (let b = 0; b <= q.lvl; b++) { const a = (calm ? 0 : t * 1.6) + (b / (q.lvl + 1)) * 6.283 + k; hill(1, '#ffb000'); g.beginPath(); g.arc(q.x + Math.cos(a) * 0.55, q.z + Math.sin(a) * 0.3 - 0.1, 0.06, 0, 7); g.fill(); } }
+        else if (q.kind === 'patch') { hill(0.45 + 0.4 * hit, '#8a4a16'); g.beginPath(); g.ellipse(q.x, q.z, r, r * 0.72, 0, 0, 7); g.fill(); hill(0.3 + 0.4 * hit, '#c27a32'); g.beginPath(); g.ellipse(q.x - r * 0.25, q.z - r * 0.15, r * 0.4, r * 0.18, 0, 0, 7); g.fill(); }
+        else { const full = q.caught / trapHolds(q.lvl); hill(0.3 + 0.4 * hit, '#cfe6f0'); g.fillRect(q.x - 0.22, q.z - 0.35, 0.44, 0.6); hill(0.9, '#d98a1c'); g.fillRect(q.x - 0.19, q.z + 0.22 - 0.5 * full, 0.38, 0.5 * full); hill(1, '#b07a2a'); g.fillRect(q.x - 0.25, q.z - 0.43, 0.5, 0.1); }
+      });
+      hill(1, '#ffd27a'); g.lineWidth = 0.04;
+      for (const q of s.shots) { g.beginPath(); g.moveTo(q.x, q.z); g.lineTo(q.x - q.vx * 0.018, q.z - q.vz * 0.018); g.stroke(); }
+      for (const w of s.raiders) {
+        const k = w.kind === 'giant' ? 2.4 : w.kind === 'hornet' ? 1.35 : 0.85;
+        g.save(); g.translate(w.x, w.z); g.rotate(Math.atan2(w.vz, w.vx)); g.scale(k, k); hill(0.35, '#f2efe8'); for (const k of [-1, 1]) { g.beginPath(); g.ellipse(-0.02, k * 0.16, 0.08, 0.18, k * 0.4, 0, 7); g.fill(); }
+        hill(1, w.held ? '#ff8a3a' : w.hurt > 0.3 ? '#fff' : w.kind === 'wasp' ? '#f0d34a' : '#e0452c'); g.beginPath(); g.ellipse(0, 0, 0.24, 0.1, 0, 0, 7); g.fill(); hill(1, '#0a0a0e'); g.fillRect(-0.11, -0.1, 0.05, 0.2); g.fillRect(0, -0.1, 0.05, 0.2); g.restore();
+      }
+      const p = s.p, go = Math.min(1, Math.hypot(p.vx, p.vz) / TOP), face = s.phase === 'morning' ? Math.atan2(p.vz, p.vx) : s.a - Math.PI / 2, pulse = lit.get('swarm') ?? 0;
+      for (let i = 0; i < 26; i++) {
+        const q = hum(i, calm ? t * 0.3 : t, go), a = i * 2.399, r = 0.09 * Math.sqrt(i) * (1.25 - 0.2 * go + 0.12 * pulse), back = go * 0.03 * i;
+        const x = p.x + Math.cos(a) * r - Math.cos(face) * back + q.x, z = p.z + Math.sin(a) * r - Math.sin(face) * back + q.z;
+        g.save(); g.translate(x, z); g.rotate((go > 0.05 || s.phase === 'afternoon' ? face : a) + q.nose); hill(0.3, '#f2efe8'); g.beginPath(); g.ellipse(0, 0, 0.05, 0.13, 0, 0, 7); g.fill(); hill(1, i % 3 ? '#ffb000' : '#ffd27a'); g.beginPath(); g.ellipse(0, 0, 0.1, 0.055, 0, 0, 7); g.fill(); g.restore();
+      }
+      g.globalAlpha = 1;
+    }
+    function frame(ms: number) {
+      requestAnimationFrame(frame);
+      const dt = Math.min(0.05, (ms - last) / 1000 || 0.016);
+      last = ms; t += dt;
+      if (band && ctx) {
+        const mineNow = hands();
+        if (toy.s.land > 0) toy.s.land = Math.max(dt / 2, landsAt - ctx.currentTime + dt); // by the sound's clock, so they drop with the chord however slowly the page is going
+        move(dt, self ? pilot(dt) : mineNow, band);
+        drawNoon();
+        for (let i = waiting.length - 1; i >= 0; i--) if (waiting[i].time <= ctx.currentTime) { lit.set(waiting[i].by, 1); waiting.splice(i, 1); }
+      }
+      for (const [k, v] of lit) lit.set(k, Math.max(0, v - dt / DECAY));
+      for (const q of sparks) q.t += dt * 1.6;
+      for (let i = sparks.length - 1; i >= 0; i--) if (sparks[i].t >= 1) sparks.splice(i, 1);
+      draw();
+    }
+    requestAnimationFrame(frame);
+
+    // ---- buttons ----
+    const say = (s: string) => { $('.hl-say').textContent = s; };
+    const drawSelf = () => $('[data-self]').setAttribute('aria-pressed', String(self));
+    let noon = '';
+    const drawNoon = () => {
+      const { s } = toy, w = s.phase === 'morning' ? (s.honey ? `On to midday (${s.honey} honey)` : 'On to midday') : s.phase === 'midday' ? `Start the afternoon` : s.raiders.length ? `Wave ${s.wave} of ${WAVES.length}` : s.wave < WAVES.length ? 'They\'re coming' : 'Seen off';
+      const now = `${w}${s.phase}${s.honey}${W}x${H}${s.rings.map((q) => q.lvl)}${Math.floor(s.heat * 20)}`;
+      if (now === noon) return;
+      noon = now;
+      const b = $<HTMLButtonElement>('[data-noon]');
+      b.textContent = w; b.setAttribute('aria-disabled', String(s.phase === 'afternoon'));
+      const h = $<HTMLButtonElement>('[data-heat]'), fight = s.phase === 'afternoon';
+      if (h.hidden === fight) { h.hidden = !fight; $<HTMLElement>('[data-clear]').hidden = fight; } // nothing to clear in a fight
+      h.textContent = s.heat < 1 ? `Heat ball ${Math.floor(s.heat * 20) * 5}%` : 'Heat ball: ready'; h.setAttribute('aria-disabled', String(s.heat < 1));
+      if (s.phase !== 'midday') picking = -1;
+      drawRings();
+    };
+    // ---- midday: the rings, and what can go on them ----
+    let picking = -1;
+    const PLAYS: Record<string, string> = { guard: 'violins', patch: 'low knocks', trap: 'dry ticks' };
+    const elRings = $<HTMLElement>('.hl-rings'), elPick = $<HTMLElement>('.hl-pick');
+    function drawRings() {
+      const { s } = toy, on = s.phase === 'midday' && !!band;
+      elRings.hidden = elPick.hidden = !on;
+      if (!on) return;
+      if (!elRings.children.length) s.rings.forEach((_, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = '+'; b.addEventListener('click', () => { mine(); picking = picking === i ? -1 : i; drawRings(); }); elRings.append(b); });
+      s.rings.forEach((q, i) => { const b = elRings.children[i] as HTMLElement; b.style.left = `${q.x * px}px`; b.style.top = `${q.z * px}px`; b.classList.toggle('is-built', !!q.kind); b.setAttribute('aria-expanded', String(i === picking)); b.setAttribute('aria-label', `Ring ${i + 1}: ${q.kind ? `${TOWERS[q.kind].name}, level ${q.lvl}` : 'empty'}`); });
+      const q = s.rings[picking], say = document.createElement('p');
+      say.textContent = !q ? `${s.honey} honey to spend. Tap a ring to build on it.` : q.kind ? `${TOWERS[q.kind].name}, level ${q.lvl}. ${s.honey} honey left.` : `${s.honey} honey. What goes here?`;
+      const had = elPick.contains(document.activeElement);
+      elPick.replaceChildren(say, ...(!q ? [] : KINDS_BUILT.filter((k) => !q.kind || q.kind === k).map((k) => {
+        const cost = toy.priceOf(picking, k), b = document.createElement('button'), small = document.createElement('small');
+        b.type = 'button'; b.textContent = q.kind ? (cost === null ? 'As good as it gets' : 'Build it up') : TOWERS[k].name;
+        small.textContent = cost === null ? PLAYS[k] : `${cost} honey, ${PLAYS[k]}`; b.append(small);
+        b.disabled = cost === null || cost > s.honey;
+        b.addEventListener('click', () => { mine(); const at = picking; if (toy.build(at, k)) { sparks.push({ x: s.rings[at].x, z: s.rings[at].z, t: 0, c: '#ffb000', r: 1.4 }); picking = -1; drawRings(); (elRings.children[at] as HTMLElement).focus({ preventScroll: true }); } });
+        return b;
+      })));
+      if (had && picking >= 0) elPick.querySelector<HTMLElement>('button:not(:disabled)')?.focus({ preventScroll: true });
+    }
+    async function start(alone: boolean) {
+      if (band) return;
+      ctx ??= new AudioContext({ latencyHint: 'interactive' });
+      void ctx.resume();
+      say('Tuning up.');
+      try {
+        const bank = await loadBank(ctx);
+        band ??= createLoops(ctx, bank, (h) => { waiting.push(h); if (waiting.length > 80) waiting.shift(); });
+      } catch { say("The sounds didn't load. Check the connection and try again."); return; }
+      setInterval(() => { if (ctx!.state === 'running') band!.tick(); }, 20);
+      self = alone; drawSelf();
+      $<HTMLElement>('.hl-open').hidden = true; $<HTMLElement>('.hl-bar').hidden = false;
+      field.focus({ preventScroll: true });
+    }
+    $('[data-start]').addEventListener('click', () => void start(false));
+    $('[data-watch]').addEventListener('click', () => void start(true));
+    $('[data-noon]').addEventListener('click', () => { if (toy.s.phase === 'morning') toy.midday(); else toy.afternoon(); field.focus({ preventScroll: true }); });
+    // the heat ball by itself, and a few stings to pick from: pressing one plays it, and the fight uses it from then on
+    const elTry = $<HTMLElement>('.hl-try');
+    const rowOf = (label: string) => { const row = document.createElement('div'), name = document.createElement('span'); row.setAttribute('role', 'group'); row.setAttribute('aria-label', label); name.textContent = label; row.append(name); elTry.append(row); return row; };
+    const button = (row: HTMLElement, text: string, go: (b: HTMLButtonElement) => void) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.addEventListener('click', () => go(b)); row.append(b); return b; };
+    // a crowd of any size, to hear that it still works with the most the game ever has out at once (160)
+    const crowds = rowOf('Send a crowd'), ball = rowOf('Heat ball'), stings = rowOf('A wasp, then a hornet, stung'), tunes = rowOf('Flower tunes in the fight');
+    for (const n of [1, 10, 40, 160]) button(crowds, String(n), () => { if (band && !band.singing.length) for (const b of toy.s.blooms.slice(0, 3)) band.keep(b.id, b.part, (b.x / toy.s.w) * 1.4 - 0.7); /* nobody's flown a morning yet, so 3 flowers get a plain tune */ toy.rush(n); field.focus({ preventScroll: true }); });
+    button(ball, 'Play it', () => band?.hear('heat'));
+    for (const text of ['On', 'Off']) button(tunes, text, (b) => { band?.tunes(text === 'On'); tunes.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }).setAttribute('aria-pressed', String(text === 'On'));
+    for (const [k, text] of Object.entries(STINGS)) button(stings, text, (b) => { band?.pick(k as Sting); band?.hear('sting'); stings.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }).setAttribute('aria-pressed', String(k === 'quiet'));
+    $('[data-try]').addEventListener('click', (e) => { elTry.hidden = !elTry.hidden; (e.currentTarget as Element).setAttribute('aria-expanded', String(!elTry.hidden)); });
+    $('[data-heat]').addEventListener('click', () => { if (toy.s.heat < 1) return; mine(); heat = true; field.focus({ preventScroll: true }); });
+    $('[data-self]').addEventListener('click', () => { self = !self; drawSelf(); });
+    $('[data-clear]').addEventListener('click', () => band?.clear());
+    $('[data-sound]').addEventListener('click', (e) => { sound = !sound; band?.loud(sound ? 1 : 0); (e.currentTarget as Element).setAttribute('aria-pressed', String(sound)); });
+    document.addEventListener('visibilitychange', () => { if (ctx) void (document.hidden ? ctx.suspend() : ctx.resume()); });
+
+    // the pilot's flight straight into samples, for checking levels away from the speakers
+    if (import.meta.env.DEV) Object.assign(window, { __loops: { toy, get band() { return band; }, async render(secs: number, only?: string) {
+      const off = new OfflineAudioContext(2, secs * 44100, 44100), log: { t: number; what: string }[] = [], count: Record<string, number> = {};
+      const bank = await loadBank(off), none = off.createBuffer(1, 44100 * 60, 44100);
+      if (only) for (const [k, v] of Object.entries(bank)) if (k !== only && k !== 'room') { if (Array.isArray(v)) for (const x of v) x.buf = none; else Object.assign(bank, { [k]: none }); }
+      const m = createLoops(off, bank, (h) => { count[h.by] = (count[h.by] ?? 0) + 1; });
+      const fly = createPilot(toy), DT = 1 / 60;
+      // a quarter of a second at a time, as it would be live: all of it up front is far slower
+      let now = 0;
+      const on = (to: number) => { for (; now < Math.min(secs, to); now += DT) {
+        const day = () => `${toy.s.phase} ${toy.s.wave} ${toy.s.rings.filter((q) => q.kind).length}`, was = m.singing.join(' '), w = day();
+        move(DT, fly(DT), m, now); m.tick(now);
+        if (was !== m.singing.join(' ')) log.push({ t: +now.toFixed(1), what: m.singing.join(' ') });
+        if (w !== day()) log.push({ t: +now.toFixed(1), what: day() });
+      } };
+      on(0.5);
+      for (let k = 1; k * 0.25 < secs - 0.3; k++) void off.suspend(k * 0.25).then(() => { on(k * 0.25 + 0.5); return off.resume(); });
+      return { audio: await off.startRendering(), log, count };
+    } } });
+  </script>
+</V2Layout>

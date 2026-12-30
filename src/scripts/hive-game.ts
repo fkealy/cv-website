@@ -63,6 +63,8 @@ import { collection, honeyOf, HONEYS, mixBar, mixSay, NAMED, pct, plain, PURE, p
 import { fillingJar, jarHTML, loadJars, packHTML, paintJars } from './hive/jars';
 import { createMusic } from './hive/music/player';
 import type { PartKey } from './hive/music/score';
+import { LANDS } from './hive/music/loops';
+import { createSong } from './hive/music/song';
 import { createWildflowers } from './hive/wildflowers';
 import { basketFill, CREDITS, type Entry, GUIDE, LEG_PIC, photo } from './hive/guide';
 import { barsOf, FLORA } from './hive/flora';
@@ -98,6 +100,7 @@ type Enemy = {
   hx: number; hz: number; // heading, for drawing
   sick?: number; // seconds of looking sprayed left
   held?: number; // seconds of being sat on by the heat ballers left
+  balled?: boolean; // in the swarm's own heat ball: stopped where it is till the chord lands
   prize?: Prize; tag?: THREE.Sprite; glow?: THREE.Sprite;
   guard?: number; ga?: number; // on guard over a patch in the morning: which, and where round it
 };
@@ -1790,7 +1793,7 @@ export function createHiveGame(o: Opts) {
   const towers: Tower[] = [];
   let venom = VENOM0, venomBonus = 0, venomFill = VENOM_FILL, venomIdle = 0, dry = false, honey = 0, heat = 0, time = 0, volleyT = 0, fireEvery = 0.4, dmg = 1, wave = 0, peak = 1, hiveHp = HIVE_HP, base = 5;
   let nextWave = 1.5, nextPrize = 9, nextCloud = 34, nextBoss = 60, nextBee = 3;
-  let shake = 0, heatT = -1, slow = 1, hiveHit = 0;
+  let shake = 0, landT = 0, heatT = -1, slow = 1, hiveHit = 0;
   // the last kill of the afternoon: a beat of slow motion to see it go, before the night
   let finale = -1, lastX = 0, lastZ = 0;
   // days
@@ -1876,7 +1879,7 @@ export function createHiveGame(o: Opts) {
     let tgt: Enemy | null = null, score = -Infinity;
     const reach = REACH();
     for (const e of enemies) {
-      if (!e.alive) continue;
+      if (!e.alive || e.balled) continue;
       const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz) || 1;
       const c = (dx * aimV0.x + dz * aimV0.z) / d;
       if (d > reach || c < AIM_COS) continue;
@@ -2525,7 +2528,7 @@ export function createHiveGame(o: Opts) {
       <div class="hg-gplates">
         <p class="hg-small">${guideCount()} found. You find them by playing.</p>
         ${GROUPS.map(([k, label]) => { const gs = GUIDE.filter((g) => g.kind === k); return `<h3>${label} <span>${gs.filter(has).length} of ${gs.length}</span></h3><div class="hg-gtiles">${[...gs.filter(has), ...gs.filter((g) => !has(g))].map(tile).join('')}</div>`; }).join('')}
-        <details class="hg-credits"><summary>Credits</summary><p>The music: Flight of the Bumblebee by Nikolai Rimsky-Korsakov, arranged for the game. The piano: <a href="https://github.com/sfzinstruments/SalamanderGrandPiano" target="_blank" rel="noopener">Salamander Grand Piano</a> by Alexander Holm, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>, trimmed and compressed.</p><p>Where flowers grow: World Checklist of Vascular Plants, Royal Botanic Gardens, Kew, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, through <a href="https://doi.org/10.15468/6h8ucr" target="_blank" rel="noopener">GBIF</a>.</p><p>Photos from Wikimedia Commons.</p><ul>${GUIDE.filter((g) => CREDITS[g.key]).map((g) => { const c = CREDITS[g.key]; return `<li>${g.name}: <a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.by || 'Unknown')}</a>, ${esc(c.licence)}</li>`; }).join('')}</ul></details>
+        <details class="hg-credits"><summary>Credits</summary><p>The music: you make it as you fly. The night and the apiary are Flight of the Bumblebee by Nikolai Rimsky-Korsakov, arranged for the game. The viola, violins and clarinet: <a href="https://github.com/sgossner/VSCO-2-CE" target="_blank" rel="noopener">VSCO 2 Community Edition</a> by Versilian Studios and Ivy Audio. The cello: <a href="https://github.com/sfzinstruments/karoryfer-bigcat.cello" target="_blank" rel="noopener">Karoryfer and bigcat</a>, played by Kamila Borowiak. Both <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a>. The piano: <a href="https://github.com/sfzinstruments/SalamanderGrandPiano" target="_blank" rel="noopener">Salamander Grand Piano</a> by Alexander Holm, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>, trimmed and compressed.</p><p>Where flowers grow: World Checklist of Vascular Plants, Royal Botanic Gardens, Kew, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, through <a href="https://doi.org/10.15468/6h8ucr" target="_blank" rel="noopener">GBIF</a>.</p><p>Photos from Wikimedia Commons.</p><ul>${GUIDE.filter((g) => CREDITS[g.key]).map((g) => { const c = CREDITS[g.key]; return `<li>${g.name}: <a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.by || 'Unknown')}</a>, ${esc(c.licence)}</li>`; }).join('')}</ul></details>
       </div>
     </div>`;
   };
@@ -3631,6 +3634,7 @@ export function createHiveGame(o: Opts) {
     if (e === mark) mark = null;
     e.alive = false;
     lastX = e.x; lastZ = e.z;
+    song.down(e.kind, e.x, by?.kind === 'trap');
     stopped();
     const big = e.kind === 'giant';
     burst(e.x, FLY, e.z, big ? 70 : e.kind === 'prize' ? 40 : 14, e.kind === 'prize' ? '#ffd27a' : '#f1c040', big ? 7 : 3);
@@ -3669,6 +3673,7 @@ export function createHiveGame(o: Opts) {
         bump(elHoney.parentElement!, false);
       }
     }
+    song.inside();
     hiveHit = 0.5;
     shake = Math.max(shake, 0.45);
     burst(e.x, 0.9, e.z, 24, '#f0a92a', 3);
@@ -4149,7 +4154,7 @@ export function createHiveGame(o: Opts) {
     setHiveLook('skep');
     queens = 0; moves = 0; pollen = 0; moveNext = splitNext = queenOut = false; queenDo = ''; cell = 0; mites = 4; flown = 0; season = season0(1); due = missed = false;
     if (place !== 0) { place = 0; dressPlace(); }
-    shake = 0; heatT = -1; slow = 1; hiveHit = 0;
+    shake = 0; landT = 0; heatT = -1; slow = 1; hiveHit = 0;
     // a colony that's been going a while: workers of every age, and a queen of about a year
     reserve = [];
     colId = newId();
@@ -5399,10 +5404,18 @@ export function createHiveGame(o: Opts) {
   const heatBall = () => {
     if (!heatOn() || heat < 1) return;
     heat = 0;
+    landT = LANDS;
+    song.heat();
+    // everyone in it stops dead while the bees shiver, and it all goes off when the chord lands
+    for (const e of enemies) if (e.alive && (e.x - P.x) ** 2 + (e.z - P.z) ** 2 <= 12 * 12) e.balled = true;
+  };
+  const heatLands = () => {
+    landT = 0;
     heatT = 0;
     shake = 0.5;
     for (const e of enemies) {
-      if (!e.alive || (e.x - P.x) ** 2 + (e.z - P.z) ** 2 > 12 * 12) continue;
+      if (!e.alive || !e.balled) continue;
+      e.balled = false;
       e.hp -= e.kind === 'giant' ? e.hpMax * 0.5 : e.kind === 'prize' ? e.hpMax * 0.6 : 999;
       e.hit = 0.2;
       if (e.hp <= 0) kill(e);
@@ -6058,15 +6071,26 @@ export function createHiveGame(o: Opts) {
   const onKeyUp = (e: KeyboardEvent) => onKey(e, false);
   // ---- the music ----
   // which part of the day the band should be playing. Asked every frame, so nothing else has to remember to say
-  const music = createMusic();
+  const music = createMusic(), song = createSong(() => music.on);
   const musicFor = (): PartKey => {
     if (phase === 'over') return 'fallen';
     if (views.at.height === 'inside') return harvested && phase === 'night' ? 'harvest' : 'night';
     if (phase === 'menu' || apOn()) return 'apiary';
     return phase === 'build' ? 'midday' : phase === 'defend' ? 'afternoon' : phase === 'evening' ? 'evening' : phase === 'night' ? 'night' : 'morning';
   };
-  const playMusic = () => {
-    music.part(musicFor());
+  // the day and the evening are made by playing (see hive/music/song.ts), and the score has the rest
+  const playSong = (dt: number) => {
+    const k = musicFor(), out = k === 'afternoon', on = k === 'morning' ? drinkingNow : null;
+    return song.frame({
+      at: k === 'morning' || k === 'midday' || k === 'afternoon' || k === 'evening' ? k : null, settled: settle.on, asleep: settle.asleep, paused, dt: paused ? 0 : Math.min(0.1, dt), day: `${colId}/${day}`,
+      flowers: patches.map((pt) => SPECIES[pt.sp].key), on: on && { key: SPECIES[on.sp].key, x: on.x },
+      vx: P.vx, vz: P.vz, turn: P.turn, angle: P.a / SWEEP, slide: P.va, stinging: volleyT > -0.15 && !dry,
+      raiders: out ? enemies : [], rest: wavesDone < waves ? nextWave : Infinity, ready: heat >= 1 && heatOn(),
+      built: towers.map((tw) => { const s = SLOTS[tw.slot]; return { slot: tw.slot, kind: tw.kind, lvl: tw.lvl, x: s.x, on: out && (tw.kind === 'guard' ? tw.cd > -0.2 : tw.kind === 'trap' ? tw.caught < trapCap(tw) && enemies.length > 0 : enemies.some((e) => (e.x - s.x) ** 2 + (e.z - s.z) ** 2 < patchR(tw.lvl) ** 2)) }; }),
+    });
+  };
+  const playMusic = (dt: number) => {
+    music.part(playSong(dt) ? null : musicFor());
     music.hush(paused);
     if (roam()) music.fly(paused ? 1 : Math.hypot(P.vx, P.vz) / 6, settle.asleep);
     else if (phase === 'home') music.fly(1);
@@ -6077,10 +6101,10 @@ export function createHiveGame(o: Opts) {
     if (b.classList.contains('hg-soundb')) { b.setAttribute('aria-pressed', String(music.on)); b.setAttribute('aria-label', 'Music'); b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>${music.on ? '' : '<path d="M3 3l18 18"/>'}</svg>`; }
     else b.textContent = music.on ? 'Music on' : 'Music off';
   });
-  hud.querySelectorAll('[data-music]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); music.toggle(); drawMusic(); }));
+  hud.querySelectorAll('[data-music]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); music.toggle(); song.turned(); drawMusic(); }));
   drawMusic();
   // a browser won't make a sound until it's been touched, and a finger only counts once it's lifted
-  const onWake = () => { if (navigator.userActivation?.isActive !== false) music.wake(); };
+  const onWake = () => { if (navigator.userActivation?.isActive !== false) { music.wake(); song.wake(); } };
   const on = (sel: string, fn: () => void) => hud.querySelector(sel)?.addEventListener('click', (e) => { e.stopPropagation(); fn(); });
   elHeat.addEventListener('click', (e) => { e.stopPropagation(); heatBall(); });
   const focusFor = () => FOCUS.t * (has('sight') ? 1.5 : 1);
@@ -6284,7 +6308,7 @@ export function createHiveGame(o: Opts) {
   };
 
   const update = (dtRaw: number, t: number) => {
-    if (active) playMusic();
+    if (active) playMusic(dtRaw);
     if (views.at.height === 'inside') nightComb.update(Math.min(0.1, dtRaw), t);
     if (apOn()) { wind.value = o.reduceMotion ? 0 : t; ap3.update(Math.min(0.1, dtRaw), t); return; }
     if (!active) return;
@@ -6347,6 +6371,7 @@ export function createHiveGame(o: Opts) {
         && enemies.some((e) => e.alive && e.kind === 'hornet' && Math.hypot(e.x - P.x, e.z - P.z) < 12)) startCoach('coach-heat', heatSteps());
       if (wavesDone < waves && (nextWave -= dt) <= 0) {
         const met = formation();
+        song.wave(enemies);
         wavesDone++;
         for (const tw of towers) if (tw.kind === 'trap' && tw.lvl > 2) tw.caught = 0; // emptied for the next lot
         nextWave = Math.max(3, 8 - raidOf(day) * 0.45) + (met ? 5 : 0); // time to look at a new one
@@ -6802,7 +6827,7 @@ export function createHiveGame(o: Opts) {
     const cook = (tw: Tower, s: { x: number; z: number }, range: number, dt: number) => {
       if (phase !== 'defend') { tw.ball = undefined; tw.look = 1.5; return; }
       const b = tw.ball;
-      const near = (x: Enemy, r: number) => x.alive && x.kind !== 'prize' && Math.hypot(x.x - s.x, x.z - s.z) < r;
+      const near = (x: Enemy, r: number) => x.alive && !x.balled && x.kind !== 'prize' && Math.hypot(x.x - s.x, x.z - s.z) < r;
       if (!b) {
         if ((tw.look = (tw.look ?? 1.5) - dt) > 0) return;
         // the thickest of them, or whoever's been picked out
@@ -6816,7 +6841,7 @@ export function createHiveGame(o: Opts) {
       b.t += dt;
       if (b.t < 0.35) { if (!at.alive) { tw.ball = undefined; tw.look = 0.5; } return; }
       const k = Math.min(1, (b.t - 0.35) / BALL_COOK), i = towers.indexOf(tw);
-      const inIt = enemies.filter((x) => x.alive && x.kind !== 'prize' && Math.hypot(x.x - at.x, x.z - at.z) < BALL_R);
+      const inIt = enemies.filter((x) => x.alive && !x.balled && x.kind !== 'prize' && Math.hypot(x.x - at.x, x.z - at.z) < BALL_R);
       inIt.forEach((x) => { x.held = 0.12; });
       postFx.ball(i, at.x, FLY, at.z, BALL_R * 0.8, k);
       if (Math.floor(b.t * 12) !== Math.floor((b.t - dt) * 12)) burst(at.x, FLY + 0.1, at.z, 2, '#ff8a3a', 1);
@@ -6832,7 +6857,7 @@ export function createHiveGame(o: Opts) {
     const sortie = (tw: Tower, s: { x: number; z: number }, sharp: number, dt: number) => {
       const q = (tw.out ??= { x: s.x, z: s.z, t: -1, hit: 0 });
       if (phase !== 'defend') { q.x += (s.x - q.x) * Math.min(1, dt * 3); q.z += (s.z - q.z) * Math.min(1, dt * 3); q.t = -1; return; }
-      const could = q.t >= 0 ? enemies.filter((x) => x.alive && x.kind !== 'prize' && Math.hypot(x.x - s.x, x.z - s.z) < SORTIE.far) : [];
+      const could = q.t >= 0 ? enemies.filter((x) => x.alive && !x.balled && x.kind !== 'prize' && Math.hypot(x.x - s.x, x.z - s.z) < SORTIE.far) : [];
       const e = mark && could.includes(mark) ? mark : could.sort((a, b) => Math.hypot(a.x - q.x, a.z - q.z) - Math.hypot(b.x - q.x, b.z - q.z))[0];
       if (q.t < 0 || e) q.t += dt;
       if (q.t > SORTIE.out) q.t = -SORTIE.home;
@@ -6865,7 +6890,7 @@ export function createHiveGame(o: Opts) {
         if (phase === 'defend' && tw.cd <= 0) {
           let tgt: Enemy | null = mark && Math.hypot(mark.x - s.x, mark.z - s.z) < range * FOCUS.reach ? mark : null, bd = range;
           const all = !!tgt;
-          if (!tgt) for (const e of enemies) { if (!e.alive) continue; const d = Math.hypot(e.x - s.x, e.z - s.z); if (d < bd) { bd = d; tgt = e; } }
+          if (!tgt) for (const e of enemies) { if (!e.alive || e.balled) continue; const d = Math.hypot(e.x - s.x, e.z - s.z); if (d < bd) { bd = d; tgt = e; } }
           if (tgt) {
             tw.cd = 0.7 / (1 + 0.35 * (tw.lvl - 1)) / (tw.form === 'forage' ? 1 + Math.min(1, (tw.load ?? 0) / FED) : 1);
             const n = 1 + tw.lvl;
@@ -6905,7 +6930,7 @@ export function createHiveGame(o: Opts) {
       let gone = s.life > 2;
       if (!gone) {
         for (const e of enemies) {
-          if (!e.alive) continue;
+          if (!e.alive || e.balled) continue;
           const dx = s.x - e.x, dz = s.z - e.z;
           if (dx * dx + dz * dz < e.r * e.r * 1.4) {
             e.hp -= s.dmg;
@@ -6920,10 +6945,13 @@ export function createHiveGame(o: Opts) {
       if (gone) shots.splice(i, 1);
     }
 
+    // ---- the heat ball landing: by the sound's clock if there is one, so they drop with the chord on a slow machine too ----
+    if (landT > 0 && phase !== 'defend') { landT = 0; for (const e of enemies) e.balled = false; }
+    else if (landT > 0 && dt > 0) { landT = song.toLand() ?? landT - dt; if (landT <= 0) heatLands(); }
     // ---- hornets: for the hive in the afternoon, for the swarm in the morning ----
     const slower = phase === 'defend' && focusT > 0 ? dt * FOCUS.slow : dt;
     for (const e of enemies) {
-      if (!e.alive) continue;
+      if (!e.alive || e.balled) continue;
       const dt = slower; // to a bee, we're all in slow motion
       e.t += dt;
       e.hit = Math.max(0, e.hit - dt);
@@ -7073,6 +7101,7 @@ export function createHiveGame(o: Opts) {
       for (const b of swarm) { b.x += (P.x - b.x) * 0.2 * (1 - k); b.z += (P.z - b.z) * 0.2 * (1 - k); }
       if (k >= 1) heatT = -1;
     } else hm.opacity = 0;
+    if (landT > 0) for (const b of swarm) { b.x += (P.x - b.x) * 0.2; b.z += (P.z - b.z) * 0.2; } // packed tight, shivering
 
     // sparks
     for (let i = sparks.length - 1; i >= 0; i--) {
@@ -7801,7 +7830,7 @@ export function createHiveGame(o: Opts) {
     window.removeEventListener('keydown', onKeyFrom, true);
     window.removeEventListener('pointerup', onWake, true);
     window.removeEventListener('keydown', onWake, true);
-    music.stop();
+    music.stop(); song.stop();
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', onUp);
     document.documentElement.removeEventListener('pointerleave', onOut);
@@ -7821,7 +7850,7 @@ export function createHiveGame(o: Opts) {
     stroked, get seeing() { return seeing; }, views, beginDays, openSlot, placeTower, see, pickOut, get focusT() { return focusT; }, get eye() { return sharpEye; }, set eye(v: number) { sharpEye = v; }, get mark() { return mark; }, season: () => season, jarNow: () => jarNowIs(), haul: () => haul(swarm.length), get due() { return due; }, fall: gameOver, askLeave, coachOff: () => endCoach(), canSpend, buyTower, buy, openRadial, afternoon, heatBall, found, showCard, levelUp, guideKeys: GUIDE.map((e) => e.key), get paused() { return paused; },
   };
   // a way in for tests/phone.ts, on the dev server only
-  if (import.meta.env.DEV) Object.assign(window, { __hive: { probe, midday, night, evening, music } });
+  if (import.meta.env.DEV) Object.assign(window, { __hive: { probe, midday, night, evening, music, song } });
   return { mist, scene, camera, /** how far into bee sight it is, 0 to 1 */ see: () => (nightComb.on() || apOn() ? 0 : sight.k), start, stop, update, resize, covered: () => closeUp > 0 && performance.now() - closeUp > 500, view: () => (nightComb.on() ? nightComb : apOn() ? ap3 : { scene, camera }), focus: () => (nightComb.on() ? nightComb.focusY() : apOn() ? ap3.focus() : focusY), blur: () => (nightComb.on() ? 0.32 : 1 - firstFlight.glow * 0.6),
     /** how quickly it goes soft towards the foot of the screen: hardly at all when that's where the hive is */
     foot: () => (nightComb.on() || apOn() ? 1.6 : 0.4 + 1.2 * roamK), probe };

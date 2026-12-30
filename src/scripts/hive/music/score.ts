@@ -12,8 +12,11 @@
 // puts the same bones in 3, and `soul` lays it over a slow groove, a bar to a
 // cell, with the fast runs (F, and G up a fourth) at about his own speed.
 //
-// There are 2 whole arrangements to choose from, in STYLES: storybook (PARTS)
-// and easy R&B (SOUL).
+// There are 3 whole arrangements to choose from, in STYLES: storybook (PARTS),
+// easy R&B (SOUL) and one piece (ONE). In the first 2 every part of the day is a
+// piece of its own. ONE is a single groove that never stops: the same speed,
+// chords and 4 players all day, and a part only says how much of each there is
+// and what the piano does over it.
 //
 // To change a part's instruments, try them at /lab/hive-music, press Copy and
 // put what it gives you into the arrangement here.
@@ -42,6 +45,16 @@ export type Part = {
   /** how late the off steps come, as a share of a step */
   swing?: number;
   form: Section[];
+  /** one of a set that share a groove: going from one to another changes the layers and nothing restarts */
+  joined?: boolean;
+  /** for those, what the tune plays, a bar each, in place of a form */
+  bars?: string[];
+  /** the bar it comes in with */
+  enter?: string;
+  /** started from silence, that bar's played alone */
+  solo?: boolean;
+  /** the bars are counted from when it came in, and played once. Otherwise they follow the chords */
+  own?: boolean;
   /** plays through once and stops */
   once?: boolean;
   /** semitones: the answer doubles the lead at this distance instead of playing its own pattern */
@@ -225,8 +238,6 @@ export const SOUL: Record<PartKey, Part> = {
     seats: { lead: { voice: 'piano', vol: 0.66, oct: -1 }, pad: { voice: 'hum', vol: 0.3, oct: -1, pat: 'x.......', hold: 8 } },
   },
 };
-export type StyleKey = 'soul' | 'story';
-export const STYLES: Record<StyleKey, { name: string; parts: Record<PartKey, Part> }> = { soul: { name: 'Easy R&B', parts: SOUL }, story: { name: 'Storybook', parts: PARTS } };
 
 // ---------------- the tune ----------------
 // each string is a cell, with one chord under it. note:steps, 1 step if it doesn't say
@@ -259,6 +270,52 @@ const CELLS: Record<Meter, { steps: number; A: string[]; B: string[]; F?: string
     F: [fast(...RUN), 'E4:6 A4:2 C5:2 E5:6', fast(T1, T2, T1, T2), fast(T3, T4, T3, T4), two(T1, T2), two(T3, T4), fast(...MID.slice(0, 4)), fast(...MID.slice(4))],
   },
 };
+
+// ---------------- one piece ----------------
+/** 8 bars of chords, round and round all day. E is in every one of them, so a run that lands on E lands anywhere */
+const ROUND = 'Fj9 E7+ Am9 C9 Fj9 E7+ Am9 E7+'.split(' ');
+export const roundAt = (bar: number): Chord => chordOf(ROUND[((bar % 8) + 8) % 8]);
+const REST = '-:16', UP = `-:12 ${fast(T4)}`; // a rest, and a rest with the run up to E at the end of it
+/** the famous 2 bars, at his speed */
+const BUZZ = [fast(T1, T2, T1, T2), `${fast(T3, T4)} E5:8`];
+const joined = (key: PartKey, vol: { lead: number; chords: number; bass: number; pad: number; drums: number }, bars: string[], o: Partial<Part> & { keys?: string; low?: string; kit?: string[] } = {}): Part => {
+  const { keys = KEYS, low = BASS, kit = [], ...rest } = o;
+  return {
+    name: PARTS[key].name, when: PARTS[key].when, bpm: 80, meter: 'soul', mode: 'soul', swing: 0.16, form: [], joined: true, bars,
+    seats: {
+      lead: { voice: 'piano', vol: vol.lead },
+      chords: { voice: 'epiano', vol: vol.chords, pat: keys },
+      bass: { voice: 'bass', vol: vol.bass, pat: low },
+      pad: { voice: 'hum', vol: vol.pad, pat: 'x...............', hold: 16 },
+    },
+    drums: KIT(vol.drums).map((d, i) => ({ ...d, pat: kit[i] ?? d.pat })),
+    ...rest,
+  };
+};
+export const ONE: Record<PartKey, Part> = {
+  apiary: joined('apiary', { lead: 0.7, chords: 0.5, bass: 0.55, pad: 0.24, drums: 0.6 }, [
+    'E4:6 A4:2 C5:2 E5:6', 'D5:6 B4:2 G#4:8', 'G4:4 B4:4 C5:8', UP, ...BUZZ, REST, '-:8 G#4:2 B4:2 C5:2 D5:2',
+    'E5:6 C5:2 A4:8', REST, 'G4:2 A4:2 C5:4 B4:8', REST, `${fast(MID[0], MID[1])} D5:8`, `${fast(MID[2], MID[3])} E5:8`, REST, REST,
+  ], { enter: fast(...RUN), solo: true }),
+  // the piano is the swarm: there when you fly, gone while you drink
+  morning: joined('morning', { lead: 0.72, chords: 0.46, bass: 0.6, pad: 0.16, drums: 0.8 }, [
+    ...BUZZ, 'C5:3 B4 G4:4 E4:8', UP, `${fast(T1, T2)} E5:2 C5:2 A4:4`, 'G#4:4 B4:4 D5:8', 'C5:6 B4:2 G4:8', REST,
+    fast(MID[0], MID[1], MID[2], MID[3]), 'E5:8 D5:4 B4:4', REST, '-:8 G4:2 A#4:2 C5:2 E5:2', 'A5:6 G5:2 E5:8', BUZZ[1], 'E5:4 C5:4 B4:8', UP,
+  ], { enter: `-:10 ${fast('E4 F4 F#4 G4 G#4 A4 A#4 B4 C5 C#5 D5 D#5')}` }),
+  midday: joined('midday', { lead: 0.5, chords: 0.5, bass: 0.58, pad: 0, drums: 0.45 }, [REST, '-:8 G#4:2 B4:2 D5:4', 'C5:8 -:8', REST, `${fast(T1, T2)} E5:8`, REST, 'G4:4 B4:4 C5:8', REST]),
+  afternoon: joined('afternoon', { lead: 0.76, chords: 0.46, bass: 0.66, pad: 0.3, drums: 1 }, [
+    BUZZ[0], fast(T3, T4, T3, T4), `E5:4 -:4 ${fast(T1, T2)}`, `C5:4 -:8 ${fast(T4)}`, fast(...RUN), 'E4:4 -:4 G#4:2 B4:2 D5:2 D#5:2', `${fast(MID[0], MID[1])} A4:4 -:4`, `${fast(MID[2], MID[3])} E5:4 ${fast(T4)}`,
+  ], { enter: fast(...RUN), low: 'r..r..r.5..r..5.', kit: ['X..x..X...x.....', '....X.......X..x', 'xxX.xxXxxxX.xxXx'], builds: { lead: 0.75, pad: 0.3, drums: 0.6 } }),
+  evening: joined('evening', { lead: 0.56, chords: 0.44, bass: 0.4, pad: 0.26, drums: 0 }, ['E5:6 D5:2 C5:8', REST, 'B4:4 C5:4 E5:8', REST, 'E5:3 D#5 D5:3 C#5 C5:8', '-:8 B4:4 G#4:4', 'A4:16', REST], { keys: 'x.........x.....', low: 'r.........5.....' }),
+  night: joined('night', { lead: 0, chords: 0.62, bass: 0, pad: 0.44, drums: 0 }, [REST], { keys: '0...2...1...3...' }),
+  harvest: joined('harvest', { lead: 0.72, chords: 0.5, bass: 0.62, pad: 0.2, drums: 0.9 }, ['E5:6 C5:2 A4:8', 'G#4:4 B4:4 D5:8', 'C5:3 B4 G4:4 E4:8', UP, ...BUZZ, 'E5:4 C5:4 B4:8', REST]),
+  // his run at a quarter of the speed, and then only the bees
+  fallen: joined('fallen', { lead: 0.76, chords: 0, bass: 0, pad: 0.38, drums: 0 }, [two(RUN[2], RUN[3]), 'E4:16'], { own: true }),
+};
+
+export type StyleKey = 'soul' | 'story' | 'one';
+export const STYLES: Record<StyleKey, { name: string; parts: Record<PartKey, Part> }> = { soul: { name: 'Easy R&B', parts: SOUL }, story: { name: 'Storybook', parts: PARTS }, one: { name: 'One piece', parts: ONE } };
+
 const CHORDS: Record<Part['mode'], { A: string; B: string }> = {
   minor: { A: 'Am Am F E7 Am F Dm E7', B: 'A7 A7 Dm Dm Gm Dm E7 Am' },
   warm: { A: 'C Am F G C F Dm G', B: 'F F A# A# Gm Dm C7 C' },
@@ -294,6 +351,7 @@ export const chordOf = (name: string, up = 0): Chord => {
 export type Cell = { steps: number; notes: Note[]; chord: Chord; bare?: boolean };
 /** the whole of a part, cell by cell, in the order it's played */
 export function cellsOf(p: Part): Cell[] {
+  if (p.bars) return p.bars.map((x, i) => ({ steps: 16, notes: notesOf(x), chord: roundAt(i) }));
   const c = CELLS[p.meter], h = CHORDS[p.mode], out: Cell[] = [];
   let last: Section = 'A';
   p.form.forEach((s, at) => {

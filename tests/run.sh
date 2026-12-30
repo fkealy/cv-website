@@ -4,16 +4,18 @@
 # To accept new numbers after a balance change: bun test tests -u
 cd "$(dirname "$0")/.." || exit 1
 out=$(mktemp -d)
+# the music has every instrument to make, which is seconds alone and too slow in the crowd below
+CI=1 bun test tests/loops.test.ts tests/music.test.ts || exit 1
 pids=""
 i=0
-for name in "aims and builds" "aims, builds nothing" "never touches the controls" "a colony is still there" "a save from before" "back" "the night" "changing tabs" "inside the hive at night" "from one hive" "labels" "the first wasps" "the aim" "a new thing" "the guide opens" "nothing in an old save" "the mouse steers" "giving a hive up" "a hive is split" "looking inside a hive" "a first game goes" "when a hive falls" "leaving with the queen" "the queens" "the title goes" "the queen cell" "the evening" "an evening out" "no bee is towed" "the pollen basket" "each bee fills up" "but not for ever" "the harvest: a jar" "the harvest gets you" "a pure harvest" "a harvest at a hive" "3 seasons" "bee sight comes" "bee sight in a fight"; do
+for name in "aims and builds" "aims, builds nothing" "never touches the controls" "a colony is still there" "a save from before" "back" "the night" "changing tabs" "inside the hive at night" "from one hive" "labels" "the first wasps" "the aim" "a new thing" "the guide opens" "nothing in an old save" "the mouse steers" "giving a hive up" "a hive is split" "looking inside a hive" "a first game goes" "when a hive falls" "leaving with the queen" "the queens" "the title goes" "the queen cell" "the evening" "an evening out" "no bee is towed" "the pollen basket" "each bee fills up" "but not for ever" "the harvest: a jar" "the harvest gets you" "a pure harvest" "a harvest at a hive" "3 seasons" "bee sight comes" "bee sight in a fight" "the heat ball holds"; do
   i=$((i + 1))
   CI=1 bun test tests --timeout 60000 -t "$name" >"$out/$i" 2>&1 &
   pids="$pids $!"
 done
 # the rules with no page to them, quick enough to share one
 i=$((i + 1))
-CI=1 bun test tests/deeds.test.ts tests/evening.test.ts tests/family.test.ts tests/fate.test.ts tests/farm.test.ts tests/flight.test.ts tests/flora.test.ts tests/honey.test.ts tests/mix.test.ts tests/music.test.ts tests/raids.test.ts tests/winter.test.ts >"$out/$i" 2>&1 &
+CI=1 bun test tests/deeds.test.ts tests/evening.test.ts tests/family.test.ts tests/fate.test.ts tests/farm.test.ts tests/flight.test.ts tests/flora.test.ts tests/honey.test.ts tests/mix.test.ts tests/raids.test.ts tests/song.test.ts tests/winter.test.ts >"$out/$i" 2>&1 &
 pids="$pids $!"
 fail=0
 i=0

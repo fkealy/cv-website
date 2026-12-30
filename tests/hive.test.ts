@@ -1077,3 +1077,31 @@ test('each bee fills up as she works, in the colour of the flower, and has nothi
   expect(Math.max(...heavy())).toBe(0);
   expect(count.hidden).toBe(false); // in a fight you want to know
 }, 60000);
+
+test('the heat ball holds: they stop dead till the chord lands, then all drop at once', async () => {
+  seed(9);
+  const { game, probe: g } = await openGame();
+  g.beginDays(true, false, BEES);
+  let t = 0;
+  const step = () => game.update(1 / 60, (t += 1 / 60));
+  g.day = 12;
+  g.afternoon();
+  const inIt = () => g.enemies.filter((e) => e.alive && Math.hypot(e.x - g.P.x, e.z - g.P.z) < 11);
+  for (let i = 0; i < 60 * 40 && inIt().length < 3; i++) step();
+  const all = inIt().filter((e) => e.kind !== 'giant' && e.kind !== 'prize'), were = all.map((e) => [e.x, e.z, e.hp]);
+  expect(all.length).toBeGreaterThan(1);
+  g.heat = 1;
+  g.heatBall();
+  expect(g.heat).toBe(0);
+  // paused, they wait
+  const esc = () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
+  step(); esc();
+  for (let i = 0; i < 120; i++) step();
+  expect(all.map((e) => [e.alive, e.balled])).toEqual(all.map(() => [true, true]));
+  esc();
+  let n = 1;
+  while (all.every((e) => e.alive) && n++ < 120) { expect(all.map((e) => [e.x, e.z, e.hp])).toEqual(were); step(); }
+  expect(all.some((e) => e.alive)).toBe(false);
+  expect(Math.abs(n / 60 - 0.6)).toBeLessThan(0.04);
+  expect(g.enemies.some((e) => e.balled)).toBe(false);
+});

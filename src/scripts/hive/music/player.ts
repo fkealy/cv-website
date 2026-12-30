@@ -1,12 +1,13 @@
 // Plays the score. It looks a little way ahead and hands the notes to the
 // browser with exact times, so a slow frame doesn't trip it up. Each part of
 // the day has its own bus: on a change the new part comes in on the next beat
-// and the old one fades out under it.
+// and the old one fades out under it. Parts that are `joined` are different: it's
+// one band that never stops, and a change only moves its layers up and down.
 //
 // Browsers only allow sound after a touch or a key, so `wake` is called from
 // those and nothing is made until then. In the tests there's no sound at all
 // and every call here does nothing.
-import { type Band, cellsOf, type Cell, hitsOf, loadBand, loadStyle, type Part, type PartKey, partOf, type Role, ROLES, type StyleKey } from './score';
+import { type Band, cellsOf, type Cell, hitsOf, loadBand, loadStyle, notesOf, type Part, type PartKey, partOf, type Role, ROLES, roundAt, type StyleKey } from './score';
 import { DRUM_ROOT, DRUMS, type DrumKey, fileOf, isVoice, lateOf, level as evenOut, LOOP, RECORDED, VOICES, type VoiceKey } from './voices';
 
 const AHEAD = 0.3, EVERY = 70;
@@ -102,7 +103,7 @@ function createDesk(ctx: BaseAudioContext) {
 type Desk = ReturnType<typeof createDesk>;
 
 /** one part of the day, playing */
-function createRun(ctx: BaseAudioContext, desk: Desk, shelf: Shelf, key: PartKey, part: Part, from: number) {
+function createRun(ctx: BaseAudioContext, desk: Desk, shelf: Shelf, key: PartKey, part: Part, from: number, clock = () => ctx.currentTime) {
   const bus = ctx.createGain(), wet = ctx.createGain();
   bus.connect(desk.master); wet.connect(desk.room);
   bus.gain.value = wet.gain.value = part.level ?? 1;
@@ -113,9 +114,16 @@ function createRun(ctx: BaseAudioContext, desk: Desk, shelf: Shelf, key: PartKey
     g.connect(p); p.connect(bus); p.connect(s); s.connect(wet);
     seat[r] = g;
   }
-  const cells = cellsOf(part), level = {} as Record<Role | 'drums', number>;
-  for (const r of [...ROLES, 'drums'] as const) { level[r] = part.builds?.[r] ?? 1; seat[r].gain.value = level[r]; }
-  let i = 0, t = from, done = false, press = 0;
+  let cells = cellsOf(part);
+  const level = {} as Record<Role | 'drums', number>, joined = !!part.joined;
+  // joined, how loud a player is belongs to the player and not the note, so it can change under notes already on their way
+  const full = (r: Role | 'drums') => (joined && r !== 'drums' ? part.seats[r]?.vol ?? 0 : 1);
+  for (const r of [...ROLES, 'drums'] as const) { level[r] = part.builds?.[r] ?? 1; seat[r].gain.value = level[r] * full(r); }
+  const kit = joined ? part.drums.map((d) => { const g = ctx.createGain(); g.gain.value = d.vol; g.connect(seat.drums); return g; }) : [];
+  const loud = Object.fromEntries([...ROLES, 'drums' as const].map((r) => [r, level[r] * full(r)])) as Record<Role | 'drums', number>, struck = part.drums.map((d) => d.vol);
+  let bars = 0; // since this part came in
+  let fresh = true; // and whether that was out of silence
+  let i = part.solo ? -1 : 0, t = from, done = false, press = 0;
 
   // ---- how it's played ----
   // a run of numbers of its own, so a part's never played quite the same way twice
@@ -164,7 +172,7 @@ function createRun(ctx: BaseAudioContext, desk: Desk, shelf: Shelf, key: PartKey
     const many = new Map<string, number>(), stray = new Map<string, number>();
     for (const h of hitsOf(part, c)) {
       const s = part.seats[h.role]!, v = VOICES[s.voice], held = v.kind === 'held', tune = h.role === 'lead' || (h.role === 'answer' && part.double !== undefined);
-      if (!s.vol) continue;
+      if (!s.vol && !joined) continue;
       // a chord is one hand: it strays together, and rolls from the bottom up
       const id = `${h.role}${h.at}`, nth = many.get(id) ?? 0;
       many.set(id, nth + 1);
@@ -185,32 +193,51 @@ function createRun(ctx: BaseAudioContext, desk: Desk, shelf: Shelf, key: PartKey
       attack = Math.min(attack, h.len * step * 0.6);
       const { buf, rate, real } = shelf.note(s.voice, h.midi, held ? 0 : rnd() > 0 ? 1 : 0, vel);
       play(buf, rate * Math.pow(2, (feel * 5 * near0()) / 1200), t, seat[h.role], {
-        vol: vel * s.vol * v.gain, soft: Math.min(1, Math.max(0, 1.05 - vel * 0.75)) * (real ? 0.35 : 1), attack, len: held ? len : Math.max(len, 0.12), release, hold: held, vib: held && len > 0.32 ? (v.vib ?? 0) * feel : 0,
+        vol: vel * (joined ? 1 : s.vol) * v.gain, soft: Math.min(1, Math.max(0, 1.05 - vel * 0.75)) * (real ? 0.35 : 1), attack, len: held ? len : Math.max(len, 0.12), release, hold: held, vib: held && len > 0.32 ? (v.vib ?? 0) * feel : 0,
       });
     }
     if (!c.notes.length) was = -1;
-    for (const d of part.drums) {
-      if (!d.vol || c.bare) continue;
+    for (const [n, d] of part.drums.entries()) {
+      if ((!d.vol && !joined) || c.bare) continue;
       const buf = shelf.drum(d.voice);
       for (let s = 0; s < c.steps; s++) {
         const x = d.pat[s % d.pat.length];
         if (x !== 'x' && x !== 'X') continue;
         const vel = (x === 'X' ? 1 : 0.6) * swell(s) * (1 + feel * 0.3 * near0()), rate = DRUMS[d.voice].tuned ? Math.pow(2, (c.chord.root - DRUM_ROOT) / 12) : 1 + feel * 0.05 * near0();
-        play(buf, rate, when(s) + feel * (near0() * STRAY.drums + lateOf(d.voice)), seat.drums, { vol: d.vol * vel, soft: Math.max(0, 0.7 - vel * 0.7), attack: 0, len: buf.duration / rate, release: 0.05, hold: false, vib: 0 });
+        play(buf, rate, when(s) + feel * (near0() * STRAY.drums + lateOf(d.voice)), kit[n] ?? seat.drums, { vol: (joined ? 1 : d.vol) * vel, soft: Math.max(0, 0.7 - vel * 0.7), attack: 0, len: buf.duration / rate, release: 0.05, hold: false, vib: 0 });
       }
     }
   };
-  const step = () => 60 / (part.bpm * (1 + (part.builds ? press * 0.12 : 0))) / 4;
+  const step = () => 60 / (part.bpm * (1 + (part.builds && !joined ? press * 0.12 : 0))) / 4;
+  // the next bar of the groove: the chords go round whatever happens, and the tune is this part's
+  const bar = (): Cell => {
+    const n = cells.length, at = part.own ? bars : i;
+    const notes = !bars && part.enter ? notesOf(part.enter) : part.own && bars >= n ? [] : cells[((at % n) + n) % n].notes;
+    return { steps: 16, notes, chord: roundAt(i), bare: fresh && !bars && part.solo };
+  };
   return {
-    key,
+    get key() { return key; },
+    joined,
+    /** the same band, on to another part of the day. What's leaving goes now, and what's coming waits for the bar */
+    become(k: PartKey, p: Part, again = false) {
+      key = k; part = p; cells = cellsOf(p); fresh = false; bars = again ? 1 : 0;
+      const now = clock(), move = (g: GainNode, was: number, v: number) => { g.gain.cancelScheduledValues(now); if (v > was && !again) g.gain.setTargetAtTime(v, Math.max(now, t - 0.03), 0.06); else g.gain.setTargetAtTime(v, now, 0.5); };
+      for (const r of [...ROLES, 'drums'] as const) {
+        const was = loud[r] ?? 0;
+        level[r] = p.builds ? p.builds[r] === undefined ? 1 : p.builds[r]! + (1 - p.builds[r]!) * press : 1;
+        move(seat[r], was, (loud[r] = level[r] * full(r)));
+      }
+      p.drums.forEach((d, n) => { move(kit[n], struck[n], d.vol); struck[n] = d.vol; });
+    },
     /** hand over everything up to a time. Cells are short, so the tempo can move between them */
     fill(until: number) {
       while (!done && t < until) {
         // the last bar of a phrase takes its time, and the one after picks up again. Not in a fight
-        const c = cells[i], k = i % PHRASE, give = part.builds ? 0.35 : 1;
+        const c = joined ? bar() : cells[i], k = (i + PHRASE) % PHRASE, give = joined ? 0.15 : part.builds ? 0.35 : 1;
         const s = step() * (1 + feel * give * ([0.012, -0.022, -0.012, 0.045][k] + 0.008 * near0()));
-        cell(c, i, t, s);
+        cell(c, c.bare && joined ? 1 : k, t, s);
         t += c.steps * s;
+        if (joined) { i++; bars++; continue; }
         if (++i >= cells.length) { if (part.once) done = true; i = 0; }
       }
     },
@@ -218,8 +245,9 @@ function createRun(ctx: BaseAudioContext, desk: Desk, shelf: Shelf, key: PartKey
     skipTo(now: number) { if (t < now) t = now + 0.05; },
     set(r: Role | 'drums', v: number) {
       if (Math.abs(v - level[r]) < 0.03) return;
-      level[r] = v;
-      seat[r].gain.setTargetAtTime(v, ctx.currentTime, 0.45);
+      level[r] = v; loud[r] = v * full(r);
+      if (joined) seat[r].gain.cancelScheduledValues(clock());
+      seat[r].gain.setTargetAtTime(loud[r], clock(), 0.45);
     },
     press(k: number) {
       press = k;
@@ -248,8 +276,10 @@ export function createMusic(o: { band?: () => Band; style?: () => StyleKey } = {
     run?.skipTo(ctx.currentTime);
     run?.fill(ctx.currentTime + AHEAD);
   };
-  const change = () => {
-    if (!ctx || off || (run?.key ?? null) === want) return;
+  // in the pieces that are all one, the piano goes altogether while you drink
+  const flown = (r: { joined: boolean }) => (r.joined ? Math.max(0, (flying - 0.3) / 0.7) : flying);
+  const change = (again = false) => {
+    if (!ctx || off || (!again && (run?.key ?? null) === want)) return;
     const key = want;
     clearTimeout(making);
     const p = key && partOf(key, band(), isVoice, style());
@@ -261,11 +291,16 @@ export function createMusic(o: { band?: () => Band; style?: () => StyleKey } = {
       // its sounds first, a few milliseconds at a time, then it comes in
       for (const t0 = performance.now(); jobs.length && performance.now() - t0 < 5;) jobs.shift()!();
       if (jobs.length || (p && hold)) { making = window.setTimeout(go, 12); return; }
+      if (run?.joined && p?.joined) {
+        run.become(key!, p, again);
+        if (key === 'morning' || key === 'evening') run.set('lead', flown(run));
+        return;
+      }
       const now = ctx!.currentTime, at = run ? run.beat(now) : now + 0.08;
       run?.end(at, key === 'fallen' ? 0.5 : 1.6);
       run = key && p ? createRun(ctx!, desk, shelf, key, p, at) : null;
       run?.press(press);
-      if (key === 'morning' || key === 'evening') run?.set('lead', flying);
+      if (run && (key === 'morning' || key === 'evening')) run.set('lead', flown(run));
       tick();
     };
     go();
@@ -308,11 +343,15 @@ export function createMusic(o: { band?: () => Band; style?: () => StyleKey } = {
     /** which part of the day it is. Safe to call every frame */
     part(k: PartKey | null) { if (k !== want) { want = k; change(); } },
     /** start the part again, with whatever's been changed in the band */
-    again() { if (run) { run.end(ctx!.currentTime, 0.25); run = null; } change(); },
+    again() {
+      if (run?.joined && want && partOf(want, band(), isVoice, style()).joined) { change(true); return; }
+      if (run) { run.end(ctx!.currentTime, 0.25); run = null; }
+      change();
+    },
     /** paused: quieter, as if from another room */
     hush(v: boolean) { if (v !== hush) { hush = v; quiet(); } },
     /** the tune is the swarm: 0 sat on a flower, 1 at full speed. asleep: how much of it is, and there's less of the tune for it */
-    fly(k: number, asleep = 0) { flying = (0.3 + 0.7 * Math.min(1, Math.max(0, k))) * (1 - 0.75 * asleep); if (run?.key === 'morning' || run?.key === 'evening') run.set('lead', flying); },
+    fly(k: number, asleep = 0) { flying = (0.3 + 0.7 * Math.min(1, Math.max(0, k))) * (1 - 0.75 * asleep); if (run?.key === 'morning' || run?.key === 'evening') run.set('lead', flown(run)); },
     /** how badly the afternoon's going, 0 to 1 */
     press(k: number) { press = Math.min(1, Math.max(0, k)); run?.press(press); },
     stop() { clearInterval(timer); clearTimeout(making); document.removeEventListener('visibilitychange', sleepy); void ctx?.close(); ctx = null; run = null; want = null; },
@@ -327,5 +366,25 @@ export async function renderPart(key: PartKey, secs: number, o: { band?: Band; p
   const run = createRun(ctx, createDesk(ctx), shelf, key, part, 0.05);
   if (o.press) run.press(o.press);
   run.fill(secs);
+  return ctx.startRendering();
+}
+
+/** a stretch of play with its changes in it, the way the game would ask for them: for judging the joins. Only for parts that are `joined` */
+export async function renderDay(steps: { at: number; key?: PartKey; fly?: number; press?: number }[], secs: number, style: StyleKey = 'one') {
+  const ctx = new OfflineAudioContext(2, Math.ceil(secs * 44100), 44100), shelf = createShelf(ctx), get = (k: PartKey) => partOf(k, {}, isVoice, style);
+  let now = 0;
+  const first = get(steps[0].key!);
+  await shelf.send(first);
+  const run = createRun(ctx, createDesk(ctx), shelf, steps[0].key!, first, 0.05, () => now);
+  const left = steps.slice(1);
+  for (; now < secs; now += EVERY / 1000) {
+    while (left.length && left[0].at <= now) {
+      const s = left.shift()!;
+      if (s.key) run.become(s.key, get(s.key));
+      if (s.press !== undefined) run.press(s.press);
+      if (s.fly !== undefined) run.set('lead', s.fly);
+    }
+    run.fill(now + AHEAD);
+  }
   return ctx.startRendering();
 }

@@ -1,7 +1,7 @@
 // The score has to add up: every cell as long as it says, every part with
 // something to play, and nobody asked for a note they can't reach.
 import { expect, test } from 'bun:test';
-import { cellsOf, chordOf, hitsOf, type PartKey, partOf, PARTS, SOUL, STYLES } from '../src/scripts/hive/music/score';
+import { cellsOf, chordOf, hitsOf, type PartKey, partOf, PARTS, notesOf, ONE, SOUL, STYLES } from '../src/scripts/hive/music/score';
 import { existsSync } from 'node:fs';
 import { DRUMS, fileOf, isVoice, LOOP, RECORDED, VOICES } from '../src/scripts/hive/music/voices';
 
@@ -81,5 +81,14 @@ test('the instruments: in tune, not silent, and the held ones join up with thems
 
 test('the piano: every recorded note is there, and covers what the tune asks for', () => {
   for (let m = RECORDED.from; m <= RECORDED.to; m += 3) for (const l of [0, 1]) expect([fileOf(m, l), existsSync(`${import.meta.dir}/../public${RECORDED.dir}${fileOf(m, l)}`)]).toEqual([fileOf(m, l), true]);
-  for (const p of Object.values(SOUL)) for (const c of cellsOf(p)) for (const h of hitsOf(p, c)) if (p.seats[h.role]!.voice === 'piano') expect(h.midi >= RECORDED.from - 1 && h.midi <= RECORDED.to + 1).toBe(true);
+  for (const p of [...Object.values(SOUL), ...Object.values(ONE)]) for (const c of cellsOf(p)) for (const h of hitsOf(p, c)) if (p.seats[h.role]!.voice === 'piano') expect(h.midi >= RECORDED.from - 1 && h.midi <= RECORDED.to + 1).toBe(true);
+});
+
+test('one piece: the same speed, players and drums all day, and every way in is a whole bar', () => {
+  const same = (p: (typeof ONE)[PartKey]) => [p.bpm, p.swing, p.joined, ...Object.entries(p.seats).map(([r, s]) => r + s.voice), ...p.drums.map((d) => d.voice)];
+  for (const p of Object.values(ONE)) {
+    expect(same(p)).toEqual(same(ONE.apiary));
+    if (p.enter) expect(notesOf(p.enter).reduce((n, x) => n + x.len, 0)).toBe(16);
+    expect(p.own || 16 % p.bars!.length === 0).toBe(true);
+  }
 });

@@ -1,0 +1,6 @@
+viola, clarinet and violins: VSCO 2 Community Edition by Versilian Studios (Sam Gossner) and Ivy Audio (Simon Dalzell)
+https://github.com/sgossner/VSCO-2-CE
+bass, cello and knock: Karoryfer x bigcat cello, played by Kamila Borowiak
+https://github.com/sfzinstruments/karoryfer-bigcat.cello
+Licence, both: Creative Commons Zero 1.0
+Changed for this game: a few notes of each, one channel, trimmed, levelled, faded out and joined into one file an instrument.
