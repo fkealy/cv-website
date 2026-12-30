@@ -2,7 +2,7 @@
 # It's one wide picture (src/scripts/hive/shed.ts drags it along and puts your real
 # things in it), with a hole where the window is, so what's behind it shows through.
 #
-#   /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P models/shed.py -- out=<dir> [only=room | nucs | pale:12 ...] [spp=96]
+#   /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P models/shed.py -- out=<dir> [only=room | nucs | post | desk | pale:12 ...] [spp=96]
 #   bun models/shed-sheet.ts <dir>    puts them in public/assets/hive/shed/, and says where everything is
 #
 # The room's rendered with an empty shelf. The spare queens' boxes and the full jars are
@@ -178,6 +178,19 @@ for o in ms:
     if o.data.color_attributes: at.layer_name = o.data.color_attributes[0].name
     w0 = o.matrix_world.copy(); o.parent = None; o.matrix_world = q @ w0; o.data.materials.clear(); o.data.materials.append(hc)
 # ---- light: morning in at the window, and a bulb on a flex
+# the post, leaning on the window: 1 letter, or a few
+ENV = mat('env', Base_Color=(.74, .66, .49, 1), Roughness=.9); FOLD = mat('fold', Base_Color=(.40, .32, .20, 1), Roughness=.9); WAX = mat('wax', Base_Color=(.62, .27, .02, 1), Roughness=.35)
+SILL = WZ - WH / 2 + .005
+def letter(x, y, turn, seal=True, w=.25, h=.165):
+    n0 = set(coll.objects); box(0, 0, h / 2, w, .007, h, ENV, .003)
+    tube([(-w / 2 + .006, -.005, h - .005), (0, -.007, h * .42), (w / 2 - .006, -.005, h - .005)], .0016, FOLD)
+    for s in (-1, 1): tube([(s * (w / 2 - .006), -.004, .005), (s * .022, -.004, h * .44)], .0009, FOLD)
+    if seal: cyl(0, -.011, h * .42, .021, .009, WAX, (math.pi / 2, 0, 0), 14)
+    bpy.context.view_layer.update(); new = [o for o in coll.objects if o not in n0]
+    for o in new: o.matrix_world = Matrix.Translation(V((x, y, SILL))) @ Matrix.Rotation(turn, 4, 'Y') @ Matrix.Rotation(math.radians(-14), 4, 'X') @ o.matrix_world
+    return new
+PX = WX - WW / 2 + .2
+POST = [letter(PX, -.115, .03), letter(PX + .11, -.095, .13) + letter(PX - .05, -.075, -.07)]
 def area(loc, look, size, power, col, sy=None):
     l = bpy.data.lights.new('l', 'AREA'); l.energy = power; l.color = col; l.size = size
     if sy: l.shape = 'RECTANGLE'; l.size_y = sy
@@ -199,20 +212,26 @@ def at(x, y, z): k = D / (D + y); return (.5 + x * k / 6, .5 - (z - MID) * k / V
 def rect(xa, xb, y, za, zb): a, b = at(xa, y, zb), at(xb, y, za); X, Y = sc.render.resolution_x, sc.render.resolution_y; l, t, r_, b_ = round(a[0] * X), round(a[1] * Y), round(b[0] * X), round(b[1] * Y); return [round(v, 6) for v in (l / X, t / Y, (r_ - l) / X, (b_ - t) / Y)]   # whole pixels, so a cut-out lies exactly over its place
 where = {'window': rect(WX - WW / 2, WX + WW / 2, 0, WZ - WH / 2, WZ + WH / 2), 'family': rect(-2.26, -1.6, -.03, 1.46, 2.26), 'map': rect(-1.445, -.895, -.022, 1.34, 2.22),
          'slate': rect(SX_ - SW / 2, SX_ + SW / 2, -.17, TOP + .025, TOP + .025 + SH), 'guide': rect(-.7, -.1, -.42, TOP, TOP + .22), 'radio': rect(-1.31, -.97, -.26, TOP, TOP + .21),
-         'jars': rect(-.82, .78, -.11, 2.19, 2.39), 'nucs': rect(-2.5, -1.25, -.6, TOP - .02, TOP + .31)}
+         'jars': rect(-.82, .78, -.11, 2.19, 2.39), 'nucs': rect(-2.5, -1.25, -.6, TOP - .02, TOP + .31),
+         'post': rect(PX - .22, PX + .3, -.11, SILL - .012, SILL + .23)}
 for i, x_ in enumerate(SLOTS): where['jar%d' % i] = rect(x_ - .1, x_ + .1, -.11, 2.2, 2.39)
 json.dump(where, open(OUT + '/where.json', 'w'), indent=1)
 def shoot(name, r=None):
     sc.render.use_border = sc.render.use_crop_to_border = bool(r)
     if r: sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = [v + .3 / n for v, n in ((r[0], sc.render.resolution_x), (r[0] + r[2], sc.render.resolution_x), (1 - r[1] - r[3], sc.render.resolution_y), (1 - r[1], sc.render.resolution_y))]
     sc.render.filepath = OUT + '/' + name + '.png'; bpy.ops.render.render(write_still=True)
-for o in sum(NUCS, []): o.hide_render = True
+for o in sum(NUCS + POST, []): o.hide_render = True
 if ONLY in (None, 'room'): shoot('room')
 if ONLY in (None, 'nucs'):   # 1 box, then 2, then 3
     for n_, box_ in enumerate(NUCS):
         for o in box_: o.hide_render = False
         shoot(f'nucs-{n_ + 1}', where['nucs'])
     for o in sum(NUCS, []): o.hide_render = True
+if ONLY in (None, 'post'):
+    for n_, some in enumerate(POST):
+        for o in some: o.hide_render = False
+        shoot(f'post-{n_ + 1}', where['post'])
+    for o in sum(POST, []): o.hide_render = True
 for o in JARS: o.hide_render = True
 for tone in TONES:
     for f in (6, 12):
@@ -222,3 +241,8 @@ for tone in TONES:
         new = [o for o in coll.objects if o not in n0]
         shoot(f'{tone}-{f}', where['jars'])
         for o in new: o.hide_render = True
+if ONLY in (None, 'desk'):   # the bench from above, for opening the post on. Big enough for a phone
+    for i in range(9): box(30, (i - 4) * .262, rnd.uniform(-.002, .002), 3, .257, .05, W_BENCH, .006)
+    area((28.6, 1.3, 2.4), (30, 0, 0), 1.2, 70, (1, .78, .54)); area((31.8, -1.2, 2.6), (30, 0, 0), 2, 16, (1, .82, .66))
+    co.location = (30, 0, 4); co.rotation_euler = (0, 0, 0); cam.lens = 24 * 4 / 1.9; sc.render.resolution_y = 1200; sc.render.resolution_x = 1200; sc.view_settings.exposure = .1
+    shoot('desk')

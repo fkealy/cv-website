@@ -1,0 +1,36 @@
+/* the post, on the bench: see src/scripts/hive/post.ts */
+.hg-page.is-post { background: #3a200c url('/assets/hive/shed/desk.webp') center / cover; overflow: hidden; }
+.hg-post { position: absolute; inset: 0; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 1.4rem 3rem; margin: 0; padding: 5.5rem 1.2rem 1.5rem; list-style: none; overflow-y: auto; }
+@media (max-height: 760px) and (max-width: 700px) { .hg-post { align-content: safe center; } }
+.hg-post li { width: min(15.5rem, 64vw, 36vh); rotate: var(--turn); }
+.hg .hg-post button { display: grid; justify-items: center; gap: 0.7rem; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.hg-post svg { display: block; width: 100%; overflow: visible; filter: drop-shadow(0 3px 2px rgba(20, 8, 0, 0.55)) drop-shadow(0 12px 14px rgba(20, 8, 0, 0.4)); }
+.hg-post .is-paper { fill: #e9dcbd; }
+.hg-post .is-in { fill: #b9a67c; }
+.hg-post .is-flap { fill: #f0e4c8; stroke: #a99368; stroke-width: 1.5; }
+.hg-post .is-fold { fill: none; stroke: #c0ab80; stroke-width: 1.5; }
+.hg-post .is-wax path { fill: #c9781a; }
+.hg-post .is-wax .is-bee { fill: none; stroke: #8b4c0a; stroke-width: 4; stroke-linecap: round; }
+.hg-post .is-read .is-paper { fill: #d9caa6; }
+.hg-post .is-read .is-flap { fill: #dfd1b0; }
+.hg-post li:has(.is-read) { margin-top: 2.4rem; }
+.hg-post span { padding: 0.3rem 0.65rem; border-radius: 3px; background: #f1e6ca; color: #4d4030; font-size: 0.875rem; line-height: 1.3; box-shadow: 0 2px 5px rgba(20, 8, 0, 0.4); }
+.hg-post b { font-weight: 700; color: #2a211a; }
+.hg .hg-post button:focus-visible { outline: 2px solid #f5b942; outline-offset: 8px; border-radius: 4px; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) { .hg-post svg { transition: transform 0.25s cubic-bezier(0.3, 1.3, 0.5, 1); } .hg-post button:hover svg { transform: translateY(-5px); } }
+.hg-post.is-under { filter: brightness(0.62); }
+
+.hg-letter { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; padding: 4.6rem 1rem 1.6rem; }
+.hg-letter article { position: relative; width: min(31rem, 100%); margin: auto; rotate: -0.6deg; outline: 0; background: linear-gradient(178deg, transparent 33.1%, rgba(120, 90, 40, 0.2) 33.3%, rgba(255, 255, 255, 0.35) 33.6%, transparent 35%, transparent 66.4%, rgba(120, 90, 40, 0.2) 66.6%, rgba(255, 255, 255, 0.35) 66.9%, transparent 68%), radial-gradient(120% 90% at 20% 10%, #faf3df, #eadcb9); box-shadow: 0 2px 3px rgba(20, 8, 0, 0.5), 0 22px 40px rgba(20, 8, 0, 0.5); }
+.hg-letter article > div { padding: clamp(1.4rem, 6vw, 2.6rem) clamp(1.3rem, 6vw, 2.6rem) 1.3rem; }
+.hg .hg-letter p { margin: 0 0 0.85rem; font-size: 1.05rem; line-height: 1.5; color: #2a211a; text-wrap: pretty; }
+.hg .hg-letter .is-sign { margin: 1.1rem 0 0.3rem; font-family: var(--font-display); font-weight: 700; font-size: 2rem; line-height: 1; color: #2c4a41; }
+.hg .hg-letter .is-reply { margin: 0; }
+.hg-letter a { display: inline-flex; align-items: center; min-height: 2.75rem; color: #7d4f00; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.hg-letter a:focus-visible { outline: 2px solid #7d4f00; outline-offset: 3px; }
+@media (max-width: 360px) { .hg .hg-letter p { font-size: 0.95rem; margin-bottom: 0.7rem; } }
+@media (prefers-reduced-motion: no-preference) {
+  /* out of the envelope, and unfolded */
+  .hg-letter article { animation: hg-letter 0.55s cubic-bezier(0.2, 0.75, 0.25, 1); transform-origin: 50% 60%; }
+  @keyframes hg-letter { from { transform: translateY(18vh) scale(0.55, 0.2); opacity: 0; } 35% { opacity: 1; } }
+}

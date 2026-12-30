@@ -1,0 +1,30 @@
+<!doctype html><meta charset="utf8"><title>The notebook's pictures</title>
+<!-- What's drawn for the field guide (src/scripts/hive/notebook.ts): the handwritten names, the paper, the bench under it and the marks
+     on the tabs. Run models/notebook/make.ts, which also writes how wide each name is into notebook.ts. A new name goes in NAMES.
+     The handwriting is Caveat (SIL Open Font Licence), and only ever in the picture, never on the page -->
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&display=block" rel="stylesheet">
+<body><script src="../shed/draw.js"></script><script>
+const NAMES=['Lavender','Knapweed','Ox-eye daisies','Poppies','White clover','Foxgloves','Heather','Gorse','Rosebay willowherb','Apple blossom','Dandelions','Borage','Oilseed rape','Bramble','Ivy','Asian hornet','European hornet','Common wasp','Varroa mite','Waggle dance','Heat ball','Venom','Swarming','Pollen basket','The queen','Nuc','Elephant hawk-moth','Hedgehog','Barn owl','Garden snail','The beekeeper','Field guide','Flowers','Enemies','The colony','Evening visitors','Credits'];
+const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return[c,c.getContext('2d')]};
+function names(){const F=96,ROW=110,W=860,[c,g]=mk(W,ROW*NAMES.length),R=rng(5),ws=[];g.fillStyle='#2a211a';g.textBaseline='alphabetic';
+ NAMES.forEach((n,i)=>{g.font=`700 ${F}px Caveat`;let x=6;const tilt=(R()-.5)*.012;for(const ch of n){const w=g.measureText(ch).width;g.save();g.translate(x,ROW*i+76+(R()-.5)*3+x*tilt);g.rotate((R()-.5)*.05);g.globalAlpha=.86+.14*R();g.fillText(ch,0,0);g.restore();x+=w*(.95+.05*R())}ws.push([n,+((x+8)/80).toFixed(2)])});
+ return{src:c.toDataURL('image/webp',.86),ws}}
+function paper(){const W=900,H=1200,[c,g]=mk(W,H),s=Sheet(g),{R,blob}=s;g.fillStyle='#f3e9d0';g.fillRect(0,0,W,H);
+ for(let i=0;i<W*H/150;i++){g.globalAlpha=.03+.05*R();g.fillStyle=R()<.5?'#8a6a3c':'#fffaf0';const x=R()*W,y=R()*H,l=1+R()*6,t=R()*3;g.fillRect(x,y,l*Math.cos(t)+.6,l*Math.sin(t)*.4+.6)}g.globalAlpha=1;
+ for(const[x,y,a,b]of[[780,120,150,110],[120,1050,190,140],[640,900,120,170],[250,380,140,100]])blob(x,y,a,b,'#efcf9c',.06,18);
+ for(let i=0;i<16;i++){const e=R(),x=R()<.5?R()*W*.12+(R()<.5?0:W*.88):R()*W,y=R()*H;blob(x,y,1.5+e*4,1.5+e*4,'#b98a4e',.1,.6)}
+ const e=g.createRadialGradient(W/2,H/2,W*.45,W/2,H/2,W*.95);e.addColorStop(0,'rgba(140,96,44,0)');e.addColorStop(1,'rgba(140,96,44,.26)');g.fillStyle=e;g.fillRect(0,0,W,H);return{src:c.toDataURL('image/webp',.86)}}
+async function bench(){const im=new Image();im.src='../../public/assets/hive/shed/room.webp';await im.decode();const W=1500,H=1000,[c,g]=mk(W,H);g.fillStyle='#4a2d16';g.fillRect(0,0,W,H);
+ // the shed's own boards, laid flat: 1 board to a plank
+ const X=[[36,96],[108,132],[248,96],[832,0]].slice(0,3),PL=5,ph=H/PL;
+ for(let i=0;i<PL;i++){const[sx,sw]=[[37,98],[142,100],[250,92],[142,100],[37,98]][i],sy=[180,220,160,260,300][i],sl=1000;g.save();g.translate(0,ph*(i+1));g.rotate(-Math.PI/2);if(i>2){g.translate(ph,0);g.scale(-1,1)}g.filter='brightness(1.12) saturate(1.25)';g.drawImage(im,sx,sy,sw-6,sl*.86,0,0,ph-3,W);g.restore();g.fillStyle='rgba(12,6,2,.75)';g.fillRect(0,ph*(i+1)-4,W,4);g.fillStyle='rgba(255,214,150,.09)';g.fillRect(0,ph*i,W,3)}
+ const e=g.createRadialGradient(W/2,H*.4,100,W/2,H*.5,W*.62);e.addColorStop(0,'rgba(255,200,120,.12)');e.addColorStop(1,'rgba(14,7,3,.6)');g.fillStyle=e;g.fillRect(0,0,W,H);return{src:c.toDataURL('image/webp',.88)}}
+// 5 small drawings: a flower, a hornet, a comb with a bee, a moon and moth, a jar pen
+function marks(){const S=160,Z=.6,[c,g]=mk(S*4*Z,S*Z),s=(g.scale(Z,Z),Sheet(g)),{pen,wash,spl,oval,blob,hatch}=s,o={wob:.7};const at=(i,f)=>{g.save();g.translate(S*i+S/2,S/2);f();g.restore()};
+ at(0,()=>{for(let i=0;i<8;i++){const t=i/8*6.283+.2,q=(a,r)=>[Math.cos(t+a)*r,Math.sin(t+a)*r-22];const P=spl([q(0,11),q(-.3,28),q(0,40),q(.3,28),q(0,11)],7);wash(P,'#c2559a',.5,1.5,5);pen(P,3.4,o)}blob(0,-22,11,11,'#e0a21e',.9,1);pen(spl(oval(0,-22,11,11,9),5,1),3.2,o);pen(spl([[2,20],[-3,46],[2,72]],9),4.4,o);const L=spl([[0,58],[18,40],[36,38],[24,56],[0,60]],8);wash(L,'#7f9a44',.6,1.5);pen(L,3.2,o)});
+ at(1,()=>{const B=spl([[0,2],[-17,20],[-13,48],[0,68],[13,48],[17,20]],8,1);wash(B,'#e08a1e',.75,1.5);pen(B,3.8,o);for(const[y,w]of[[20,16],[34,16],[48,12]])pen([[-w,y],[0,y+4],[w,y]],7,o);const T=spl(oval(0,-14,15,16,9),5,1);wash(T,'#6b4526',.8,1);pen(T,3.6,o);const H=spl(oval(0,-43,13,11,9),5,1);wash(H,'#e08a1e',.7,1);pen(H,3.6,o);for(const d of[-1,1]){const W=spl([[d*12,-16],[d*44,-30],[d*66,-10],[d*48,8],[d*14,-6]],8);wash(W,'#a9b4b0',.4,2);pen(W,3,o);pen(spl([[d*5,-52],[d*13,-66],[d*25,-68]],6),3,o);pen(spl([[d*14,-2],[d*32,20],[d*30,42]],6),2.8,o)}});
+ at(2,()=>{const r=26,hx=(x,y)=>Array.from({length:7},(_,k)=>[x+Math.sin(k*Math.PI/3)*r,y-Math.cos(k*Math.PI/3)*r]);for(const[x,y,f]of[[-23,-40,1],[23,-40,.6],[-46,0,.7],[0,0,1],[46,0,.5],[-23,40,.5],[23,40,1]]){wash(hx(x,y),'#e8a92c',.75*f,1.2);pen(hx(x,y),3.6,o)}});
+ at(3,()=>{const M=spl([[14,-66],[-32,-54],[-56,-8],[-34,42],[16,58],[46,42],[2,34],[-20,-4],[-10,-46]],9,1);wash(M,'#e6c46a',.75,2);pen(M,3.8,o);for(const[x,y]of[[36,-38],[56,2],[24,-4]]){pen([[x-9,y],[x+9,y]],3,o);pen([[x,y-9],[x,y+9]],3,o)}});
+ return{src:c.toDataURL('image/webp',.86)}}
+window.go=async()=>(await document.fonts.load('700 80px Caveat'),{names:names(),paper:paper(),bench:await bench(),marks:marks()});
+</script>

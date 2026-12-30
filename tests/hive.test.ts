@@ -79,7 +79,7 @@ test('back always gets out: apiary, inside a hive, and Esc', async () => {
   for (let i = 0; i < 3 && !probe.views.at.sheet; i++) esc();
   expect(probe.views.at).toEqual({ height: 'apiary', sheet: 'menu' });
   // everything else at home comes back to it too
-  for (const sel of ['[data-ap3-book]', '[data-ap3-saves]']) {
+  for (const sel of ['.hg-ap3-tag.is-shed', '[data-ap3-saves]']) {
     click('[data-title-look]');
     click(sel);
     expect(probe.views.at.sheet).toBeDefined();
@@ -126,6 +126,25 @@ test('the shed: a pause is spent in it, and the map in it is only to look at', a
   expect(probe.views.at).toEqual({ height: 'meadow', sheet: 'pause' });
   $('[data-resume]').click();
   expect([probe.views.at.sheet, probe.paused, probe.phase, probe.day]).toEqual([undefined, false, ...at]);
+});
+
+test('the shed: post comes for what has happened, and stays opened', async () => {
+  seed(9);
+  const { root, probe } = await openGame(), $ = (s: string) => root.querySelector(s) as HTMLElement;
+  $('[data-title-look]').click();
+  $('.hg-ap3-tag.is-shed').click();
+  expect($('[data-shed-n="post"]').textContent).toBe('1'); // the maker's is there from the start
+  $('[data-shed-post]').click();
+  $('[data-letter="maker"]').click();
+  expect($('.hg-letter').textContent).toContain('Freddie');
+  $('[data-colony-back]').click(); // the letter goes down, and then you're back at the window
+  expect($('.hg-letter')).toBeNull();
+  expect(probe.views.at.sheet).toBe('book');
+  $('[data-colony-back]').click();
+  expect(probe.views.at.sheet).toBe('pause');
+  expect($('[data-shed-n="post"]').hidden).toBe(true);
+  expect(probe.save.post).toEqual(['maker']);
+  expect(root.querySelectorAll('[data-letter="farmer"], [data-letter="neighbour"]').length).toBe(0);
 });
 
 test('inside the hive at night: the lost are named, and honey spent leaves the comb', async () => {
@@ -625,25 +644,29 @@ test('leaving with the queen saves her and half the bees, and only when there is
   expect(probe.place).toBe(c.place);
 }, 20000);
 
-test("the queens' book ignores a scroll that lands after its list has gone", async () => {
+test('the family tree: every queen is on it, and a favourite stays hung up', async () => {
   seed(5);
   const save: Record<string, string> = await Bun.file(`${import.meta.dir}/phone-save.json`).json();
   for (const k in save) localStorage.setItem(k, save[k]);
-  const { root } = await openGame();
+  const { root, probe } = await openGame();
   const $ = (sel: string) => root.querySelector(sel) as HTMLElement;
   $('[data-title-look]').click();
-  $('[data-ap3-book]').click();
-  const strip = $('[data-q-row]'), queen = () => $('.hg-q.is-on [data-q-read]')?.dataset.qRead, was = queen();
-  expect(was).toBeDefined();
-  $('.hg-q.is-on [data-q-read]').click(); // her story takes the list's place
-  expect(strip.isConnected).toBe(false);
-  const errors: string[] = [], catchIt = (e: Event) => { errors.push(String((e as ErrorEvent).message)); };
-  window.addEventListener('error', catchIt);
-  try { strip.dispatchEvent(new Event('scroll')); } catch (e) { errors.push(String(e)); }
-  window.removeEventListener('error', catchIt);
-  expect(errors).toEqual([]);
-  window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
-  expect(queen()).toBe(was); // and back to her, not to the records
+  $('.hg-ap3-tag.is-shed').click();
+  $('[data-shed-line]').click();
+  const all = [...root.querySelectorAll<HTMLElement>('[data-queen]')].map((b) => b.dataset.queen!);
+  expect(all.length).toBeGreaterThan(1);
+  expect(new Set(all).size).toBe(all.length);
+  expect(root.querySelector('.is-line [data-jar-open], .is-line [data-shed-jars]')).toBeNull(); // the jars are only on their shelf
+  $(`[data-queen="${all[0]}"]`).click();
+  expect($('.tr-card').hidden).toBe(false);
+  $('[data-hang]').click();
+  expect(probe.save.hung).toEqual([all[0]]);
+  expect(JSON.parse(localStorage.getItem('fk-hive-game')!).hung).toEqual([all[0]]);
+  $('[data-colony-back]').click(); // off her card, and still at the wall
+  expect($('.tr-card').hidden).toBe(true);
+  expect(root.querySelectorAll('[data-pic]').length).toBe(1);
+  $('[data-colony-back]').click(); // and then the shed
+  expect(probe.views.at.sheet).toBe('pause');
 });
 
 test('the queen cell: a full hive builds one, and the night after, what happens is up to you', async () => {

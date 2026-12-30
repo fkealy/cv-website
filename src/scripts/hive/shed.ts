@@ -17,15 +17,16 @@ const piece = (pic: string, whole: Box, cut: Box, row: number, rows: number) => 
   const wide = whole[2] / cut[2];
   return `<i class="hg-shed-bit" style="${at([cut[0], whole[1], cut[2], whole[3]])};background-image:url(${DIR}${pic}.webp);background-size:${pc(wide)} ${rows * 100}%;background-position:${wide > 1 ? pc((cut[0] - whole[0]) / (whole[2] - cut[2])) : '0'} ${pc(row / (rows - 1))}"></i>`;
 };
-const thing = (k: 'family' | 'map' | 'jars' | 'guide' | 'radio' | 'slate' | 'nucs', act: string, inside: string) => `<button type="button" class="hg-shed-it is-${k}" style="${at(WHERE[k])}" ${act}>${inside}</button>`;
+const thing = (k: 'family' | 'map' | 'jars' | 'guide' | 'radio' | 'slate' | 'nucs' | 'post', act: string, inside: string) => `<button type="button" class="hg-shed-it is-${k}" style="${at(WHERE[k])}" ${act}>${inside}</button>`;
 
 export const shedHTML = () => `<div class="hg-shed-view" data-shed-view><div class="hg-shed-room" data-shed-room>
   <img alt="" draggable="false" data-shed-pic><div data-shed-bits></div>
   ${thing('nucs', 'data-shed-spares', '<span class="hg-shed-tag" data-shed-n="spares"></span>')}
-  ${thing('family', 'data-shed-line aria-label="Your queens"', '<span class="hg-shed-faces" aria-hidden="true" data-shed-faces></span><span class="hg-shed-tag">Your queens</span>')}
+  ${thing('family', 'data-shed-line aria-label="Your queens"', '<span class="hg-shed-tree" aria-hidden="true" data-shed-tree></span><span class="hg-shed-tag">Your queens</span>')}
   ${thing('radio', 'data-music data-radio', '<span class="hg-shed-tag"></span>')}
   ${thing('map', 'data-shed-out', '<span class="hg-shed-tag">The map</span>')}
   ${thing('jars', 'data-shed-jars', '<span class="hg-shed-tag" data-shed-n="jars"></span>')}
+  ${thing('post', 'data-shed-post', '<span class="hg-shed-tag">Post<em data-shed-n="post" hidden></em></span>')}
   ${thing('guide', 'data-pause-guide', '<span class="hg-shed-tag">Field guide<em data-pause-n hidden></em></span>')}
   ${thing('slate', 'data-shed-slate', '<span class="hg-shed-chalk" data-shed-chalk></span><canvas data-shed-small hidden></canvas><span class="hg-shed-tag" data-shed-near>What you\'ve found</span>')}
 </div></div>
@@ -35,8 +36,10 @@ export type ShedLook = {
   /** the shelf, oldest first */
   jars: { n: number; col: string }[];
   spares: number;
-  /** portraits, as html */
-  faces: string[];
+  /** letters on the sill, and how many haven't been opened */
+  post: [all: number, fresh: number];
+  /** the family tree, small, as html */
+  tree: string;
   /** what's chalked on the slate: a big line and a small one */
   chalk: [string, string];
   /** the map of the meadow's on the slate in place of the words */
@@ -51,7 +54,7 @@ export function createShed(root: HTMLElement, still: boolean) {
     if (pic.src) return;
     pic.onload = () => root.classList.add('is-ready');
     pic.src = `${DIR}room.webp`;
-    for (const f of ['jars', 'nucs']) new Image().src = `${DIR}${f}.webp`;
+    for (const f of ['jars', 'nucs', 'post']) new Image().src = `${DIR}${f}.webp`;
   };
 
   // ---- along the bench: a finger scrolls it as it would anything, and the mouse drags it ----
@@ -125,12 +128,14 @@ export function createShed(root: HTMLElement, still: boolean) {
     draw: (l: ShedLook) => {
       const shelf = l.jars.slice(-SLOTS), boxes = Math.min(3, l.spares);
       $('[data-shed-bits]').innerHTML = shelf.map((j, i) => piece('jars', WHERE.jars, WHERE[`jar${i}` as 'jar0'], Math.round(toneOf(j.col)) * 2 + (levelOf(j.n) > 0.7 ? 1 : 0), 6)).join('')
-        + (boxes ? piece('nucs', WHERE.nucs, WHERE.nucs, boxes - 1, 3) : '');
+        + (boxes ? piece('nucs', WHERE.nucs, WHERE.nucs, boxes - 1, 3) : '')
+        + piece('post', WHERE.post, WHERE.post, l.post[0] > 1 ? 1 : 0, 2);
+      $('[data-shed-n="post"]').hidden = !l.post[1];
+      $('[data-shed-n="post"]').textContent = String(l.post[1]);
       $('[data-shed-n="jars"]').textContent = l.jars.length ? `${l.jars.length} jar${l.jars.length > 1 ? 's' : ''}` : 'No jars yet';
       $('[data-shed-spares]').hidden = !boxes;
       $('[data-shed-n="spares"]').textContent = `${l.spares} spare queen${l.spares > 1 ? 's' : ''}`;
-      $('[data-shed-faces]').innerHTML = l.faces.join('');
-      $('[data-shed-faces]').dataset.n = String(l.faces.length);
+      $('[data-shed-tree]').innerHTML = l.tree;
       $('[data-shed-chalk]').innerHTML = `<b>${l.chalk[0]}</b><small>${l.chalk[1]}</small>`;
       $('[data-shed-chalk]').hidden = l.near;
       $('[data-shed-small]').hidden = $('[data-shed-near]').hidden = !l.near;

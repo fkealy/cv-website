@@ -1,0 +1,85 @@
+/* The family tree: a drawing on the shed's boards (src/scripts/hive/tree.ts). Everything's under .hg-page.is-tree */
+.hg-page.is-tree { background: #4a331f; }
+.is-tree .tr-wall { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.is-tree .tr-wall::-webkit-scrollbar { display: none; }
+.is-tree .tr-wall.is-drag, .is-tree .tr-wall.is-drag * { cursor: grabbing; }
+/* the bulb's light stays where you're looking, and the corners of the room are dark */
+.hg-page.is-tree::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 90% at 46% 34%, rgba(255, 214, 140, 0.1), rgba(30, 14, 4, 0) 45%, rgba(24, 11, 3, 0.62)); transition: background-color 0.25s; }
+.hg-page.is-tree.is-close::after { background-color: rgba(24, 11, 3, 0.45); }
+.is-tree .tr-world { position: relative; box-sizing: border-box; width: max(100%, calc(var(--w) + 34px)); min-height: 100%; padding: 4.6rem 0 2.4rem; background: url(/assets/hive/tree/boards.webp) 0 0 / 820px auto; }
+.is-tree .tr-sheet { position: relative; width: var(--w); height: var(--h); margin: 0 auto; background: url(/assets/hive/tree/paper.webp) 50% 50% / 100% 100%; box-shadow: 0 1px 1px rgba(20, 8, 0, 0.5), 3px 5px 7px rgba(20, 8, 0, 0.42), 9px 16px 30px rgba(20, 8, 0, 0.4); }
+.is-tree .tr-sheet > canvas { position: absolute; left: 0; top: 0; }
+.is-tree .tr-pin { position: absolute; width: 24px; height: 24px; background: url(/assets/hive/tree/pin.webp) center / contain no-repeat; pointer-events: none; }
+.is-tree .tr-sheet .tr-pin:nth-last-child(1) { left: 7px; top: 8px; }
+.is-tree .tr-sheet .tr-pin:nth-last-child(2) { right: 9px; top: 6px; }
+.is-tree .tr-sheet .tr-pin:nth-last-child(3) { left: 9px; bottom: 7px; }
+.is-tree .tr-sheet .tr-pin:nth-last-child(4) { right: 7px; bottom: 9px; }
+
+/* a queen on it: her oval, and her name on a slip of paper */
+.hg .is-tree .tr-q { position: absolute; display: grid; justify-items: center; width: 92px; margin-top: 7px; padding: 0; border: 0; background: none; transform: translate(-50%, -50%); color: var(--ink); cursor: pointer; }
+.is-tree .tr-q canvas { display: block; pointer-events: none; }
+.is-tree .tr-name { margin-top: -5px; padding: 1px 8px 2px; background: #f8f0dc; clip-path: polygon(0 9%, 34% 0, 71% 6%, 100% 0, 98% 52%, 100% 94%, 60% 100%, 28% 95%, 1% 100%, 2% 48%); font-size: 0.875rem; font-weight: 700; line-height: 1.25; white-space: nowrap; }
+.is-tree .tr-q.is-now .tr-name { background: #efbf57; }
+.hg .is-tree button:focus-visible { outline: 3px solid #1d120b; outline-offset: 3px; border-radius: 6px; box-shadow: 0 0 0 3px #f5b942; }
+.hg .is-tree .tr-q:focus-visible { outline: 0; box-shadow: none; }
+.is-tree .tr-q:focus-visible canvas, .is-tree .tr-q.is-on canvas { filter: drop-shadow(0 0 0 #1d120b) drop-shadow(0 0 5px #e08a00) drop-shadow(0 0 2px #e08a00); }
+.is-tree .tr-q:focus-visible .tr-name, .is-tree .tr-q.is-on .tr-name { background: var(--ink); color: #f8f0dc; }
+@media (hover: hover) { .is-tree .tr-q:hover .tr-name { background: var(--ink); color: #f8f0dc; } }
+.hg .is-tree .tr-total, .hg .is-tree .tr-none { position: absolute; box-sizing: border-box; margin: 0; width: calc(var(--one) - 84px); transform: translateX(-50%); text-align: center; text-wrap: balance; font-size: 0.875rem; line-height: 1.4; color: #4a3b2c; }
+.hg .is-tree .tr-none { left: 50%; font-size: 1.05rem; font-weight: 700; color: var(--ink); }
+
+/* what's hung beside it */
+.is-tree .tr-hung { box-sizing: border-box; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.2rem 0.7rem; width: var(--vw); margin: 0 0 0.5rem var(--over); padding: 0 0.6rem; }
+.hg .is-tree .tr-pic { position: relative; display: block; width: 9.4rem; aspect-ratio: var(--r); margin-bottom: 0.9rem; padding: 0; border: 0; background: none; color: var(--ink); transform: rotate(var(--tip)); transform-origin: 50% 6%; }
+.is-tree button.tr-pic { cursor: pointer; }
+.is-tree .tr-pic img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.is-tree .tr-in { position: absolute; overflow: hidden; display: grid; place-items: center; background: #f3e8cd url(/assets/hive/tree/paper.webp) 40% 40% / 300%; }
+.is-tree .is-oval .tr-in { border-radius: 50%; }
+.is-tree .tr-in canvas { width: 100%; height: 100%; object-fit: contain; }
+.is-tree .tr-in span { padding: 0.4rem 0.2rem 0; font-size: 0.8rem; font-weight: 600; line-height: 1.2; text-align: center; }
+.is-tree .tr-pic b { position: absolute; left: 50%; bottom: -0.35rem; padding: 0 0.5rem 1px; transform: translateX(-50%); background: #f1e6ca; box-shadow: 1px 2px 3px rgba(20, 8, 0, 0.5); font-size: 0.8rem; line-height: 1.4; white-space: nowrap; }
+
+/* who holds each record */
+.is-tree .tr-wins { box-sizing: border-box; display: grid; grid-template-columns: 1fr 1fr; gap: 1.1rem 0.7rem; width: min(var(--one), 26rem); margin: 1.6rem 0 0 calc(var(--under) + (var(--vw) - min(var(--one), 26rem)) / 2); padding: 0 0.9rem; }
+.is-tree .tr-wins:empty { display: none; }
+.hg .is-tree .tr-win { position: relative; display: block; min-height: 5.6rem; padding: 0.7rem 0.5rem 0.7rem 3.6rem; border: 0; background: #f1e6ca url(/assets/hive/tree/paper.webp) 30% 60% / 420%; box-shadow: 1px 2px 2px rgba(20, 8, 0, 0.45), 4px 7px 12px rgba(20, 8, 0, 0.35); color: var(--ink); text-align: left; transform: rotate(var(--tip)); cursor: pointer; }
+.is-tree .tr-win img { position: absolute; left: -0.5rem; top: -0.4rem; width: 4.1rem; pointer-events: none; }
+.is-tree .tr-win span { display: block; font-size: 0.8rem; line-height: 1.25; }
+.is-tree .tr-win b { display: block; font-family: var(--font-display); font-weight: 800; font-size: 1.5rem; line-height: 1.05; }
+
+/* a wide wall: pictures to the left of it and rosettes to the right */
+.is-tree .tr-world.is-wide { display: grid; grid-template-columns: minmax(17rem, 1fr) var(--w) minmax(17rem, 1fr); align-items: start; width: max(100%, calc(var(--w) + 34rem)); padding: 2.6rem 0 3rem; }
+.is-tree .is-wide .tr-hung { width: auto; max-width: 22rem; margin: 2.6rem auto 0; }
+.is-tree .is-wide .tr-wins { grid-template-columns: 1fr; gap: 1.6rem; width: 13.5rem; margin: 2.2rem auto 0; padding: 0; }
+
+/* her picture, taken down to look at */
+.is-tree .tr-card { position: absolute; z-index: 3; left: 10px; right: 10px; top: 4.4rem; bottom: 10px; background: url(/assets/hive/tree/paper.webp) 50% 50% / 100% 100%; box-shadow: 0 2px 3px rgba(20, 8, 0, 0.5), 0 14px 40px rgba(20, 8, 0, 0.65); color: var(--ink); rotate: -0.35deg; }
+.is-tree .tr-card[hidden] { display: none; }
+.is-tree .tr-card > .tr-pin { left: calc(50% - 12px); top: -8px; z-index: 2; }
+.is-tree .tr-scroll { position: absolute; inset: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 0.7rem 12px 2.2rem; outline: 0; -webkit-mask-image: linear-gradient(#000 calc(100% - 1.6rem), transparent); mask-image: linear-gradient(#000 calc(100% - 1.6rem), transparent); scrollbar-width: thin; scrollbar-color: #b99a63 transparent; }
+.is-tree .tr-scroll > * { margin-inline: 0.7rem; }
+.is-tree .tr-scroll > canvas { display: block; margin: 0; }
+.hg .is-tree .tr-card h3 { margin-top: 0.1rem; margin-bottom: 0; font-family: var(--font-display); font-weight: 800; font-size: 2.5rem; line-height: 0.95; text-transform: uppercase; color: var(--ink); }
+.hg .is-tree .tr-card p { margin-top: 0.35rem; margin-bottom: 0; font-size: 0.95rem; line-height: 1.4; color: var(--ink); }
+.is-tree .tr-breed b { display: inline-block; margin-left: 0.35rem; padding: 0 0.5rem; background: #efbf57; clip-path: polygon(0 8%, 40% 0, 100% 6%, 98% 100%, 55% 94%, 2% 100%); }
+.hg .is-tree .tr-card .tr-known { margin-top: 0.7rem; font-size: 1.15rem; font-weight: 700; line-height: 1.25; }
+.is-tree .tr-flower { display: flex; align-items: center; gap: 0.3rem; }
+.is-tree .tr-card svg { flex: none; width: 28px; height: 28px; fill: none; stroke: var(--ink); stroke-width: 0.9; stroke-linecap: round; }
+.is-tree .tr-card svg circle { fill: #8a5a1c; }
+.hg .is-tree .tr-hang { display: block; min-height: 2.9rem; margin-top: 0.9rem; padding: 0 1.2rem; border: 0; background: var(--ink); color: #f8f0dc; font-size: 0.95rem; font-weight: 700; clip-path: polygon(0 4%, 30% 0, 72% 3%, 100% 0, 99% 50%, 100% 97%, 62% 100%, 25% 96%, 1% 100%); cursor: pointer; }
+.hg .is-tree .tr-hang:focus-visible { background: #8a4b00; }
+.is-tree .tr-kins { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; margin-top: 1rem; }
+.hg .is-tree .tr-kin { display: flex; align-items: center; gap: 0.4rem; padding: 0; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; }
+.is-tree .tr-kin canvas { width: 66px !important; height: 55.5px !important; }
+.is-tree .tr-kin span { font-weight: 700; font-size: 0.95rem; line-height: 1.2; text-decoration: underline; text-decoration-color: #b98a3c; text-underline-offset: 3px; }
+.is-tree .tr-kin small { display: block; font-size: 0.8rem; font-weight: 400; text-decoration: none; }
+/* the days run up a twig */
+.hg .is-tree .tr-story { margin-top: 1.2rem; margin-bottom: 0; padding: 0; list-style: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='64'%3E%3Cpath d='M4 0C2 12 6 20 4 32S2 52 4 64' fill='none' stroke='%235a4028' stroke-width='2.2'/%3E%3C/svg%3E") 0 0 repeat-y; }
+.is-tree .tr-story li { position: relative; margin: 0; padding: 0.2rem 0 0.75rem 2.3rem; font-size: 0.95rem; line-height: 1.4; }
+.is-tree .tr-story li svg { position: absolute; left: 3px; top: 0; }
+.is-tree .tr-story b { font-family: var(--font-mono); font-size: 0.85rem; }
+.hg .is-tree .tr-card h4 { margin-top: 1.1rem; margin-bottom: 0.3rem; font-size: 1.05rem; line-height: 1.2; color: var(--ink); }
+.hg .is-tree .tr-bees { margin-top: 0; margin-bottom: 0; padding: 0; list-style: none; }
+.is-tree .tr-bees li { padding: 0.25rem 0; font-size: 0.9rem; line-height: 1.4; }
+@media (max-height: 520px) { .is-tree .tr-card { top: 3.9rem; } }
+@media (min-width: 900px) { .is-tree .tr-card { left: auto; right: 1.6rem; top: 1.4rem; bottom: 1.4rem; width: 27rem; } }
