@@ -474,7 +474,7 @@ export function createApiary3D(d: ApDeps) {
   };
   /** the next place along from the one that's picked, left or right across the map and round again */
   const beside = (dir: number) => {
-    const all = placed.filter((p) => !p.tag.hidden).sort((a, b) => a.x - b.x || a.z - b.z), i = all.findIndex((p) => p.h.id === sel);
+    const all = placed.filter((p) => !p.tag.hidden && p.h.kind !== 'shed').sort((a, b) => a.x - b.x || a.z - b.z), i = all.findIndex((p) => p.h.id === sel);
     return i < 0 || all.length < 2 ? null : all[(i + dir + all.length) % all.length].h;
   };
   /** the arrow keys: on to the nearest name that way */

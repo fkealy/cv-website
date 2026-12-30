@@ -201,11 +201,7 @@ import V2Layout from '../layouts/V2Layout.astro';
   .hg:not(.is-playing) .hg-menub, .hg.is-paused .hg-menub, .hg:not(.is-playing) .hg-guideb, .hg.is-paused .hg-guideb { visibility: hidden; }
   /* paused: the controls on the meadow go quiet under the menu */
   .hg.is-paused :is(.hg-heat, .hg-heatbar, .hg-call, .hg-coach, .hg-stick, .hg-sun, .hg-arrow, .hg-hint, .hg-card, .hg-foes, .hg-patchtag, .hg-toast) { visibility: hidden; }
-  .hg-pause { width: min(26rem, calc(100% - 2rem)); }
-  .hg-pause h2 { margin-bottom: 1.3rem; }
-  .hg .hg-resume { display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem; margin-bottom: 0.2rem; }
   .hg .hg-resume kbd { font-size: 0.62rem; opacity: 0.6; border-color: currentColor; }
-  .hg-pause .hg-menu-more { margin-top: 1.1rem; flex-wrap: wrap; }
   @media (max-width: 420px) { .hg .hg-saves .hg-menu-more button { padding-inline: 0.6rem; letter-spacing: 0.03em; } }
   @media (max-width: 340px) { .hg-saves .hg-menu-more { gap: 0.25rem; } .hg .hg-saves .hg-menu-more button { padding-inline: 0.35rem; letter-spacing: 0; } }
   .hg-heat {
@@ -394,19 +390,69 @@ import V2Layout from '../layouts/V2Layout.astro';
   }
   @keyframes hg-speed { 50% { transform: rotate(2.4deg) scale(1.03); } }
   @media (prefers-reduced-motion: reduce) { .hg-speed { display: none; } }
-  /* the map of the meadow, bottom left */
-  .hg-map { margin: 0 0 1.1rem; }
-  .hg-map[hidden] { display: none; }
-  .hg-map canvas { display: block; width: min(100%, 17rem); margin: 0 auto; aspect-ratio: 1.75; }
-  /* a phone on its side, or a very small one */
-  @media (max-height: 560px) {
-    .hg-map { margin-bottom: 0.7rem; }
-    .hg-map canvas { width: 11rem; }
-    .hg-pause:has(.hg-map:not([hidden])) { h2 { margin-bottom: 0.5rem; font-size: 1.8rem; } .hg-menu-kick { margin: 0; } .hg-menu-more { margin-top: 0.6rem; gap: 0.35rem; } }
-  }
-  .hg .hg-map p { margin: 0.35rem 0 0; font-size: 0.8rem; line-height: 1.35; color: #a9a5b0; text-wrap: balance; }
-  .hg-pause .hg-menu-more em { margin-left: 0.35rem; padding: 0.05rem 0.4rem; border-radius: 999px; background: #f5b942; color: #0a0a0e; font-style: normal; font-weight: 700; letter-spacing: 0; }
-  .hg-pause .hg-menu-more em[hidden] { display: none; }
+  /* the shed: a wall you drag along, with what you own on it (hive/shed.ts) */
+  .hg .hg-shed { inset: 0; left: 0; top: 0; transform: none; width: auto; padding: 0; border-radius: 0; background: #1d120b; backdrop-filter: none; overflow: hidden; text-align: left; }
+  .hg .hg-shed.is-ready { background: none; }
+  .hg-shed-view { position: absolute; inset: 0; display: flex; align-items: center; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior: contain; touch-action: pan-x; cursor: grab; }
+  .hg-shed-view::-webkit-scrollbar { display: none; }
+  .hg-shed-view.is-held { cursor: grabbing; }
+  .hg-shed-view.is-held .hg-shed-it { pointer-events: none; }
+  /* as high as the screen, or as wide if that's more. Never a gap */
+  .hg-shed-room { position: relative; flex: none; height: max(100%, 100vw / 2.1818); aspect-ratio: 2.1818; user-select: none; -webkit-user-select: none; }
+  .hg-shed-room > img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; pointer-events: none; }
+  .hg-shed-bit { position: absolute; background-repeat: no-repeat; pointer-events: none; }
+  .hg .hg-shed-it { position: absolute; display: block; padding: 0; border: 0; border-radius: 6px; background: none; color: #2a211a; font: inherit; cursor: pointer; }
+  .hg .hg-shed-it { min-height: 2.75rem; }
+  .hg .hg-shed-it[hidden], .hg-shed [hidden] { display: none; }
+  .hg .hg-shed-it:disabled { cursor: inherit; }
+  .hg .hg-shed-it:focus-visible { outline: 2px solid #f5b942; outline-offset: 4px; }
+  .hg-shed-tag { position: absolute; left: 50%; bottom: -1.1rem; translate: -50% 0; display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.28rem 0.6rem; border-radius: 5px; border: 1px solid #cdbb8f; background: #f1e6ca; color: #2a211a; font-size: 0.8rem; font-weight: 700; line-height: 1.2; white-space: nowrap; box-shadow: 0 2px 6px rgba(16, 8, 2, 0.5); }
+  .hg-shed-tag em { padding: 0 0.35rem; border-radius: 999px; background: #3f6157; color: #fff6e2; font-style: normal; font-size: 0.75rem; }
+  @media (hover: hover) { .hg-shed-it:hover .hg-shed-tag { background: #f5b942; border-color: #f5b942; } }
+  .hg-shed-it.is-jars .hg-shed-tag { bottom: auto; top: calc(7.47vh + 0.5rem); }
+  .hg-shed-it.is-slate .hg-shed-tag { bottom: -1.5rem; }
+  .hg-shed-it.is-nucs .hg-shed-tag { bottom: -0.8rem; }
+  .hg-shed-it.is-map .hg-shed-tag, .hg-shed-it.is-family .hg-shed-tag { bottom: -0.6rem; }
+  /* what's off the edge, and the way to it: up on the bare wall, over nothing */
+  .hg .hg-shed-sign { position: absolute; right: 0; top: max(4.4rem, 12%); display: inline-flex; align-items: center; gap: 0.3rem; min-height: 2.75rem; padding: 0 0.6rem 0 0.9rem; border: 1px solid #cdbb8f; border-right: 0; border-radius: 6px 0 0 6px; background: #f1e6ca; color: #2a211a; font: inherit; font-size: 0.85rem; font-weight: 700; box-shadow: 0 3px 10px rgba(16, 8, 2, 0.5); cursor: pointer; animation: hg-in 0.3s ease; }
+  .hg .hg-shed-sign.is-l { left: 0; right: auto; padding: 0 0.9rem 0 0.6rem; border: 1px solid #cdbb8f; border-left: 0; border-radius: 0 6px 6px 0; }
+  .hg .hg-shed-sign[hidden] { display: none; }
+  .hg-shed-sign svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: #7d4f00; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .hg .hg-shed-sign:focus-visible { outline: 2px solid #f5b942; outline-offset: 3px; }
+  @media (hover: hover) { .hg .hg-shed-sign:hover { background: #f5b942; } }
+  @media (prefers-reduced-motion: reduce) { .hg .hg-shed-sign { animation: none; } }
+  .hg-shed-faces { position: absolute; inset: 7% 8% 8%; display: grid; grid-template-columns: 1fr 1fr; place-items: center; align-content: space-evenly; }
+  .hg-shed-faces[data-n='1'] { grid-template-columns: 1fr; }
+  .hg-shed-faces[data-n='3'] > :last-child { grid-column: 1 / 3; }
+  .hg-shed-faces > span { display: grid; justify-items: center; gap: 0.1rem; opacity: 0.6; filter: sepia(0.5); }
+  .hg-shed-faces > .is-now { opacity: 1; filter: none; }
+  .hg-shed-faces .hg-ln-face { width: min(3.4rem, 9.5vh); height: min(3.4rem, 9.5vh); }
+  .hg-shed-faces[data-n='1'] .hg-ln-face { width: min(6rem, 15vh); height: min(6rem, 15vh); }
+  .hg-shed-faces b { font-size: 0.75rem; font-weight: 700; line-height: 1.2; color: #3b2a1a; }
+  .hg-shed-chalk { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; color: #e9e6da; }
+  .hg-shed-chalk b { font-family: var(--font-display); font-weight: 800; font-size: clamp(1.25rem, 4.6vh, 2.6rem); line-height: 1; text-transform: uppercase; }
+  .hg-shed-chalk small { font-size: 0.75rem; line-height: 1.3; text-align: center; color: #cfccbf; }
+  .hg-shed-it.is-slate canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .hg-shed-top { position: absolute; inset: 0 0 auto; padding: 0.9rem clamp(0.9rem, 3vw, 1.6rem) 2rem; background: linear-gradient(rgba(12, 7, 4, 0.8), rgba(12, 7, 4, 0)); pointer-events: none; }
+  .hg .hg-shed-top h2 { margin: 0; font-size: clamp(1.6rem, 4vw, 2.2rem); line-height: 0.95; }
+  .hg .hg-shed-top p { margin: 0.3rem 0 0; font-size: 0.8rem; line-height: 1.3; }
+  .hg-shed-foot { position: absolute; inset: auto 0 0; display: grid; justify-items: center; gap: 0.35rem; padding: 0 1rem max(0.75rem, env(safe-area-inset-bottom)); pointer-events: none; }
+  .hg-shed-foot > * { pointer-events: auto; }
+  .hg .hg-shed-foot .hg-resume { width: min(100%, 22rem); min-height: 3rem; justify-self: center; box-shadow: 0 4px 18px rgba(16, 8, 2, 0.5); }
+  .hg .hg-resume kbd { margin-left: 0.5rem; font-size: 0.75rem; opacity: 0.7; border-color: currentColor; }
+  .hg .hg-shed-top .hg-menu-more { position: absolute; top: 0.8rem; right: clamp(0.9rem, 3vw, 1.6rem); margin: 0; gap: 0.4rem; pointer-events: auto; }
+  .hg .hg-shed-top .hg-menu-more button { min-height: 2.6rem; padding: 0 0.8rem; border-color: rgba(245, 185, 66, 0.35); background: rgba(16, 9, 5, 0.75); }
+  @media (max-width: 350px) { .hg .hg-shed-top .hg-menu-more button { padding: 0 0.55rem; letter-spacing: 0.02em; } }
+  .hg .hg-shed-foot > p { max-width: 24rem; margin: 0 0 0.2rem; padding: 0.55rem 0.8rem; border-radius: 8px; background: #f1e6ca; color: #2a211a; font-size: 0.85rem; line-height: 1.35; text-align: center; }
+  /* out through the drawing on the wall, or just out */
+  .hg-shed.is-map .hg-shed-view { transform-origin: var(--mx) var(--my); scale: 5; opacity: 0; transition: scale 0.6s cubic-bezier(0.6, 0, 0.8, 0.4), opacity 0.2s 0.4s; }
+  .hg-shed:is(.is-map, .is-out) > :not(.hg-shed-view), .hg-shed.is-out .hg-shed-view { opacity: 0; transition: opacity 0.25s; }
+  /* the map of the meadow, taken off the slate */
+  .hg .hg-map { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 0.8rem; padding: 1rem; background: rgba(10, 6, 4, 0.92); }
+  .hg .hg-map[hidden] { display: none; }
+  .hg-map canvas { width: min(100%, 40rem, 110vh); aspect-ratio: 1.75; }
+  .hg .hg-map p { margin: 0; font-size: 0.9rem; line-height: 1.4; text-align: center; text-wrap: balance; }
+  .hg .hg-map button { min-height: 2.75rem; padding: 0 1.6rem; border-radius: 999px; border: 1px solid rgba(245, 185, 66, 0.6); background: none; color: #f2efe8; font: inherit; font-weight: 700; }
   /* a pointer at the edge of the screen to flowers that are off it */
   .hg-arrow { position: absolute; left: 0; top: 0; display: none; flex-direction: column; align-items: center; gap: 0.2rem; margin: -1.1rem 0 0 -3rem; width: 6rem; }
   .hg-arrow.is-on { display: flex; }

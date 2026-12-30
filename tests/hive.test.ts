@@ -79,18 +79,51 @@ test('back always gets out: apiary, inside a hive, and Esc', async () => {
   for (let i = 0; i < 3 && !probe.views.at.sheet; i++) esc();
   expect(probe.views.at).toEqual({ height: 'apiary', sheet: 'menu' });
   // everything else at home comes back to it too
-  for (const sel of ['[data-ap3-book]', '[data-ap3-guide]', '[data-ap3-saves]']) {
+  for (const sel of ['[data-ap3-book]', '[data-ap3-saves]']) {
     click('[data-title-look]');
-    if (sel === '[data-ap3-guide]') click('.hg-ap3-tag.is-shed'); // it's kept in the shed
     click(sel);
     expect(probe.views.at.sheet).toBeDefined();
     esc();
     expect(probe.views.at).toEqual({ height: 'apiary' });
-    if (sel === '[data-ap3-guide]') esc(); // and out of the shed
     esc();
     expect(probe.views.at).toEqual({ height: 'apiary', sheet: 'menu' });
   }
+  // the shed's on the map, with the guide, the jars and the queens in it, and Esc goes out the way you came
+  click('[data-title-look]');
+  click('.hg-ap3-tag.is-shed');
+  expect(probe.views.at).toEqual({ height: 'apiary', sheet: 'pause' });
+  for (const sel of ['[data-pause-guide]', '[data-shed-jars]', '[data-shed-line]']) {
+    click(sel);
+    expect(probe.views.at.sheet).toBe('book');
+    esc();
+    expect(probe.views.at.sheet).toBe('pause');
+  }
+  esc();
+  expect(probe.views.at).toEqual({ height: 'apiary' });
+  click('.hg-ap3-tag.is-shed');
+  click('[data-shed-out]'); // the drawing on the wall is the other way out
+  expect(probe.views.at).toEqual({ height: 'apiary' });
   expect(left).toBe(false);
+});
+
+test('the shed: a pause is spent in it, and the map in it is only to look at', async () => {
+  seed(9);
+  const { root, probe } = await openGame(), $ = (s: string) => root.querySelector(s) as HTMLElement;
+  $('[data-title-look]').click();
+  play({ root, probe } as never, { days: 0 } as never);
+  if (probe.phase !== 'forage') { $('[data-start]').click(); $('[data-play]')?.click(); }
+  const at = [probe.phase, probe.day];
+  $('[data-pause-open]').click();
+  expect([probe.views.at.sheet, probe.paused]).toEqual(['pause', true]);
+  $('[data-shed-out]').click();
+  expect(probe.views.at).toEqual({ height: 'apiary' });
+  expect($('[data-play]')).toBeNull();
+  $('.hg-ap3-tag').click();
+  expect($('[data-ap3-in-shed]')).toBeTruthy(); // nothing to pick
+  window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
+  expect(probe.views.at).toEqual({ height: 'meadow', sheet: 'pause' });
+  $('[data-resume]').click();
+  expect([probe.views.at.sheet, probe.paused, probe.phase, probe.day]).toEqual([undefined, false, ...at]);
 });
 
 test('inside the hive at night: the lost are named, and honey spent leaves the comb', async () => {
@@ -316,7 +349,7 @@ test('one hive in the light: the one the button is for, or the one you point at'
   tag.click();
   expect(lit()).toEqual([tag.querySelector('b')!.firstChild!.textContent]);
   // and from there, on to every other place in turn with the chevron, and back to where it began
-  const names = [...root.querySelectorAll<HTMLElement>('.hg-ap3-tag:not([hidden])')].length, seen = new Set<string>();
+  const names = [...root.querySelectorAll<HTMLElement>('.hg-ap3-tag:not([hidden], .is-shed)')].length, seen = new Set<string>();
   const on = () => root.querySelector('.hg-ap3-tag.is-sel') as HTMLElement, first = on();
   for (let i = 0; i < names; i++) { (root.querySelector('[data-ap3-next="1"]') as HTMLElement).click(); seen.add(on().style.cssText + on().textContent + [...on().parentElement!.children].indexOf(on())); }
   expect(seen.size).toBe(names);
@@ -1168,9 +1201,11 @@ test('a dance is earned by finding flowers, and stopping in the air is how you a
   run(9);
   put(a.x, a.z); run(2);
   expect(probe.waggles).toBe(0);
-  // the map's in the pause menu, and the guide with it
+  // the map's on the slate in the shed, and the guide's on the bench
   (root.querySelector('[data-pause-open]') as HTMLElement).click(); run(0.1);
+  (root.querySelector('[data-shed-slate]') as HTMLElement).click();
   expect((root.querySelector('[data-map]') as HTMLElement).hidden).toBe(false);
+  (root.querySelector('[data-map-shut]') as HTMLElement).click();
   (root.querySelector('[data-pause-guide]') as HTMLElement).click();
   expect(probe.views.at.sheet).toBe('book');
   (root.querySelector('[data-colony-back]') as HTMLElement).click();

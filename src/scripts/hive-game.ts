@@ -74,6 +74,7 @@ import { addColony, type Away, type Jar, load, loadRun, loadWorld, newId, peekSl
 import { addDay, deeds0, knownFor, newRecord, queenOf, recordsOf, type Reigned, reignStory } from './hive/deeds';
 import { BEATS, createNightComb } from './hive/night-comb';
 import { COVER_PICKS, createShare } from './hive/share';
+import { createShed, shedHTML } from './hive/shed';
 import { createViews, type Sheet as SheetName, type Spot } from './hive/views';
 
 type Opts = {
@@ -2015,12 +2016,11 @@ export function createHiveGame(o: Opts) {
       <div class="hg-menu-more" data-saves-leave><button type="button" data-music></button><button type="button" data-saves-menu>Title screen</button><button type="button" data-saves-exit>${o.exitLabel}</button></div>
       <div class="hg-actions"><button type="button" data-saves-back>Back</button></div>
     </div>
-    <div class="hg-panel hg-pause" data-pause hidden role="dialog" aria-labelledby="hg-pause-h">
-      <p class="hg-menu-kick" data-pause-when></p>
-      <h2 id="hg-pause-h">Paused<span class="dot">.</span></h2>
-      <div class="hg-map" data-map hidden><canvas role="img" aria-label="Map of the meadow"></canvas><p data-map-say></p></div>
-      <button type="button" class="hg-big hg-resume" data-resume>Carry on${coarse ? '' : ' <kbd>Esc</kbd>'}</button>
-      <div class="hg-menu-more"><button type="button" data-pause-guide>Guide<em data-pause-n hidden></em></button><button type="button" data-music></button><button type="button" data-pause-saves>Saves</button><button type="button" data-pause-leave>${o.exitLabel}</button></div>
+    <div class="hg-panel hg-shed" data-pause hidden role="dialog" aria-labelledby="hg-pause-h">
+      ${shedHTML()}
+      <div class="hg-shed-top"><h2 id="hg-pause-h">Your shed<span class="dot">.</span></h2><p data-pause-when></p><div class="hg-menu-more"><button type="button" data-pause-saves>Saves</button><button type="button" data-pause-leave>${o.exitLabel}</button></div></div>
+      <div class="hg-shed-foot"><p data-shed-say hidden role="status"></p><button type="button" class="hg-ap3-go hg-resume" data-resume></button></div>
+      <div class="hg-map is-big" data-map hidden><canvas role="img" aria-label="Map of the meadow"></canvas><p data-map-say></p><button type="button" data-map-shut>Back</button></div>
     </div>
     <div class="hg-panel hg-guide hg-colony" data-colony hidden>
       <h2 data-book-title>Your colony<span class="dot">.</span></h2>
@@ -2285,6 +2285,7 @@ export function createHiveGame(o: Opts) {
   const arrive = (now: Spot, was: Spot) => {
     for (const el of new Set(Object.values(SHEETS))) el.hidden = !now.sheet || el !== SHEETS[now.sheet];
     elAp3.hidden = now.height !== 'apiary';
+    if (now.sheet === 'pause') shedDraw();
     if (apWas && !apOn()) ap3.clear();
     apWas = apOn();
     if (phase === 'night') diveTo = 1;
@@ -2337,7 +2338,7 @@ export function createHiveGame(o: Opts) {
   let allow0 = 1; // what there was to spend when midday began: the honey meter's full width
   const elSee = $<HTMLButtonElement>('[data-see]');
   const elHint = $('[data-hint]'), elMap = $('[data-map]'), elArrow = $('[data-arrow]'), elStick = $('[data-stick]');
-  const elMapSay = $('[data-map-say]'), mapCv = elMap.querySelector('canvas')!, mapCx = mapCv.getContext('2d')!;
+  const elMapSay = $('[data-map-say]'), mapCv = elMap.querySelector('canvas')!, slateCv = $<HTMLCanvasElement>('[data-shed-small]');
   const elArrowName = elArrow.querySelector('span')!;
   const elCoach = $('[data-coach]'), elCoachPips = $('[data-coach-pips]'), elCoachKick = $('[data-coach-kick]'), elCoachT = $('[data-coach-t]'), elCoachS = $('[data-coach-s]'), elCoachDo = $('[data-coach-do]'), elSpeed = $('[data-speed]');
   let toastT = 0;
@@ -2894,7 +2895,7 @@ export function createHiveGame(o: Opts) {
       return `<div class="hg-ap3-head"><p>She had it for ${plural(ruin.days, 'day')}.${l ? ` Her ${OWN[flowerOf(save.line, ruin.id)].name} still grow round it.` : ''}</p></div>
         ${l ? `<button type="button" class="hg-ap3-go" data-ap3-line="${ruin.id}">Her story</button>` : ''}`;
     }
-    if (apSel === 'shed') return `<div class="hg-ap3-more"><button type="button" data-ap3-jars>${ICON.jar}<b>Jars</b></button><button type="button" data-ap3-guide>${GUIDE_ART}<b>Field guide</b><em data-guide-new hidden></em></button></div>`;
+    if (apLook) return `<p>You're with Queen ${w.cols.find((c) => c.id === w.active)?.queen?.n ?? 'unknown'} today.</p><button type="button" class="hg-ap3-go" data-ap3-in-shed>Back to the shed</button>`;
     const at = apSel.startsWith('p:') ? Number(apSel.slice(2)) : -1;
     if (at >= 0 && save.places.includes(at)) return `<div class="hg-ap3-head"><p>All these flowers and no hive. A full one can split, and send a queen here.</p></div>`;
     if (at >= 0) {
@@ -2931,9 +2932,8 @@ export function createHiveGame(o: Opts) {
   // what's new in the guide, on the shed it's kept in
   const shedSay = () => (unread().length ? `${unread().length} new` : 'Jars and guide');
   const guideNew = () => {
-    const t = elAp3.querySelector('.hg-ap3-tag.is-shed small'), n = unread().length, el = elAp3.querySelector<HTMLElement>('[data-guide-new]');
+    const t = elAp3.querySelector('.hg-ap3-tag.is-shed small');
     if (t) t.textContent = shedSay();
-    if (el) { el.textContent = String(n); el.hidden = !n; el.closest('button')!.setAttribute('aria-label', `Field guide${n ? `: ${n} new` : ''}`); }
   };
   let apOffer = '';
   // on to the next place along, left or right, without going back out to the map
@@ -2945,6 +2945,64 @@ export function createHiveGame(o: Opts) {
   });
   const goNext = (dir: number) => { if (apDef || apSplit || apAsk || going) return; const to = ap3.beside(dir); if (to) apPick(to.id); };
   elNext.forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); goNext(Number(b.dataset.ap3Next)); }));
+  // ---- the shed: where a pause is spent, and in off the map ----
+  const shed = createShed(elPause, o.reduceMotion);
+  const elShedSay = $('[data-shed-say]');
+  let apLook = false; // out through the map mid-day: only to look, as today's already somewhere
+  let shedT = 0;
+  const shedDraw = () => {
+    const w = loadWorld(), up = views.at.height === 'apiary', out = !up && (phase === 'forage' || phase === 'home');
+    const r = w.cols.find((c) => c.id === (up ? apOffer : '')) ?? w.cols.find((c) => c.id === w.active) ?? w.cols[0], living = reigningIn();
+    const spares = w.cols.reduce((n, c) => n + (!up && c.id === w.active ? queens : c.queens ?? 0), 0);
+    // the queens you have now, then the ones before them, in the order they came
+    const line = save.line, hung = [...line].reverse().sort((a, b) => Number(living.has(b.id)) - Number(living.has(a.id))).slice(0, 4);
+    const today = up ? r?.day ?? 1 : today1();
+    shed.draw({
+      jars: save.jars, spares, near: out,
+      faces: line.filter((l) => hung.includes(l)).map((l) => `<span class="${living.has(l.id) ? 'is-now' : ''}">${lineFace(l, line)}<b>${l.n}</b></span>`),
+      chalk: r ? [`Day ${today}`, up ? `${r.queen?.n ?? 'Your hive'}: ${seasonSay(r).toLowerCase()}` : nightsTo(today) ? `Harvest in ${plural(nightsTo(today), 'night')}` : 'Harvest tonight'] : ['', ''],
+    });
+    elShedSay.hidden = elMap.hidden = true;
+    $('[data-pause-when]').textContent = up ? '' : `Day ${today}, ${PAUSE_WHEN[phase]}`;
+    $('[data-resume]').innerHTML = up ? 'Back to the map' : `Carry on${coarse ? '' : ' <kbd>Esc</kbd>'}`;
+    elPause.querySelector<HTMLElement>('.hg-menu-more')!.hidden = up;
+    elPause.classList.toggle('is-far', up);
+  };
+  const shedSpeak = (say: string) => { elShedSay.textContent = say; elShedSay.hidden = false; clearTimeout(shedT); shedT = window.setTimeout(() => (elShedSay.hidden = true), 6000); };
+  const goShed = () => {
+    if (going) return;
+    shed.load();
+    if (!o.reduceMotion) ap3.drop('shed', 0.9);
+    seam(elAp3, 'is-diving', 850, apOn, () => {
+      apSel = '';
+      apDraw();
+      views.open({ height: 'apiary', sheet: 'pause' });
+      ap3.select('', true); // the whole country's out of the window
+      shed.open();
+      $('[data-resume]').focus({ preventScroll: true });
+    });
+  };
+  /** out of the shed: back to the day, or out to the map */
+  const outShed = () => {
+    if (!elMap.hidden) { mapShut(); return; }
+    if (views.at.height !== 'apiary') { unpause(); return; }
+    seam(elPause, 'is-out', 380, () => views.at.sheet === 'pause', () => { views.back(); apFocus(); });
+  };
+  const mapShut = () => { elMap.hidden = true; $('[data-shed-slate]').focus({ preventScroll: true }); };
+  /** the drawing on the wall opens out into the country it's of */
+  const outMap = () => {
+    shed.aim();
+    seam(elPause, 'is-map', 620, () => views.at.sheet === 'pause', () => {
+      if (views.at.height === 'apiary') { views.back(); apFocus(); return; }
+      apLook = true;
+      views.open({ height: 'apiary' });
+    });
+  };
+  const backIn = () => seam(elAp3, 'is-diving', 380, apOn, () => { apLook = false; views.back(); $('[data-resume]').focus({ preventScroll: true }); });
+  const spareSay = () => {
+    const has = loadWorld().cols.map((c) => ({ n: c.queen?.n, q: views.at.height !== 'apiary' && c.id === loadWorld().active ? queens : c.queens ?? 0 })).filter((c) => c.q);
+    return `${has.map((c) => `Queen ${c.n} has ${c.q}`).join(', ')}. A spare takes over if she dies, or leads half the bees off when the hive's full.`;
+  };
   const sel0 = () => loadWorld().cols.find((c) => c.id === apSel);
   const apDraw = () => {
     const w = loadWorld();
@@ -2956,7 +3014,7 @@ export function createHiveGame(o: Opts) {
     const go = elAp3Sheet.querySelector<HTMLElement>('.hg-ap3-goto');
     apOffer = go?.dataset.ap3Pick ?? go?.dataset.play ?? '';
     elAp3Sheet.classList.toggle('is-hive', !!apSel);
-    elAp3Sheet.classList.toggle('is-dock', (apSel === 'shed' || !!sel0()) && !apSplit && !apAsk);
+    elAp3Sheet.classList.toggle('is-dock', !!sel0() && !apSplit && !apAsk);
     nextUp();
     elAp3.classList.toggle('is-close', !!apSel); // the name and the buttons along the top make way for her
     elAp3.classList.remove('is-spend');
@@ -2966,8 +3024,6 @@ export function createHiveGame(o: Opts) {
       e.stopPropagation();
       visit(b.dataset.play!);
     }));
-    sh.querySelector('[data-ap3-guide]')?.addEventListener('click', (e) => { e.stopPropagation(); openBook('guide'); });
-    sh.querySelector('[data-ap3-jars]')?.addEventListener('click', (e) => { e.stopPropagation(); openBook('jars'); $('[data-colony-back]').focus({ preventScroll: true }); });
     sh.querySelector('[data-ap3-new]')?.addEventListener('click', (e) => { e.stopPropagation(); seam(elAp3, 'is-diving', 420, apOn, newColony); });
     sh.querySelectorAll<HTMLElement>('[data-ap3-split]').forEach((b) => b.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -2979,7 +3035,8 @@ export function createHiveGame(o: Opts) {
       apRedraw(a === 'to' ? `[data-ap3-split="to"][data-at="${splitTo}"]` : a === 'ask' ? '[data-ap3-split="go"], [data-ap3-split="no"]' : '[data-ap3-split="ask"]');
     }));
     elAp3.querySelector<HTMLElement>('[data-ap3-back]')!.hidden = !apSel;
-    elAp3.querySelector<HTMLElement>('.hg-ap3-top [data-ap3-saves]')!.hidden = !!apSel;
+    elAp3.querySelector<HTMLElement>('.hg-ap3-top [data-ap3-saves]')!.hidden = !!apSel || apLook;
+    sh.querySelector('[data-ap3-in-shed]')?.addEventListener('click', (e) => { e.stopPropagation(); backIn(); });
     sh.querySelector<HTMLElement>('[data-ap3-def]')?.addEventListener('click', (e) => { e.stopPropagation(); apDef = true; stockRing = -1; apDefDraw(); });
     sh.querySelector<HTMLElement>('[data-ap3-line]')?.addEventListener('click', (e) => { e.stopPropagation(); lineSel = (e.currentTarget as HTMLElement).dataset.ap3Line ?? ''; openBook('line'); });
     sh.querySelectorAll<HTMLElement>('[data-ap3-give]').forEach((b) => b.addEventListener('click', (e) => {
@@ -3011,7 +3068,8 @@ export function createHiveGame(o: Opts) {
     ap3.select(apSel);
   };
   apPick = (id: string) => {
-    if (id === apSel) return;
+    if (id === apSel || apLook) return;
+    if (id === 'shed') { goShed(); return; }
     if (apDef) { apDef = false; ap3.sockets(apSel, null); }
     apSel = id;
     apAsk = apSplit = false;
@@ -3093,7 +3151,7 @@ export function createHiveGame(o: Opts) {
     elAp3Sheet.querySelector<HTMLElement>('[data-ap3-def]')?.focus({ preventScroll: true });
   };
   apSocket = (i: number) => { stockRing = stockRing === i ? -1 : i; apDefDraw(); d3Focus(); };
-  const apBack = () => { if (apDef) apDefEnd(); else if (apSel) apPick(''); else menu(); };
+  const apBack = () => { if (apLook) backIn(); else if (apDef) apDefEnd(); else if (apSel) apPick(''); else menu(); };
   const goInside = (id: string) => {
     if (going) return;
     ap3.dive(id);
@@ -3363,7 +3421,8 @@ export function createHiveGame(o: Opts) {
     if (bookTab === 'jars' && !jarsOnly) { drawColony('line'); elJars.focus({ preventScroll: true }); return; }
     if (reading) { drawColony('line'); elColony.querySelector<HTMLElement>('.hg-q.is-on [data-q-read]')?.focus({ preventScroll: true }); return; }
     const to = views.back();
-    if (to.height === 'apiary') { guideNew(); apFocus(); }
+    if (to.sheet === 'pause') $('[data-resume]').focus({ preventScroll: true });
+    else if (to.height === 'apiary') { guideNew(); apFocus(); }
     else if (paused && !to.sheet) unpause(); // opened from the meadow with the Guide button: straight back to it
   };
   // the guide, from anywhere in the day: everything stops while you read
@@ -4296,8 +4355,8 @@ export function createHiveGame(o: Opts) {
   const pause = () => {
     if (paused || !canPause()) return;
     halt();
-    $('[data-pause-when]').textContent = `Day ${today1()}, ${PAUSE_WHEN[phase]}`;
     views.go({ height: 'meadow', sheet: 'pause' });
+    shed.open();
     $<HTMLButtonElement>('[data-resume]').focus({ preventScroll: true });
   };
   const unpause = () => {
@@ -6019,7 +6078,8 @@ export function createHiveGame(o: Opts) {
     }
     // paused: Esc carries on, and nothing reaches the swarm
     if (sheet === 'pause') {
-      if (down && k === 'Escape') { e.preventDefault(); unpause(); }
+      if (down && k === 'Escape') { e.preventDefault(); outShed(); }
+      else if (down && (k === 'ArrowLeft' || k === 'ArrowRight')) { e.preventDefault(); shed.nudge(k === 'ArrowLeft' ? -1 : 1); }
       return;
     }
     // the saves list: buttons work as buttons, Esc goes back (or backs out of a delete)
@@ -6113,6 +6173,7 @@ export function createHiveGame(o: Opts) {
   };
   const drawMusic = () => hud.querySelectorAll<HTMLElement>('[data-music]').forEach((b) => {
     if (b.classList.contains('hg-soundb')) { b.setAttribute('aria-pressed', String(music.on)); b.setAttribute('aria-label', 'Music'); b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>${music.on ? '' : '<path d="M3 3l18 18"/>'}</svg>`; }
+    else if (b.dataset.radio !== undefined) { b.setAttribute('aria-pressed', String(music.on)); b.firstElementChild!.textContent = music.on ? 'Radio on' : 'Radio off'; }
     else b.textContent = music.on ? 'Music on' : 'Music off';
   });
   hud.querySelectorAll('[data-music]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); music.toggle(); song.turned(); drawMusic(); }));
@@ -6153,7 +6214,13 @@ export function createHiveGame(o: Opts) {
   on('[data-saves-menu]', () => menu());
   on('[data-saves-exit]', () => o.onExit());
   on('[data-pause-open]', pause);
-  on('[data-resume]', unpause);
+  on('[data-resume]', outShed);
+  on('[data-shed-out]', outMap);
+  on('[data-shed-line]', () => { lineSel = ''; openBook('line'); });
+  on('[data-shed-jars]', () => openBook('jars'));
+  on('[data-shed-spares]', () => shedSpeak(spareSay()));
+  on('[data-shed-slate]', () => { elMap.hidden = false; $('[data-map-shut]').focus({ preventScroll: true }); });
+  on('[data-map-shut]', mapShut);
   on('[data-pause-saves]', () => openSaves());
   on('[data-pause-guide]', () => openBook('guide'));
   on('[data-pause-leave]', o.onExit);
@@ -6187,10 +6254,11 @@ export function createHiveGame(o: Opts) {
   // hornets about.
   const drawMap = (t: number, aimAt: Patch | null) => {
     const dpr = Math.min(2, devicePixelRatio || 1);
-    const W = Math.round(mapCv.clientWidth * dpr), H = Math.round(mapCv.clientHeight * dpr);
+    const cv = elMap.hidden ? slateCv : mapCv; // small on the slate, till it's picked up
+    const W = Math.round(cv.clientWidth * dpr), H = Math.round(cv.clientHeight * dpr);
     if (!W || !H) return;
-    if (mapCv.width !== W || mapCv.height !== H) { mapCv.width = W; mapCv.height = H; }
-    const g = mapCx, R = HEDGE_R + 1.5;
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    const g = cv.getContext('2d')!, R = HEDGE_R + 1.5;
     const k = Math.min(W / (2 * R + 2), H / (R + 6)), cx = W / 2, cy = H - 5.5 * k;
     const X = (x: number) => cx + x * k, Y = (z: number) => cy + z * k;
     g.clearRect(0, 0, W, H);
@@ -7825,9 +7893,8 @@ export function createHiveGame(o: Opts) {
     elSee.classList.toggle('is-ready', phase === 'defend' && sharpEye >= 1);
     elSee.style.setProperty('--eye', phase === 'defend' ? (focusT > 0 ? focusT / focusFor() : sharpEye).toFixed(3) : '1');
     if (elSee.getAttribute('aria-pressed') !== String(seeing || focusT > 0)) elSee.setAttribute('aria-pressed', String(seeing || focusT > 0));
-    // the map's in the pause menu, so there's time to read it
+    // the map's on the slate in the shed, so there's time to read it
     if (paused && views.at.sheet === 'pause') {
-      elMap.hidden = !meadow;
       if (meadow) {
         const say = live.length ? "Flowers you've found. The paler they are, the less is left." : 'No flowers found yet. Fly near some and they go on here.';
         if (elMapSay.textContent !== say) elMapSay.textContent = say;
@@ -7843,6 +7910,7 @@ export function createHiveGame(o: Opts) {
   });
   const start = () => {
     active = true;
+    setTimeout(() => shed.load(), 6000); // once everything the day needs has come
     hud.classList.add('is-on');
     scene.add(bee.bee);
     bee.setReal(1);
@@ -7867,7 +7935,7 @@ export function createHiveGame(o: Opts) {
     window.removeEventListener('keydown', onKeyFrom, true);
     window.removeEventListener('pointerup', onWake, true);
     window.removeEventListener('keydown', onWake, true);
-    music.stop(); song.stop();
+    music.stop(); song.stop(); shed.stop();
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', onUp);
     document.documentElement.removeEventListener('pointerleave', onOut);
