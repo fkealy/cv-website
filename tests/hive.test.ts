@@ -1105,3 +1105,43 @@ test('the heat ball holds: they stop dead till the chord lands, then all drop at
   expect(Math.abs(n / 60 - 0.6)).toBeLessThan(0.04);
   expect(g.enemies.some((e) => e.balled)).toBe(false);
 });
+
+test('a dance is earned by finding flowers, and stopping in the air is how you ask for it', async () => {
+  seed(4);
+  const { game, root, probe } = await openGame();
+  probe.save.tips = [...TAUGHT];
+  let t = 0;
+  const run = (s: number) => { for (let i = 0; i < s * 30; i++) game.update(1 / 30, (t += 1 / 30)); };
+  const put = (x: number, z: number) => { probe.P.tx = probe.P.x = x; probe.P.tz = probe.P.z = z; };
+  const clear = () => { for (let a = 0; a < 60; a++) { const x = Math.sin(a) * (6 + a * 0.4), z = -Math.abs(Math.cos(a)) * (6 + a * 0.4); if (probe.patches.every((p: any) => Math.hypot(p.x - x, p.z - z) > p.r + 2)) return put(x, z); } };
+  probe.beginDays(true, false, BEES);
+  run(0.5);
+  // waiting gets you nothing, however long
+  expect(probe.waggles).toBe(0);
+  probe.P.tz -= 5; run(2);
+  clear(); run(1); clear(); run(5);
+  expect(probe.dance.on).toBe(false);
+  // a drink from flowers they found does, once each, and only 1 at a time
+  const [a, b] = probe.patches.filter((p: any) => p.max > 6);
+  put(a.x, a.z); run(3);
+  expect(probe.waggles).toBe(1);
+  put(b.x, b.z); run(3);
+  expect(probe.waggles).toBe(1);
+  // off again before she's started, and it's kept
+  clear(); run(1.2);
+  expect([probe.dance.on, probe.waggles]).toEqual([false, 1]);
+  put(a.x, a.z); run(0.2);
+  clear(); run(2.8);
+  expect([probe.dance.on, probe.waggles]).toEqual([true, 0]);
+  // going back to the same flowers isn't finding any
+  run(9);
+  put(a.x, a.z); run(2);
+  expect(probe.waggles).toBe(0);
+  // the map's in the pause menu, and the guide with it
+  (root.querySelector('[data-pause-open]') as HTMLElement).click(); run(0.1);
+  expect((root.querySelector('[data-map]') as HTMLElement).hidden).toBe(false);
+  (root.querySelector('[data-pause-guide]') as HTMLElement).click();
+  expect(probe.views.at.sheet).toBe('book');
+  (root.querySelector('[data-colony-back]') as HTMLElement).click();
+  expect([probe.views.at.sheet, probe.paused]).toEqual(['pause', true]);
+}, 60000);

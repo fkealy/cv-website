@@ -28,7 +28,7 @@ import { openBeeView } from './bee-view';
 import { SPOTS, createApiary3D, type ApHive, type ApMark } from './hive-apiary3d';
 import { queenStill, DOTS } from './hive-queen-still';
 import { KEEPER_ART } from './hive-keeper-art';
-import { LAST, RARE, type Breed, BREED_PICKS, breedOf, BREEDS, BUILD_DAY, cleanName, DANCE_COST, DANCE_MAX, DANCE_PACK, escHTML, EURO_DAY, FROM_BANK, HIVE_PICKS, type HiveKind, hiveOf, HIVES, HORNET_DAY, type Keeper, KEEPER0, KEEPER_NAMES, KEEPER_ROWS, kindLine, NAME_MAX, NAMES, NUMERALS, QUEEN_NAMES, REDUCER_COST, SLOTS, STARTER, type TowerKind, TOWERS, TRAITS, UPGRADES, VENOM0, VENOM_FILL, VENOM_UP, WBC_NO_RING } from './hive/catalogue';
+import { LAST, RARE, type Breed, BREED_PICKS, breedOf, BREEDS, BUILD_DAY, cleanName, escHTML, EURO_DAY, FROM_BANK, HIVE_PICKS, type HiveKind, hiveOf, HIVES, HORNET_DAY, type Keeper, KEEPER0, KEEPER_NAMES, KEEPER_ROWS, kindLine, NAME_MAX, NAMES, NUMERALS, QUEEN_NAMES, REDUCER_COST, SLOTS, STARTER, type TowerKind, TOWERS, TRAITS, UPGRADES, VENOM0, VENOM_FILL, VENOM_UP, WBC_NO_RING } from './hive/catalogue';
 import { beePages } from './hive/comb';
 import { beeArt as flyingBee, drawBands, furry } from './hive/bee-art';
 import { bedsAt, familyOf, type Kin, FLOWERS as OWN, flowerOf } from './hive/family';
@@ -998,10 +998,10 @@ export function createHiveGame(o: Opts) {
     grass.pond(place === 0);
     air.set(pl.air);
     setTod(todShown);
-    elMapLabel.textContent = pl.short;
+    mapCv.setAttribute('aria-label', `Map of ${pl.name}`);
   };
   // watch: how many wasps or hornets are guarding it. danced: you read a dance for it, so the bees know the way in and drink it faster
-  type Patch = { x: number; z: number; r: number; sp: number; n: number; max: number; known: boolean; seen: number; at: Flower[]; shown: number; watch: number; danced: boolean; /** more in it than it looks: only bee sight shows it */ flow: boolean };
+  type Patch = { x: number; z: number; r: number; sp: number; n: number; max: number; known: boolean; seen: number; at: Flower[]; shown: number; watch: number; danced: boolean; /** the bees have been to it themselves, and it's earned them a dance */ tasted?: boolean; /** more in it than it looks: only bee sight shows it */ flow: boolean };
   // one clump in a patch: its own nectar, and where a bee lands on it
   type Flower = { m: number; i: number; mat: THREE.Matrix4; x: number; z: number; hy: number; n: number; max: number; shown: number; on: number };
   const patches: Patch[] = [];
@@ -1955,10 +1955,8 @@ export function createHiveGame(o: Opts) {
     <p class="hg-hint" data-hint></p>
     <div class="hg-coach" data-coach hidden aria-live="polite"><ol class="hg-coach-pips" data-coach-pips aria-hidden="true"></ol><p class="hg-coach-kick" data-coach-kick></p><h3 class="hg-coach-t" data-coach-t></h3><p class="hg-coach-s" data-coach-s></p><div class="hg-coach-do" data-coach-do></div><button type="button" class="hg-coach-skip" data-coach-skip>Skip the tips</button></div>
     <div class="hg-speed" data-speed aria-hidden="true"></div>
-    <button type="button" class="hg-map" data-map aria-label="Map of the meadow: tap for a bigger one"><canvas></canvas><span>Meadow</span></button>
     <div class="hg-arrow" data-arrow aria-hidden="true"><i></i><span></span></div>
     <div class="hg-stick" data-stick aria-hidden="true"><i></i></div>
-    <button class="hg-call" type="button" data-call hidden><span class="hg-call-hex"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M8 27c4-9 8 9 12 0s8 9 12 0" fill="none" stroke="#f5b942" stroke-width="2.2" stroke-linecap="round" opacity=".75"/><g transform="translate(20 14) rotate(90)"><ellipse rx="4.8" ry="3.2" fill="#f5b942"/><path d="M-1-3v6M1.7-2.8v5.6" stroke="#0a0a0e" stroke-width="1.3"/></g></svg><b data-call-n>1</b></span><span class="hg-call-txt">Dance</span>${coarse ? '' : '<kbd>F</kbd>'}</button>
     ${coarse
       ? '<button class="hg-heat" type="button" data-heat aria-label="Heat ball"><span class="hg-heat-fill"></span><span class="hg-heat-label">Heat ball</span></button>'
       : '<div class="hg-heatbar" data-heat aria-hidden="true"><span class="hg-heat-label">Heat ball</span><span class="hg-heatbar-track"><span class="hg-heat-fill"></span></span><kbd>Space</kbd></div>'}
@@ -2021,8 +2019,9 @@ export function createHiveGame(o: Opts) {
     <div class="hg-panel hg-pause" data-pause hidden role="dialog" aria-labelledby="hg-pause-h">
       <p class="hg-menu-kick" data-pause-when></p>
       <h2 id="hg-pause-h">Paused<span class="dot">.</span></h2>
+      <div class="hg-map" data-map hidden><canvas role="img" aria-label="Map of the meadow"></canvas><p data-map-say></p></div>
       <button type="button" class="hg-big hg-resume" data-resume>Carry on${coarse ? '' : ' <kbd>Esc</kbd>'}</button>
-      <div class="hg-menu-more"><button type="button" data-music></button><button type="button" data-pause-saves>Saves</button><button type="button" data-pause-leave>${o.exitLabel}</button></div>
+      <div class="hg-menu-more"><button type="button" data-pause-guide>Guide<em data-pause-n hidden></em></button><button type="button" data-music></button><button type="button" data-pause-saves>Saves</button><button type="button" data-pause-leave>${o.exitLabel}</button></div>
     </div>
     <div class="hg-panel hg-guide hg-colony" data-colony hidden>
       <h2 data-book-title>Your colony<span class="dot">.</span></h2>
@@ -2337,12 +2336,11 @@ export function createHiveGame(o: Opts) {
   let closeMid = () => {}; // the sheet along the bottom at midday, on a phone
   const elShop = $('[data-shop]'), elShopTip = $('[data-shop-tip]'), elNudge = $('[data-nudge]');
   const elGo = $('[data-done]'), elGoFill = $('[data-go-fill]'), elGoT = $('[data-go-t]');
-  let peek: 'reducer' | 'dance' | TowerKind | null = null; // the shop item under the mouse or the keyboard
+  let peek: 'reducer' | TowerKind | null = null; // the shop item under the mouse or the keyboard
   let allow0 = 1; // what there was to spend when midday began: the honey meter's full width
   const elSee = $<HTMLButtonElement>('[data-see]');
-  const elCall = $<HTMLButtonElement>('[data-call]'), elCallN = $('[data-call-n]');
   const elHint = $('[data-hint]'), elMap = $('[data-map]'), elArrow = $('[data-arrow]'), elStick = $('[data-stick]');
-  const mapCv = elMap.querySelector('canvas')!, mapCx = mapCv.getContext('2d')!;
+  const elMapSay = $('[data-map-say]'), mapCv = elMap.querySelector('canvas')!, mapCx = mapCv.getContext('2d')!;
   const elArrowName = elArrow.querySelector('span')!;
   const elCoach = $('[data-coach]'), elCoachPips = $('[data-coach-pips]'), elCoachKick = $('[data-coach-kick]'), elCoachT = $('[data-coach-t]'), elCoachS = $('[data-coach-s]'), elCoachDo = $('[data-coach-do]'), elSpeed = $('[data-speed]');
   let toastT = 0;
@@ -2361,7 +2359,7 @@ export function createHiveGame(o: Opts) {
   // tips you only need until you've done the thing once, kept with the save
   const learned = (k: string) => save.tips.includes(k);
   const learn = (k: string) => { if (!learned(k)) { save.tips.push(k); store(save); } };
-  const elQueens = $('[data-queens]'), elCard = $('[data-card]'), elColony = $('[data-colony]'), elMapLabel = elMap.querySelector('span')!;
+  const elQueens = $('[data-queens]'), elCard = $('[data-card]'), elColony = $('[data-colony]');
   const elMorningBtn = $<HTMLButtonElement>('[data-morning]');
   // ---- the field guide ----
   const KIND = { flower: 'Flower', foe: 'Enemy', bee: 'Bees', dusk: 'Evening visitor' } as const;
@@ -2413,8 +2411,13 @@ export function createHiveGame(o: Opts) {
   // finds not looked at yet, for the number on the Guide button
   const unread = () => save.guide.filter((k) => !save.opened.includes(k));
   const elGuideB = $<HTMLButtonElement>('[data-guide-open]'), elGuideN = $('[data-guide-n]');
+  const elPauseB = $('[data-pause-open]'), elPauseN = $('[data-pause-n]');
+  let bookT = 0; // how long the Guide button's up for. The guide's in the pause menu, and this comes out to catch what's new
+  const bookOut = (secs: number) => { bookT = Math.max(bookT, secs); elGuideB.classList.add('is-here'); };
   const drawUnread = () => {
     const n = unread().length;
+    elPauseB.classList.toggle('has-new', n > 0);
+    elPauseN.hidden = !n; elPauseN.textContent = String(n);
     elGuideN.hidden = !n;
     elGuideN.textContent = String(n);
     elGuideB.classList.toggle('is-ask', n > 0);
@@ -2437,6 +2440,7 @@ export function createHiveGame(o: Opts) {
     const key = goes.shift(), g = key && GUIDE.find((e) => e.key === key);
     if (!g) { going1 = false; return; }
     going1 = true;
+    if (phase === 'forage' && !paused && !firstFlight.on) bookOut(7);
     if (firstFlight.on) { goes.unshift(g.key); setTimeout(nextGo, 500); return; } // not over the bees' first way out
     const t = tierOf(g.key), to = elGuideB.querySelector('.hg-guideb-hex')!.getBoundingClientRect(), r = o.root.getBoundingClientRect();
     const done = (ms: number) => setTimeout(nextGo, ms);
@@ -2459,7 +2463,7 @@ export function createHiveGame(o: Opts) {
     setTimeout(() => { el.remove(); landed(t); done(700); }, 1700);
   };
   const intoGuide = (key: string) => {
-    if (o.reduceMotion || phase !== 'forage') { drawUnread(); return; }
+    if (o.reduceMotion || phase !== 'forage') { drawUnread(); if (phase === 'forage') bookOut(5); return; }
     if (goes.includes(key)) return;
     goes.push(key);
     if (!going1) nextGo();
@@ -3773,6 +3777,14 @@ export function createHiveGame(o: Opts) {
   // read: -1 nothing to read, 0 waiting for you, 1 read right. ox/oz: where
   // the swarm was when the first waggle run finished, to judge which way it went
   const dance = { on: false, t: 0, x: 0, z: 0, ux: 0, uz: -1, L: 1, wag: 3, patch: -1, lx: 0, lz: 0, beam: -1, bx: 0, bz: 0, bd: 0, read: -1, ox: 0, oz: 0, after: 0 };
+  // A dance has to be earned: the bees find flowers for themselves, and one of
+  // them has something to dance about. She flies out in front, waggling, till
+  // the swarm stops in the air for her (HOVER seconds, away from flowers). 1 at
+  // a time, and flowers she danced them to don't count, so waiting gets nobody
+  // anywhere: it's explore, dance, explore
+  const HOVER = 2;
+  let hoverT = 0;
+  const her = { on: 0, x: 0, y: FLY, z: 0, spark: 0 }; // the one with something to say
   let nextDance = 0, dances = 0, drank = 0, misread = 0;
   const READ_COS = Math.cos((35 * Math.PI) / 180); // within 35° of the waggle run counts: it is foreshortened, seen from behind
   const READ_GO = 4; // how far the swarm has to go before it counts as having picked a way
@@ -3803,13 +3815,11 @@ export function createHiveGame(o: Opts) {
     found('dance');
     return true;
   };
-  // a dance on call: one of the ones bought at midday
   const callDance = () => {
     if (phase !== 'forage' || dance.on || dance.read === 0) return;
-    if (waggles <= 0) { toast('No dances left. Buy more at midday'); return; }
-    if (!startDance()) { toast('Nothing out there worth dancing for'); return; }
-    waggles--;
-    if (learned('dance')) learn('call');
+    if (waggles <= 0) { toast('Nobody has anything to dance about yet. Find some flowers first'); return; }
+    if (!startDance()) { toast('Nothing out there worth dancing for'); hoverT = -8; return; }
+    waggles = 0; hoverT = 0;
     storeRun(snapshot());
   };
   // where the dancer is, and which way it faces, `tau` seconds in
@@ -3913,7 +3923,7 @@ export function createHiveGame(o: Opts) {
       done: () => !!drinkingNow,
     },
     {
-      kick: 'Nectar', t: 'Hover to drink', s: "Stay over the flowers. The bees land and drink, and the nectar adds up next to your honey.", hold: true,
+      kick: 'Nectar', t: 'Hover to drink', s: "Stay over the flowers. The bees land and drink, and the nectar adds up at the top.", hold: true,
       do: `<span class="hg-coach-bar"><s data-coach-bar></s></span><b data-coach-n>0 / ${NEC_GOAL}</b>`,
       glow: () => hud.querySelector<HTMLElement>('.hg-honeyp'),
       off: () => (drinkingNow ? null : 'Back over the flowers. The bees only drink while the swarm stays on them.'),
@@ -3931,8 +3941,7 @@ export function createHiveGame(o: Opts) {
       done: () => !track.on || boostT > 1.4,
     },
     {
-      kick: 'Until midday', t: 'Fill up on nectar', s: 'The bar at the top is your morning. When it runs out, the swarm flies home and the nectar is made into honey.',
-      glow: () => elTime,
+      kick: 'Until midday', t: 'Fill up on nectar', s: "At midday the swarm flies home and the nectar is made into honey. There's a countdown for the last 10 seconds.",
       done: () => !!coach && coach.t > 7,
     },
   ];
@@ -4148,7 +4157,7 @@ export function createHiveGame(o: Opts) {
     venomBonus = 0; venomFill = VENOM_FILL;
     base = 4 + save.up.bees * 2 + (has('comb') ? 4 : 0);
     honey = 0; today.honey0 = 0; heat = 0; time = 0; volleyT = 0; fireEvery = 0.4; dmg = 1; wave = 0; peak = 1; hiveHp = HIVE_HP;
-    day = 1; nectar = 0; reducer = false; waggles = 1; // the first one's on the house
+    day = 1; nectar = 0; reducer = false; waggles = 1;
     breed = 'local'; hiveKind = 'skep'; keeper = { ...KEEPER0 }; hiveChosen = false;
     paintSwarm('local');
     setHiveLook('skep');
@@ -4323,7 +4332,9 @@ export function createHiveGame(o: Opts) {
     todayNew.length = 0; for (const k of Object.keys(firstTo)) delete firstTo[k];
     drawUnread();
     if (has('door')) reducer = true;
-    if (has('dances')) waggles = Math.max(waggles, 2);
+    if (waggles > 1) save.bank += waggles * 5; // bought back when they were for sale: what they cost, back
+    waggles = has('dances') || !learned('dance') ? 1 : 0; // the first one's on the house
+    hoverT = 0; her.on = 0;
     gifting = false;
     reducerMesh.visible = reducer;
     hiveHp = HIVE_HP;
@@ -4404,8 +4415,8 @@ export function createHiveGame(o: Opts) {
     elMid.hidden = false;
   };
   const midItem = (k: ShopKey) => {
-    const it = SHOP.find((x) => x.key === k)!, short = shopCost(k) - canSpend(), full = (k === 'reducer' && reducer) || (k === 'dance' && waggles >= DANCE_MAX);
-    const why = k === 'reducer' && wantReducer() ? 'There are wasps today. ' : k === 'dance' && waggles ? `You've ${waggles} saved. ` : '';
+    const it = SHOP.find((x) => x.key === k)!, short = shopCost(k) - canSpend(), full = k === 'reducer' && reducer;
+    const why = k === 'reducer' && wantReducer() ? 'There are wasps today. ' : '';
     openMid(`<b>${k === 'reducer' ? 'Entrance reducer' : it.name}</b><span>${why}${k === 'reducer' ? 'A narrower door. Wasps steal far less, and anything that gets in does half the damage.' : 'A forager who dances the way to the best flowers in the morning. They come in threes.'}</span>
       ${full ? `<em class="is-done">${k === 'reducer' ? 'Fitted' : 'No room for more'}</em>` : short > 0 ? `<em>${needs(shopCost(k))}</em>` : `<button type="button" class="hg-rad-go" data-mid-buy="${k}">${k === 'reducer' ? 'Fit it' : 'Take 3'} <i class="hg-hex"></i>${shopCost(k)}</button>`}`);
   };
@@ -5616,18 +5627,17 @@ export function createHiveGame(o: Opts) {
   // ---- the midday shop: everything on sale, always on screen along the bottom ----
   // The reducer is bought outright. A defence is picked here, then put on a
   // ring: tap a glowing ring, or pick it again for the next free one
-  type ShopKey = 'reducer' | 'dance' | TowerKind;
+  type ShopKey = 'reducer' | TowerKind;
   const SHOP: { key: ShopKey; name: string; does: string; icon: string }[] = [
     { key: 'reducer', name: 'Reducer', does: 'Narrows the way in. Wasps steal far less, and anything that gets in does half the damage. It goes on straight away', icon: '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M8 30a12 12 0 0 1 24 0z" fill="#e0a24a"/><path d="M11 24h18M14 19h12" stroke="#b97a2a" stroke-width="1.6"/><rect x="12" y="27" width="16" height="4" rx="1" fill="#7a5532"/><rect x="18" y="28" width="4" height="2.4" fill="#120a05"/></svg>' },
     { key: 'guard', name: TOWERS.guard.name, does: `${TOWERS.guard.what}. Upgrade it for more of them, further out`, icon: '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 7l11 6.4v12.8L20 32.6 9 26.2V13.4z" fill="none" stroke="#f5b942" stroke-width="2"/><g transform="translate(20 20)"><ellipse rx="5.4" ry="3.6" fill="#f5b942"/><path d="M-1-3.4v6.8M2-3.1v6.2" stroke="#0a0a0e" stroke-width="1.4"/></g></svg>' },
     { key: 'patch', name: TOWERS.patch.name, does: TOWERS.patch.what, icon: '<svg viewBox="0 0 40 40" aria-hidden="true"><ellipse cx="20" cy="25" rx="14" ry="6" fill="#8a4f1c"/><ellipse cx="17" cy="23.5" rx="6" ry="2" fill="#c27a32" opacity=".8"/><path d="M14 18c0-4 3-5 3-9M24 18c0-3 2-4 2-7" stroke="#c27a32" stroke-width="2" fill="none" stroke-linecap="round"/></svg>' },
     { key: 'trap', name: TOWERS.trap.name, does: `${TOWERS.trap.what}. Bigger jars hold more`, icon: '<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="12" y="11" width="16" height="22" rx="4" fill="rgba(242,239,232,.12)" stroke="#f2efe8" stroke-width="1.6"/><rect x="11" y="8" width="18" height="4" rx="1" fill="#c9c5cf"/><rect x="13.5" y="24" width="13" height="7.5" rx="2.5" fill="#e0a24a" opacity=".85"/></svg>' },
-    { key: 'dance', name: 'Dances', does: `A forager who knows where the best flowers are. Call her in the morning and she dances the way. Bees that follow it drink half as fast again. Comes in threes`, icon: '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M7 29c4-10 9 10 13 0s9 10 13 0" fill="none" stroke="#f5b942" stroke-width="2" stroke-linecap="round" opacity=".7"/><g transform="translate(20 15) rotate(90)"><ellipse rx="5.4" ry="3.6" fill="#f5b942"/><path d="M-1-3.4v6.8M2-3.1v6.2" stroke="#0a0a0e" stroke-width="1.4"/></g></svg>' },
   ];
   const iconOf = (k: ShopKey) => SHOP.find((x) => x.key === k)!.icon;
   // the strip holds what isn't put on a ring; the defences are built from the rings themselves
-  const STRIP = SHOP.filter((x) => x.key === 'reducer' || x.key === 'dance');
-  const STRIP_KEY: Partial<Record<ShopKey, string>> = { reducer: '4', dance: '5' };
+  const STRIP = SHOP.filter((x) => x.key === 'reducer');
+  const STRIP_KEY: Partial<Record<ShopKey, string>> = { reducer: '4' };
   const BUILDS: TowerKind[] = ['guard', 'patch', 'trap'];
   // once you've got as far as its day in any colony, it's there from then on
   const unlocked = (k: TowerKind) => Math.max(day, save.bestDay + 1) >= BUILD_DAY[k];
@@ -5638,8 +5648,8 @@ export function createHiveGame(o: Opts) {
   const RING_ORDER = [1, 2, 0, 3, 5, 4, 6, 7, 8];
   const ringOpen = (i: number) => !(i === WBC_NO_RING && trait('wbc'));
   const freeRing = () => RING_ORDER.find((i) => ringOpen(i) && !towers.some((t) => t.slot === i)) ?? -1;
-  const shopCost = (k: ShopKey) => (k === 'reducer' ? REDUCER_COST : k === 'dance' ? DANCE_COST : priceOf(k));
-  const isTower = (k: ShopKey): k is TowerKind => k !== 'reducer' && k !== 'dance';
+  const shopCost = (k: ShopKey) => (k === 'reducer' ? REDUCER_COST : priceOf(k));
+  const isTower = (k: ShopKey): k is TowerKind => k !== 'reducer';
   const wantReducer = () => !reducer && foesToday().includes('wasp');
   const elJarSay = $('[data-jarsay]');
   const elPans = [...hud.querySelectorAll<HTMLButtonElement>('[data-pan]')];
@@ -5654,17 +5664,16 @@ export function createHiveGame(o: Opts) {
     const n = canSpend();
     $('[data-spend]').innerHTML = n !== purse() ? `<b>${n}</b>to spend` : '';
     elShop.innerHTML = STRIP.map((it) => {
-      const done = (it.key === 'reducer' && reducer) || (it.key === 'dance' && waggles >= DANCE_MAX);
+      const done = it.key === 'reducer' && reducer;
       const cost = shopCost(it.key), short = cost - n;
-      const built = it.key === 'dance' ? waggles : 0;
       const flag = done ? '' : it.key === 'reducer' && wantReducer() ? `<em class="is-warn"${oneSlot.matches ? ' aria-label="Wasps today">' : '>Wasps today'}</em>` : day > 1 && !save.bought.includes(it.key) && short <= 0 && !newBuild() && (reducer || !wantReducer()) ? `<em${oneSlot.matches ? ' aria-label="New">' : '>New'}</em>` : '';
       const cls = ['hg-buy', done ? 'is-done' : short <= 0 ? 'is-can' : 'is-short', it.key === 'reducer' && nudgeOn() ? 'is-nudged' : ''].filter(Boolean).join(' ');
       const kb = STRIP_KEY[it.key]!;
       return `<button type="button" class="${cls}" data-buy="${it.key}"${done ? ' aria-disabled="true"' : ''}${coarse ? '' : ` aria-keyshortcuts="${kb}"`}>
         ${flag}
-        <span class="hg-buy-hex">${it.icon}${built ? `<i class="hg-buy-n">×${built}</i>` : ''}${done ? '<i class="hg-buy-tick" aria-hidden="true"></i>' : ''}${coarse ? '' : `<kbd>${kb}</kbd>`}</span>
+        <span class="hg-buy-hex">${it.icon}${done ? '<i class="hg-buy-tick" aria-hidden="true"></i>' : ''}${coarse ? '' : `<kbd>${kb}</kbd>`}</span>
         <span class="hg-buy-name">${it.name}</span>
-        <span class="hg-buy-cost">${done ? (it.key === 'dance' ? 'Full' : 'Fitted') : `<i class="hg-hex"></i>${cost}`}</span>
+        <span class="hg-buy-cost">${done ? 'Fitted' : `<i class="hg-hex"></i>${cost}`}</span>
       </button>`;
     }).join('');
     drawTip();
@@ -5674,8 +5683,8 @@ export function createHiveGame(o: Opts) {
     const k = peek;
     const it = k ? SHOP.find((x) => x.key === k)! : null;
     const n = canSpend();
-    const done = (k === 'reducer' && reducer) || (k === 'dance' && waggles >= DANCE_MAX);
-    const how = !it ? '' : done ? (k === 'dance' ? ` You've ${waggles} saved, which is plenty.` : ' Fitted.') : shopCost(it.key) > n ? ` ${needs(shopCost(it.key))}.` : it.key === 'dance' && waggles ? ` You've ${waggles} saved.` : '';
+    const done = k === 'reducer' && reducer;
+    const how = !it ? '' : done ? ' Fitted.' : shopCost(it.key) > n ? ` ${needs(shopCost(it.key))}.` : '';
     // until the first thing's built, the line says where building happens
     const hint = !it && !towers.length && radialSlot < 0 && !coach ? `${coarse ? 'Tap' : 'Click'} a glowing ring to build on it.${panMax ? ' Drag to look round.' : ''}` : '';
     elShopTip.innerHTML = it ? `<b>${it.key === 'reducer' ? 'Entrance reducer' : it.name}</b> ${it.does}.${how}` : hint;
@@ -5834,17 +5843,6 @@ export function createHiveGame(o: Opts) {
       burst(0, 0.4, -1, 24, '#f0b02a', 2);
       drawShop();
       toast('Wasps take less honey, and anything that gets in does half the damage', true);
-      return;
-    }
-    if (k === 'dance') {
-      if (waggles >= DANCE_MAX) { toast(`${waggles} saved already. Use some first`); return; }
-      if (canSpend() < DANCE_COST) { toast(`${DANCE_COST - canSpend()} more honey for that`); return; }
-      spend(DANCE_COST);
-      waggles = Math.min(DANCE_MAX, waggles + DANCE_PACK);
-      markBought('dance');
-      burst(0, 0.6, -1, 18, '#ffd27a', 1.6);
-      drawShop();
-      toast(`${waggles} dances for tomorrow morning. Call one when you want to know where to go`, true);
       return;
     }
   };
@@ -6050,10 +6048,10 @@ export function createHiveGame(o: Opts) {
     } else if (k === 'KeyF' && phase === 'forage') {
       e.preventDefault();
       callDance();
-    } else if (phase === 'build' && /^(Digit|Numpad)[1-5]$/.test(k)) {
+    } else if (phase === 'build' && /^(Digit|Numpad)[1-4]$/.test(k)) {
       e.preventDefault();
       const d = Number(k.slice(-1));
-      if (d <= 3) buildKey(d - 1); else buy(d === 4 ? 'reducer' : 'dance');
+      if (d <= 3) buildKey(d - 1); else buy('reducer');
     } else if (k === 'Escape') {
       if (nudgeOn()) unnudge();
       else if (!elPop.hidden) elPop.hidden = true;
@@ -6129,7 +6127,6 @@ export function createHiveGame(o: Opts) {
     }
   };
   elSee.addEventListener('click', (e) => { e.stopPropagation(); see(); });
-  elCall.addEventListener('click', (e) => { e.stopPropagation(); callDance(); });
   elGuideB.addEventListener('click', (e) => { e.stopPropagation(); elGuideB.blur(); openGuide(); }); // or Space would press it again
   on('[data-exit]', o.onExit);
   on('[data-start]', titleGo);
@@ -6144,8 +6141,8 @@ export function createHiveGame(o: Opts) {
   on('[data-pause-open]', pause);
   on('[data-resume]', unpause);
   on('[data-pause-saves]', () => openSaves());
+  on('[data-pause-guide]', () => openBook('guide'));
   on('[data-pause-leave]', o.onExit);
-  on('[data-map]', () => elMap.classList.toggle('is-big'));
   on('[data-saves-back]', savesBack);
   on('[data-leave]', askLeave);
   on('[data-leave-go]', leaveNow);
@@ -6686,6 +6683,8 @@ export function createHiveGame(o: Opts) {
       }
     }
     drinkK += ((drinking ? 1 : 0) - drinkK) * Math.min(1, dt * 4);
+    // a proper drink from flowers they found themselves: there's a dance in it
+    if (drinking && !drinking.tasted && drinking.max - drinking.n >= 1) { drinking.tasted = true; if (!drinking.danced) waggles = Math.max(waggles, 1); }
     if (phase === 'forage') {
       // a patch you've flown near is on the map from then on
       for (const pt of patches) if (!pt.known && (pt.x - P.x) ** 2 + (pt.z - P.z) ** 2 < 8 * 8) pt.known = true;
@@ -6696,15 +6695,30 @@ export function createHiveGame(o: Opts) {
     if (phase === 'forage') {
       // the free one on the first morning comes by itself, once, so you see what it is
       if (!dance.on && !drinking && !learned('dance') && !coach && !firstFlight.on && waggles > 0 && (nextDance -= dt) <= 0) callDance();
+      // stop in the air away from flowers, and she comes down and dances
+      const waiting = waggles > 0 && learned('dance') && !drinking && !dance.on && dance.read !== 0 && !track.on && !coach && !firstFlight.on && flown > 2 && Math.hypot(P.vx, P.vz) < 0.6;
+      hoverT = waiting ? hoverT + dt : Math.min(0, hoverT + dt);
+      if (hoverT >= HOVER) { callDance(); if (dance.on) learn('hover'); }
     } else dance.on = false;
     let dancer: ReturnType<typeof dancePose> | null = null;
+    // out in front, weaving about, till they stop for her. Then she comes down to where they can see her
+    const eager = phase === 'forage' && waggles > 0 && !dance.on && !coach && !firstFlight.on && learned('dance');
+    if (!dance.on) {
+      const k = THREE.MathUtils.smoothstep(hoverT, 0.4, HOVER), w = o.reduceMotion ? 0 : 1, out = 1.5 * her.on;
+      const side = Math.sin(t * 2.6) * 0.5 * w * her.on;
+      her.on += ((eager ? 1 : 0) - her.on) * Math.min(1, dt * 3);
+      her.x = P.x + Math.sin(P.a) * out + Math.cos(P.a) * side;
+      her.z = P.z - Math.cos(P.a) * out + Math.sin(P.a) * side;
+      her.y = FLY + (0.4 + Math.sin(t * 3.7) * 0.1 * w) * her.on - k * 0.5;
+      if (eager && her.on > 0.4 && (her.spark -= dt) <= 0) { her.spark = 0.12; trail(her.x, her.z, '#ffd27a', 0.8, her.y - 0.1); }
+    }
     if (dance.on) {
       dance.t += dt;
       const fly = 0.45, laps = DANCE_LAP * DANCE_LAPS;
       if (dance.t < fly) {
         // out of the swarm and down onto the grass
         const p0 = dancePose(0), k = dance.t / fly;
-        dancer = { ...p0, x: P.x + (p0.x - P.x) * k, z: P.z + (p0.z - P.z) * k, run: false };
+        dancer = { ...p0, x: her.x + (p0.x - her.x) * k, z: her.z + (p0.z - her.z) * k, run: false };
       } else if (dance.t < fly + laps) {
         dancer = dancePose(dance.t - fly);
         if ((dancer.x - dance.lx) ** 2 + (dancer.z - dance.lz) ** 2 > 0.045 ** 2) {
@@ -7165,7 +7179,12 @@ export function createHiveGame(o: Opts) {
     if (dancer) {
       // on the grass, buzzing its wings and shaking its body through the waggle run
       const k = Math.min(1, dance.t / 0.45);
-      putInsect(swarmMesh, gi++, dancer.x, FLY + (0.13 - FLY) * k, dancer.z, 0.55, yawOf(dancer.hx, dancer.hz), dancer.run ? dancer.lat * 5 : 0, dancer.run ? Math.sin(t * 90) * 0.5 + 0.5 : -0.6 + Math.sin(t * 30) * 0.2);
+      putInsect(swarmMesh, gi++, dancer.x, her.y + (0.13 - her.y) * k, dancer.z, 0.55, yawOf(dancer.hx, dancer.hz), dancer.run ? dancer.lat * 5 : 0, dancer.run ? Math.sin(t * 90) * 0.5 + 0.5 : -0.6 + Math.sin(t * 30) * 0.2);
+    }
+    else if (her.on > 0.05 && phase === 'forage') {
+      // shaking herself in bursts, the way she will on the grass
+      const wag = o.reduceMotion ? 0 : Math.max(0, Math.sin(t * 2.6 + 1)) * Math.sin(t * 42);
+      putInsect(swarmMesh, gi++, her.x, her.y, her.z, 0.57 * Math.min(1, her.on * 1.3), P.a + wag * 0.45, wag * 0.3, Math.sin(t * 50), 0);
     }
     // the last foragers, on their way in
     if (eve.on && phase === 'evening' && !o.reduceMotion) for (let i = 0; i < eve.LATE && gi < MAX_SWARM + MAX_GUARDS; i++) {
@@ -7464,7 +7483,7 @@ export function createHiveGame(o: Opts) {
       const on = drinkK > 0.5 && pt.at.some((f) => f.on > 0);
       const worth = pt.max >= 30 ? 'Very rich' : pt.max >= 20 ? 'Rich' : pt.max >= 12 ? 'Good' : 'A little';
       const pollenToo = spc.pollen > 0 || (spc.pb ?? 0) >= 0.1;
-      const note = dry ? 'Drunk dry' : on ? `Drinking${pt.danced ? ' fast' : ''} · ${Math.max(1, Math.round(left * 100))}% left` : `${worth} ${spc.pollen >= 1 ? 'pollen, no nectar' : `nectar${pollenToo ? ', and pollen' : ''}`}${pt.danced ? ' · you know the way in' : ''}`;
+      const note = dry ? 'Drunk dry' : on ? '' : `${worth} ${spc.pollen >= 1 ? 'pollen, no nectar' : `nectar${pollenToo ? ', and pollen' : ''}`}${pt.danced ? ' · you know the way in' : ''}`;
       if (elTagNote.textContent !== note) elTagNote.textContent = note;
       const guards = pt.watch ? enemies.filter((e) => e.alive && e.guard === patches.indexOf(pt)).length : 0;
       const risk = guards ? `${guards} on guard` : '';
@@ -7501,6 +7520,8 @@ export function createHiveGame(o: Opts) {
     const mid1 = midday1() && onStage;
     hud.classList.toggle('is-mid', mid1);
     elWho.hidden = !mid1 || !!coach || !elMid.hidden;
+    // the morning has only what they're carrying and the way out, and a countdown when it's nearly over
+    hud.classList.toggle('is-morning', gathering);
     if (bare) {
       // the sun comes down a step with each wave, and it's sundown when it lands
       const gone = wavesDone / Math.max(1, waves);
@@ -7654,13 +7675,14 @@ export function createHiveGame(o: Opts) {
     elHeat.classList.toggle('is-none', heat < 0.04);
     elHeat.style.display = heatOn() ? '' : 'none';
     if (elHeat instanceof HTMLButtonElement) elHeat.disabled = heat < 1 || !fighting || !heatOn();
+    if (bookT > 0 && !paused && ((bookT -= dtRaw) <= 0 || phase !== 'forage')) { bookT = 0; elGuideB.classList.remove('is-here'); }
     if (foesT > 0 && (foesT -= dtRaw) <= 0) hideFoes();
     elQueens.hidden = queens === 0;
     elQueens.querySelector('b')!.textContent = String(queens);
     if (cardT > 0 && (cardT -= dtRaw) <= 0) { elCard.classList.remove('is-on'); cardGap = 2.5; }
     // new guide finds wait for the coach to finish, and never turn up in a fight
     if (cardT <= 0 && (cardGap -= dtRaw) <= 0 && cardQ.length && phase === 'forage' && !coach && !paused && hud.classList.contains('is-playing')) showCard(cardQ.shift()!);
-    elClock.textContent = phase === 'forage' ? (coachHold() ? `Day ${day}, morning · waiting for you` : stageT > 0 ? clock(`Day ${day}, morning`, stageT) : `Day ${day}, midday`)
+    elClock.textContent = phase === 'forage' ? (coachHold() ? `Day ${day}, morning · waiting for you` : stageT > 10 ? clock(`Day ${day}, morning`, stageT) : stageT > 0 ? `Home in ${Math.ceil(stageT)}` : `Day ${day}, midday`)
         : phase === 'home' ? `Day ${day}, midday`
           : phase === 'build' ? `Day ${day}, midday`
             : phase === 'defend' ? `Day ${day}, afternoon · ${waves - wavesDone ? `${waves - wavesDone} ${waves - wavesDone === 1 ? 'wave' : 'waves'} to sundown` : 'last of them'}`
@@ -7718,8 +7740,8 @@ export function createHiveGame(o: Opts) {
           : dance.read === 0 && patches[dance.patch] ? (learned('read') ? `A dance. It smells of ${SPECIES[patches[dance.patch].sp].name}` : `A dance. Fly the way its waggle run points`)
             : dance.on && patches[dance.patch] ? `A dance. It smells of ${SPECIES[patches[dance.patch].sp].name}`
             : drinking ? (learned('drink') ? '' : 'Stay here. The bees are drinking')
-              : aimAt ? (learned('fly') ? '' : `Fly over the flowers and stay there. ${coarse ? 'Hold and push to fly' : 'The map shows the patches you know'}`)
-                : waggles > 0 && learned('dance') && !learned('call') ? `Not sure where to go? Call a dance${coarse ? '' : ' with F'}`
+              : waggles > 0 && learned('dance') && !learned('hover') && !track.on ? 'A bee wants to dance. Stop in the air'
+              : aimAt ? (learned('fly') ? '' : `Fly over the flowers and stay there. ${coarse ? 'Hold and push to fly' : 'They follow the mouse'}`)
                   : learned('dance') ? '' : 'Look about. A forager will be along';
     const news = msgT > 0;
     elHint.textContent = news ? msgText : hint;
@@ -7740,8 +7762,8 @@ export function createHiveGame(o: Opts) {
         const low = coach && !elCoach.hidden && !elCoach.classList.contains('is-top') ? -0.2 : -0.62; // clear of the coach's card
         const px = ((sx + dx) * 0.5 + 0.5) * W, py = (1 - ((THREE.MathUtils.clamp(sy + dy, low, 0.62)) * 0.5 + 0.5)) * H;
         const ax = THREE.MathUtils.clamp(px, 56, W - 56);
-        // on a phone the guide and the dance are down the right: over them, not under. The map's down the left
-        const ay = Math.max(oneSlot.matches && ax > W - 150 ? Math.min(py, H - 270) : oneSlot.matches && ax < 180 ? Math.min(py, H - 130) : py, coach && !elCoach.hidden && coachFoot ? coachFoot + 26 : 0);
+        // on a phone the guide and bee sight come up down the right: over them, not under
+        const ay = Math.max(oneSlot.matches && ax > W - 150 ? Math.min(py, H - 220) : py, coach && !elCoach.hidden && coachFoot ? coachFoot + 26 : 0);
         elArrow.style.transform = `translate(${ax.toFixed(0)}px, ${ay.toFixed(0)}px)`;
         (elArrow.firstElementChild as HTMLElement).style.transform = `rotate(${Math.atan2(-dy * H, dx * W).toFixed(3)}rad)`;
         elArrowName.textContent = SPECIES[aimAt.sp].name;
@@ -7751,7 +7773,7 @@ export function createHiveGame(o: Opts) {
         arrowOn = true;
       }
     }
-    elArrow.classList.toggle('is-on', arrowOn && !elMap.classList.contains('is-big')); // the big map shows the way itself
+    elArrow.classList.toggle('is-on', arrowOn);
     // incoming waves: over the front runner while it's far off, pinned to the edge if it's off screen
     for (let i = incoming.length - 1; i >= 0; i--) {
       const inc = incoming[i], { el, w, h, meet } = inc;
@@ -7783,20 +7805,21 @@ export function createHiveGame(o: Opts) {
       el.style.setProperty('--a', `${(a - Math.PI / 2).toFixed(3)}rad`);
       el.style.setProperty('--r', `${r.toFixed(1)}px`);
     }
-    elMap.classList.toggle('is-on', meadow);
-    elMap.classList.toggle('is-dance', dance.beam >= 0);
-    elCall.hidden = phase !== 'forage';
     elSee.hidden = (phase !== 'forage' && phase !== 'defend') || !sighted();
     elSee.disabled = phase === 'defend' && focusT <= 0 && sharpEye < 1;
     elSee.classList.toggle('is-charge', phase === 'defend');
     elSee.classList.toggle('is-ready', phase === 'defend' && sharpEye >= 1);
     elSee.style.setProperty('--eye', phase === 'defend' ? (focusT > 0 ? focusT / focusFor() : sharpEye).toFixed(3) : '1');
     if (elSee.getAttribute('aria-pressed') !== String(seeing || focusT > 0)) elSee.setAttribute('aria-pressed', String(seeing || focusT > 0));
-    elCall.disabled = waggles <= 0 || dance.on || dance.read === 0;
-    elCall.classList.toggle('is-ask', waggles > 0 && !elCall.disabled && learned('dance') && !learned('call'));
-    if (elCallN.textContent !== String(waggles)) elCallN.textContent = String(waggles);
-    elCall.setAttribute('aria-label', waggles ? `Call a dance: ${waggles} left` : 'No dances left. Buy more at midday');
-    if (meadow) drawMap(t, aimAt);
+    // the map's in the pause menu, so there's time to read it
+    if (paused && views.at.sheet === 'pause') {
+      elMap.hidden = !meadow;
+      if (meadow) {
+        const say = live.length ? "Flowers you've found. The paler they are, the less is left." : 'No flowers found yet. Fly near some and they go on here.';
+        if (elMapSay.textContent !== say) elMapSay.textContent = say;
+        drawMap(t, aimAt);
+      }
+    }
   };
 
   // her eyes are nearly mirrors, and the low sun in them is bright enough to flash the whole screen
@@ -7843,7 +7866,7 @@ export function createHiveGame(o: Opts) {
   const probe = {
     scene, firstFlight, eve, settle, visitors, wildflowers, farm, set weather(k: WeatherKey | null) { weatherSet = k; }, set hour(k: number) { tod = todShown = k; },
     P, enemies, patches, towers, today, save, mouseAt, aimV: aimV0, RING_ORDER, TOWERS,
-    get swarm() { return swarm; }, swarmMesh, loads, get phase() { return phase; }, get day() { return day; }, set day(n: number) { day = n; }, get bees() { return swarm.length; }, get base() { return base; }, set base(v: number) { base = v; }, get cell() { return cell; }, set cell(v: 0 | 1 | 2) { cell = v; }, night, evening, goIn,
+    get swarm() { return swarm; }, swarmMesh, loads, dance, get waggles() { return waggles; }, set left(n: number) { stageT = n; }, get phase() { return phase; }, get day() { return day; }, set day(n: number) { day = n; }, get bees() { return swarm.length; }, get base() { return base; }, set base(v: number) { base = v; }, get cell() { return cell; }, set cell(v: 0 | 1 | 2) { cell = v; }, night, evening, goIn,
     get hp() { return hiveHp; }, set hp(v: number) { hiveHp = v; }, get honey() { return honey; }, set honey(v: number) { honey = v; }, get mites() { return mites; }, set mites(v: number) { mites = v; }, get queens() { return queens; }, set queens(v: number) { queens = v; },
     get reducer() { return reducer; }, get place() { return place; }, set place(v: number) { place = v; }, get moves() { return moves; }, get heat() { return heat; }, set heat(v: number) { heat = v; },
     ringsAt: () => { const r = o.root.getBoundingClientRect(); return SLOTS.map((s, i) => { const p = project(s.x, 0, s.z); return { i, x: Math.round(((p.x + 1) / 2) * r.width), y: Math.round(((1 - p.y) / 2) * r.height) }; }); },

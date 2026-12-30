@@ -252,7 +252,7 @@
       ],
       [
         "guide level read",
-        "await tap('[data-guide-open]', 900); if (!document.querySelector('.is-reading')) await tap('[data-g=foxgloves]', 700); if (!/Level 2 of 3/.test(document.querySelector('[data-gread]').textContent)) throw new Error('no level in the entry');"
+        "await tap('[data-pause-open]', 700); await tap('[data-pause-guide]', 900); if (!document.querySelector('.is-reading')) await tap('[data-g=foxgloves]', 700); if (!/Level 2 of 3/.test(document.querySelector('[data-gread]').textContent)) throw new Error('no level in the entry');"
       ],
       [
         "guide levels",
@@ -336,12 +336,12 @@
         "await tap('[data-mid-no]', 300); __hive.probe.today.made = 200; await tap('[data-buy=reducer]', 500); await tap('[data-mid-buy]', 600); if (!__hive.probe.reducer) throw new Error('not fitted');"
       ],
       [
-        "midday dances",
-        "await tap('[data-buy=dance]', 500);"
+        "midday fitted",
+        "await tap('[data-buy=reducer]', 500);"
       ],
       [
         "midday short",
-        "await tap('[data-mid-no]', 300); __hive.probe.honey = __hive.probe.today.made = 0; await tap('[data-buy=dance]', 500);"
+        "await tap('[data-mid-no]', 300); __hive.probe.honey = __hive.probe.today.made = 0; await tap('[data-buy=reducer]', 500);"
       ],
       [
         "midday right",
@@ -714,6 +714,23 @@
       [
         "setup 6 bees",
         "__hive.probe.save.gifts.push('caucasica', 'siciliana'); await tap('[data-ap3-new]', 1600);"
+      ]
+    ]
+  },
+  {
+    "save": "two",
+    "steps": [
+      [
+        "dance earned",
+        "await tap('[data-title-look]', 900); await tap('.hg-ap3-tag', 700); await tap('[data-play]', 2200); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click()); const q = __hive.probe; q.firstFlight.end(); q.save.tips.push('dance'); await wait(2600); const f = q.patches.find((p) => p.n > 6); q.P.x = q.P.tx = f.x; q.P.z = q.P.tz = f.z; for (let i = 0; i < 20 && !q.waggles; i++) await wait(300); if (!q.waggles) throw new Error('no dance earned');"
+      ],
+      [
+        "morning paused",
+        "await tap('[data-pause-open]', 700); if (document.querySelector('[data-map]').hidden) throw new Error('no map');"
+      ],
+      [
+        "morning ending",
+        "await tap('[data-resume]', 400); __hive.probe.left = 9; await wait(900); if (!/Home in/i.test(document.querySelector('.hg-time').innerText)) throw new Error('no countdown');"
       ]
     ]
   }
