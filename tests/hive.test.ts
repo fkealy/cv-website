@@ -113,7 +113,9 @@ test('the shed: a pause is spent in it, and the map in it is only to look at', a
   play({ root, probe } as never, { days: 0 } as never);
   if (probe.phase !== 'forage') { $('[data-start]').click(); $('[data-play]')?.click(); }
   const at = [probe.phase, probe.day];
+  $('.hg').classList.add('is-flight'); // mid first flight, which hides all there is over the view
   $('[data-pause-open]').click();
+  expect($('.hg').classList.contains('is-flight')).toBe(false);
   expect([probe.views.at.sheet, probe.paused]).toEqual(['pause', true]);
   $('[data-shed-out]').click();
   expect(probe.views.at).toEqual({ height: 'apiary' });

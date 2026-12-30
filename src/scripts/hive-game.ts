@@ -4346,6 +4346,8 @@ export function createHiveGame(o: Opts) {
   const canPause = () => hud.classList.contains('is-playing') && !!PAUSE_WHEN[phase];
   const halt = () => {
     paused = true;
+    firstFlight.end(); // it hides everything over the view, and the map from a pause needs its names
+    hud.classList.remove('is-flight');
     keys.l = keys.r = keys.u = keys.d = false;
     stickOff();
     touch = null;
