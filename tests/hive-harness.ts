@@ -6,7 +6,7 @@ import type * as THREE_NS from 'three';
 
 if (!('document' in globalThis)) GlobalRegistrator.register({ url: 'http://localhost/hive/', width: 1200, height: 900 });
 
-const blank: unknown = new Proxy(function () {}, {
+export const blank: unknown = new Proxy(function () {}, {
   get: (_t, k) => (k === Symbol.toPrimitive ? () => 0 : k === 'data' ? new Uint8ClampedArray(4) : k === 'width' ? 10 : blank),
   set: () => true,
   apply: () => blank,

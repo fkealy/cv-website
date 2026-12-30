@@ -119,6 +119,7 @@ type Tower = { slot: number; kind: TowerKind; lvl: number; cd: number; caught: n
 const MAX_SWARM = 60;
 const MAX_GUARDS = 110; // guard bees round the posts, drawn with the swarm
 const MAX_ENEMY = 160;
+const SLACK = 0.15; // seconds a heat ball can land early or late, to be with its chord
 const MAX_SHOT = 900;
 const MAX_DROP = 160;
 const MAX_SPARK = 1400;
@@ -1798,7 +1799,7 @@ export function createHiveGame(o: Opts) {
   const towers: Tower[] = [];
   let venom = VENOM0, venomBonus = 0, venomFill = VENOM_FILL, venomIdle = 0, dry = false, honey = 0, heat = 0, time = 0, volleyT = 0, fireEvery = 0.4, dmg = 1, wave = 0, peak = 1, hiveHp = HIVE_HP, base = 5;
   let nextWave = 1.5, nextPrize = 9, nextCloud = 34, nextBoss = 60, nextBee = 3;
-  let shake = 0, landT = 0, heatT = -1, slow = 1, hiveHit = 0;
+  let shake = 0, landT = 0, balling = false, heatT = -1, slow = 1, hiveHit = 0;
   // the last kill of the afternoon: a beat of slow motion to see it go, before the night
   let finale = -1, lastX = 0, lastZ = 0;
   // days
@@ -2564,10 +2565,10 @@ export function createHiveGame(o: Opts) {
   let queenDo: QueenDo | '' = '', queenOut = false, splitNext = false, scouts: number[] = [];
   const crowdAt = () => (blind() ? CROWD - 3 : CROWD); // a skep's small, so it fills up sooner
   const drawQueenDo = () => {
-    const full = queens >= 3, room = splitPlaces().length > 0;
+    const full = queens >= 3, room = splitPlaces(place).length > 0;
     const all: [QueenDo, string, string, boolean][] = [
-      ['keep', full ? 'Let her go' : 'Keep her', full ? "There's no box for a 4th spare. She flies off with 3 bees." : 'She waits in a box by the hive with 3 bees. If it falls, she takes over.', true],
-      ['split', 'Split the hive', room ? 'She starts a second hive with half the bees. You stay here.' : "There's no room for another hive in the places you've reached.", room],
+      ['keep', full ? 'Let her go' : 'Keep her in a nuc', full ? "You've no nuc for a 4th queen. She flies off with 3 bees." : 'She waits in a nuc, a small box by the hive, with 3 bees. If it falls, she takes over.', true],
+      ['split', 'Split the hive', room ? 'She starts a hive somewhere new with half the bees. You stay here.' : `Everywhere she could go has a hive already.${full ? '' : ' A nuc will do for now.'}`, room],
       ['swarm', 'Go with the swarm', `You leave with the old queen and half the bees. Your defences stay behind${blind() ? '' : ', and so do most of the mites'}.`, true],
     ];
     $('[data-queen-pick]').innerHTML = all.map(([k, name, what, can]) => `<button type="button" data-queen-do="${k}" aria-pressed="${queenDo === k}"${can ? '' : ' disabled'}><b>${name}</b><small>${what}</small></button>`).join('');
@@ -2703,7 +2704,6 @@ export function createHiveGame(o: Opts) {
   // more than 1 would between them, not twice as much
   const hivesAt = (at: number, w = loadWorld()) => w.cols.filter((c) => (c.place ?? 0) === at).length;
   const shareOf = (n: number) => 1 / Math.sqrt(Math.max(1, n));
-  const lessBy = (n: number) => `${Math.round((1 - shareOf(n)) * 100)}%`;
   // written on her page for good: how it ended, how long she had, how many she raised
   const reignOver = (q: Queen | undefined | null, how: string, d: number) => {
     const l = q && save.line.find((x) => x.id === q.id);
@@ -2858,14 +2858,15 @@ export function createHiveGame(o: Opts) {
   let apSplit = false, splitTo = 0;
   /** a hive with no room left, and a spare queen to lead half of them off: the only time it can be split */
   const tooFull = (c: Run) => (c.queens ?? 0) > 0 && (c.bees?.length ?? c.base) + 1 >= CROWD - (hiveOf(c) === 'skep' ? 3 : 0);
-  const splitPlaces = () => { const w = loadWorld(); return save.places.filter((p) => hivesAt(p, w) < SPOTS.length).sort((a, b) => hivesAt(a, w) - hivesAt(b, w) || a - b); };
+  /** where half of a hive could go: next door to it or anywhere you've been, but never where there's a hive already. (Some old games have 2 in 1 place, and those stay) */
+  const splitPlaces = (at: number) => { const w = loadWorld(), near = (p: number) => NEAR[at].includes(p); return [...new Set([...save.places, ...NEAR[at]])].filter((p) => !hivesAt(p, w)).sort((a, b) => Number(near(b)) - Number(near(a)) || a - b); };
   const splitHTML = (c: Run) => {
-    const n = c.bees?.length ?? c.base, w = loadWorld(), to = splitPlaces(), q = `Queen ${c.queen?.n ?? 'unknown'}`;
+    const n = c.bees?.length ?? c.base, to = splitPlaces(c.place ?? 0), q = `Queen ${c.queen?.n ?? 'unknown'}`;
     const head = `<div class="hg-ap3-head"><div><small>Split the hive</small><h3>${q}</h3></div></div>`;
-    if (!to.length) return `${head}<p class="hg-ap3-fc">There's no room for another hive in the places you've reached.</p><button type="button" class="hg-ap3-go" data-ap3-split="no">Back</button>`;
+    if (!to.length) return `${head}<p class="hg-ap3-fc">Everywhere they could go has a hive in it already.</p><button type="button" class="hg-ap3-go" data-ap3-split="no">Back</button>`;
     const go = Math.floor(n / 2);
     return `${head}<p class="hg-ap3-fc">A spare queen leaves with ${go} of the ${n} workers and starts a hive of her own. ${q} keeps the rest, and the defences.</p>
-      <div class="hg-ap3-to" role="group" aria-label="Where the new hive goes">${to.map((p) => { const k = hivesAt(p, w); return `<button type="button" data-ap3-split="to" data-at="${p}" aria-pressed="${p === splitTo}"><b>${PLACES[p].short}</b><small>${k ? `Shares the flowers: ${lessBy(k + 1)} less honey each` : 'Flowers to itself'}</small></button>`; }).join('')}</div>
+      <div class="hg-ap3-to" role="group" aria-label="Where the new hive goes">${to.map((p) => { const been = save.places.includes(p); return `<button type="button" data-ap3-split="to" data-at="${p}" aria-pressed="${p === splitTo}"><b>${been ? PLACES[p].short : `To the ${dirTo(c.place ?? 0, p)}`}</b><small>${been ? 'No hive there now' : 'Somewhere new'}</small></button>`; }).join('')}</div>
       <div class="hg-ap3-two"><button type="button" class="hg-ap3-go" data-ap3-split="go">Split the hive</button><button type="button" class="hg-ap3-not" data-ap3-split="no">Not now</button></div>`;
   };
   const apSheetHTML = () => {
@@ -2882,7 +2883,7 @@ export function createHiveGame(o: Opts) {
     if (at >= 0 && save.places.includes(at)) return `<div class="hg-ap3-head"><p>All these flowers and no hive. A full one can split, and send a queen here.</p></div>`;
     if (at >= 0) {
       const full = [...w.cols].map((c) => ({ c, n: (c.bees?.length ?? c.base) + 1, of: CROWD - (hiveOf(c) === 'skep' ? 3 : 0) })).sort((a, b) => b.n / b.of - a.n / a.of)[0];
-      return `<div class="hg-ap3-head"><p>Bees only get here by swarming. Fill a hive, and a scout will lead the way.</p></div>
+      return `<div class="hg-ap3-head"><p>Nobody's been here yet. When a hive gets too full, some of its bees can move here.</p></div>
         ${full ? `<div class="hg-ap3-full"><p>${herName(full.c)}: <b>${Math.min(full.n, full.of)} of ${full.of}</b> bees</p><span><s style="width:${Math.min(100, (full.n / full.of) * 100)}%"></s></span></div>` : ''}`;
     }
     if (!sel) {
@@ -2905,7 +2906,7 @@ export function createHiveGame(o: Opts) {
     // sending help and splitting only turn up when there's a reason to
     const now = [
       ...(sel.id !== w.active && fateFor(sel).lvl === 2 ? [`<button type="button" data-ap3-def>${iconOf('guard')}<b>Send defences</b></button>`] : []),
-      ...(tooFull(sel) ? [`<button type="button" data-ap3-split="ask">${ICON.split}<b>Too full: split it</b></button>`] : []),
+      ...(tooFull(sel) && splitPlaces(sel.place ?? 0).length ? [`<button type="button" data-ap3-split="ask">${ICON.split}<b>Too full: split it</b></button>`] : []),
     ];
     return `${now.length ? `<div class="hg-ap3-now">${now.join('')}</div>` : ''}<div class="hg-ap3-day">
         ${sel.queen ? `<button type="button" class="hg-ap3-in" data-ap3-in aria-label="Look inside${can ? `: ${plural(can, 'upgrade')} you can afford` : ''}">${ICON.comb}${can ? `<em>${can}</em>` : ''}</button>` : '<button type="button" class="hg-ap3-link" data-ap3-give="ask">Give up</button>'}
@@ -3011,7 +3012,7 @@ export function createHiveGame(o: Opts) {
       const a = b.dataset.ap3Split;
       if (a === 'go') { const from = { id: apSel, place: splitTo }; seam(elAp3, 'is-diving', 420, apOn, () => openSetup((c) => beginDays(true, true, c, from), 1)); return; }
       apSplit = a === 'ask' || a === 'to';
-      if (a === 'ask') splitTo = splitPlaces()[0] ?? 0;
+      if (a === 'ask') splitTo = splitPlaces(loadWorld().cols.find((x) => x.id === apSel)?.place ?? 0)[0] ?? 0;
       if (a === 'to') splitTo = Number(b.dataset.at);
       apRedraw(a === 'to' ? `[data-ap3-split="to"][data-at="${splitTo}"]` : a === 'ask' ? '[data-ap3-split="go"], [data-ap3-split="no"]' : '[data-ap3-split="ask"]');
     }));
@@ -4115,7 +4116,7 @@ export function createHiveGame(o: Opts) {
     setHiveLook('skep');
     queens = 0; moves = 0; pollen = 0; moveNext = splitNext = queenOut = false; queenDo = ''; cell = 0; mites = 4; flown = 0; season = season0(1); due = missed = false;
     if (place !== 0) { place = 0; dressPlace(); }
-    shake = 0; landT = 0; heatT = -1; slow = 1; hiveHit = 0;
+    shake = 0; balling = false; heatT = -1; slow = 1; hiveHit = 0;
     // a colony that's been going a while: workers of every age, and a queen of about a year
     reserve = [];
     colId = newId();
@@ -4615,7 +4616,12 @@ export function createHiveGame(o: Opts) {
     if (crowded) found('swarm');
     nectar = 0;
     day++;
-    if (cell === 2) scouts = [...NEAR[place], ...(Math.random() < 1 / 3 ? [FAR[place]] : [])];
+    if (cell === 2) {
+      scouts = [...NEAR[place], ...(Math.random() < 1 / 3 ? [FAR[place]] : [])];
+      // they don't dance for a place that's got a hive in it, unless everywhere has
+      const free = [...new Set([...scouts, FAR[place]])].filter((i) => !hivesAt(i)), known = scouts.filter((i) => free.includes(i));
+      if (free.length) scouts = known.length ? known : free;
+    }
     return {
       day: day - 1, queen: queen.n,
       gathered: Math.round(today.gathered), flowers: [...today.flowers],
@@ -4976,7 +4982,7 @@ export function createHiveGame(o: Opts) {
       home();
       apPick(id);
       apSplit = true;
-      splitTo = splitPlaces()[0] ?? 0;
+      splitTo = splitPlaces(place)[0] ?? 0;
       apRedraw('[data-ap3-split="go"]');
       return;
     }
@@ -5149,6 +5155,7 @@ export function createHiveGame(o: Opts) {
         p.base = Math.max(4, Math.ceil(all / 2));
         base = Math.max(4, Math.floor(all / 2));
         breed = breedOf(p);
+        keeper = { ...KEEPER0, ...(p.keeper || {}) };
         paintSwarm(breed);
         mites = p.mites ?? 4;
         // her days count from 1, so their birthdays move with them
@@ -5217,9 +5224,9 @@ export function createHiveGame(o: Opts) {
   ];
   const drawSetup = () => {
     const st = SETUP[setupStep];
-    elSetup.querySelectorAll('[data-setup-dots] li').forEach((li, i) => { (li as HTMLElement).hidden = i < setupFirst; li.className = i === setupStep ? 'is-on' : i < setupStep ? 'is-done' : ''; });
-    $('[data-setup-kick]').textContent = `${setupFirst ? 'Split' : 'New colony'} · ${setupStep - setupFirst + 1} of ${3 - setupFirst}`;
-    $('[data-setup-title]').innerHTML = `${st.title}<span class="dot">.</span>`;
+    elSetup.querySelectorAll('[data-setup-dots] li').forEach((li, i) => { (li as HTMLElement).hidden = i < setupFirst || !!setupFirst; li.className = i === setupStep ? 'is-on' : i < setupStep ? 'is-done' : ''; });
+    $('[data-setup-kick]').textContent = setupFirst ? 'Split' : `New colony · ${setupStep + 1} of 3`;
+    $('[data-setup-title]').innerHTML = `${setupFirst ? 'Their hive' : st.title}<span class="dot">.</span>`;
     $('[data-setup-sub]').textContent = st.sub;
     const body = $('[data-setup-body]');
     facing = setupStep === 0 ? choice.breed : setupStep === 1 ? choice.hive : '';
@@ -5284,7 +5291,7 @@ export function createHiveGame(o: Opts) {
   const drawNext = () => {
     const next = $<HTMLButtonElement>('[data-setup-next]'), locked = facingLocked(), H = HIVES[facing as HiveKind];
     next.disabled = locked && save.bank < H.cost;
-    next.textContent = locked ? (next.disabled ? `${H.cost - save.bank} more honey` : `Unlock for ${H.cost}`) : setupStep === 2 ? 'Start day 1' : 'Next';
+    next.textContent = locked ? (next.disabled ? `${H.cost - save.bank} more honey` : `Unlock for ${H.cost}`) : setupStep === 2 || setupFirst ? 'Start day 1' : 'Next';
   };
   const setPick = (k: string) => {
     if (setupStep === 0 && k in BREEDS) choice.breed = k as Breed;
@@ -5298,7 +5305,7 @@ export function createHiveGame(o: Opts) {
     hud.querySelector(`[data-kp-out="${key}"] b`)!.textContent = row.opts[choice.keeper[key]];
     say(key);
   };
-  // from 1 when a hive's been split: they're its bees already
+  // from 1 when a hive's been split, and that's all it asks: they're its bees already, and you're still you
   const openSetup = (go: (c: Choice) => void, first = 0) => {
     setupGo = go;
     setupHive = hiveShown || 'skep';
@@ -5322,7 +5329,7 @@ export function createHiveGame(o: Opts) {
       if (unlockHive(k)) { choice.hive = k; setHiveLook(k); drawSetup(); }
       return;
     }
-    if (setupStep < 2) { setupStep++; if (setupStep === 1) setHiveLook(choice.hive); drawSetup(); return; }
+    if (setupStep < 2 && !setupFirst) { setupStep++; if (setupStep === 1) setHiveLook(choice.hive); drawSetup(); return; }
     choice.keeper.name = cleanName(choice.keeper.name);
     setupGo?.({ ...choice, keeper: { ...choice.keeper } });
   };
@@ -5367,20 +5374,21 @@ export function createHiveGame(o: Opts) {
     }
   };
   const heatBall = () => {
-    if (!heatOn() || heat < 1) return;
+    if (!heatOn() || heat < 1 || balling) return;
     heat = 0;
-    landT = LANDS;
+    landT = LANDS; balling = true;
     song.heat();
     // everyone in it stops dead while the bees shiver, and it all goes off when the chord lands
     for (const e of enemies) if (e.alive && (e.x - P.x) ** 2 + (e.z - P.z) ** 2 <= 12 * 12) e.balled = true;
   };
   const heatLands = () => {
-    landT = 0;
+    balling = false;
     heatT = 0;
     shake = 0.5;
-    for (const e of enemies) {
-      if (!e.alive || !e.balled) continue;
-      e.balled = false;
+    // let go of all of them before any drop, so nothing that goes wrong can leave one held
+    const inIt = enemies.filter((e) => e.alive && e.balled);
+    for (const e of enemies) e.balled = false;
+    for (const e of inIt) {
       e.hp -= e.kind === 'giant' ? e.hpMax * 0.5 : e.kind === 'prize' ? e.hpMax * 0.6 : 999;
       e.hit = 0.2;
       if (e.hp <= 0) kill(e);
@@ -6941,9 +6949,15 @@ export function createHiveGame(o: Opts) {
       if (gone) shots.splice(i, 1);
     }
 
-    // ---- the heat ball landing: by the sound's clock if there is one, so they drop with the chord on a slow machine too ----
-    if (landT > 0 && phase !== 'defend') { landT = 0; for (const e of enemies) e.balled = false; }
-    else if (landT > 0 && dt > 0) { landT = song.toLand() ?? landT - dt; if (landT <= 0) heatLands(); }
+    // ---- the heat ball landing ----
+    // The count here decides. The chord can only move it by `SLACK` either way, so they drop with
+    // it: a sound's clock can stop, and they'd stand there for good and the day would never end
+    if (balling && phase !== 'defend') { balling = false; for (const e of enemies) e.balled = false; }
+    else if (balling && dt > 0) {
+      landT -= dtRaw;
+      const chord = song.toLand();
+      if (landT <= (chord === null ? 0 : chord <= 0 ? SLACK : -SLACK)) heatLands();
+    }
     // ---- hornets: for the hive in the afternoon, for the swarm in the morning ----
     const slower = phase === 'defend' && focusT > 0 ? dt * FOCUS.slow : dt;
     for (const e of enemies) {
@@ -7097,7 +7111,7 @@ export function createHiveGame(o: Opts) {
       for (const b of swarm) { b.x += (P.x - b.x) * 0.2 * (1 - k); b.z += (P.z - b.z) * 0.2 * (1 - k); }
       if (k >= 1) heatT = -1;
     } else hm.opacity = 0;
-    if (landT > 0) for (const b of swarm) { b.x += (P.x - b.x) * 0.2; b.z += (P.z - b.z) * 0.2; } // packed tight, shivering
+    if (balling) for (const b of swarm) { b.x += (P.x - b.x) * 0.2; b.z += (P.z - b.z) * 0.2; } // packed tight, shivering
 
     // sparks
     for (let i = sparks.length - 1; i >= 0; i--) {

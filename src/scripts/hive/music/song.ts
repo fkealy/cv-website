@@ -3,11 +3,13 @@
 // frames. Morning, midday, the afternoon and the evening are this; for the night and the
 // apiary it's quiet and the score in `player.ts` plays, which is also what's left if its sounds
 // don't arrive. It only listens: nothing here changes the game, apart from
-// `toLand`, which says when the heat ball's chord lands so the raiders can drop on it.
+// `toLand`, which says when the heat ball's chord lands so the raiders can drop on it. The game
+// only goes by it if it's about right: an iPhone's sound can say it's running with its clock stopped.
 //
 // Browsers only allow sound after a touch or a key, so nothing's made until `wake`.
 // In the tests there's no sound and every call does nothing.
 import { type Built, createLoops, type Flier, type Foe, LANDS, loadBank, type Loops, type Part } from './loops';
+import { createUnstick } from './stuck';
 
 /** how far off a raider starts being heard for itself, in metres. The swarm can sting at 18, so there's calm to be had */
 export const EARSHOT = 28;
@@ -58,7 +60,7 @@ export function createSong(on: () => boolean) {
   let ctx: AudioContext | null = null, band: Loops | null = null, failed = false, timer = 0;
   let now: Scene['at'] = null, day = '', parts: Record<string, Part> = {}, vol = -1;
   let sip = 0, at: string | null = null, full = false, up = 0, across = 0, gone = 0, calm = 0, had = 0, ready = false, landsAt = 0, rest = 0;
-  const ids = new WeakMap<object, number>();
+  const ids = new WeakMap<object, number>(), unstick = createUnstick();
   let last = 0;
   const idOf = (r: object) => { let i = ids.get(r); if (!i) ids.set(r, (i = ++last)); return i; };
   const playing = () => (ctx?.state === 'running' && on() ? band : null);
@@ -77,12 +79,15 @@ export function createSong(on: () => boolean) {
         }, () => { failed = true; });
       }
       if (ctx.state !== 'running' && !document.hidden) void ctx.resume();
+      const c = ctx;
+      unstick.free(c, () => ctx === c && on() && !document.hidden);
     },
     /** the music's been turned on or off */
     turned() { if (on()) this.wake(); sleepy(); },
     /** every frame. Says whether this is what should be playing, so the score knows to keep quiet */
     frame(s: Scene): boolean {
       if (failed) return false;
+      unstick.look(ctx);
       const { dt } = s;
       now = s.at;
       const m = playing(), v = !now ? 0 : s.paused ? 0.3 : 1;

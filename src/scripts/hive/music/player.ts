@@ -9,6 +9,7 @@
 // and every call here does nothing.
 import { type Band, cellsOf, type Cell, hitsOf, loadBand, loadStyle, notesOf, type Part, type PartKey, partOf, type Role, ROLES, roundAt, type StyleKey } from './score';
 import { DRUM_ROOT, DRUMS, type DrumKey, fileOf, isVoice, lateOf, level as evenOut, LOOP, RECORDED, VOICES, type VoiceKey } from './voices';
+import { createUnstick } from './stuck';
 
 const AHEAD = 0.3, EVERY = 70;
 const OPEN = 9500; // the very top taken off, like a room does
@@ -269,6 +270,7 @@ export function createMusic(o: { band?: () => Band; style?: () => StyleKey } = {
   let ctx: AudioContext | null = null, desk: Desk, shelf: Shelf;
   let want: PartKey | null = null, run: ReturnType<typeof createRun> | null = null, hush = false, flying = 1, press = 0;
   let timer = 0, making = 0;
+  const unstick = createUnstick();
   const VOL = 0.9;
 
   const tick = () => {
@@ -333,6 +335,8 @@ export function createMusic(o: { band?: () => Band; style?: () => StyleKey } = {
         change();
       }
       if (ctx.state !== 'running' && !document.hidden) void ctx.resume();
+      const c = ctx;
+      unstick.free(c, () => ctx === c && !off && !document.hidden);
     },
     toggle() {
       off = !off;
@@ -341,7 +345,7 @@ export function createMusic(o: { band?: () => Band; style?: () => StyleKey } = {
       return !off;
     },
     /** which part of the day it is. Safe to call every frame */
-    part(k: PartKey | null) { if (k !== want) { want = k; change(); } },
+    part(k: PartKey | null) { unstick.look(ctx); if (k !== want) { want = k; change(); } },
     /** start the part again, with whatever's been changed in the band */
     again() {
       if (run?.joined && want && partOf(want, band(), isVoice, style()).joined) { change(true); return; }

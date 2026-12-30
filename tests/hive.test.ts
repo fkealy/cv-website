@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
-import { openGame, play, seed } from './hive-harness';
+import { blank, openGame, play, seed } from './hive-harness';
 
 const real = Math.random;
 beforeEach(() => localStorage.clear());
@@ -484,7 +484,7 @@ test('giving a hive up is asked first, and only that one goes', async () => {
   expect(root.querySelectorAll('.hg-ap3-tag:not(.is-mark, .is-shed)').length).toBe(1);
 });
 
-test('a hive is split once it is too full, by a spare queen and half its bees, and two in one place share the flowers', async () => {
+test('a hive is split once it is too full, by a spare queen and half its bees, into a place of its own, and two in one place share the flowers', async () => {
   seed(5);
   const { root, probe, game } = await openGame();
   const $ = (sel: string) => root.querySelector(sel) as HTMLElement, click = (sel: string) => $(sel).click();
@@ -497,22 +497,31 @@ test('a hive is split once it is too full, by a spare queen and half its bees, a
   click('.hg-ap3-tag');
   expect($('[data-ap3-split="ask"]')).toBeNull(); // there's room, so it isn't mentioned
   const w = world(), bee = w.cols[0].bees[0];
-  Object.assign(w.cols[0], { queens: 1, base: 16, day: 9, breed: 'buckfast', bees: Array.from({ length: 15 }, (_, i) => ({ ...bee, n: `Bee ${i}`, born: 9 - i })) });
+  Object.assign(w.cols[0], { queens: 1, base: 16, day: 9, breed: 'buckfast', keeper: { ...w.cols[0].keeper, name: 'Sam' }, bees: Array.from({ length: 15 }, (_, i) => ({ ...bee, n: `Bee ${i}`, born: 9 - i })) });
   localStorage.setItem('fk-hive-world', JSON.stringify(w));
   click('[data-ap3-back]');
   ask();
+  // next door on either side, and never where there's a hive already
+  expect([...root.querySelectorAll<HTMLElement>('[data-at]')].map((b) => b.dataset.at)).toEqual(['1', '2']);
   click('[data-ap3-split="go"]');
-  for (let i = 0; i < 2; i++) click('[data-setup-next]');
+  expect($('[data-kp-name]')).toBeNull();
+  click('[data-setup-next]'); // only which hive: you're the same beekeeper
   const [was, is] = world().cols;
+  expect(is.keeper).toEqual(was.keeper);
+  expect(is.keeper.name).toBe('Sam');
   expect([was.bees.length, was.queens, was.base, was.day]).toEqual([8, 0, 8, 9]);
-  expect([is.day, is.place, is.breed, is.queen.mum]).toEqual([1, 0, 'buckfast', was.queen.id]);
+  expect([is.day, is.place, is.breed, is.queen.mum]).toEqual([1, 1, 'buckfast', was.queen.id]);
   expect(is.bees.slice(0, 7).map((b: { n: string; born: number }) => [b.n, b.born])).toEqual([1, 3, 5, 7, 9, 11, 13].map((i) => [`Bee ${i}`, 1 - i]));
   expect(world().active).toBe(is.id);
   // out of the new hive, it's her own sheet and not the split still being asked
   probe.views.go({ height: 'inside', hive: is.id }); probe.views.go({ height: 'apiary' });
   expect($('[data-play]').dataset.play).toBe(is.id);
-  // the same morning, with the other hive there and without it
+  // an old game with 2 in 1 place: the same morning, with the other hive there and without it
+  const old = world();
+  old.cols.forEach((c: { place: number }) => { c.place = 0; });
+  localStorage.setItem('fk-hive-world', JSON.stringify(old));
   const morning = () => { seed(8); probe.beginDays(false, false, null); return nectar(); };
+  morning(); // moves the page there first, which uses up some of the dice
   const two = morning(), left = world();
   left.cols = [left.cols[1]];
   localStorage.setItem('fk-hive-world', JSON.stringify(left));
@@ -1200,6 +1209,63 @@ test('the heat ball holds: they stop dead till the chord lands, then all drop at
   expect(Math.abs(n / 60 - 0.6)).toBeLessThan(0.04);
   expect(g.enemies.some((e) => e.balled)).toBe(false);
 });
+
+// A sound to play to, whose clock does as it's told. An iPhone's can say it's
+// running and stand still, and a raider held for the chord must never wait on that
+const withSound = async (o: { clock: (real: number) => number }) => {
+  const is = { state: 'running', real: 0, balls: 0, restarts: 0 }, wasFetch = globalThis.fetch, G = globalThis as any;
+  const buffer = (n = 4000) => { const a = new Float32Array(n); return { getChannelData: () => a, sampleRate: 8000, duration: n / 8000, length: n }; };
+  G.AudioContext = function () {
+    return new Proxy({}, { set: () => true, get: (_t, k) => k === 'currentTime' ? o.clock(is.real) : k === 'state' ? is.state : k === 'sampleRate' ? 8000
+      : k === 'createBuffer' ? (_c: number, n: number) => buffer(n) : k === 'decodeAudioData' ? async () => buffer()
+      : k === 'suspend' ? async () => { is.restarts++; } : k === 'resume' || k === 'close' ? async () => {}
+      : k === 'createWaveShaper' ? () => { is.balls++; return blank; } : (blank as any)[k] });
+  };
+  G.fetch = async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) });
+  return { is, off: () => { delete G.AudioContext; globalThis.fetch = wasFetch; } };
+};
+for (const [name, clock] of Object.entries({
+  'keeping time': (s: number) => s,
+  'stopped': () => 5,
+  'stopping halfway': (s: number) => Math.min(s, 0.3),
+  'jumping on a minute': (s: number) => (s > 0.1 ? s + 60 : s),
+  'going back to 0': (s: number) => (s > 0.1 ? s - 60 : s),
+})) test(`the heat ball lands whatever the sound does: its clock ${name}`, async () => {
+  seed(9);
+  let set = 0;
+  const sound = await withSound({ clock: (real) => 100 + clock(real - set) });
+  const { game, probe: g } = await openGame();
+  try {
+    g.save.tips = [...TAUGHT, 'coach-pa', 'coach-heat', 'coach-focus', 'coach-pm'];
+    g.beginDays(true, false, BEES);
+    let t = 0;
+    const step = () => { sound.is.real += 1 / 60; game.update(1 / 60, (t += 1 / 60)); };
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyZ' }));
+    await new Promise((r) => setTimeout(r, 1500)); // the sounds arrive
+    g.day = 12;
+    g.afternoon();
+    const inIt = () => g.enemies.filter((e) => e.alive && Math.hypot(e.x - g.P.x, e.z - g.P.z) < 11);
+    for (let i = 0; i < 60 * 40 && inIt().length < 3; i++) step();
+    set = sound.is.real;
+    g.heat = 1;
+    g.heatBall();
+    expect(sound.is.balls).toBeGreaterThan(0); // it's really playing
+    const held = g.enemies.filter((e) => e.balled);
+    expect(held.length).toBeGreaterThan(1);
+    let n = 0;
+    while (held.some((e) => e.balled) && n++ < 600) step();
+    expect(Math.abs(n / 60 - 0.6)).toBeLessThan(name === 'keeping time' ? 0.04 : 0.17);
+    // and the day gets to its end, with every ball there is set off
+    for (n = 0; g.phase === 'defend' && n++ < 60 * 240;) {
+      g.hp = 20;
+      const e = g.enemies.filter((x) => x.alive).sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0];
+      if (e) { g.P.ta = Math.max(-1.4, Math.min(1.4, Math.atan2(e.x, -e.z))); Object.assign(g.mouseAt, { x: e.x, z: e.z, on: true }); }
+      if (g.heat >= 1) g.heatBall();
+      step();
+    }
+    expect(g.phase).toBe('evening');
+  } finally { game.stop(); sound.off(); }
+}, 60000);
 
 test('a dance is earned by finding flowers, and stopping in the air is how you ask for it', async () => {
   seed(4);
