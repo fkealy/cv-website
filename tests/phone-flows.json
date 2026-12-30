@@ -341,7 +341,7 @@
       ],
       [
         "midday short",
-        "await tap('[data-mid-no]', 300); __hive.probe.honey = __hive.probe.today.made = 0; await tap('[data-buy=reducer]', 500);"
+        "{ const b = document.querySelector('.hg-ready').getBoundingClientRect(), t = document.querySelector('.hg-ready-txt').getBoundingClientRect(); if (b.width && (t.left < b.left || t.right > b.right)) throw new Error('Afternoon is cut off'); } await tap('[data-mid-no]', 300); __hive.probe.honey = __hive.probe.today.made = 0; await tap('[data-buy=reducer]', 500);"
       ],
       [
         "midday right",
