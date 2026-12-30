@@ -22,19 +22,22 @@
 .is-shelf .sh-line { position: relative; display: flex; align-items: flex-end; justify-content: center; margin: 0 auto -0.8rem; max-width: 76rem; }
 .is-shelf .sh-spot { position: relative; flex: 0 1 min(11rem, 100% / var(--per, 3)); min-width: 0; }
 .hg .is-shelf .sh-jar { position: relative; display: block; width: 100%; margin: 0; padding: 0 0.25rem; border: 0; background: none; text-align: center; -webkit-tap-highlight-color: transparent; }
-.is-shelf .hg-pack, .is-shelf .is-soon .hg-jarpic { position: relative; max-width: 9.4rem; margin: 0 auto; }
-.is-shelf .hg-pack:not([data-n='1']) .hg-jarpic:last-child { position: relative; margin: 0 auto; }
+.is-shelf .sh-jar .hg-jarpic { position: relative; max-width: 9.4rem; margin: 0 auto; }
+/* a harvest's jars, side by side, with the day on 1 strip along the edge under all of them */
+.is-shelf .is-made { flex: 0 1 min(11rem * var(--k), 100% * var(--k) / var(--per, 3)); }
+.is-shelf .sh-lot { display: flex; align-items: flex-end; justify-content: center; }
+.is-shelf .sh-lot .sh-jar { flex: 0 1 calc(100% / var(--k)); min-width: 0; padding: 0 0.15rem; }
 /* where it stands: dark under it, and its colour on the wood */
 .is-shelf .sh-jar::before { content: ''; position: absolute; left: 4%; right: 4%; bottom: -0.35rem; height: 1.1rem; background: radial-gradient(closest-side, rgba(10, 4, 0, 0.85), rgba(10, 4, 0, 0)); }
 /* the empty part of a jar is a dark room in the picture. This lets the wall show through it */
-.is-shelf :is(.is-soon .hg-jarpic, .is-clear .hg-pack) { mix-blend-mode: lighten; }
+.is-shelf :is(.is-soon, .is-clear) .hg-jarpic { mix-blend-mode: lighten; }
 .is-shelf .sh-glass { position: absolute; left: 50%; bottom: 0; width: min(calc(100% - 0.5rem), 9.4rem); aspect-ratio: 280 / 294; translate: -50% 0; }
 .is-shelf .sh-glass::before, .is-shelf .sh-glass::after { content: ''; position: absolute; inset: 17% 10.5% 3%; border-radius: 24% 24% 16% 16% / 20% 20% 12% 12%; background: rgba(214, 222, 208, 0.07); box-shadow: inset 5px 0 5px -2px rgba(6, 3, 1, 0.75), inset -5px 0 5px -2px rgba(6, 3, 1, 0.75), inset 0 -7px 6px -2px rgba(6, 3, 1, 0.7), inset 0 0 0 1px rgba(226, 214, 190, 0.2); }
 .is-shelf .sh-glass::after { inset: 5% 17% 82%; border-radius: 5px; box-shadow: inset 0 0 0 1px rgba(226, 214, 190, 0.3), inset 0 4px 4px rgba(6, 3, 1, 0.5); }
-.is-shelf .sh-edge { position: relative; z-index: 2; display: block; width: max-content; margin: 0.72rem auto 0; padding: 0 0.5rem; background: #e6d8b4; color: var(--ink); font-size: 0.75rem; font-weight: 600; line-height: 1.15rem; box-shadow: 0 1px 2px rgba(10, 4, 0, 0.6); }
+.is-shelf .sh-edge { position: relative; z-index: 2; display: block; width: max-content; min-width: calc((var(--k, 1) - 1) / var(--k, 1) * 100%); margin: 0.72rem auto 0; padding: 0 0.5rem; background: #e6d8b4; text-align: center; color: var(--ink); font-size: 0.75rem; font-weight: 600; line-height: 1.15rem; box-shadow: 0 1px 2px rgba(10, 4, 0, 0.6); }
 .is-shelf .sh-spot:has(.sh-edge) { margin-bottom: -1.15rem; }
-.is-shelf .sh-spot:nth-child(3n + 1) .sh-edge { rotate: -0.8deg; }
-.is-shelf .sh-spot:nth-child(3n) .sh-edge { rotate: 0.6deg; }
+.is-shelf .sh-spot:nth-child(3n + 1) .sh-edge { rotate: calc(-0.8deg / var(--k, 1)); }
+.is-shelf .sh-spot:nth-child(3n) .sh-edge { rotate: calc(0.6deg / var(--k, 1)); }
 .is-shelf .sh-seal { width: 1.7rem; height: 1.7rem; filter: drop-shadow(0 1px 1px rgba(20, 5, 0, 0.6)); }
 .is-shelf .sh-jar .sh-seal { position: absolute; right: 15%; bottom: 9%; }
 .hg .is-shelf .is-out > :not(.sh-stuck) { visibility: hidden; }
@@ -83,7 +86,6 @@
 .is-shelf .sh-held { position: absolute; left: 50%; bottom: 1.9rem; translate: -50% 0; display: flex; align-items: flex-end; justify-content: center; width: min(100%, 44rem); padding: 0 0.6rem; }
 .is-shelf .sh-pic { position: relative; flex: 0 1 19rem; min-width: 0; transform-origin: 0 0; pointer-events: auto; }
 .is-shelf .sh-pic::before { content: ''; position: absolute; left: 2%; right: 2%; bottom: -0.6rem; height: 1.8rem; background: radial-gradient(closest-side, rgba(10, 4, 0, 0.9), rgba(10, 4, 0, 0)); }
-.is-shelf .sh-pic .hg-pack { max-width: none; }
 /* there's a faint haze beside the glass in the pictures, which shows on something this dark */
 .is-shelf .sh-pic .hg-jarpic { clip-path: polygon(0 0, 100% 0, 100% 45%, 91% 45%, 91% 100%, 9% 100%, 9% 45%, 0 45%); }
 .is-shelf .is-small .sh-pic { flex: 0 0 6.4rem; }
@@ -105,5 +107,5 @@
 @keyframes sh-in { from { opacity: 0; } }
 .is-shelf .is-going :is(.sh-tag, .sh-string) { opacity: 0; transition: opacity 0.12s; animation: none; }
 @media (max-width: 340px) { .is-shelf .sh-stuck { font-size: 0.78rem; } .is-shelf .sh-held { padding: 0 0.4rem; } .is-shelf .sh-paper { gap: 0.3rem; padding: 2.1rem 0.65rem 0.8rem; } .is-shelf .sh-paper > * + :not(h3) { padding-top: 0.25rem; } .is-shelf .sh-tag { flex-basis: 60%; } }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) { .is-shelf :is(.sh-jar .hg-pack, .sh-bottle .sh-vial) { transition: transform 0.2s; } .is-shelf :is(.sh-jar:hover .hg-pack, .sh-bottle:hover .sh-vial) { transform: translateY(-0.3rem); } }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) { .is-shelf :is(.sh-jar .hg-jarpic, .sh-bottle .sh-vial) { transition: transform 0.2s; } .is-shelf :is(.sh-jar:hover .hg-jarpic, .sh-bottle:hover .sh-vial) { transform: translateY(-0.3rem); } }
 @media (prefers-reduced-motion: reduce) { .is-shelf :is(.sh-shade, .sh-bench) { transition: none; } .is-shelf :is(.sh-tag, .sh-string) { animation: none; } }

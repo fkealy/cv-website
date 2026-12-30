@@ -60,7 +60,7 @@ import { createSight } from './hive/sight';
 import { createLoads } from './hive/loads';
 import { createFlock, hum, steerSwarm, type Steer } from './hive/flight';
 import { collection, honeyOf, HONEYS, mixBar, mixSay, NAMED, pct, plain, PURE, pureJars, pureSoFar, worthOf } from './hive/mix';
-import { fillingJar, jarHTML, loadJars, packHTML, paintJars } from './hive/jars';
+import { fillingJar, jarHTML, jarsOf, loadJars, paintJars } from './hive/jars';
 import { createMusic } from './hive/music/player';
 import type { PartKey } from './hive/music/score';
 import { LANDS } from './hive/music/loops';
@@ -4838,16 +4838,16 @@ export function createHiveGame(o: Opts) {
     nightComb.spend(save.bank);
   };
   const lookOf = (j: Jar) => ({ n: j.n, col: j.col, name: j.name, by: `Queen ${j.q}, day ${j.day}`, lid: true });
-  const jarLi = (j: Jar, cls = '', i = -1) => `<li class="${cls}" style="--honey:${j.n ? j.col : 'transparent'}">${i < 0 ? `<div class="hg-jar">${packHTML({ ...lookOf(j), by: undefined })}</div>` : `<button type="button" class="hg-jar" data-jar-open="${i}" aria-label="${j.name}, Queen ${j.q}, day ${j.day}">${packHTML(lookOf(j))}</button>`}<h3>${j.name}</h3><p>${j.n ? (jarsIn(j.n) ? `${inJars(j.n)}, ${j.n}g` : `${j.n}g`) : 'Nothing in it'}</p>${i < 0 ? `<p>Queen ${j.q}<br>Day ${j.day}</p>` : ''}</li>`;
+  const jarLi = (j: Jar, cls = '') => { const all = jarsOf({ ...lookOf(j), by: undefined }).slice(0, 5); return `<li class="${cls}${all.length > 1 ? ' is-lot' : ''}" style="--honey:${j.n ? j.col : 'transparent'}"><div class="hg-jar">${all.map((l) => jarHTML(l)).join('')}</div><h3>${j.name}</h3><p>${j.n ? (jarsIn(j.n) ? `${inJars(j.n)}, ${j.n}g` : `${j.n}g`) : 'Nothing in it'}</p><p>Queen ${j.q}<br>Day ${j.day}</p></li>`; };
   const drawWinter = () => {
     if (!jar) return;
     const [saw, of] = jar.home, rest = gone.length - 2, best = biggest(save.jars);
     $('[data-winter-say]').innerHTML = gone.length ? `They ran short. <em>${gone.length <= 3 ? listOf(gone) : `${gone.slice(0, 2).join(', ')} and ${rest} more`}</em> didn't see the spring. <b>${saw}</b> of ${of} did.`
       : `They kept warm round Queen ${queen.n} and ate what you left. All <b>${of}</b> saw the spring.`;
-    // the new one goes on the shelf beside the last few
-    $('[data-winter-shelf]').innerHTML = save.jars.slice(-3).map((j) => jarLi(j, j === jar ? 'is-new' : '')).join('');
+    // the new one goes on the shelf beside the last few. More than 1, and they have it to themselves
+    $('[data-winter-shelf]').innerHTML = (jarsIn(jar.n) > 1 ? [jar] : save.jars.slice(-3)).map((j) => jarLi(j, j === jar ? 'is-new' : '')).join('');
     void paintJars($('[data-winter-shelf]'), o.reduceMotion, $('[data-winter-shelf]').querySelector('.is-new'));
-    $('[data-winter-jar]').textContent = `${jar.say ? `${jar.say} ` : ''}${newPure ? `That's ${pureSoFar(save.jars)} of ${HONEYS.length} pure honeys. ` : ''}${save.jars.length > 1 && best === jar ? 'Your biggest harvest yet. ' : ''}The shelf's in with your queens.`;
+    $('[data-winter-jar]').textContent = `${jar.say ? `${jar.say} ` : ''}${newPure ? `That's ${pureSoFar(save.jars)} of ${HONEYS.length} pure honeys. ` : ''}${save.jars.length > 1 && best === jar ? 'Your biggest harvest yet. ' : ''}The shelf's in the shed.`;
   };
   // ---- what the jar gets you: 1 thing of 3, kept by the family for good ----
   let gifting = false, giftPick: GiftKey | '' = '';

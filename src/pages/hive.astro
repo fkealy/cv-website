@@ -1613,10 +1613,6 @@ import '../styles/hive/post.css';
   @media (max-width: 759px) { .hg-nsay .hg-hv-full { display: none; } .hg-nsay .hg-hv-mix { min-height: 0; margin-top: 0.4rem; } .hg-nsay .hg-hv-gets { margin-top: -0.3rem; } }
   @media (max-width: 759px) and (max-height: 500px) { .hg-nsay .hg-hv-lead { display: none; } .hg-nsay .hg-hv-mix { margin-top: 0.3rem; } }
   /* a harvest of more than 1 jar: the others stand behind */
-  .hg-pack { position: relative; display: block; }
-  .hg-pack:not([data-n='1']) .hg-jarpic:last-child { width: 82%; margin-bottom: 0; }
-  .hg-pack .hg-jarpic:not(:last-child) { position: absolute; bottom: 7%; left: 0; width: 60%; filter: brightness(0.72); }
-  .hg-pack .hg-jarpic:nth-last-child(2) { left: auto; right: 0; }
   .hg-hv-sums div { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; padding: 0.35rem 0; border-top: 1px solid rgba(242, 239, 232, 0.12); }
   .hg-hv-sums .is-jar { border: 0; }
   .hg-hv-sums dt { font-size: 0.85rem; color: #c9c5cf; }
@@ -1638,6 +1634,9 @@ import '../styles/hive/post.css';
   .hg .hg-shelf .hg-jar { position: relative; display: block; width: 100%; margin: 0; padding: 0 0.7rem 0.85rem; border: 0; background: url('/assets/hive/jars/shelf.webp') bottom / 100% 1.6rem no-repeat; box-shadow: 0 0.6rem 0.7rem -0.35rem rgba(0, 0, 0, 0.6); }
   .hg-shelf .hg-jar::before { content: ''; position: absolute; left: 12%; right: 12%; bottom: 0.35rem; height: 1.1rem; background: radial-gradient(closest-side, var(--honey, transparent), transparent); opacity: 0.55; mix-blend-mode: screen; }
   .hg-shelf .hg-jarpic { position: relative; max-width: 8.5rem; margin: 0 auto; }
+  .hg-shelf .is-lot { grid-column: 1 / -1; }
+  .hg-shelf .is-lot .hg-jar { display: flex; justify-content: center; }
+  .hg-shelf .is-lot .hg-jarpic { flex: 0 1 8.5rem; min-width: 0; margin: 0; }
   .hg .hg-shelf button.hg-jar { cursor: pointer; pointer-events: auto; }
   .hg .hg-shelf button.hg-jar:focus-visible { outline: 2px solid #f5b942; outline-offset: 2px; border-radius: 8px; }
   .hg-shelf .is-soon .hg-jarpic { opacity: 0.75; }

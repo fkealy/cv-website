@@ -4,7 +4,7 @@
 // picture, so whatever's behind it (the stopped meadow, or the country) shows
 // through. This only draws it and moves it: what a touch does is the game's.
 import { levelOf } from './harvest';
-import { toneOf } from './jars';
+import { jarsOf, toneOf } from './jars';
 import { WHERE } from './shed-where';
 
 const DIR = '/assets/hive/shed/', SLOTS = 8;
@@ -126,13 +126,13 @@ export function createShed(root: HTMLElement, still: boolean) {
     /** the arrow keys */
     nudge: (dir: number) => glide(Math.max(0, Math.min(view.scrollWidth - view.clientWidth, view.scrollLeft + dir * view.clientWidth * 0.5)), 380),
     draw: (l: ShedLook) => {
-      const shelf = l.jars.slice(-SLOTS), boxes = Math.min(3, l.spares);
+      const all = l.jars.flatMap(jarsOf), full = all.filter((j) => j.n).length, shelf = all.slice(-SLOTS), boxes = Math.min(3, l.spares);
       $('[data-shed-bits]').innerHTML = shelf.map((j, i) => piece('jars', WHERE.jars, WHERE[`jar${i}` as 'jar0'], Math.round(toneOf(j.col)) * 2 + (levelOf(j.n) > 0.7 ? 1 : 0), 6)).join('')
         + (boxes ? piece('nucs', WHERE.nucs, WHERE.nucs, boxes - 1, 3) : '')
         + piece('post', WHERE.post, WHERE.post, l.post[0] > 1 ? 1 : 0, 2);
       $('[data-shed-n="post"]').hidden = !l.post[1];
       $('[data-shed-n="post"]').textContent = String(l.post[1]);
-      $('[data-shed-n="jars"]').textContent = l.jars.length ? `${l.jars.length} jar${l.jars.length > 1 ? 's' : ''}` : 'No jars yet';
+      $('[data-shed-n="jars"]').textContent = full ? `${full} jar${full > 1 ? 's' : ''}` : 'No jars yet';
       $('[data-shed-spares]').hidden = !boxes;
       $('[data-shed-n="spares"]').textContent = `${l.spares} spare queen${l.spares > 1 ? 's' : ''}`;
       $('[data-shed-tree]').innerHTML = l.tree;
