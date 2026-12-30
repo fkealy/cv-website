@@ -2180,10 +2180,10 @@ import V2Layout from '../layouts/V2Layout.astro';
         for (const p of [tiltH, tiltV]) p.uniforms.uRes.value.set(w * pr, h * pr);
         grade.uniforms.uAspect.value = w / h;
         game.resize(w, h);
-        if (!first) composer.render(); // a new size wipes the canvas, and this runs after the frame's been drawn
       };
-      let first = true;
-      new ResizeObserver(resize).observe(section);
+      let first = true, sized = false;
+      // done at the start of the next frame, never here: this runs after a frame's been drawn, so a new size would wipe it, and the view isn't back on the bees until the game's moved it
+      new ResizeObserver(() => { sized = true; }).observe(section);
       resize();
       game.start();
 
@@ -2198,6 +2198,7 @@ import V2Layout from '../layouts/V2Layout.astro';
       const frame = () => {
         requestAnimationFrame(frame);
         const dt = Math.min(0.1, clock.getDelta());
+        if (sized) { sized = false; resize(); }
         if (held && !(looks && held.ready)) return; // the day waits too
         game.update(dt, clock.elapsedTime);
         if (game.covered()) return;
