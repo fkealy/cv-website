@@ -20,6 +20,9 @@ const SPAN = ROOM.w + PAST * 2, MID = SPAN / 2;
 
 type Part = keyof typeof PARTS;
 type Thing = 'family' | 'map' | 'jars' | 'guide' | 'radio' | 'slate' | 'nucs' | 'post';
+/** Nothing may lie at the very depth of what's behind it: an iPhone can't tell which is in front, and the queens' wall went missing as you
+ *  scrolled. So what's flat on something stands a centimetre off it */
+const OFF = 0.01;
 const m = (n: number) => `calc(var(--shed-u) * ${+n.toFixed(4)})`;
 const pc = (n: number) => `${+(n * 100).toFixed(3)}%`;
 /** where a flat thing stands: its top left corner across, down and out from the wall, how big, and how it's turned. All in metres */
@@ -27,7 +30,7 @@ const stand = (x: number, y: number, out: number, w: number, h: number, round = 
   `left:${m(x + PAST)};top:${m(y)};width:${m(w)};height:${m(h)}${out || round || back ? `;transform:translateZ(${m(out)})${round ? ` rotateY(${round}deg)` : ''}${back ? ` rotateX(${back}deg)` : ''}` : ''}`;
 const part = (k: Part, more = '') => {
   const [pic, l, t, w, h, x, y, out, wide, tall, round, back] = PARTS[k];
-  return `<i class="hg-shed-bit"${more} style="${stand(x, y, out, wide, tall, round, back)};background-image:url(${DIR}${pic}${SET});background-size:${pc(1 / w)} ${pc(1 / h)};background-position:${pc(w < 1 ? l / (1 - w) : 0)} ${pc(h < 1 ? t / (1 - h) : 0)}"></i>`;
+  return `<i class="hg-shed-bit"${more} style="${stand(x, k.startsWith('nucs-top') ? y - OFF / 2 : y, out, wide, tall, round, back)};background-image:url(${DIR}${pic}${SET});background-size:${pc(1 / w)} ${pc(1 / h)};background-position:${pc(w < 1 ? l / (1 - w) : 0)} ${pc(h < 1 ? t / (1 - h) : 0)}"></i>`;
 };
 /** a box that's really a box: you see its near side, its top, and whichever end you're off to */
 const solid = (k: 'hive' | 'nuc1' | 'nuc2' | 'nuc3') => (['top', 'left', 'right', 'front'] as const).map((s) => part(`${k}-${s}`)).join('');
@@ -38,12 +41,12 @@ const thing = (k: Thing, act: string, inside: string) => {
 };
 
 /** the queens' wall and the jars, drawn from here as they are up close */
-const far = (k: Thing, what: string) => { const b = inMetres(k); return `<div style="${stand(b.x, b.y, b.out, b.w, b.h)}" class="hg-shed-far" aria-hidden="true" data-far="${what}"></div>`; };
+const far = (k: Thing, what: string) => { const b = inMetres(k); return `<div style="${stand(b.x, b.y, b.out || OFF, b.w, b.h)}" class="hg-shed-far" aria-hidden="true" data-far="${what}"></div>`; };
 
 export const shedHTML = () => {
   const win = inMetres('window');
   return `<div class="hg-shed-view" data-shed-view><div class="hg-shed-walk" style="--shed-w:${ROOM.w};--shed-span:${SPAN};--shed-h:${ROOM.h};--shed-eye:${ROOM.eye}"><div class="hg-shed-stage"><div class="hg-shed-room" data-shed-room>
-  <img class="hg-shed-glass" alt="" draggable="false" style="${stand(win.x, win.y, 0, win.w, win.h)}" data-shed-pic="glass"><img class="hg-shed-wall" alt="" draggable="false" style="${stand(-ROOM.lap, 0, 0, ROOM.w + ROOM.lap * 2, ROOM.h)}" data-shed-pic="wall">
+  <img class="hg-shed-glass" alt="" draggable="false" style="${stand(win.x, win.y, -OFF, win.w, win.h)}" data-shed-pic="glass"><img class="hg-shed-wall" alt="" draggable="false" style="${stand(-ROOM.lap, 0, 0, ROOM.w + ROOM.lap * 2, ROOM.h)}" data-shed-pic="wall">
   ${(['end-l', 'end-r', 'roof', 'sill-top', 'sill', 'under', 'top', 'front', 'suit', 'shelf', 'crock', 'plane', 'radio', 'mug', 'case-left', 'case-right', 'guide', 'guide-edge', 'slate', 'twine', 'wax', 'smoker', 'tank', 'lids'] as Part[]).map((k) => part(k)).join('')}${solid('hive')}${part('comb')}<div class="hg-shed-bits" data-shed-bits></div>
   ${far('family', 'line')}${far('jars', 'jars')}
   ${part('lamp1')}${part('lamp2')}

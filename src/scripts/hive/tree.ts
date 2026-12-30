@@ -298,7 +298,8 @@ function wallHTML(all: TreeQueen[], p: Plan, f: number, wins: Win[], totals: str
     <div class="tr-wins">${winsHTML(wins, all, live)}</div>`;
 }
 
-const context = (c: HTMLCanvasElement, w: number, h: number, k: number) => { c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k)); c.style.width = `${w}px`; c.style.height = `${h}px`; const g = c.getContext('2d'); if (g) { g.setTransform(k, 0, 0, k, 0, 0); g.imageSmoothingQuality = 'high'; } return g; };
+// From across the shed they're kept off the graphics chip: there each would be a layer of its own, 50 of them, for the phone to carry as you scroll
+const context = (c: HTMLCanvasElement, w: number, h: number, k: number) => { c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k)); c.style.width = `${w}px`; c.style.height = `${h}px`; const g = c.getContext('2d', { willReadFrequently: !!c.closest?.('.is-far') }); if (g) { g.setTransform(k, 0, 0, k, 0, 0); g.imageSmoothingQuality = 'high'; } return g; };
 const sharp = () => Math.min(2, window.devicePixelRatio || 1);
 
 /** her in an oval, as she is on the tree. The name's under it. k: how sharp */
