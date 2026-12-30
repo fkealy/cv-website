@@ -1046,3 +1046,34 @@ test('the pollen basket fills with what the bees bring, and empties into a bee t
   run(0.5);
   expect($('[data-pol]').hidden).toBe(true);
 }, 60000);
+
+test('each bee fills up as she works, in the colour of the flower, and has nothing left on her once home', async () => {
+  seed(4);
+  const { game, root, probe } = await openGame();
+  probe.save.tips = [...TAUGHT];
+  let t = 0;
+  const run = (s: number) => { for (let i = 0; i < s * 30; i++) game.update(1 / 30, (t += 1 / 30)); };
+  const heavy = () => probe.swarm.map((b: any) => probe.loads.heavy(b.w));
+  const count = root.querySelector('.hg-beestat') as HTMLElement;
+  probe.beginDays(true, false, BEES);
+  run(0.5);
+  expect(Math.max(...heavy())).toBe(0);
+  expect(count.hidden).toBe(true); // in the morning you can see them
+  const poppies = probe.patches.find((p: any) => p.sp === 4);
+  const stay = (s: number) => { for (let i = 0; i < s * 5; i++) { probe.P.tx = probe.P.x = poppies.x; probe.P.tz = probe.P.z = poppies.z; run(0.2); } };
+  stay(2);
+  const early = Math.max(...heavy());
+  expect(early).toBeGreaterThan(0);
+  stay(4);
+  const later = heavy();
+  expect(Math.max(...later)).toBeGreaterThan(early);
+  expect(Math.max(...later)).toBeLessThan(1);
+  // poppies are all pollen, and it's dark
+  const l = probe.loads.look(probe.swarm[later.indexOf(Math.max(...later))].w);
+  expect(l.n).toBe(0);
+  expect(l.col.r + l.col.g + l.col.b).toBeLessThan(0.6);
+  probe.afternoon();
+  run(6);
+  expect(Math.max(...heavy())).toBe(0);
+  expect(count.hidden).toBe(false); // in a fight you want to know
+}, 60000);

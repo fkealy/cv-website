@@ -57,6 +57,7 @@ import { BALL_COOK, BALL_EVERY, BALL_GIANT, BALL_R, FED, FOCUS, FORAGE_RATE, SOR
 import { afterWinter, biggest, harvestDay, isHarvest, mostOf, nightsTo, PER_BEE, season0, seasonOf, startAt, STEP, stepOf } from './hive/harvest';
 import { giantOn, raidOf } from './hive/raids';
 import { createSight } from './hive/sight';
+import { createLoads } from './hive/loads';
 import { createFlock, hum, steerSwarm, type Steer } from './hive/flight';
 import { collection, honeyOf, HONEYS, mixBar, mixSay, NAMED, pct, plain, PURE, pureJars, pureSoFar, worthOf } from './hive/mix';
 import { fillingJar, jarHTML, loadJars, packHTML, paintJars } from './hive/jars';
@@ -1497,6 +1498,11 @@ export function createHiveGame(o: Opts) {
   };
   const swarmTex = stripes(['#1a1208', '#e9a21a', '#1a1208', '#f0b02a', '#1a1208', '#e09a18', '#1a1208', '#e9a21a']);
   const swarmMesh = insectSet(flyingBee(), swarmTex, MAX_SWARM + MAX_GUARDS + 1, '#ffffff', 0.85, '#ffc865', 0.4); // + 1 for the dancer
+  // what each of them's carrying: her baskets and her belly fill as she works
+  const loads = createLoads(MAX_SWARM + MAX_GUARDS + 1);
+  scene.add(loads.mesh);
+  loads.mesh.layers.enable(MIRROR);
+  swarmMesh.ab.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array((MAX_SWARM + MAX_GUARDS + 1) * 3).fill(1), 3);
   // the swarm wears the colours of the bees picked for the colony: a black bee
   // colony really is dark, an Italian one golden. A local mix is the old amber
   const strewn: number[] = [], flock = createFlock(); // how far each is on the wing, rather than at her place in the swarm, and how she's flying
@@ -6542,6 +6548,7 @@ export function createHiveGame(o: Opts) {
           sipped += take * (1 - spc.pollen);
           // pollen-only flowers trade nectar for it; the rest give a little pollen on top
           pollenIn += take * (spc.pollen + (spc.pb ?? 0));
+          loads.take(b.w, take * (1 - spc.pollen), take * (spc.pollen + (spc.pb ?? 0)), spc.key);
           if (Math.random() < dt * 0.8) burst(tx, f.hy + 0.08, tz, 1, '#ffd27a', 0.5);
           }
         } else {
@@ -7090,7 +7097,10 @@ export function createHiveGame(o: Opts) {
     cloudX = P.x; cloudZ = P.z;
     const pack = { x: P.x, y: FLY + 0.05, z: P.z, vx: cloudVX, vz: cloudVZ, a: P.a, count: swarm.length, loose: phase === 'evening' ? 1.5 : phase === 'defend' ? 0.7 : 1 };
     if (loose && dt > 0) flock.apart(swarm.length, (i) => (strewn[i] ?? 0) > 0.3);
+    const laden = phase === 'forage' || phase === 'home';
     swarm.forEach((b, i) => {
+      if (!laden) loads.empty(b.w, dt, o.reduceMotion);
+      const heavy = loads.heavy(b.w); // she hangs lower, tail down
       const seated = settle.on || settle.homing, on = !b.landed && !b.f && !seated ? loose : 0, was = strewn[i] ?? 0;
       // taking off, she's flying from the first beat, from right where she was. Then she eases back to her place, if she has one to hold
       const k = (strewn[i] = on && was <= 0 && flock.wings[i] ? 1 : was + THREE.MathUtils.clamp(on - was, -3.2 * dtRaw, 2.5 * dtRaw));
@@ -7104,7 +7114,7 @@ export function createHiveGame(o: Opts) {
         // and never quite still: a hum of small loops, and only a tremble once she's going in to a flower or holding her place in a fight
         const hm = o.reduceMotion ? null : hum(i, t, Math.min(1, w.s / 7)), hk = hm ? go * (phase === 'defend' ? 0.4 : b.f ? 0.25 : 1) : 0;
         const near = b.f ? THREE.MathUtils.clamp(1 - Math.hypot(b.f.x - b.x, b.f.z - b.z) / 0.8, 0, 1) : 0, off = Math.atan2(Math.sin(-w.h - b.yaw), Math.cos(-w.h - b.yaw));
-        putInsect(swarmMesh, i, THREE.MathUtils.lerp(Math.sin(i * 2.4) * 0.12, THREE.MathUtils.lerp(b.x, w.x, ease), go) - arc * (0.25 + 0.25 * Math.sin(i * 1.9)) + (hm ? hm.x * hk : 0), THREE.MathUtils.lerp(0.3, THREE.MathUtils.lerp(b.y, w.y, ease), go) + arc * 0.25 + (hm ? hm.y * hk : 0), THREE.MathUtils.lerp(-0.6, THREE.MathUtils.lerp(b.z, w.z, ease), go) + (hm ? hm.z * hk : 0), BEE, b.yaw + off * face + (hm ? hm.nose * hk : 0), w.bank * face + (hm ? hm.roll * hk : 0), Math.sin(t * 50 + b.ph), THREE.MathUtils.lerp(near * 0.5, w.pitch, ease));
+        putInsect(swarmMesh, i, THREE.MathUtils.lerp(Math.sin(i * 2.4) * 0.12, THREE.MathUtils.lerp(b.x, w.x, ease), go) - arc * (0.25 + 0.25 * Math.sin(i * 1.9)) + (hm ? hm.x * hk : 0), THREE.MathUtils.lerp(0.3, THREE.MathUtils.lerp(b.y, w.y, ease), go) - heavy * 0.09 + arc * 0.25 + (hm ? hm.y * hk : 0), THREE.MathUtils.lerp(-0.6, THREE.MathUtils.lerp(b.z, w.z, ease), go) + (hm ? hm.z * hk : 0), BEE, b.yaw + off * face + (hm ? hm.nose * hk : 0), w.bank * face + (hm ? hm.roll * hk : 0), Math.sin(t * 50 + b.ph), THREE.MathUtils.lerp(near * 0.5, w.pitch, ease) + heavy * 0.2);
       } else if (settle.homing) {
         const w = settle.walk(i);
         putInsect(swarmMesh, i, b.x, b.y, b.z, w.gone ? 0.0001 : BEE * 0.8, b.yaw, Math.sin(t * 24 + b.ph) * 0.05 * (w.w > 0 && w.w < 1 ? 1 : 0), w.land < 1 ? Math.sin(t * 50 + b.ph) : -1.2, 0, w.land < 1 ? 0 : 1.12);
@@ -7121,6 +7131,7 @@ export function createHiveGame(o: Opts) {
         const fan = i < 12 && Math.hypot(b.x, b.z) < 1.1 && b.y < 0.2;
         putInsect(swarmMesh, i, b.x, b.y, b.z, BEE, b.yaw, 0, fan ? Math.sin(t * 70 + b.ph) : -0.7 + Math.sin(t * 4 + b.ph) * 0.1, fan ? -0.2 : 0);
       }
+      loads.dress(i, m4, b.w, swarmMesh.ab);
     });
     if (dancer) {
       // on the grass, buzzing its wings and shaking its body through the waggle run
@@ -7134,6 +7145,9 @@ export function createHiveGame(o: Opts) {
     }
     swarmMesh.ab.count = swarmMesh.front.count = swarmMesh.fur!.count = gi;
     swarmMesh.wings.count = gi * 2;
+    for (let i = swarm.length; i < gi; i++) loads.dress(i, m4, null, swarmMesh.ab);
+    loads.done(gi);
+    swarmMesh.ab.instanceColor!.needsUpdate = true;
     // each kind in its own model: wasps, European hornets, and the Asian hornet for the rest
     const used = new Map(foeSets.map((m) => [m, 0]));
     enemies.forEach((e) => {
@@ -7449,7 +7463,7 @@ export function createHiveGame(o: Opts) {
     // the top bar only carries what matters now. The hive's health is by the hive in the
     // afternoon, the venom's round the swarm and its size floats over it, so none of them go up here
     elHive.parentElement!.hidden = true;
-    elBees.parentElement!.hidden = !(onStage && (phase === 'forage' || phase === 'home' || phase === 'defend'));
+    elBees.parentElement!.hidden = !(onStage && phase === 'defend'); // in the morning you can see them, and any gained or lost say so as they go
     // the top bar says what each number is on the first day, then it's icons
     hud.classList.toggle('is-new', day <= 1);
     // on a phone the fight has the screen to itself: the meadow shows what the boxes used to say
@@ -7800,7 +7814,7 @@ export function createHiveGame(o: Opts) {
   const probe = {
     scene, firstFlight, eve, settle, visitors, wildflowers, farm, set weather(k: WeatherKey | null) { weatherSet = k; }, set hour(k: number) { tod = todShown = k; },
     P, enemies, patches, towers, today, save, mouseAt, aimV: aimV0, RING_ORDER, TOWERS,
-    get swarm() { return swarm; }, swarmMesh, get phase() { return phase; }, get day() { return day; }, set day(n: number) { day = n; }, get bees() { return swarm.length; }, get base() { return base; }, set base(v: number) { base = v; }, get cell() { return cell; }, set cell(v: 0 | 1 | 2) { cell = v; }, night, evening, goIn,
+    get swarm() { return swarm; }, swarmMesh, loads, get phase() { return phase; }, get day() { return day; }, set day(n: number) { day = n; }, get bees() { return swarm.length; }, get base() { return base; }, set base(v: number) { base = v; }, get cell() { return cell; }, set cell(v: 0 | 1 | 2) { cell = v; }, night, evening, goIn,
     get hp() { return hiveHp; }, set hp(v: number) { hiveHp = v; }, get honey() { return honey; }, set honey(v: number) { honey = v; }, get mites() { return mites; }, set mites(v: number) { mites = v; }, get queens() { return queens; }, set queens(v: number) { queens = v; },
     get reducer() { return reducer; }, get place() { return place; }, set place(v: number) { place = v; }, get moves() { return moves; }, get heat() { return heat; }, set heat(v: number) { heat = v; },
     ringsAt: () => { const r = o.root.getBoundingClientRect(); return SLOTS.map((s, i) => { const p = project(s.x, 0, s.z); return { i, x: Math.round(((p.x + 1) / 2) * r.width), y: Math.round(((1 - p.y) / 2) * r.height) }; }); },

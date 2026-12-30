@@ -1801,7 +1801,13 @@ import V2Layout from '../layouts/V2Layout.astro';
     .hg.is-new .hg-stat > .hg-hex, .hg.is-new .hg-stat > .hg-drop, .hg.is-new .hg-stat > .hg-beeic { display: none; }
     .hg-nec { padding: 0.12rem 0.38rem 0.12rem 0.32rem; gap: 0.2rem; }
     @media (max-width: 430px) {
-      /* there isn't room for 4 words and the way out */
+      /* room for the 3 words, if the way out is only its bars and the drop makes way */
+      .hg.is-new .hg-menub { width: 2.75rem; padding: 0; gap: 0; justify-content: center; font-size: 0; }
+      .hg.is-new .hg-menub i { width: 0.7rem; height: 0.85rem; }
+      .hg.is-new .hg-nec .hg-drop { display: none; }
+      .hg.is-new :is(.hg-nec, .hg-pol, .hg-honeyp) .hg-lbl { letter-spacing: 0.02em; }
+    }
+    @media (max-width: 370px) {
       .hg.is-new :is(.hg-nec, .hg-pol) .hg-lbl { display: none; }
       .hg.is-new .hg-nec .hg-drop { display: inline-block; }
     }

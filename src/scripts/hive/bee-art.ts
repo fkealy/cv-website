@@ -37,7 +37,7 @@ export const beeArt = () => {
       const x = 0.13 - l * 0.095;
       parts.push(paint(tube([[x, -0.09, 0.06 * k], [x + 0.02 - l * 0.03, -0.17, 0.17 * k], [x - 0.07 - l * 0.05, -0.27, 0.15 * k], [x - 0.13 - l * 0.06, -0.31, 0.13 * k]], 0.014), '#2a1c10'));
     }
-    parts.push(paint(ball(0.045, [-0.125, -0.25, 0.155 * k], [1.35, 0.95, 0.8], 8), '#f2b330')); // pollen
+    // the pollen on her legs isn't part of her: it comes and goes (loads.ts)
   }
 
   // the front wing is long, the back one short and tucked in behind it
