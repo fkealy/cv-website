@@ -117,6 +117,4 @@
 /* the catalogue on the bench */
 .ar-find.is-book .ar-label { left: clamp(6.5rem, var(--lx, 50%), 100% - 6.5rem); top: var(--ly, 60%); translate: -50% -100%; opacity: 1; }
 .hg-arrive .is-finders { z-index: 8; pointer-events: auto; }
-.hg-arrive .is-finders .fk-sheet { padding-top: 3.4rem; }
 .hg-arrive[data-at='shop'] .ar-skip { z-index: 10; }
-.hg-arrive:has(.is-finders:not([hidden])) .ar-skip { color: #141013; }

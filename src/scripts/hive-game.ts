@@ -74,7 +74,7 @@ import { addDay, deeds0, knownFor, newRecord, queenOf, recordsOf, type Reigned, 
 import { BEATS, createNightComb } from './hive/night-comb';
 import { COVER_PICKS, createShare } from './hive/share';
 import { createShed, shedHTML } from './hive/shed';
-import { bob, createFinders, goodOf, GOODS, type GoodKey, isHive, JAR_BOB, PURE_BOB } from './hive/finders';
+import { bob, createFinders, ON_BENCH, goodOf, GOODS, type GoodKey, isHive, JAR_BOB, PURE_BOB } from './hive/finders';
 import { createNotebook } from './hive/notebook';
 import type { NoteDeps, NotePage, Page, FindersDeps, PostDeps, ShelfDeps, TreeDeps, TreeQueen } from './hive/pages';
 import { createPost, postFor } from './hive/post';
@@ -2939,6 +2939,7 @@ export function createHiveGame(o: Opts) {
   let apLook = false; // out through the map mid-day: only to look, as today's already somewhere
   let shedT = 0;
   const shedDraw = () => {
+    finders.warm();
     const w = loadWorld(), up = views.at.height === 'apiary', out = !up && (phase === 'forage' || phase === 'home');
     const r = w.cols.find((c) => c.id === (up ? apOffer : '')) ?? w.cols.find((c) => c.id === w.active) ?? w.cols[0];
     const spares = w.cols.reduce((n, c) => n + (!up && c.id === w.active ? queens : c.queens ?? 0), 0);
@@ -3315,7 +3316,7 @@ export function createHiveGame(o: Opts) {
   const pageEl = (tab: string) => $(`[data-page="${tab}"]`);
   // ---- “Finders Keepers” ----
   const shopDeps: FindersDeps = {
-    first: false, bob: () => save.bob,
+    first: false, still: o.reduceMotion, bob: () => save.bob,
     goods: () => Object.fromEntries(GOODS.map((g) => {
       const sent = save.sent?.keys.includes(g.key) ? (orderIn() ? 'It\'s at the door' : 'On its way') : '', f = save.up.floor;
       return [g.key, { has: sent || (isHive(g.key) ? (hiveLocked(g.key) ? '' : "You've got one") : g.key === 'floor' && f > 1 ? "You've got the best" : g.key === 'suit' && save.suit ? "You've got one" : ''),
@@ -3331,7 +3332,8 @@ export function createHiveGame(o: Opts) {
       store(save);
     },
   };
-  const pages: Record<string, Page> = { shop: createFinders(pageEl('shop'), shopDeps), line: createTree(pageEl('line'), treeDeps), jars: createShelf(pageEl('jars'), shelfDeps), guide: createNotebook(pageEl('guide'), noteDeps), post: createPost(pageEl('post'), postDeps) };
+  const finders = createFinders(pageEl('shop'), shopDeps);
+  const pages: Record<string, Page> = { shop: finders, line: createTree(pageEl('line'), treeDeps), jars: createShelf(pageEl('jars'), shelfDeps), guide: createNotebook(pageEl('guide'), noteDeps), post: createPost(pageEl('post'), postDeps) };
   const SHED_ITS: Record<string, string> = { line: '[data-far="line"]', jars: '[data-far="jars"]', guide: '[data-pause-guide]', post: '[data-shed-post]', shop: '[data-shed-shop]' };
   // ---- the start of the game (hive/arrival.ts) ----
   let meadowN = 0;
@@ -3340,6 +3342,8 @@ export function createHiveGame(o: Opts) {
     hang: (n) => { newcomer = { id: 'new', n, mum: null, at: 0, day: 1, col: '', br: 'buckfast' }; pages.line.far?.($('[data-far="line"]')); },
   });
   let nearing = false; // on the way up to something, or back from it
+  /** the catalogue's in your hands, with the shed behind it */
+  const inHand = (yes: boolean) => { elColony.classList.toggle('is-held', yes); elPause.classList.toggle('is-near', yes); elPause.inert = yes; shed.lend('catalogue', yes); };
   const openBook = (tab: string, at = '') => {
     if (nearing) return;
     bookTab = tab;
@@ -3349,11 +3353,24 @@ export function createHiveGame(o: Opts) {
     $('[data-colony-back] span').textContent = views.from?.sheet === 'pause' ? 'Shed' : 'Back';
     // a flower you've just found opens at its page. Otherwise it's the contents
     pages[tab].open(at);
+    if (tab === 'shop' && fromShed) { // that's picked up off the bench, so the shed stays where it is
+      const from = shed.corners('catalogue', ON_BENCH); // before it's gone
+      inHand(true);
+      const up = finders.lift(from);
+      if (up) { nearing = true; void up.then(() => { nearing = false; }); }
+      return;
+    }
     if (fromShed && !o.reduceMotion) { nearing = true; elColony.classList.add('is-moving'); void shed.near($(it), pageEl(tab), pages[tab].spot?.() ?? null).then(() => { nearing = false; elColony.classList.remove('is-moving'); }); }
   };
   // out of the book, the apiary or a hive, a step at a time, the way you came
   const closeBook = () => {
     if (nearing || pages[bookTab].back()) return;
+    if (elColony.classList.contains('is-held')) {
+      const down = () => { nearing = false; inHand(false); views.back(); $('[data-resume]').focus({ preventScroll: true }); };
+      const gone = finders.lift(shed.corners('catalogue', ON_BENCH), true);
+      if (gone) { nearing = true; void gone.then(down); } else down();
+      return;
+    }
     const spot = pages[bookTab].spot?.() ?? null, page = pageEl(bookTab), to = views.back();
     if (to.sheet === 'pause') {
       $('[data-resume]').focus({ preventScroll: true });

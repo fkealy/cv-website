@@ -14,9 +14,9 @@
 // Nothing's saved, and it never reads the save: it gives back who you are and what
 // she's called. It has dice of its own, never the game's.
 import { cleanName, escHTML, type HiveKind, type Keeper, KEEPER_NAMES, KEEPER_ROWS, NAME_MAX, QUEEN_NAMES } from './catalogue';
-import { createFinders, GOODS, type GoodKey, goodOf, isHive, POCKET } from './finders';
+import { createFinders, GOODS, ON_BENCH, type GoodKey, goodOf, isHive, POCKET } from './finders';
 import { handLong, loadHand, write } from './hand';
-import { metre, type Stood } from './shed';
+import { metre, type Shed, type Stood } from './shed';
 import { THINGS } from './shed-where';
 import { START } from './start-where';
 
@@ -75,6 +75,8 @@ export type ArrivalDeps = {
     draw: () => void;
     /** stand somewhere in it. null: as it was */
     stand: (to: Stood | null) => void;
+    corners: Shed['corners'];
+    lend: Shed['lend'];
   };
   /** puts her up on the queens' wall, however that's drawn */
   hang: (name: string) => void;
@@ -100,7 +102,7 @@ const dice = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = M
 /** a queen's name goes in a lot of places, so nothing in it can be mistaken for the page's own code */
 export const queenName = (x: string, or: string) => cleanName(x.replace(/[<>&"`]/g, '')) || or;
 
-const S0 = { door: 0, walk: 0, lamp: 0, note: 0, desk: 0, cut: 0, open: 0, move: 0, lift: 0, bench: 0, lid: 0, rise: 0, big: 0, way: 0, meet: 0, tag: 0, hand: 0, close: 0, day: 0 };
+const S0 = { door: 0, walk: 0, lamp: 0, note: 0, cut: 0, open: 0, move: 0, lift: 0, bench: 0, lid: 0, rise: 0, big: 0, way: 0, meet: 0, tag: 0, hand: 0, close: 0, day: 0 };
 
 // the bees on the frame are the game's own, as models/start-bees.ts drew them. EM is a cell of comb, in metres
 const CELL = { w: 208, h: 128, em: 48, off: -0.35 }, EM = 0.0062, LONG = EM * 2.05;
@@ -215,7 +217,7 @@ export function createArrival(root: HTMLElement, d: ArrivalDeps) {
     if (scene === 'wall') { // all of the queens' roll that fits, and then a step nearer
       const [w, h] = H > W ? [1.3, 1.5] : [2, 1.42];
       p = { ...mid, a: 90, y: ROLL_Y, k: Math.max(1, Math.min((W * 0.94) / (w * u), (H * 0.7) / (h * u))) * mix(1, 1.08, S.close), cy: 0.44 };
-    } else p = from(from({ ...mid, k: 0.82 }, { ...mid, x: -Math.max(0, 0.86 - W / 2 / u) * 1.6 }, S.walk), { a: 0, x: BOOK.x, y: BOOK.y, k: 1.9, cx: 0.5, cy: 0.56 }, S.desk); // the bench, from the door, and then the catalogue on it
+    } else p = from({ ...mid, k: 0.82 }, { ...mid, x: -Math.max(0, 0.86 - W / 2 / u) * 1.6 }, S.walk); // the bench, from the door
     d.shed.stand({ wall: 'bench', x: p.x, y: p.y, k: p.k, cx: p.cx, cy: p.cy, more: p.a });
     // its label's just over it
     E.book.style.setProperty('--lx', `${p.cx * W + (BOOK.x - p.x) * u * p.k}px`); E.book.style.setProperty('--ly', `${p.cy * H - (BOOK.y + 0.045 - p.y) * u * p.k}px`);
@@ -273,7 +275,7 @@ export function createArrival(root: HTMLElement, d: ArrivalDeps) {
     d.room.classList.toggle('is-gone', !inRoom);
     if (inRoom) drawRoom();
     show(E.dim, inRoom && scene !== 'wall' ? 0.96 * (1 - S.lamp) : 0);
-    show(E.dust, scene === 'front' ? S.walk * 0.8 : scene === 'shop' ? 0.8 * (1 - S.desk) : 0);
+    show(E.dust, scene === 'front' ? S.walk * 0.8 : scene === 'shop' ? 0.8 : 0);
     show(E.day, S.day); show(E.cut, S.cut); show(E.card, 1 - S.note);
     if (scene === 'front') drawFront();
     if (scene === 'step') drawStep();
@@ -422,22 +424,27 @@ export function createArrival(root: HTMLElement, d: ArrivalDeps) {
   };
   /** the catalogue on the bench: a hive to put them in, and whatever else 20 bob gets */
   const shop = createFinders(E.shop, {
-    first: true, bob: () => POCKET, waiting: () => '', goods: () => Object.fromEntries(GOODS.filter((g) => g.key !== 'topbar').map((g) => [g.key, {}])),
+    first: true, still: d.still, bob: () => POCKET, waiting: () => '', goods: () => Object.fromEntries(GOODS.filter((g) => g.key !== 'topbar').map((g) => [g.key, {}])),
     send: (keys) => { order = keys; const h = keys.find(isHive); if (h) d.ordered(h); sent?.(); },
   });
   const ordering = async () => {
+    shop.warm();
     go('shop', "The bench. There's a box of bees on it, and a catalogue");
     await rest(900);
     say("That's the nuc on the bench. The bees need a proper hive, and you've got 20 bob.");
     await choose(E.book);
     E.book.hidden = true; say('');
-    await to('desk', 1, 800);
-    E.shop.hidden = false;
-    await mine(new Promise<void>((r) => { sent = r; shop.open(''); }));
+    // it's the one off the bench: it comes up into your hands, and goes back down when you're done
+    const down = d.shed.corners('catalogue', ON_BENCH);
+    E.shop.hidden = false; shop.open('');
+    d.shed.lend('catalogue', true);
+    const posted = mine(new Promise<void>((r) => { sent = r; }));
+    await mine(shop.lift(down) ?? Promise.resolve());
+    await posted;
     sent = null;
-    E.shop.hidden = true;
+    await mine(shop.lift(d.shed.corners('catalogue', ON_BENCH), true) ?? Promise.resolve());
+    d.shed.lend('catalogue', false); E.shop.hidden = true;
     say("That's in the post, then.");
-    void to('desk', 0, 1000);
   };
   const knocking = async () => {
     await rest(1300);
@@ -561,7 +568,7 @@ export function createArrival(root: HTMLElement, d: ArrivalDeps) {
     trip++; on = false; scene = ''; drag = null; moves = []; press = null;
     cancelAnimationFrame(raf); raf = 0;
     d.room.classList.remove('is-arrival', 'is-gone'); d.room.querySelector('.ar-was')?.remove(); d.room.inert = false; d.room.style.translate = '';
-    d.shed.stand(null);
+    d.shed.stand(null); d.shed.lend('catalogue', false);
     // a phone needs the room back
     pics().forEach((i) => i.removeAttribute('src')); bees = null; all = []; E.bees.width = E.bees.height = 1;
   };

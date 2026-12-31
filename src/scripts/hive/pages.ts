@@ -138,6 +138,8 @@ export type PostDeps = {
 
 // ---- the catalogue (finders.ts) ----
 export type FindersDeps = {
+  /** no moving */
+  still: boolean;
   /** the very first order: it has to have a hive in it, and only 1 */
   first: boolean;
   bob(): number;

@@ -266,6 +266,14 @@ export function createShed(root: HTMLElement, still: boolean) {
     },
     /** where x, y on the wall you're facing is on the screen just now, and how many pixels a metre is */
     where: (x: number, y: number) => { if (!W && !measure()) return null; const l = lens(); return { x: W / 2 + l.x + x * u * l.k, y: H / 2 + l.y - y * u * l.k, u: u * l.k }; },
+    /** where points on the picture of something are on the screen now, however you're turned. They're 0 to 1 across and down it */
+    corners: (k: Pic, at: readonly (readonly [number, number])[]) => {
+      if (!W && !measure()) return null;
+      const [w, x0, x1, y0, y1] = PICS[k], l_ = lens(), off = wrap(a - ROUND.indexOf(w) * 90) * RAD, P = ROOM.half;
+      return at.map(([fx, fy]) => { const x = x0 + (x1 - x0) * fx, y = y1 - (y1 - y0) * fy, z = P * Math.cos(off) - x * Math.sin(off), s = (P / z) * u * l_.k; return [W / 2 + l_.x + (x * Math.cos(off) + P * Math.sin(off)) * s, H / 2 + l_.y - y * s] as const; });
+    },
+    /** it's in your hands, so it isn't there */
+    lend: (k: Pic, gone: boolean) => { root.querySelectorAll<HTMLElement>(`[data-its="${k.split('_')[0]}"]`).forEach((i) => { i.style.visibility = gone ? 'hidden' : ''; }); },
     get facing() { return facing(); },
     /** round to a wall */
     face: (w: WallName, ms = 620) => turnTo(ROUND.indexOf(w) * 90, ms),
