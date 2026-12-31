@@ -11,7 +11,7 @@
 #   $B -b --factory-startup -P models/shed.py -- out=<dir> state=full things=all [ppm=520] [spp=24]
 #   bun models/shed-sheet.ts <dir>    puts them in public/assets/hive/shed/, and says where everything is
 #
-# Parcels, the catalogue and the sheet are in the bare one, and the rest in full.
+# Parcels, the first box of bees, the catalogue and the sheet are in the bare one, and the rest in full.
 # ppm is pixels to a metre: 200 with spp=16 is a quick look, about a minute each. The real thing
 # is about 15 minutes each. faces=door only does that wall (faces= does none), things=order,map only
 # those, and state=desk is the bench from above, for reading the post on.
@@ -103,7 +103,7 @@ W_DARK = wood('dark', (.085, .042, .022), (.030, .013, .007), 170, .5, .6, .6, .
 W_NEW = wood('new', (.66, .44, .235), (.43, .235, .098), 210, .25, .5, .6, .12, (.75, .56, .36), .16, grime=.08, relief=.6)
 W_OLD = wood('old', (.40, .27, .155), (.19, .105, .05), 180, .7, .8, .68, .8, (.62, .47, .31), .3, grime=.6)
 W_FRAME = wood('frame', (.40, .27, .155), (.19, .105, .05), 180, 0, .75, .5, .9, paint=(.66, .60, .46), chip=.42, grime=.4)
-W_NUC = [wood(f'nuc{i}', (.44, .29, .165), (.22, .12, .055), 180, 0, .7, .52, .6, paint=c, chip=.36, grime=.3) for i, c in enumerate([(.20, .33, .30), (.62, .43, .13), (.46, .17, .10)])]
+W_NUC = [wood(f'nuc{i}', (.44, .29, .165), (.22, .12, .055), 180, 0, .7, .52, .6, paint=c, chip=.36, grime=.3) for i, c in enumerate([(.20, .33, .30) if 'state=full' in sys.argv else (.50, .565, .52), (.62, .43, .13), (.46, .17, .10)])]
 def metal(name, col, dull, rough=.34, spots=.3, scale=1, bump=.0004):
     g = G(mat(name, Metallic=1.0)); P = g.v('ADD', g.co, g.vec(g.f('MULTIPLY', g.new('ObjectInfo').outputs['Random'], 9), 0, 0)); a = g.noise(P, (14 * scale,) * 3, 6, .68); s_ = g.noise(P, (30, 30, 500), 3); d = g.f('MAXIMUM', g.f('MULTIPLY', g.step(a, .46, .66), spots), g.f('MULTIPLY', g.step(g.tuck(.04), .35, .9), .85))
     c = g.mix(d, col, dull); g.bump(g.f('ADD', g.noise(P, (22, 22, 22), 2), g.f('MULTIPLY', s_, .12)), bump * 4, .5)
@@ -646,6 +646,7 @@ low('queens', 1); low('shelves', 3)
 CX = (JARS[0] + JARS[1]) / 2; CUP = turn(3) @ T(-CX, 0, LOWZ + .02 - TOP)
 move(SETS['case'], CUP); [o.__setattr__('hide_render', False) for o in SETS['case']]
 if BARE:
+    move(NUCS[0], T(-.42 - NX[0], 0, 0)); [o.__setattr__('hide_render', False) for o in NUCS[0]]; thing('nuc', NUCS[0])   # the last keeper's bees, on the bench
     with wallside('shelves', 3): cobweb(-.55, -.21, LOWZ + 1.55, -1, 1, .26); cobweb(1.96, -.06, ROOF - .13, -1, -1, .5)
 else:
     for i_, (n_, dx) in enumerate(zip(NUCS, (-.40, 0, .40))): move(n_, turn(1) @ T(dx - NX[i_], .08, LOWZ + .02 - TOP)); [o.__setattr__('hide_render', False) for o in n_]; thing(f'nuc{i_ + 1}', n_)

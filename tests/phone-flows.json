@@ -787,11 +787,7 @@
     "steps": [
       [
         "start outside",
-        "await tap('[data-start]', 500); for (let i = 0; i < 200 && !document.querySelector('[data-ar=\"door\"].is-ready'); i++) await wait(50); await wait(500);"
-      ],
-      [
-        "start mirror",
-        "await tap('[data-ar=\"door\"]', 300); for (let i = 0; i < 200 && !document.querySelector('[data-ar=\"card\"]:not([hidden])'); i++) await wait(50); await wait(500);"
+        "await tap('[data-start]', 500); for (let i = 0; i < 200 && !document.querySelector('[data-ar=\"go\"].is-ready'); i++) await wait(50); await wait(500);"
       ],
       [
         "start bench",
@@ -815,11 +811,11 @@
       ],
       [
         "start step",
-        "await tap('[data-ar=\"doorin\"]', 300); for (let i = 0; i < 200 && !document.querySelector('[data-ar=\"nuc\"].is-ready'); i++) await wait(50); await wait(500);"
+        "await tap('[data-ar=\"doorin\"]', 300); for (let i = 0; i < 200 && !document.querySelector('[data-ar=\"parcel\"].is-ready'); i++) await wait(50); await wait(500);"
       ],
       [
         "start box",
-        "await tap('[data-ar=\"nuc\"]', 300); for (let i = 0; i < 200 && !document.querySelector('[data-ar=\"lid\"].is-ready'); i++) await wait(50); await wait(500);"
+        "await tap('[data-ar=\"parcel\"]', 300); for (let i = 0; i < 200 && !document.querySelector('[data-ar=\"lid\"].is-ready'); i++) await wait(50); await wait(500);"
       ],
       [
         "start bees",

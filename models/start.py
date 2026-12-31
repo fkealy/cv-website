@@ -1,15 +1,14 @@
-# The start of the game: the beekeeper's hut from outside, its door, the box somebody's left on
-# the step, you in the mirror, the card you fill in, and the box open with a frame out of it.
+# The start of the game: the beekeeper's hut from outside, its door, the parcels on
+# the step, the card that asks your name, and the box of bees open with a frame out of it.
 #
 #   /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P models/start.py -- out=<dir> [only=front,door...] [spp=48] [k=1]
 #   bun models/start-sheet.ts <dir>    puts them in public/assets/hive/start/, and says where everything is
 #
 # k is how big the pictures are next to how the game has them: k=.3 with spp=16 is a quick look.
 # They're made for an upright phone. front-wide and step-wide are the same places with more wall at
-# the sides, for a laptop. The names for only: front front-wide door door-in (and floor-shut) step step-wide nuc mirror keeper keeper-back card tag box lid frame.
+# the sides, for a laptop. The names for only: front front-wide door door-in (and floor-shut) step step-wide parcel card tag box lid frame.
 # The first half (what things are made of, and shapes) is the shed's own, from models/shed.py, so
-# the timber's the same timber. The suit's cloth is hung by Blender, which takes a couple of
-# minutes, and is kept in <dir> for next time.
+# the timber's the same timber.
 import bpy, math, sys, os, random, json
 from mathutils import Vector as V, Matrix, noise as NZ
 from mathutils.geometry import delaunay_2d_cdt
@@ -396,7 +395,7 @@ if want('front', 'front-wide', 'door'):
     front_wall(); yard(int(30000 * float(arg.get('grass', 1)))); climber(-1.30, 3)
     LX_, LZ_ = .685, 1.40; cyl(LX_, -.075, LZ_ + .337, .006, .10, RUST, (pi / 2, 0, 0), 20); tube([(LX_, -.12, LZ_ + .337), (LX_, -.150, LZ_ + .337), (LX_, -.160, LZ_ + .350)], .006, RUST); box(LX_, -.030, LZ_ + .337, .040, .010, .085, RUST, .004, knots=0); lantern(T(LX_, -.140, LZ_ + .028, .25))
     can_(T(.715, -.27, slope(.715, -.27) + .005, pi - .35))
-    y_ = -.34; g0 = slope(1.86, y_ - .2) + .02; box(1.86, y_, g0 + .02, .62, .40, .05, W_OLD, .006, wob=.003); super_(1.86, y_, g0 + .045, .03, W_BOX); super_(1.875, y_ + .01, g0 + .196, -.05, W_OLD); super_(1.85, y_, g0 + .347, .06, W_NUC[2]); box(1.85, y_, g0 + .510, .49, .49, .020, W_OLD, .004, (0, 0, .02), 'x', .002)
+    y_ = -.34; g0 = slope(1.86, y_ - .2) + .02; box(1.86, y_, g0 + .02, .62, .40, .05, W_OLD, .006, wob=.003); super_(1.86, y_, g0 + .045, .03, W_BOX); super_(1.875, y_ + .01, g0 + .196, -.05, W_OLD); super_(1.85, y_, g0 + .347, .06, W_PARCEL[2]); box(1.85, y_, g0 + .510, .49, .49, .020, W_OLD, .004, (0, 0, .02), 'x', .002)
     with made(T(1.20, -.10, 0, 0, -.10, -.05)): tube([(0, 0, -.10), (.002, 0, .5), (0, 0, 1.12)], .0145, W_OLD); box(0, 0, 1.15, .125, .026, .030, W_OLD, .010, knots=0)   # a spade, left out
     # eaves over it all, out of the picture but for their feet
     box(0, -.20, 2.62, 7, .50, .03, W_POST, .004, (.36, 0, 0), wob=.002)
@@ -484,8 +483,8 @@ def string(pts, r=.00085):   # 2 strands, twisted round each other
         tube(q, r, STRING, 3)
 def light_out(): lamp('SUN', (2.6, 5.2, 3.6), (0, 0, .4), 8, (1, .74, .46), .02); lamp('AREA', (0, 4.6, 2.4), (0, 0, .6), 170, (.86, .92, 1), 4.5, 3.4)   # the morning, which is in front of you now
 def light_in(k=1): lamp('AREA', (-2.6, -3.6, 3.2), (-.3, 0, 1.3), 190 * k, (1, .78, .54), 1.6); lamp('AREA', (2.2, -4.2, 2.6), (.6, 0, 1.2), 70 * k, (1, .80, .60), 2.4); lamp('AREA', (0, -3.6, .6), (0, 0, .6), 16 * k, (.80, .86, 1), 5, 1)
-NX_, NY_, NT_ = .035, .405, 1.02   # where the box is on the step, and how it's been put down
-if want('step', 'step-wide', 'door-in', 'nuc'):
+NX_, NY_ = .015, .43   # where it is on the step
+if want('step', 'step-wide', 'door-in', 'parcel'):
     fresh(23, .55, (.10, .12, .15), .5)
     x = -3.3
     while x < 3.3:
@@ -511,27 +510,26 @@ if want('step', 'step-wide', 'door-in', 'nuc'):
         else: bloom(Y2, Y2, t, V((0, -.7, .7)), .014, 5, .6, .7, 1.2)
     M_.end('grass', GRASS); S2.end('stems', LEAF); W2.end('white', petal('white', (.62, .58, .47), (.88, .85, .75))); Y2.end('yellow', petal('yellow', (.62, .34, .015), (.88, .60, .05)))
     light_out(); light_in(); OUTIN = things()
-    parts = nuc_box(T(NX_, NY_, -.0125, NT_)); hx = None
-    # its tag, tied to the lifting bar at the end you can see, and lying against the box
-    TM = T(NX_, NY_, -.0125, NT_) @ T(-.482 / 2 - .024, .012, .119) @ Matrix.Rotation(-pi / 2, 4, 'Z') @ Matrix.Rotation(.10, 4, 'Y'); before = things(); hx = tagged(TM @ Matrix.Translation(V((.004, 0, 0))), .092, .047); L2 = lambda *p: tuple(TM @ V(p)); string([L2(hx + .004, .001, 0), L2(hx + .001, -.004, .012), L2(hx + .010, -.004, .040), L2(hx + .020, .002, .068)]); string([L2(hx + .004, .001, 0), L2(hx + .006, .003, .014), L2(hx + .016, -.003, .042), L2(hx + .022, .002, .068)])
-    NUC = set(sum(parts.values(), [])) | (things() - before)
-    # what you sent for, behind it: brown paper and string
+    # what you sent for: brown paper and string, with a label to write a name on
     KRAFT = mat('kraft', Base_Color=(.42, .27, .14), Roughness=.85); TWINE = mat('twine', Base_Color=(.78, .68, .48), Roughness=.9); SLIP = mat('slip', Base_Color=(.80, .74, .60), Roughness=.9)
-    for x, y, z, a, b, c, t in ((-.25, .56, -.018, .44, .26, .30, .10), (-.27, .55, .283, .27, .19, .12, -.18)):
-        P_ = T(x, y, z, t); at_ = lambda *q: tuple(P_ @ V(q))
-        box(*at_(0, 0, c / 2), a, b, c, KRAFT, .010, (0, 0, t), knots=0); box(*at_(0, 0, c / 2), a + .005, .010, c + .005, TWINE, .001, (0, 0, t), knots=0); box(*at_(0, 0, c / 2), .010, b + .005, c + .005, TWINE, .001, (0, 0, t), knots=0); box(*at_(-a * .26, -b / 2 - .001, c * .62), .10, .002, .07, SLIP, .0005, (0, 0, t), knots=0)
+    LBW, LBH = .20, .115; before = things()
+    for x, y, z, a, b, c, t in ((NX_, NY_, -.018, .50, .34, .34, -.13), (NX_ - .05, NY_ + .01, .323, .30, .21, .13, .20)):
+        P_ = T(x, y, z, t); at_ = lambda *q: tuple(P_ @ V(q)); big = z < 0
+        box(*at_(0, 0, c / 2), a, b, c, KRAFT, .010, (0, 0, t), knots=0); box(*at_(0, 0, c / 2), a + .005, .010, c + .005, TWINE, .001, (0, 0, t), knots=0); box(*at_(.16 if big else 0, 0, c / 2), .010, b + .005, c + .005, TWINE, .001, (0, 0, t), knots=0)
+        if big: TM = P_ @ T(-.055, -b / 2 - .001, c * .56); box(*at_(-.055, -b / 2 - .001, c * .56), LBW, .002, LBH, SLIP, .0005, (0, 0, t), knots=0)
+    PARCEL = things() - before
     def on_wall(ps): return [p.x * 2.6 / (p.y + 2.6) for p in ps], [EYE + (p.z - EYE) * 2.6 / (p.y + 2.6) for p in ps]
-    def tagspot(n): c = [TM @ V((.004 + a * .092, -.002, b * .047)) for a, b in ((-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5))]; q = [on(n, p) for p in c]; xs, ys = zip(*q); return (min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)), (math.degrees(math.atan2((q[1][1] - q[0][1]) * WHERE[n]['size'][1], (q[1][0] - q[0][0]) * WHERE[n]['size'][0])),)
-    nb_ = lambda n: round_(n, *[o.matrix_world @ V(c) for o in NUC for c in o.bound_box])
+    def tagspot(n): c = [TM @ V((a * LBW, -.002, b * LBH)) for a, b in ((-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5))]; q = [on(n, p) for p in c]; xs, ys = zip(*q); return (min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)), (math.degrees(math.atan2((q[1][1] - q[0][1]) * WHERE[n]['size'][1], (q[1][0] - q[0][0]) * WHERE[n]['size'][0])),)
+    nb_ = lambda n: round_(n, *[o.matrix_world @ V(c) for o in PARCEL for c in o.bound_box])
     for n_, s, px in (('step', SIDE, 900), ('step-wide', WIDE, 2040)):
-        if want(n_): seen(things()); stood(n_, -s, s, ZB, ZT, px, EYE, 2.6); spot(n_, doorway=((s - DW / 2) / (2 * s), (ZT - DH) / (ZT - ZB), DW / (2 * s), DH / (ZT - ZB)), horizon=((ZT - EYE) / (ZT - ZB),), nuc=nb_(n_), tag=tagspot(n_)[0], turn=tagspot(n_)[1])
-    bpy.context.view_layer.update()   # or a nuc made by itself is measured before it's been put anywhere
-    if want('nuc'): xs_, zs_ = on_wall([o.matrix_world @ V(c) for o in NUC for c in o.bound_box]); seen(NUC); stood('nuc', min(xs_) - .008, max(xs_) + .008, min(zs_) - .008, max(zs_) + .008, 1000, EYE, 2.6); spot('nuc', tag=tagspot('nuc')[0], turn=tagspot('nuc')[1])
+        if want(n_): seen(things()); stood(n_, -s, s, ZB, ZT, px, EYE, 2.6); spot(n_, doorway=((s - DW / 2) / (2 * s), (ZT - DH) / (ZT - ZB), DW / (2 * s), DH / (ZT - ZB)), horizon=((ZT - EYE) / (ZT - ZB),), parcel=nb_(n_), tag=tagspot(n_)[0], turn=tagspot(n_)[1])
+    bpy.context.view_layer.update()   # or a parcel made by itself is measured before it's been put anywhere
+    if want('parcel'): xs_, zs_ = on_wall([o.matrix_world @ V(c) for o in PARCEL for c in o.bound_box]); seen(PARCEL); stood('parcel', min(xs_) - .008, max(xs_) + .008, min(zs_) - .008, max(zs_) + .008, 1000, EYE, 2.6); spot('parcel', tag=tagspot('parcel')[0], turn=tagspot('parcel')[1])
     if want('door-in'):
-        for o in list(OUTIN | NUC):   # it's shut, so there's no morning on it but what the lamp gives
+        for o in list(OUTIN | PARCEL):   # it's shut, so there's no morning on it but what the lamp gives
             if o.type == 'MESH' and o.name.split('.')[0] in ('grass', 'stems', 'white', 'yellow', 'ground'): bpy.data.objects.remove(o)
         for o in [o for o in coll.objects if o.type == 'LIGHT']: bpy.data.objects.remove(o)
-        for o in NUC: o.hide_render = True
+        for o in PARCEL: o.hide_render = True
         light_in(); before = things(); inside_door(); D_ = things() - before; seen(D_); flat('door-in', -DW / 2, DW / 2, 0, DH, 385); spot('door-in', latch=(.085, 1 - .925 / DH))
         seen(things() - D_); stood('floor-shut', -SIDE, SIDE, ZB, .02, 900, EYE, 2.6); spot('floor-shut', over=(0, (ZT - .02) / (ZT - ZB), 1, (.02 - ZB) / (ZT - ZB)))   # the floor before the door's open, with no sun on it
 
@@ -609,144 +607,9 @@ if want('tag'):
     lamp('AREA', (-.35, -.42, .45), (0, 0, 0), 3.6, (1, .84, .64), .12); lamp('AREA', (.5, -.6, 0), (0, 0, 0), 1.6, (.88, .92, 1), .5)
     xa, xb, za, zb = -.0855, .0515, -.0270, .0270; flat('tag', xa, xb, za, zb, 640); spot('tag', card=((-.049 - xa) / (xb - xa), (zb - .025) / (zb - za), .098 / (xb - xa), .05 / (zb - za)), write=((-.026 - xa) / (xb - xa), (zb - .019) / (zb - za), .070 / (xb - xa), .038 / (zb - za)), hole=((hx - xa) / (xb - xa), .5))
 
-# ---- the mirror, and you in it ----
-GA, GB = .400, .540   # the glass
-def foxed():   # the marks on old glass: silver gone at the edges, brown spots, and dust where it's never wiped
-    g = G(mat('foxed', Roughness=.5)); g.co = g.new('NewGeometry').outputs['Position']; x, y, z = g.xyz(g.co)[:3]; ex, ez = g.f('SUBTRACT', GA / 2, g.f('ABSOLUTE', x)), g.f('SUBTRACT', GB / 2, g.f('ABSOLUTE', z)); e = g.f('MINIMUM', ex, ez); corner = g.f('SQRT', g.f('ADD', g.f('MULTIPLY', ex, ex), g.f('MULTIPLY', ez, ez)))
-    n, n2, n3 = g.noise(g.co, (11, 11, 11), 8, .68), g.noise(g.co, (95, 95, 95), 5, .66), g.noise(g.co, (32, 32, 32), 6, .7)
-    near = g.step(g.f('ADD', e, g.f('MULTIPLY', g.f('SUBTRACT', n, .5), .085)), .030, .0); crn = g.step(g.f('ADD', corner, g.f('MULTIPLY', g.f('SUBTRACT', n, .5), .20)), .085, .015)
-    gone = g.f('MULTIPLY', g.f('MAXIMUM', near, crn), g.step(n3, .30, .60)); zone = g.step(g.f('ADD', e, g.f('MULTIPLY', g.f('SUBTRACT', n, .5), .22)), .090, .010); fox = g.f('MULTIPLY', g.step(n2, .625, .68), zone); few = g.f('MULTIPLY', g.step(g.noise(g.co, (62, 62, 62), 3, .5), .745, .765), .30)
-    low = g.f('MULTIPLY', g.step(z, -.10, -GB / 2), g.step(n, .30, .75)); str_ = g.step(g.noise(g.v('ADD', g.co, g.vec(0, 0, g.f('MULTIPLY', x, .9))), (7, 7, 1.0), 6, .6), .50, .78); dust = g.f('ADD', g.f('MULTIPLY', low, .10), g.f('ADD', g.f('MULTIPLY', str_, .07), .020))
-    dk = g.f('MINIMUM', 1, g.f('ADD', g.f('MULTIPLY', gone, .88), g.f('ADD', g.f('MULTIPLY', fox, .5), few))); a = g.f('SUBTRACT', 1, g.f('MULTIPLY', g.f('SUBTRACT', 1, dk), g.f('SUBTRACT', 1, dust))); c = g.mix(g.step(dk, .03, .22), (.72, .62, .46), g.mix(g.step(n2, .4, .7), (.014, .009, .006), (.062, .034, .016))); return g.end(Base_Color=c, Alpha=a)
-def moulding(w, h, prof, m):   # a picture frame: prof is (in from the glass's edge, out from the wall), mitred at the corners
-    for k, (l, turn) in enumerate(((w, 0), (h, pi / 2), (w, pi), (h, -pi / 2))):
-        half = (h if k % 2 == 0 else w) / 2; vs, n, N = [], len(prof), 60
-        for i in range(N + 1):
-            t = i / N * 2 - 1
-            for a, b in prof: q = V((t * (l / 2 + a), (half + a), b)); s_ = NZ.noise(V((q.x * 9 + k * 20, a * 60, b * 60))); d = max(0, NZ.noise(V((q.x * 34 + k * 9, a * 30, 3))) - .30) * .012 * (a > prof[-1][0] * .5 or b > .024); vs.append((q.x, q.y - d * .5 + s_ * .0006, q.z - d))
-        o = mesh('mould', vs, [(i * n + j, (i + 1) * n + j, (i + 1) * n + j + 1, i * n + j + 1) for i in range(N) for j in range(n - 1)], m); o['heart'] = (rnd.uniform(-.02, .02), -.06, 0.0); [o.__setitem__(f'k{i + 1}', (50.0, 50.0, .0001)) for i in range(3)]; o.matrix_world = Matrix.Rotation(pi / 2, 4, 'X') @ Matrix.Rotation(-turn, 4, 'Z')
-W_MIR = wood('mirrorwood', (.235, .115, .050), (.095, .038, .016), 210, .85, .85, .40, .6, (.46, .29, .15), .12, grime=.55)
-if want('mirror'):
-    fresh(53, .45); prof = smooth([(-.006, .010), (-.004, .016), (.004, .018), (.008, .015), (.014, .017), (.030, .026), (.044, .032), (.050, .031), (.053, .026), (.058, .026), (.064, .022), (.066, .012), (.066, .0)], 5)
-    moulding(GA, GB, prof, W_MIR); gl = box(0, -.0085, 0, GA + .008, .0012, GB + .008, foxed(), .0002, knots=0)
-    for s in (-1, 1): tube([(s * .10, -.006, GB / 2 + .060), (s * .05, -.010, GB / 2 + .105), (s * .006, -.012, GB / 2 + .139)], .0014, TWINE)   # hung on a nail by a bit of twine
-    cyl(0, -.014, GB / 2 + .141, .0036, .034, IRON, (pi / 2 - .2, 0, 0), 14, bev=.0008); cyl(0, -.031, GB / 2 + .1445, .0062, .003, IRON, (pi / 2 - .2, 0, 0), 20, bev=.001)
-    fm = mat('floor', Base_Color=(.10, .06, .035), Roughness=1)   # the wall, for its shadow to fall on, but not behind the glass
-    for x_, z_, a_, b_ in ((-1.03, 0, 1.6, 3), (1.03, 0, 1.6, 3), (0, 1.0, .46, 1.4), (0, -1.0, .46, 1.4)): wl = box(x_, .006, z_, a_, .01, b_, fm, .0005, knots=0); wl.is_shadow_catcher = True
-    lamp('AREA', (-1.0, -1.9, 1.3), (0, 0, 0), 48, (1, .81, .58), .9); lamp('AREA', (1.3, -1.8, .2), (0, 0, 0), 11, (.86, .90, 1), 1.2); lamp('AREA', (-.3, -.9, 1.3), (0, 0, .1), 7, (1, .84, .62), .5).visible_glossy = True
-    xa, xb, za, zb = -.305, .315, -.400, .425; f_ = lambda x0, z1, w, h: ((x0 - xa) / (xb - xa), (zb - z1) / (zb - za), w / (xb - xa), h / (zb - za))
-    seen(things()); flat('mirror', xa, xb, za, zb, 760); spot('mirror', glass=f_(-GA / 2, GB / 2, GA, GB), wood=f_(-GA / 2 - .066, GB / 2 + .066, GA + .132, GB + .132))
-
-# the beekeeper. A body nobody sees, a suit cut loose round it and let hang, a hat, and a net
-def melt(shapes, size, sm=6):   # solid shapes run together into 1 skin
-    vs, fs = [], []
-    for o in shapes:
-        dg = bpy.context.evaluated_depsgraph_get(); e = o.evaluated_get(dg).to_mesh(); n = len(vs); vs += [tuple(o.matrix_world @ v.co) for v in e.vertices]; fs += [tuple(n + i for i in p.vertices) for p in e.polygons]
-    for o in shapes: bpy.data.objects.remove(o)
-    o = mesh('body', vs, fs, BLACK); m = o.modifiers.new('r', 'REMESH'); m.mode = 'VOXEL'; m.voxel_size = size; m = o.modifiers.new('s', 'SMOOTH'); m.iterations = sm; m.factor = .5
-    bpy.context.view_layer.update(); e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); v = [v.co.copy() for v in e.vertices]; f = [tuple(p.vertices) for p in e.polygons]; bpy.data.objects.remove(o); return v, f
-def rings(rows):   # an upright shape from its slices: height, half across, half deep, and how far forward
-    n, vs = 48, []
-    for z, a, b, y in rows: vs += [(math.copysign(abs(math.cos(j / n * math.tau)) ** .85, math.cos(j / n * math.tau)) * a, y + math.copysign(abs(math.sin(j / n * math.tau)) ** .85, math.sin(j / n * math.tau)) * b, z) for j in range(n)]
-    k = len(rows); return mesh('r', vs, [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j) for i in range(k - 1) for j in range(n)] + [tuple(reversed(range(n))), tuple(range((k - 1) * n, k * n))], BLACK)
-def limb(pts):   # x, y, z, how thick
-    out = []; ps = smooth(pts, 7)
-    for i, (x, y, z, r) in enumerate(ps): b = ball(x, y, z, r, BLACK); out.append(b)
-    return out
-ARM = lambda s, g: [(s * .150, .012, 1.405, .052 + g * .8), (s * .196, .012, 1.375, .054 + g), (s * .232, .014, 1.27, .046 + g * 1.05), (s * .262, .010, 1.12, .041 + g * 1.05), (s * .272, -.022, 1.00, .039 + g), (s * .272, -.066, .875, .031 + g * .85), (s * .268, -.092, .79, .030 + g * .55)]
-def person():   # what the suit hangs on
-    bd = [rings([(.70, .165, .115, 0), (.86, .170, .118, 0), (1.00, .148, .104, 0), (1.10, .146, .104, 0), (1.24, .164, .116, -.004), (1.34, .168, .112, 0), (1.41, .150, .088, .008), (1.445, .100, .068, .014), (1.475, .062, .060, .012), (1.56, .056, .058, .004)])]
-    return melt(bd + limb(ARM(-1, 0)) + limb(ARM(1, 0)), .011)
-def suit():
-    f = f'{OUT}/keeper-suit.json'
-    if os.path.exists(f): d = json.load(open(f)); return d['v'], d['f']
-    bv, bf = person(); body = mesh('person', [tuple(v) for v in bv], bf, BLACK); body.modifiers.new('c', 'COLLISION'); body.collision.thickness_outer = .004; body.collision.cloth_friction = 12
-    v, fc = melt([rings([(.60, .212, .152, 0), (.80, .212, .154, 0), (1.00, .188, .142, -.002), (1.12, .183, .138, -.004), (1.26, .188, .140, -.006), (1.35, .184, .130, -.002), (1.42, .156, .104, .006), (1.452, .105, .086, .010), (1.48, .084, .080, .008), (1.56, .080, .078, .006)])] + limb(ARM(-1, .023)) + limb(ARM(1, .023)), .0085)
-    keep = [not (p.z > 1.482 or p.z < .635 or (abs(p.x) > .20 and p.z < .80)) for p in v]; used = {}; vs, fs = [], []
-    for q in fc:
-        if all(keep[i] for i in q):
-            for i in q:
-                if i not in used: used[i] = len(vs); vs.append(tuple(v[i]))
-            fs.append(tuple(used[i] for i in q))
-    o = mesh('suit', vs, fs, COTTON); pin = o.vertex_groups.new(name='pin'); pin.add([i for i, p in enumerate(vs) if p[2] > 1.466 or p[2] < .650 or (abs(p[0]) > .20 and p[2] < .815)], 1, 'REPLACE'); print('suit', len(vs), flush=True)
-    m = o.modifiers.new('c', 'CLOTH'); s = m.settings; s.quality = 8; s.mass = .24; s.tension_stiffness = s.compression_stiffness = 22; s.shear_stiffness = 8; s.bending_stiffness = .05; s.vertex_group_mass = 'pin'; s.air_damping = 2; s.shrink_min = float(arg.get('slack', -.11)); s.tension_damping = s.compression_damping = 8; m.collision_settings.use_self_collision = True; m.collision_settings.self_distance_min = .003; m.collision_settings.distance_min = .004; END = 70; m.point_cache.frame_end = END; sc.frame_end = END
-    for i in range(1, END + 1): sc.frame_set(i)
-    e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); v = [tuple(round(c, 5) for c in q.co) for q in e.vertices]; json.dump({'v': v, 'f': fs}, open(f, 'w')); bpy.data.objects.remove(o); bpy.data.objects.remove(body); sc.frame_set(1); return v, fs
-def keeper():
-    from mathutils.bvhtree import BVHTree
-    sv, sf = suit(); o = mesh('suit', sv, [q for q in sf if max(sv[i][2] for i in q) < 1.456], WHITE); m = o.modifiers.new('sm', 'SMOOTH'); m.factor = .5; m.iterations = 2; m = o.modifiers.new('s', 'SOLIDIFY'); m.thickness = .0022; m = o.modifiers.new('d', 'SUBSURF'); m.levels = m.render_levels = 1
-    bvh = BVHTree.FromPolygons([V(p) for p in sv], sf)
-    def put(x, z, up=.003): h = bvh.ray_cast(V((x, -1, z)), V((0, 1, 0)))[0]; return V((x, (h.y if h else -.10) - up, z))
-    def strip(xf, za, zb, w, m, up=.003, n=90, r=0):   # something sewn on, going up and down
-        zs = [zb + (za - zb) * i / n for i in range(n + 1)]; c = [put(xf(z), z, up) for z in zs]; lo = [min(q.y for q in c[max(0, i - 5):i + 6]) for i in range(n + 1)]; vs = []
-        for i, q in enumerate(c): k = lo[max(0, i - 6):i + 7]; q.y = sum(k) / len(k)   # stiffer than the cloth, so it goes over the folds
-        for q in c: vs += [q + V((-w, .012, 0)), q + V((-w, .0008, 0)), q + V((-w * .9, -.0002, 0)), q + V((w * .9, -.0002, 0)), q + V((w, .0008, 0)), q + V((w, .012, 0))]
-        mesh('strip', [tuple(q) for q in vs], [(6 * i + j, 6 * i + j + 1, 6 * i + 7 + j, 6 * i + 6 + j) for i in range(n) for j in range(5)], m); return c
-    zx = lambda z: .003 * math.sin(z * 11)
-    strip(zx, .66, 1.428, .017, WHITE, .0035); c = strip(zx, .66, 1.428, .0052, LINEN, .0055); tube([tuple(q + V((0, -.001, 0))) for q in c], .0021, BRASS, 3); q = put(0, 1.385, .010); box(*q, .0085, .004, .013, BRASS, .0015, knots=0); box(q.x, q.y - .001, q.z - .020, .0065, .0025, .028, BRASS, .001, knots=0)
-    def patch(xa, xb, za, zb, flap=.030, n=26):   # a pocket, with a flap and a button
-        def sheet(za, zb, up, low=0): vs = [put(xa + (xb - xa) * i / n, za + (zb - za) * j / n - low * (1 - abs(i / n * 2 - 1)) * (1 - j / n), up) for j in range(n + 1) for i in range(n + 1)]; o = mesh('p', [tuple(q) for q in vs], [(j * (n + 1) + i, j * (n + 1) + i + 1, (j + 1) * (n + 1) + i + 1, (j + 1) * (n + 1) + i) for j in range(n) for i in range(n)], WHITE); s = o.modifiers.new('s', 'SOLIDIFY'); s.thickness = .0022
-        sheet(za, zb, .0045); sheet(zb - flap, zb + .004, .0085, .010); q = put((xa + xb) / 2, zb - flap - .001, .0105); lathe(smooth([(0, .0024), (.0045, .0026), (.0062, .0022), (.0064, .0)], 3), HORN, 28).matrix_world = Matrix.Translation(q) @ Matrix.Rotation(pi / 2, 4, 'X')
-        for x in (xa + .004, xb - .004): tube([tuple(put(x, za + .004 + (zb - za - .01) * i / 14, .0062)) for i in range(15)], .0006, LINEN, 3)
-        tube([tuple(put(xa + .004 + (xb - xa - .008) * i / 14, za + .004, .0062)) for i in range(15)], .0006, LINEN, 3)
-    patch(.052, .142, 1.195, 1.305); patch(-.142, -.052, 1.195, 1.305)
-    # a head and a neck, only there to be a dark shape in the net
-    with made(T(0, -.012, 1.622)):
-        hd = ball(0, 0, 0, .1, SHADE, (.755, .95, 1.14)); jaw = ball(0, -.022, -.062, .062, SHADE, (.86, .98, .92))
-    cyl(0, .008, 1.50, .054, .16, SHADE, bev=.004)
-    lathe(smooth([(.108, 1.424), (.1045, 1.434), (.0965, 1.450), (.0935, 1.457), (.0905, 1.459), (.0880, 1.455), (.0890, 1.440)], 5), WHITE, 120, lambda r, z, a, s: (r * (1 + .012 * math.sin(3 * a + 1)), z + .003 * math.sin(2 * a) - .010 * max(0, -math.sin(a)) ** 3), (0, .007, 0)).scale = (1.02, .98, 1)   # the collar
-    # the hat, as it is on its peg in the shed
-    def plait(r, z, a, s): return r + .0016 * math.sin(s * 520) * (r > .02) * .4, z + .0016 * math.sin(s * 520 + .25 * math.sin(a * 90)) + (.006 * math.sin(2 * a + .9) + .0035 * math.sin(5 * a)) * max(0, r - .11) / .12
-    HM = T(0, -.004, 1.674, .3, .055, .012); hat = lathe(smooth([(.0, .112), (.045, .111), (.074, .104), (.092, .087), (.099, .052), (.103, .012), (.110, .001), (.145, -.005), (.185, -.009), (.214, -.008), (.219, -.009), (.216, -.013), (.185, -.0135), (.110, -.005)], 22), HAT, 220, plait); hat.matrix_world = HM
-    o = lathe(smooth([(.1055, .008), (.1068, .012), (.1040, .034), (.1020, .036)], 5), LEATHER, 120); o.matrix_world = HM
-    # the net. It hangs off the brim, comes in at the neck, and a cord holds it down on the shoulders
-    BR, CR = 1.668, (.150, .122); vs, fs = [], []; NA, NR = 300, 60
-    def top_of(x, y): h = bvh.ray_cast(V((x, y, 1.62)), V((0, 0, -1)))[0]; return h.z if h else 1.30
-    cord = []; raw = [max(1.33, max(top_of(math.cos(j / NA * math.tau) * CR[0] * k, .004 + math.sin(j / NA * math.tau) * CR[1] * k) for k in (.97, 1, 1.05))) + .010 for j in range(NA)]; RIM = [sum(raw[(j + q) % NA] for q in range(-14, 15)) / 29 for j in range(NA)]
-    def clear(p, d): q, n, *_ = bvh.find_nearest(V(p)); n = n if n.dot(q - V((0, 0, 1.2))) > 0 else -n; k = (V(p) - q).dot(n); return tuple(q + n * d + (V(p) - q - n * k)) if k < d else p   # never through the suit
-    for i in range(NR + 1):
-        t = i / NR
-        for j in range(NA):
-            a = j / NA * math.tau; ca, sa = math.cos(a), math.sin(a); fold = .5 * math.sin(17 * a + 1.3 * math.sin(3 * a)) + .3 * math.sin(29 * a + 2) + .3 * math.sin(7 * a + 1)
-            hx_, hy_ = ca * CR[0], .004 + sa * CR[1]; tz = RIM[j]; B_ = HM @ V((0, 0, 0)); bx, by = ca * .198, -.004 + sa * .198; bz = BR - .008 + sa * .010
-            u = min(1, t / .86); e = u * u * (3 - 2 * u); k = .72 * u + .28 * e; belly = math.sin(u * pi) * .013 * (1 - .2 * abs(ca)); x = bx + (hx_ - bx) * k; y = by + (hy_ - by) * k; z = bz + (tz - bz) * (u ** 1.02); rad = 1 + (belly / .18) + fold * (.010 + .030 * u ** 2 * (1 - u ** 4) + .008 * u); x *= rad; y = .004 * u + (y - .004 * u) * rad
-            if t > .86: w = (t - .86) / .14; x += ca * .012 * w * (1 + .3 * fold); y += sa * .016 * w * (1 + .3 * fold); z -= .030 * w; x, y, z = clear((x, y, z), .007 + .006 * w * (1 + fold))
-            elif t > .6: x, y, z = clear((x, y, z), .0065)
-            vs.append((x, y, z))
-    i0 = round(NR * .70)   # let it settle where it lies on the suit, so it's gathered and not tangled
-    for _ in range(14):
-        was = list(vs)
-        for i in range(i0, NR + 1):
-            for j in range(NA):
-                ps = [V(was[i * NA + (j + q) % NA]) for q in (-1, 1)] + [V(was[(i - 1) * NA + j]), V(was[min(i + 1, NR) * NA + j])]; p = V(was[i * NA + j]).lerp(sum(ps, V()) / 4, .45); vs[i * NA + j] = clear(tuple(p), .0065 + .004 * (i / NR - .7))
-    cord = [tuple(V(vs[round(NR * .86) * NA + j]) * 1 + V((math.cos(j / NA * math.tau) * .0016, math.sin(j / NA * math.tau) * .0016, .0012))) for j in range(NA)]
-    fs = [(i * NA + j, i * NA + (j + 1) % NA, (i + 1) * NA + (j + 1) % NA, (i + 1) * NA + j) for i in range(NR) for j in range(NA)]; mesh('net', vs, fs, NET)
-    tube([cord[i % NA] for i in range(0, NA + 6, 3)], .0022, CORDM, 3); tube([vs_ for vs_ in [tuple(V(vs[NR * NA + j]) + V((0, -.0005, 0))) for j in range(0, NA + 3, 2) if NR * NA + j < len(vs)]], .0005, BLACK, 3)
-    j = round(.75 * NA); p0 = V(cord[j]); q = put(0, p0.z - .004, .021); ball(*q, .0052, CORDM, (1.25, .8, .9), .3)   # pulled tight and knotted at the front
-    for s, l in ((-1, .062), (1, .078)): pts = [q] + [put(s * (.007 + .020 * t ** .8 + .004 * math.sin(t * 5)), q.z - l * t, .0205 - .006 * t) for t in [i / 6 for i in range(1, 7)]]; tube([tuple(p) for p in pts], .0019, CORDM, 5); ball(*pts[-1], .0036, CORDM, (1, .8, 1.2), .3)
-WHITE = cloth('white', (.80, .75, .635), 0, 1.3, .3); HORN = plain('horn', (.22, .115, .05), .35, .3, 90, .0001); SHADE = mat('shade', Base_Color=(.034, .023, .016), Roughness=1, Specular_IOR_Level=0.0); CORDM = plain('cord', (.70, .62, .47), .9, .2, 300, .0004)
-g = G(mat('net', Roughness=.85, Specular_IOR_Level=.2)); geo = g.new('NewGeometry'); fc = g.f('ABSOLUTE', g.v('DOT_PRODUCT', geo.outputs['Incoming'], geo.outputs['Normal'])); a1 = g.f('SUBTRACT', 1, g.f('POWER', float(arg.get('see', .57)), g.f('DIVIDE', 1, g.f('MAXIMUM', fc, .16)))); th_ = g.noise(g.co, (900, 900, 900), 2, .6); g.end(Base_Color=(.016, .014, .013), Alpha=g.f('MULTIPLY', a1, g.step(th_, .25, .65, (.84, 1.10)), clamp=True)); NET = g.m
-KW, KH, KEYE, KFAR, KZ = .74, .74 * GB / GA, 1.50, 2.3, 1.365   # how much of you is in the mirror. The same shape as the glass
-if want('keeper'):
-    fresh(61, .50); keeper()
-    lamp('AREA', (-2.0, -1.35, 2.35), (0, 0, 1.35), 74, (1, .84, .64), .45); lamp('AREA', (1.7, -1.5, 1.5), (0, 0, 1.3), 6, (.80, .88, 1), 1.2); lamp('AREA', (1.1, 1.3, 2.2), (0, 0, 1.4), 38, (1, .72, .42), .6); lamp('AREA', (-1.3, 1.2, 1.7), (0, 0, 1.3), 12, (1, .80, .58), .6)
-    seen(things()); stood('keeper', -KW / 2, KW / 2, KZ - KH / 2, KZ + KH / 2, 560, KEYE, KFAR); spot('keeper', face=(.5, on('keeper', (0, -.10, 1.61))[1]))
-if want('keeper-back'):   # the shed behind you, as it is in the glass: soft, and further off
-    fresh(67, .55); x = -1.9
-    while x < 1.9: w = rnd.uniform(.150, .200); box(x + w / 2, 1.5, 1.6, w - .004, .024, 3.4, W_WALL, .0035, wob=.0008, knots=rnd.choice((0, 1))); x += w
-    box(0, 1.53, 1.5, 5, .02, 4, BLACK, .001, knots=0); box(0, 1.445, 2.18, 5, .11, .125, W_BEAM, .007, wob=.004); box(-.62, 1.445, 1.4, .10, .09, 3, W_BEAM, .006, wob=.003)
-    box(.45, 1.36, 1.46, 1.05, .24, .028, W_OLD, .005, wob=.0015); [box(x, 1.44, 1.38, .03, .03, .16, W_OLD, .004) for x in (.10, .80)]
-    with made(T(.28, 1.36, 1.474)): lathe(smooth([(.0, .245), (.055, .236), (.105, .200), (.134, .145), (.142, .08), (.140, .02), (.138, .0), (.120, .0)], 40), SKEP, 200, lambda r, z, a, s: (r + (abs(math.sin((s + a / math.tau * .0205) / .0205 * pi)) ** .55 - .6) * .0115 * min(1, r / .05), z))
-    lathe(can(.058, .15, .003), GREEN, 60, at=(.56, 1.36, 1.474)); lathe(can(.050, .10, .003), COPPER, 60, at=(.70, 1.35, 1.474)); lathe(can(.045, .17, .003), CREAM, 60, at=(.82, 1.38, 1.474))
-    with made(T(-.36, 1.40, 1.62)): lantern(T(0, 0, 0), 1)
-    cyl(-.36, 1.45, 1.925, .005, .10, IRON, (pi / 2, 0, 0), 16); lamp('POINT', (-.36, 1.33, 1.74), (0, 0, 0), 2.4, (1, .58, .24), .03)
-    super_(.42, 1.2, .72, .05, W_NUC[0]); super_(.43, 1.2, .87, -.04, W_OLD); super_(-.62, 1.2, .72, .02, W_OLD); box(0, 1.1, .69, 5, .8, .05, W_BENCH, .006, wob=.002)
-    lamp('AREA', (-1.6, -.9, 2.7), (-.1, 1.5, 1.6), 90, (1, .78, .54), 1.2); lamp('AREA', (1.4, -.4, 2.0), (.5, 1.5, 1.3), 10, (.86, .90, 1), 1.2)
-    seen(things()); cam = sc.camera.data; cam.dof.use_dof = True; cam.dof.focus_distance = 1.9; cam.dof.aperture_fstop = 1.5; s_ = (KFAR + 1.45) / KFAR; stood('keeper-back', -KW / 2, KW / 2, KZ - KH / 2, KZ + KH / 2, 300, KEYE, KFAR)
-
 # ---- the card you write on ----
 if want('card'):
-    fresh(71, .42); CW_, CH_ = .152, .112
+    fresh(71, .42); CW_, CH_ = .152, .152
     g = G(mat('cardpaper', Roughness=.92, Subsurface_Weight=.1, Subsurface_Scale=.002)); n = g.noise(g.co, (22, 22, 22), 7, .7); f2 = g.noise(g.co, (420, 420, 420), 4, .7); x, y, z = g.xyz(g.co)[:3]; e = g.f('MINIMUM', g.f('SUBTRACT', CW_ / 2, g.f('ABSOLUTE', x)), g.f('SUBTRACT', CH_ / 2, g.f('ABSOLUTE', y))); ag = g.step(g.f('ADD', e, g.f('MULTIPLY', g.f('SUBTRACT', n, .5), .03)), .012, -.002)
     c = g.mix(g.step(n, .32, .74), (.60, .485, .305), (.73, .625, .435)); c = g.mix(g.f('MULTIPLY', ag, .55), c, (.42, .275, .125)); c = g.mix(1, c, g.mix(f2, (.90, .90, .89), (1.07, 1.07, 1.07)), 'MULTIPLY'); st = g.noise(g.v('ADD', g.co, g.vec(3, 1, 0)), (30, 30, 30), 6, .7); c = g.mix(g.f('MULTIPLY', g.step(st, .66, .72), .30), c, (.40, .23, .09)); g.bump(g.f('ADD', f2, g.f('MULTIPLY', n, .6)), .00035, .6); PAPER = g.end(Base_Color=c)
     def lie(u, v): return .0022 + .006 * max(0, 1 - math.hypot(u, v) * 1.8) ** 1.5 + .010 * max(0, 1 - math.hypot(1 - u, v) * 1.6) ** 1.6 + .0035 * max(0, 1 - math.hypot(1 - u, 1 - v) * 2) ** 1.5 + .0007 * NZ.noise(V((u * 6, v * 5, 4)))
@@ -756,7 +619,7 @@ if want('card'):
     with made(T(.002, -.0022, CH_ / 2 - .0085, .22, -.16)): lathe(smooth([(0, .0135), (.0045, .0130), (.0052, .0112), (.0030, .0080), (.0032, .0045), (.0056, .0020), (.0055, .0006), (0, 0)], 4), pin, 36).rotation_euler = (pi / 2, 0, 0)
     wl = box(0, .006, 0, 2, .01, 2, mat('floor', Base_Color=(.12, .07, .04), Roughness=1), .001, knots=0); wl.is_shadow_catcher = True
     lamp('AREA', (-.45, -.95, .55), (0, 0, 0), 11, (1, .83, .60), .30); lamp('AREA', (.7, -.9, 0), (0, 0, 0), 3.4, (.90, .92, 1), .6)
-    xa, xb, za, zb = -.086, .094, -.076, .064; seen(things()); flat('card', xa, xb, za, zb, 720); f_ = lambda x0, z1, w, h: ((x0 - xa) / (xb - xa), (zb - z1) / (zb - za), w / (xb - xa), h / (zb - za)); spot('card', paper=f_(-CW_ / 2, CH_ / 2, CW_, CH_), write=f_(-.064, .036, .128, .082))
+    xa, xb, za, zb = -.086, .094, -.096, .084; seen(things()); flat('card', xa, xb, za, zb, 720); f_ = lambda x0, z1, w, h: ((x0 - xa) / (xb - xa), (zb - z1) / (zb - za), w / (xb - xa), h / (zb - za)); spot('card', paper=f_(-CW_ / 2, CH_ / 2, CW_, CH_), write=f_(-.063, .055, .126, .121))
 
 old = json.load(open(OUT + '/where.json')) if os.path.exists(OUT + '/where.json') else {}
 json.dump({**old, **WHERE}, open(OUT + '/where.json', 'w'), indent=1)

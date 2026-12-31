@@ -20,4 +20,6 @@ Objects:
 
 > [The object] presented like a luxury object in a designer catalogue. Three-quarter view from slightly below so it stands like a monument. Real 3D volume, strong sculptural studio light. Vintage risograph print in exactly the style of the reference image: heavy black ink linework, halftone dot shading, yellow #f7c21b and orange #f0612a inks slightly off-register, grain. One object, whole and centred. Fully transparent background. No bees, no hexagon, no text.
 
+The suit (`suit.png`) is the objects recipe too, lit softly: an empty white suit on a wooden coat hanger, front on, with the hat and veil over the top, "presented like a product in a designer clothing catalogue", and "the suit stays pale cream, not yellow".
+
 The words are never drawn by the model. They're real type: Big Shoulders in capitals for the name and headings, and Archivo for the rest. Inks: black #141013, paper #efeae0, yellow #f7c21b, orange #f0612a.

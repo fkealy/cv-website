@@ -564,11 +564,9 @@ test('the start: the beekeeper, the box and the queen you name are the first day
   const write = (k: string, x: string) => { (ar(k) as HTMLInputElement).value = x; ar(k).dispatchEvent(new Event('change')); };
   game.stop(); game.start(); // away and back again, and it all still works
   $('[data-start]').click();
-  await press('door');
   for (let i = 0; i < 400 && ar('card').hidden; i++) await new Promise((r) => setTimeout(r, 10));
-  expect((ar('name') as HTMLInputElement).value).not.toBe(''); // it can be left alone
+  expect((ar('name') as HTMLInputElement).placeholder).not.toBe(''); // it can be left alone
   write('name', '  Sam <b> ');
-  $('[data-ar-row="hair"]').click();
   await press('go');
   await press('book');
   await new Promise((r) => setTimeout(r, 20));
@@ -582,8 +580,8 @@ test('the start: the beekeeper, the box and the queen you name are the first day
   expect($('[data-fk-tick="national"]').getAttribute('aria-checked')).toBe('false');
   $('[data-fk-post]').click();
   await press('doorin');
-  expect(ar('nuc').getAttribute('aria-label')).toContain('For Sam');
-  await press('nuc');
+  expect(ar('parcel').getAttribute('aria-label')).toContain('For Sam');
+  await press('parcel');
   await press('lid');
   await press('find');
   for (let i = 0; i < 400 && ar('tag').hidden; i++) await new Promise((r) => setTimeout(r, 10));
@@ -595,8 +593,8 @@ test('the start: the beekeeper, the box and the queen you name are the first day
   await new Promise((r) => setTimeout(r, 50));
   const c = world().cols[0];
   expect(probe.phase).toBe('forage');
-  expect(c).toMatchObject({ day: 1, breed: 'buckfast', hiveKind: 'wbc', keeper: { hair: 1 } });
-  expect([probe.save.bob, probe.save.hives, probe.save.traps]).toEqual([0, ['wbc'], 1]);
+  expect(c).toMatchObject({ day: 1, breed: 'buckfast', hiveKind: 'wbc' });
+  expect([probe.save.bob, probe.save.hives, probe.save.traps, probe.save.suit]).toEqual([0, ['wbc'], 1, false]);
   expect(c.keeper.name).toStartWith('Sam');
   expect(c.queen.n).toBe(probe.save.line[0].n);
   expect(c.queen.n).not.toMatch(/[<>"&]/);

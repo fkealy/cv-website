@@ -2944,7 +2944,7 @@ export function createHiveGame(o: Opts) {
     const spares = w.cols.reduce((n, c) => n + (!up && c.id === w.active ? queens : c.queens ?? 0), 0);
     const today = up ? r?.day ?? 1 : today1();
     shed.draw({
-      jars: save.jars.reduce((n, j) => n + (j.n ? leftOf(j) : 0), 0), spares, near: out, first: arrival.on, dusty: save.stats.days < 2, covered: !save.radio, order: orderIn(),
+      jars: save.jars.reduce((n, j) => n + (j.n ? leftOf(j) : 0), 0), spares, near: out, first: arrival.on, dusty: save.stats.days < 2, covered: !save.radio, suit: save.suit, order: orderIn(),
       post: ((all) => [all.length, all.filter((l) => l.fresh).length] as [number, number])(postDeps.letters()),
       far: (what, box) => pages[what].far?.(box),
       chalk: r ? [`Day ${today}`, up ? `${r.queen?.n ?? 'Your hive'}: ${seasonSay(r).toLowerCase()}` : nightsTo(today) ? `Harvest in ${plural(nightsTo(today), 'night')}` : 'Harvest tonight'] : ['', ''],
@@ -2959,14 +2959,14 @@ export function createHiveGame(o: Opts) {
   // ---- the catalogue, and what's been sent for: it comes the next morning ----
   const orderIn = () => !!save.sent && save.stats.days > save.sent.day;
   const unpack = (keys: string[]) => keys.forEach((k) => {
-    if (isHive(k)) { if (!save.hives.includes(k)) save.hives.push(k); } else if (k === 'floor') save.up.floor = Math.min(2, save.up.floor + 1); else if (k === 'trap') save.traps++;
+    if (isHive(k)) { if (!save.hives.includes(k)) save.hives.push(k); } else if (k === 'floor') save.up.floor = Math.min(2, save.up.floor + 1); else if (k === 'trap') save.traps++; else if (k === 'suit') save.suit = true;
   });
   const openOrder = () => {
     if (!save.sent || !orderIn()) return;
     const keys = save.sent.keys;
     unpack(keys); delete save.sent; store(save);
     shedDraw();
-    shedSpeak(`${listOf(keys.map((k) => `a ${goodOf(k)?.full ?? k}`).map((x) => x.replace(/^a (National|WBC|Straw|Top|Mesh|Hornet)/, (m) => (/National|WBC/.test(m) ? m : m.toLowerCase())))).replace(/^a/, 'A')}.${keys.includes('trap') ? ' Put the trap out at midday.' : ''}${keys.some(isHive) ? ' The hive\'s for your next colony.' : ''}`);
+    shedSpeak(`${listOf(keys.map((k) => `a ${goodOf(k)?.full ?? k}`).map((x) => x.replace(/^a (National|WBC|Straw|Top|Mesh|Hornet|Bee)/, (m) => (/National|WBC/.test(m) ? m : m.toLowerCase())))).replace(/^a/, 'A')}.${keys.includes('trap') ? ' Put the trap out at midday.' : ''}${keys.some(isHive) ? ' The hive\'s for your next colony.' : ''}`);
     $('[data-shed-out]').focus({ preventScroll: true });
   };
   const goShed = () => {
@@ -3318,7 +3318,7 @@ export function createHiveGame(o: Opts) {
     first: false, bob: () => save.bob,
     goods: () => Object.fromEntries(GOODS.map((g) => {
       const sent = save.sent?.keys.includes(g.key) ? (orderIn() ? 'It\'s at the door' : 'On its way') : '', f = save.up.floor;
-      return [g.key, { has: sent || (isHive(g.key) ? (hiveLocked(g.key) ? '' : "You've got one") : g.key === 'floor' && f > 1 ? "You've got the best" : ''),
+      return [g.key, { has: sent || (isHive(g.key) ? (hiveLocked(g.key) ? '' : "You've got one") : g.key === 'floor' && f > 1 ? "You've got the best" : g.key === 'suit' && save.suit ? "You've got one" : ''),
         ...(g.key === 'floor' && f === 1 ? { price: 10, say: 'A finer mesh than the one you\'ve got. Mites build up 60% slower with it, in every hive you have.' } : {}) }];
     })),
     waiting: () => (!save.sent ? '' : orderIn() ? "Your last order's here. It's by the door." : 'Your order comes tomorrow morning.'),
@@ -5188,7 +5188,7 @@ export function createHiveGame(o: Opts) {
   };
   const leaveNow = () => { if (views.at.sheet !== 'leave') return; unpause(); gameOver(true); };
   // a first game starts at the hut (hive/arrival.ts): there's a box of Buckfasts on the
-  // step, and what you sent for to put them in. After that they're yours to pick
+  // bench from the last keeper, and you send for what to put them in. After that they're yours to pick
   const firstDay = () => {
     views.open({ height: 'meadow', sheet: 'arrive' });
     arrival.start(KEEPER0, ({ keeper: k, queen: q, order }) => {

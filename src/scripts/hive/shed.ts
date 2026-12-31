@@ -68,7 +68,9 @@ export type ShedLook = {
   covered: boolean;
   /** on the mat: what you sent for */
   order: boolean;
-  /** all there is so far is the catalogue */
+  /** on its hook by the door */
+  suit: boolean;
+  /** all there is so far is the catalogue, and the last keeper's box of bees */
   first: boolean;
   /** draws the queens' roll or the jars, as they look from here */
   far: (what: 'line' | 'jars', box: HTMLElement) => void;
@@ -97,7 +99,7 @@ export function createShed(root: HTMLElement, still: boolean) {
     dusty = now;
     const on: Record<Pic, boolean> = {
       catalogue: true, sheet: !!l?.covered, radio: !l?.covered, guide: !l?.first, slate: !l?.first, post1: !!l && !l.first && l.post[0] < 2, post2: !!l && !l.first && l.post[0] > 1,
-      nuc1: !!l && l.spares > 0, nuc2: !!l && l.spares > 1, nuc3: !!l && l.spares > 2, suit: !l?.first, map: !l?.first, order: !!l?.order, tank: !!l?.jars, smoker: !!l && !l.first && !l.dusty,
+      nuc1: !!l && l.spares > 0, nuc2: !!l && l.spares > 1, nuc3: !!l && l.spares > 2, suit: !!l?.suit, nuc: !!l?.first, map: !l?.first, order: !!l?.order, tank: !!l?.jars, smoker: !!l && !l.first && !l.dusty,
     };
     const wait: (Promise<void> | undefined)[] = [];
     root.querySelectorAll<HTMLImageElement>('[data-shed-wall]').forEach((i) => {
@@ -156,12 +158,12 @@ export function createShed(root: HTMLElement, still: boolean) {
   let going = 0, end: (() => void) | null = null;
   const stop = () => { cancelAnimationFrame(going); going = 0; speed = 0; end?.(); end = null; };
   /** round to face this, by the short way */
-  const turnTo = (to: number, ms: number, wait = 0) => {
+  const turnTo = (to: number, ms: number) => {
     stop();
     const from = a, by = wrap(to - from);
     if (still || !W || Math.abs(by) < 0.05) { a = to; move(); return Promise.resolve(); }
     return new Promise<void>((r) => {
-      const t0 = performance.now() + wait;
+      const t0 = performance.now();
       end = r;
       const go = (now: number) => {
         const p = Math.min(1, Math.max(0, (now - t0) / ms));
@@ -170,22 +172,36 @@ export function createShed(root: HTMLElement, still: boolean) {
         if (p < 1 && root.isConnected) going = requestAnimationFrame(go); else { going = 0; end = null; r(); }
       };
       going = requestAnimationFrame(go);
-      setTimeout(() => { if (end === r) { a = from + by; stop(); move(); } }, ms + wait + 800); // a page that's stalled still gets there
+      setTimeout(() => { if (end === r) { a = from + by; stop(); move(); } }, ms + 800); // a page that's stalled still gets there
     });
   };
-  /** let go of: it runs on a little, and if it's nearly square to a wall it settles there */
-  const coast = () => {
+  /** the ways you can face on a wall and still have only its own things in front of you, as degrees. On a wide screen that's just square on */
+  const within = (i: number): [lo: number, hi: number] => {
+    const P = u * ROOM.half, half = Math.atan(W / 2 / P) / RAD - 1.5, w = walls[((i % 4) + 4) % 4];
+    let l = 0, r = 0;
+    w.querySelectorAll<HTMLElement>('.hg-shed-it:not([hidden])').forEach((e) => { l = Math.max(l, Math.atan(-e.offsetLeft / P) / RAD - half); r = Math.max(r, Math.atan((e.offsetLeft + e.offsetWidth) / P) / RAD - half); });
+    return [i * 90 - r, i * 90 + l];
+  };
+  /** Let go of: it always ends up looking at a wall, never at a corner. `was` is the wall you were on. A swipe goes to the next, and a small drag looks along this one */
+  const coast = (was = Math.round(a / 90)) => {
+    const aim = a + speed / 3.2, [lo, hi] = within(was);
+    let to = Math.max(lo, Math.min(hi, aim));
+    if (Math.abs(aim - to) > 12) { // off this one
+      const on = Math.round(aim / 90), i = on === was ? was + Math.sign(aim - to) : on, b = within(i);
+      to = Math.round(a / 90) === i ? Math.max(b[0], Math.min(b[1], a)) : i * 90;
+    }
+    const square = Math.round(to / 90) * 90;
+    if (Math.abs(to - square) < 6) to = square;
+    if (still) { a = to; speed = 0; move(); return; }
     let last = performance.now();
-    if (still) { a = Math.abs(wrap(a - Math.round(a / 90) * 90)) < 14 ? Math.round(a / 90) * 90 : a; move(); return; }
-    const go = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000); last = now;
-      speed *= Math.exp(-dt * 3.2);
-      a += speed * dt;
-      const near = Math.round(a / 90) * 90 - a, settles = Math.abs(speed) < 40 && Math.abs(near) < 14;
-      if (settles) { speed *= Math.exp(-dt * 8); a += near * (1 - Math.exp(-dt * 7)); }
+    const go = (now: number) => { // a spring that doesn't bounce, carrying on at the speed it was let go at
+      const dt = Math.min(0.033, (now - last) / 1000), k = 7.5; last = now;
+      const off = a - to, c = speed + k * off, f = Math.exp(-k * dt);
+      a = to + (off + c * dt) * f; speed = (speed - k * c * dt) * f;
+      const there = Math.abs(a - to) < 0.04 && Math.abs(speed) < 0.6;
+      if (there) { a = to; speed = 0; }
       move();
-      going = (settles ? Math.abs(near) > 0.03 : Math.abs(speed) > 0.6) && root.isConnected ? requestAnimationFrame(go) : 0;
-      if (!going && settles) { a = Math.round(a / 90) * 90; move(); }
+      going = !there && root.isConnected ? requestAnimationFrame(go) : 0;
     };
     going = requestAnimationFrame(go);
   };
@@ -206,11 +222,11 @@ export function createShed(root: HTMLElement, still: boolean) {
   const onUp = (e: PointerEvent) => {
     if (!held || e.pointerId !== held.id) return;
     const was = held; held = null; view.classList.remove('is-held');
-    if (!was.moved) { if (Math.abs(wrap(a - Math.round(a / 90) * 90)) < 14) coast(); return; }
+    if (!was.moved) { coast(); return; } // pressed while it was still turning
     dragged = performance.now();
     if (performance.now() - was.at > 90) speed = 0; // stopped before letting go
     speed = Math.max(-260, Math.min(260, speed));
-    coast();
+    coast(Math.round(was.from / 90));
   };
   window.addEventListener('pointermove', onMove);
   window.addEventListener('pointerup', onUp);
@@ -218,7 +234,7 @@ export function createShed(root: HTMLElement, still: boolean) {
   // letting go of a drag over something isn't pressing it
   view.addEventListener('click', (e) => { if (performance.now() - dragged < 350) { e.stopPropagation(); e.preventDefault(); } }, true);
   let wheel = 0;
-  view.addEventListener('wheel', (e) => { if (stood) return; e.preventDefault(); stop(); a -= ((Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX) / (u * ROOM.half)) / RAD; move(); clearTimeout(wheel); wheel = window.setTimeout(coast, 140); }, { passive: false });
+  view.addEventListener('wheel', (e) => { if (stood) return; e.preventDefault(); stop(); a -= ((Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX) / (u * ROOM.half)) / RAD; move(); clearTimeout(wheel); wheel = window.setTimeout(() => coast(), 140); }, { passive: false });
   // on to something with the keyboard that's off the edge: turn to it
   view.addEventListener('focusin', (e) => {
     const it = e.target as HTMLElement, b = it.getBoundingClientRect(), v = view.getBoundingClientRect();
@@ -236,7 +252,6 @@ export function createShed(root: HTMLElement, still: boolean) {
   const onSize = () => { if (!measure()) return; move(); clearTimeout(later); later = window.setTimeout(() => { if (u !== size) far(); }, 160); };
   window.addEventListener('resize', onSize);
 
-  let seen = false; // the first time in, a look round
   return {
     load,
     /** which way you're facing (radians, to the left of the window), how much you can see up and down (degrees), and whether that takes in the window */
@@ -258,12 +273,10 @@ export function createShed(root: HTMLElement, still: boolean) {
     open: (w: WallName = 'bench') => {
       load();
       measure();
-      const first = !seen;
-      seen = true;
       const to = ROUND.indexOf(w) * 90;
-      a = still ? to : to + (first ? 62 : 24);
+      a = still ? to : to + 14;
       move();
-      if (!still) void turnTo(to, first ? 1700 : 760, first ? 500 : 0);
+      if (!still) void turnTo(to, 700);
     },
     /** the arrow keys: a wall at a time */
     nudge: (dir: number) => step(-dir, 480),

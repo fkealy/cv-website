@@ -1,6 +1,6 @@
 // “Finders Keepers”: the beekeeping supplies catalogue on the shed's bench, and
 // bob, what things in it cost. Honey pays for what bees make. Bob pays for what
-// people make: hives, floors and traps. You start with 20, and get more by
+// people make: hives, floors, traps and a suit. You start with 20, and get more by
 // selling jars off the shelf. What you send for comes the next morning.
 // It's set like a real company's catalogue from spring 1969: the name, plain
 // words and 1 thing at a time. No jokes in the pictures, and quote marks only
@@ -8,8 +8,8 @@
 import type { HiveKind } from './catalogue';
 import type { FindersDeps, Page } from './pages';
 
-export type GoodKey = HiveKind | 'floor' | 'trap';
-export type Good = { key: GoodKey; group: 'Hives' | 'Extras'; name: string; full: string; price: number; say: string };
+export type GoodKey = HiveKind | 'floor' | 'trap' | 'suit';
+export type Good = { key: GoodKey; group: 'Hives' | 'Extras' | 'Clothing'; name: string; full: string; price: number; say: string };
 /** what you walk in with */
 export const POCKET = 20;
 export const GOODS: Good[] = [
@@ -19,6 +19,7 @@ export const GOODS: Good[] = [
   { key: 'topbar', group: 'Hives', name: 'Top bar', full: 'Top bar hive', price: 14, say: 'A long box with bars across the top. You get 1 extra bee every night, and 10% less honey from nectar.' },
   { key: 'floor', group: 'Extras', name: 'Mesh floor', full: 'Mesh floor', price: 5, say: "Mites that fall off the bees drop through it and can't climb back. They build up 30% slower in every hive you have." },
   { key: 'trap', group: 'Extras', name: 'Hornet trap', full: 'Hornet trap', price: 4, say: 'A jar that catches the first few that come close. Put it out at midday, from day 3. It costs no honey.' },
+  { key: 'suit', group: 'Clothing', name: 'Bee suit', full: 'Bee suit', price: 6, say: 'White cotton, with a hat and a veil. Bees go for dark colours, so it only comes in white. It hangs by the door, and makes no difference to the bees.' },
 ];
 export const goodOf = (k: string) => GOODS.find((g) => g.key === k);
 export const isHive = (k: string): k is HiveKind => goodOf(k)?.group === 'Hives';
@@ -59,7 +60,7 @@ export function createFinders(root: HTMLElement, d: FindersDeps): Page {
     if (at === 'cover') root.innerHTML = `<div class="fk-sheet"><button type="button" class="fk-cover" data-fk-open aria-label="Finders Keepers. Beekeeping supplies, spring 1969. Open the catalogue">${NAME}<span class="fk-when"><span>Beekeeping supplies</span><span>Spring 1969</span></span><img alt="" draggable="false" src="${art('cover')}"><span class="fk-open">Open it</span></button></div>`;
     else if (at === 'order') {
       const all = goods(), wait = d.waiting();
-      root.innerHTML = `<div class="fk-sheet">${head(`You have ${bob(d.bob())}`)}<div class="fk-body" data-long>${wait ? `<p class="fk-wait">${wait}</p>` : ''}${(d.first ? (['Hives', 'Extras'] as const) : (['Extras', 'Hives'] as const)).map((w) => `<h3>${w}</h3><ul class="fk-list">${all.filter((g) => g.group === w).map(cell).join('')}</ul>`).join('')}${d.first ? '' : `<p class="fk-how">Sell jars from your shelf to get more bob.</p>`}</div>${foot()}</div>`;
+      root.innerHTML = `<div class="fk-sheet">${head(`You have ${bob(d.bob())}`)}<div class="fk-body" data-long>${wait ? `<p class="fk-wait">${wait}</p>` : ''}${(d.first ? (['Hives', 'Clothing', 'Extras'] as const) : (['Extras', 'Clothing', 'Hives'] as const)).map((w) => `<h3>${w}</h3><ul class="fk-list">${all.filter((g) => g.group === w).map(cell).join('')}</ul>`).join('')}${d.first ? '' : `<p class="fk-how">Sell jars from your shelf to get more bob.</p>`}</div>${foot()}</div>`;
       root.querySelector('.fk-body')!.scrollTop = top;
     } else {
       const g = goods().find((x) => x.key === at)!, on = order.has(g.key);
