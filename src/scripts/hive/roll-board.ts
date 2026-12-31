@@ -5,9 +5,11 @@
 // The rails and the blocks are renders (models/tree.py).
 import { clamp } from './roll-plan';
 
-/** the stretch of the shed's wall it hangs on, in millimetres: the box it's given there */
-export const WALL = { w: 2000, h: 1420 };
+/** the stretch of the shed's wall it hangs on, in millimetres: the box it's given there. A tall screen has a tall one (ROLL in shed.ts) */
+export const wallFor = (vw: number, vh: number) => (vh > vw ? { w: 1300, h: 1500 } : { w: 2000, h: 1420 });
 export type Board = {
+  /** the box it's given in the shed, in millimetres */
+  wall: { w: number; h: number };
   /** where it is on the screen, and how big */
   l: number; t: number; w: number; h: number;
   /** the paper, between the middles of the 2 rollers */
@@ -18,10 +20,10 @@ export type Board = {
 };
 export function boardFor(vw: number, vh: number): Board {
   // whole pixels, so nothing's edge falls between 2
-  const n = Math.round, k = clamp(Math.min(vw / 393, vh / 640), 0.76, 1.3), size = (t: number) => { const h = vh - t - 8; return { t, h, w: 2 * Math.floor(Math.min(vw - 8, (h * WALL.w) / WALL.h) / 2) }; };
+  const WALL = wallFor(vw, vh), n = Math.round, k = clamp(Math.min(vw / 393, vh / 640), 0.76, 1.3), size = (t: number) => { const h = vh - t - 8; return { t, h, w: 2 * Math.floor(Math.min(vw - 8, (h * WALL.w) / WALL.h) / 2) }; };
   // level with the Back button if there's room beside it, and under it if there isn't
   const high = size(14), { t, h, w } = (vw - high.w) / 2 >= 112 ? high : size(64), knob = n(17 * k), rail = n(20 * k), lip = n(9 * k), ribbon = 47, fat = n(28 * k), x = fat + 5, y = knob + rail + lip;
-  return { l: n((vw - w) / 2), t, w, h, x, y, pw: w - x * 2, ph: h - y - lip - rail - ribbon, fat, core: 10 * k, knob, rail, lip, ribbon };
+  return { wall: WALL, l: n((vw - w) / 2), t, w, h, x, y, pw: w - x * 2, ph: h - y - lip - rail - ribbon, fat, core: 10 * k, knob, rail, lip, ribbon };
 }
 
 /** How the paper's wound with this much of it (px) on 1 roller. long: how much there is altogether */

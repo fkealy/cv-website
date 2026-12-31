@@ -31,6 +31,7 @@ const AUDIT = `(() => {
   const topmost = (e) => { const r = e.getBoundingClientRect(); return [[.5, .5], [.2, .5], [.8, .5], [.5, .15], [.5, .85]].some(([a, b]) => { const x = r.left + r.width * a, y = r.top + r.height * b; return x > 0 && y > 0 && x < W && y < H && at(e, x, y); }); };
   for (const b of all.filter((e) => e.matches('button, input') && !e.disabled && !e.matches('.hg-more, [tabindex="-1"]'))) {
     const r = b.getBoundingClientRect(), s = scroller(b);
+    if (b.closest('.hg-shed-view') && (r.left < 0 || r.right > W)) continue; // the shed goes on round you
     if (s) { const q = s.getBoundingClientRect(); if (r.bottom < q.top + 4 || r.top > q.bottom - 4 || r.right < q.left + 4 || r.left > q.right - 4) continue; }
     if (!s && (r.left < -1 || r.top < -1 || r.right > W + 1 || r.bottom > H + 1) && (r.right < 0 || r.left > W || topmost(b))) bad.push('off the screen: ' + name(b) + ' ' + [r.left, r.top, r.right, r.bottom].map(Math.round));
     if (!topmost(b)) continue;
@@ -67,7 +68,7 @@ const HELP = `addEventListener('error', (e) => { window.__err = e.message + ' ' 
 // Astro's own toolbar can turn up late, over the bottom of the screen
 document.addEventListener('DOMContentLoaded', () => document.head.insertAdjacentHTML('beforeend', '<style>astro-dev-toolbar { display: none !important }</style>'));
 window.wait = (ms) => new Promise((r) => setTimeout(r, ms));
-window.tap = async (sel, ms = 700) => { let e; for (let i = 0; i < 40 && !e; i++) { e = [...document.querySelectorAll(sel)].find((x) => x.checkVisibility({ visibilityProperty: true })); if (!e) await wait(100); } if (!e) throw new Error('nothing to tap: ' + sel); e.click(); await wait(ms); };`;
+window.tap = async (sel, ms = 700) => { let e; for (let i = 0; i < 40 && !e; i++) { const all = [...document.querySelectorAll(sel)]; e = all.find((x) => x.checkVisibility({ visibilityProperty: true })); if (!e && all.some((x) => x.closest('.hg-shed-wall') && x.checkVisibility())) { document.querySelector('[data-shed-go]').click(); await wait(800); } else if (!e) await wait(100); } if (!e) throw new Error('nothing to tap: ' + sel); e.click(); await wait(ms); };`;
 
 // a guide card for every entry, new and at its top level: does its text stay in it?
 const CARDS = `window.cards = async () => {

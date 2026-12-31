@@ -11,7 +11,7 @@
 // Only the strips of it near the screen are painted. The buttons on it are bare:
 // what you see is all in the paint. From across the shed (`far`) it's the same
 // board, painted by the same code, wound to the same place.
-import { WALL, boardFor, drawRoller, wound, type Board } from './roll-board';
+import { boardFor, drawRoller, wound, type Board } from './roll-board';
 import { loadHand } from './hand';
 import type { Page, TreeDeps, TreeQueen } from './pages';
 import { PICTURES, context, daysOf, drawPic, fetchPicture, itemsOf, medalOn, paintRoll, picture, portraitOn, sketch, type Item } from './roll-paint';
@@ -149,7 +149,7 @@ export function createTree(root: HTMLElement, d: TreeDeps): Page {
   };
   const draw = () => {
     wipe();
-    const L = fill(), z = 1 / (Math.min(WALL.w / b.w, WALL.h / b.h)), bw = WALL.w * z;
+    const L = fill(), z = 1 / (Math.min(b.wall.w / b.w, b.wall.h / b.h)), bw = b.wall.w * z;
     root.innerHTML = `<div class="tr-room" data-room style="--bw:${px(bw)};--bx:${px(b.l + (b.w - bw) / 2)};--by:${px(b.t)}"><div class="tr-board" data-board style="${at(b.l, b.t, b.w, b.h)}">${boardHTML(b, stops, true, `<div class="tr-wall" data-long data-wall tabindex="-1" style="${at(b.x, b.y, b.pw, b.ph)}"><div class="tr-paper" data-paper style="width:${px(long())}">${paperHTML(L.roll)}</div></div>`)}</div></div>
       <article class="tr-card" data-card tabindex="-1" hidden></article>`;
     wire(); size = `${root.clientWidth}x${root.clientHeight}`;
@@ -278,7 +278,7 @@ export function createTree(root: HTMLElement, d: TreeDeps): Page {
   const paintFar = (box: HTMLElement, w: number, h: number) => {
     // as big as the screen it'll fill once you're up to it
     const page = root.closest<HTMLElement>('.hg'), vw = root.clientWidth || page?.clientWidth || window.innerWidth, vh = root.clientHeight || page?.clientHeight || window.innerHeight, L = lay(vw, vh), B = L.board, R = L.roll;
-    const m = Math.min(WALL.w / B.w, WALL.h / B.h), z = m * Math.min(w / WALL.w, h / WALL.h), k = z * sharp(), total = R.W * R.f, x = left ?? clamp(L.start - B.pw / 2, 0, Math.max(0, total - B.pw)), now = JSON.stringify([L.queens, L.records, R.totals, vw, vh, Math.round(x)]);
+    const m = Math.min(B.wall.w / B.w, B.wall.h / B.h), z = m * Math.min(w / B.wall.w, h / B.wall.h), k = z * sharp(), total = R.W * R.f, x = left ?? clamp(L.start - B.pw / 2, 0, Math.max(0, total - B.pw)), now = JSON.stringify([L.queens, L.records, R.totals, vw, vh, Math.round(x)]);
     Object.assign(far, { box, w, h });
     let el = box.querySelector<HTMLElement>('.tr-board');
     // only painted again if something's changed, or it's a good bit bigger or smaller
@@ -332,6 +332,6 @@ export function createTree(root: HTMLElement, d: TreeDeps): Page {
       paintFar(box, w, h);
     },
     // worked out and not measured, so it's right even while the page is still coming in
-    spot() { const z = 1 / Math.min(WALL.w / b.w, WALL.h / b.h); let x = b.l + (b.w - WALL.w * z) / 2, y = b.t; for (let e: HTMLElement | null = root; e; e = e.offsetParent as HTMLElement | null) { x += e.offsetLeft; y += e.offsetTop; } return new DOMRect(x, y, WALL.w * z, WALL.h * z); },
+    spot() { const z = 1 / Math.min(b.wall.w / b.w, b.wall.h / b.h); let x = b.l + (b.w - b.wall.w * z) / 2, y = b.t; for (let e: HTMLElement | null = root; e; e = e.offsetParent as HTMLElement | null) { x += e.offsetLeft; y += e.offsetTop; } return new DOMRect(x, y, b.wall.w * z, b.wall.h * z); },
   };
 }

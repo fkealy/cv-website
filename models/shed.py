@@ -1,23 +1,28 @@
-# The beekeeper's shed: a wall of boards, a long bench, and everything you own on it.
-# It's built whole and lit once, then taken apart: the wall, the top and front of the bench,
-# the end walls, and each thing that stands out from them is a picture of its own, and the
-# page (src/scripts/hive/shed.ts) puts them back at their real depths, so moving along the
-# bench has real perspective. The window's a hole, so what's behind it shows through.
+# The beekeeper's hut: a room 4 m square that you stand in the middle of and turn round in.
+# There's a wall for the bench and the window, one for the queens, one for the door and one for the
+# jars. Each is 1 picture, taken from where your eyes are, so the page (src/scripts/hive/shed.ts) only
+# has to turn them. The window's a hole, so what's behind it shows through.
+# It's made twice: state=bare is dusty with next to nothing in it, as you find it, and state=full
+# is lived in. What comes and goes (post, parcels, spare queens, the radio) is taken with it there
+# and without, and models/shed-sheet.ts works out a picture to lay over the wall from that.
 #
-#   /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P models/shed.py -- out=<dir> [only=wall,top,radio...] [spp=96] [ppm=836]
+#   B=/Applications/Blender.app/Contents/MacOS/Blender
+#   $B -b --factory-startup -P models/shed.py -- out=<dir> state=bare things=all [ppm=520] [spp=24]
+#   $B -b --factory-startup -P models/shed.py -- out=<dir> state=full things=all [ppm=520] [spp=24]
 #   bun models/shed-sheet.ts <dir>    puts them in public/assets/hive/shed/, and says where everything is
 #
-# ppm is pixels to a metre: 250 with spp=24 is a quick look at all of it. only=view with at=-2
-# (metres along) is the whole room as the page should show it, to compare.
-# The boards left of the map and right of the window are bare: the queens' tree and the jars
-# are drawn over them by the page. The papers are drawn by models/shed/draw.ts.
+# Parcels, the catalogue and the sheet are in the bare one, and the rest in full.
+# ppm is pixels to a metre: 200 with spp=16 is a quick look, about a minute each. The real thing
+# is about 15 minutes each. faces=door only does that wall (faces= does none), things=order,map only
+# those, and state=desk is the bench from above, for reading the post on.
+# The queens' roll and the jars are drawn by the page. The papers are drawn by models/shed/draw.ts.
 # The suit's cloth is hung by Blender, which takes a minute, and is kept in <dir> for next time.
 import bpy, math, sys, os, random, json
 from mathutils import Vector as V, Matrix, noise as NZ
 from mathutils.geometry import delaunay_2d_cdt
 arg = dict(a.split('=', 1) for a in sys.argv[sys.argv.index('--') + 1:] if '=' in a)
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); ART = REPO + '/models/shed'
-OUT, ONLY, PPM, SPP = arg['out'], arg['only'].split(',') if 'only' in arg else None, int(arg.get('ppm', 836)), int(arg.get('spp', 96))
+OUT, ONLY, PPM, SPP = arg['out'], arg['only'].split(',') if 'only' in arg else None, int(arg.get('ppm', 836)), int(arg.get('spp', 24))
 os.makedirs(OUT, exist_ok=True); rnd = random.Random(5); pi = math.pi
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene; coll = sc.collection; sc.render.engine = 'CYCLES'
@@ -553,56 +558,223 @@ pendant('lamp1', .03, 2.36); pendant('lamp2', 2.80, 2.36)
 with kept('wall'): crack(.77, .95, 1.2, 6); crack(2.86, 1.0, 1.6, 6)
 w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (.030, .024, .020, 1)
 
-# ---- the pictures ----
-# Each is a flat sheet in the room: its top left corner, how wide and tall it is, and how it's
-# turned (`a` round the upright, `b` tipped back, 90 for flat). It's shot square on, or, for a
-# thing that stands on its own, by someone standing in front of it (`eye`)
-bpy.context.view_layer.update(); cam = bpy.data.cameras.new('cam'); co = bpy.data.objects.new('cam', cam); coll.objects.link(co); sc.camera = co; cam.clip_end = 40; cam.clip_start = .05
-sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'; sc.view_settings.exposure = float(arg.get('ev', .55))
-R = sc.render; R.film_transparent = True; R.resolution_percentage = 100; R.filter_size = 1.2; R.image_settings.file_format = 'PNG'; R.image_settings.color_mode = 'RGBA'; R.use_persistent_data = True
-LAYERS, everything = {}, [o for o in coll.objects if o.type in ('MESH', 'CURVE')]
-for o in SETS['roof']: o.visible_shadow = o.visible_diffuse = False
-def show(obs, on):
-    for o in obs: o.hide_render = not on
-def shot(name, what, P, w, h, a=0, b=0, eye=False, k=1, z=None, keep=True):
-    a, b = math.radians(a), math.radians(b); r = V((math.cos(a), math.sin(a), 0)); d = V((math.sin(a) * math.sin(b), -math.cos(a) * math.sin(b), -math.cos(b))); n = r.cross(-d); c = V(P) + r * w / 2 + d * h / 2
-    if keep: LAYERS[name] = {'at': [round(v, 5) for v in P], 'size': [round(w, 5), round(h, 5)], 'turn': [round(math.degrees(v), 3) for v in (a, b)]}
-    if ONLY and name not in ONLY: return
-    objs = set(sum((SETS[q] for q in what), []))
-    for o in everything: o.visible_camera = o in objs
-    R.resolution_x, R.resolution_y = max(4, round(w * PPM * k)), max(4, round(h * PPM * k)); cam.sensor_fit = 'HORIZONTAL'; cam.sensor_width = 36; cam.shift_x = cam.shift_y = 0
-    if eye: cam.type = 'PERSP'; cam.lens = 36 * (D + P[1]) / w; cam.shift_y = (c.z - MID) / w; co.matrix_world = Matrix.Translation(V((c.x, -D, MID))) @ Matrix.Rotation(pi / 2, 4, 'X')
-    else: cam.type = 'ORTHO'; cam.ortho_scale = w; co.matrix_world = Matrix.Translation(c + n * 4) @ Matrix((r, -d, n)).transposed().to_4x4()
-    R.filepath = f'{OUT}/{name}.png'; bpy.ops.render.render(write_still=True); print('shot', name, flush=True)
-def card(name, y, xa, xb, za, zb, k=1.12, what=None): shot(name, what or [name], (xa, y, zb), xb - xa, zb - za, eye=True, k=k)
-def solid(name, M, w, d, h, turn, z0=0):   # a box: its front, its sides and its top. w, d, h: how big. M: the middle of its foot
-    q = lambda x, y, z: tuple(M @ V((x, y, z))); t = math.degrees(turn)
-    shot(name + '-front', [name], q(-w / 2, -d / 2, h), w, h - z0, t, k=1.12); shot(name + '-left', [name], q(-w / 2, d / 2, h), d, h - z0, t - 90); shot(name + '-right', [name], q(w / 2, -d / 2, h), d, h - z0, t + 90); shot(name + '-top', [name], q(-w / 2, d / 2, h), w, d, t, 90)
-FRONT, ZT, LAP = -.648, MID + VH / 2, .02   # the long pictures go a bit past the end walls, so there's no gap in the corners
-show(sum(NUCS, []), False); show(B_, False)
-if ONLY and 'view' in ONLY:   # all of it, from where you'd stand
-    show(NUCS[0] + NUCS[1] + B_, True); cam.sensor_fit = 'VERTICAL'; cam.sensor_height = 24; cam.lens = 24 * D / VH; R.resolution_y = round(VH * PPM); R.resolution_x = round(R.resolution_y * 1.6); co.matrix_world = Matrix.Translation(V((float(arg.get('at', 0)), -D, MID))) @ Matrix.Rotation(pi / 2, 4, 'X'); R.filepath = OUT + '/view.png'; bpy.ops.render.render(write_still=True); sys.exit()
-shot('wall', ['wall'], (-W / 2 - LAP, 0, ZT), W + 2 * LAP, VH)
-aside = sum((SETS[q] for q in SETS if q not in ('wall', 'top', 'front', 'ends', 'roof', 'under')), [])
-if not ONLY or 'bare' in ONLY: ONLY = ONLY and ONLY + ['wall-bare', 'top-bare']; was = [o for o in aside if not o.hide_render]; show(was, False); shot('wall-bare', ['wall'], (-W / 2 - LAP, 0, ZT), W + 2 * LAP, VH, keep=False); shot('top-bare', ['top'], (-W / 2 - LAP, 0, TOP), W + 2 * LAP, -FRONT, 0, 90, keep=False); show(was, True)
-shot('sill-top', ['sill'], (-.66, -.0, SILL), 1.32, .155, 0, 90); shot('sill', ['sill'], (-.66, -.155, SILL - .001), 1.32, .085)
-shot('top', ['top'], (-W / 2 - LAP, 0, TOP), W + 2 * LAP, -FRONT, 0, 90); shot('front', ['front'], (-W / 2 - LAP, FRONT, TOP - .0015), W + 2 * LAP, .42); shot('under', ['under'], (-W / 2 - LAP, -.42, .88), W + 2 * LAP, .42, k=.6)
-shot('roof', ['roof'], (-W / 2 - LAP, -.6, 2.899), W + 2 * LAP, .6, 0, -90, k=.6); shot('end-l', ['ends'], (-W / 2, -1.9, ZT + .3), 1.9, VH + .3, 90, k=.75); shot('end-r', ['ends'], (W / 2, 0, ZT + .3), 1.9, VH + .3, -90, k=.75)
-card('crock', -.33, -3.30, -3.02, TOP, TOP + .39); card('plane', -.47, -2.92, -2.60, TOP, TOP + .16); card('radio', -.32, 1.93, 2.40, TOP, TOP + .50); card('mug', -.40, .62, .78, TOP, TOP + .125)
-c_, s_ = math.cos(TILT), math.sin(TILT); BB = V((GX, -.375, TOP + .092)); up_ = V((0, c_, s_)); nn = V((0, -s_, c_)); w, h = BW + .03, BH + .03   # the book's a sheet lying back, and the edge of its pages
-shot('guide', ['guide'], tuple(BB + up_ * (h / 2) + nn * .022 - V((w / 2, 0, 0))), w, h, 0, 90 - math.degrees(TILT), k=1.12); shot('guide-edge', ['guide'], tuple(BB - up_ * (h / 2 - .008) + nn * .030 - V((w / 2, 0, 0))), w, .055, 0, -math.degrees(TILT), k=1.12)
-for n_ in (1, 2): show(B_, n_ == 2); card(f'post{n_}', PY - .055, PX - .20, PX + .235, TOP, TOP + .25)
-show(B_, False); la = -math.degrees(LEAN); sw, sh_ = SW + .066, SH + .064; e = V((SX_ - sw / 2, -.215, TOP + .001)) + Matrix.Rotation(LEAN, 3, 'X') @ V((0, -.013, sh_)); shot('slate', ['slate'], tuple(e), sw, sh_, 0, la, k=1.05)
-card('twine', -.293, -1.41, -1.265, TOP, TOP + .115); card('wax', -.515, 2.29, 2.46, TOP, TOP + .10); card('smoker', -.33, 2.88, 3.12, TOP, TOP + .34); card('suit', -.17, SX - .36, SX + .36, 1.10, 2.26); card('shelf', -.235, 2.77, 3.53, 1.50, 1.985); card('tank', -.455, 3.11, 3.51, TOP, TOP + .53); card('lids', -.564, 1.945, 2.095, TOP, TOP + .05)
-ch = CTOP - TOP; shot('case-left', ['case'], (JARS[0] + .029, 0, TOP + ch), CASE, ch, -90, k=.8); shot('case-right', ['case'], (JARS[1] - .029, -CASE, TOP + ch), CASE, ch, 90, k=.8)
-solid('hive', T(HX, -.37, TOP, HTURN), .436, .440, .219, HTURN); card('comb', -.43, HX - .235, HX + .235, TOP + .217, TOP + .315)
-for i, n_ in enumerate(('lamp1', 'lamp2')): card(n_, -.62, (.03, 2.80)[i] - .19, (.03, 2.80)[i] + .19, 2.33, 2.95)
-SH_ = (-2.5, -1.38)
-for n_ in range(3):
-    show(NUCS[n_], True); shot(f'nucs-top{n_ + 1}', ['top'], (SH_[0], 0, TOP + .001), SH_[1] - SH_[0], -FRONT, 0, 90, k=.7); solid(f'nuc{n_ + 1}', T(NX[n_], -.35, TOP, NT[n_]), .252, .481, .259, NT[n_])
-show(sum(NUCS, []), False)
-json.dump({'room': [W, VH, D, ZT, LAP], 'layers': LAYERS, 'boxes': {'window': [WL, WT, WW, WH, 0], 'family': [QUEENS[0], QUEENS[3], QUEENS[1] - QUEENS[0], QUEENS[3] - QUEENS[2], 0], 'jars': [JARS[0], JARS[3], JARS[1] - JARS[0], JARS[3] - JARS[2], -CASE], 'map': [MAPX - MW / 2 - .005, MAPZ + MH / 2, MW + .01, MH, 0],
-    'radio': [1.95, TOP + .27, .36, .27, -.32], 'guide': [GX - BW / 2 - .02, TOP + .17, BW + .04, .165, -.58], 'post': [PX - .185, TOP + .215, .385, .215, PY - .06], 'nucs': [-2.44, TOP + .262, 1.02, .262, -.61], 'slate': [SX_ - SW / 2, TOP + .35, SW, SH, -.2]}}, open(OUT + '/where.json', 'w'), indent=1)
-if ONLY is None or 'desk' in ONLY:   # the bench from above, for opening the post on. Big enough for a phone
-    SETS['desk'] = [box(30 + rnd.uniform(-.3, .3), (i - 4) * .262, rnd.uniform(-.0015, .0015), 4, .2585, .05, W_BENCH, .006, wob=.0012) for i in range(9)]; everything += SETS['desk']
-    SUN.hide_render = True; lamp('AREA', (28.4, 1.5, 2.2), (30, 0, 0), 62, (1, .78, .54), .9); lamp('AREA', (31.8, -1.2, 2.6), (30, 0, 0), 14, (1, .82, .66), 2); sc.view_settings.exposure = .1; shot('desk', ['desk'], (29.05, .95, .025), 1.9, 1.9, 0, 90, keep=False, k=1.13)
+# ---- the bench from above, for opening the post on ----
+if arg.get('state') == 'desk':   # big enough for a phone
+    everything = [o for o in coll.objects if o.type in ('MESH', 'CURVE')]
+    for o in everything: o.hide_render = True
+    SETS['desk'] = [box(30 + rnd.uniform(-.3, .3), (i - 4) * .262, rnd.uniform(-.0015, .0015), 4, .2585, .05, W_BENCH, .006, wob=.0012) for i in range(9)]
+    SUN.hide_render = True; lamp('AREA', (28.4, 1.5, 2.2), (30, 0, 0), 62, (1, .78, .54), .9); lamp('AREA', (31.8, -1.2, 2.6), (30, 0, 0), 14, (1, .82, .66), 2)
+    cam = bpy.data.cameras.new('cam'); co = bpy.data.objects.new('cam', cam); coll.objects.link(co); sc.camera = co; cam.type = 'ORTHO'; cam.ortho_scale = 1.9; co.location = (30, 0, 4); R = sc.render; R.resolution_x = R.resolution_y = 1795; R.resolution_percentage = 100
+    sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'; sc.view_settings.exposure = .1; R.image_settings.file_format = 'PNG'; R.filepath = OUT + '/desk.png'; bpy.ops.render.render(write_still=True); sys.exit()
+# ---- the room ----
+# Everything so far is on 1 long bench, as if it was all against the back wall. This stands it round the 4.
+STATE = arg.get('state', 'bare'); BARE = STATE != 'full'; ORDER = STATE == 'order'; WIDE = int(arg.get('wide', 400)); FACES = arg.get('faces', 'bench,queens,door,shelves').split(',')
+bpy.context.view_layer.update(); H = 2.0; C = V((0, -H, 0)); ROOF = 2.78
+name = lambda o: o.data.materials[0].name if getattr(o.data, 'materials', None) and len(o.data.materials) and o.data.materials[0] else ''
+def off(obs):
+    for o in obs: o.hide_render = True
+def turn(i): return Matrix.Translation(C) @ Matrix.Rotation(i * pi / 2, 4, 'Z') @ Matrix.Translation(-C)
+class wallside(made):   # built as if it was the back wall, then turned into place
+    def __init__(s, key, i): s.key = key; super().__init__(turn(i))
+    def __exit__(s, *a): super().__exit__(*a); PLACED.setdefault(s.key, []).extend(s.all)
+PLACED = {}
+def move(obs, M):
+    for o in obs: o.matrix_world = M @ o.matrix_world
+for o in list(coll.objects):   # the shed's own lamps, but not the sun
+    if o.type == 'LIGHT' and o is not SUN: o.hide_render = True
+off(SETS['ends'] + SETS['roof'] + SETS['case'] + SETS['lamp2'] + SETS['desk'] if 'desk' in SETS else SETS['ends'] + SETS['roof'] + SETS['case'] + SETS['lamp2'])
+W0 = SETS['wall']; MAPS = [o for o in W0 if name(o) == 'map' or name(o).startswith('pin')]
+KEEP = {'wall', 'beam', 'frame', 'felt', 'iron'}
+print('wall is made of', sorted({name(o) for o in W0}), '| sets', sorted(SETS), '| nucs', NX, flush=True)
+off([o for o in W0 if name(o) == 'sun'])
+if BARE:
+    off([o for o in W0 if name(o) not in KEEP]); [off(SETS[n]) for n in SETS if n not in ('wall', 'top', 'front', 'sill', 'lamp1')]
+    off([o for o in SETS['top'] if name(o) not in ('bench', 'felt')]); [off(n) for n in NUCS]
+else:
+    off(SETS['under']); off(SETS['shelf'] + SETS['tank'] + SETS['smoker'] + SETS['lids'] + SETS['radio'] + SETS['hive'] + SETS['comb'] if 'comb' in SETS else SETS['shelf'] + SETS['tank'] + SETS['smoker'])
+    move(SETS['crock'], T(1.72, 0, 0)); move(SETS['radio'], T(-.96, 0, 0)); move(SETS['guide'], T(-.16, 0, 0)); move(SETS['slate'], T(-.12, 0, 0)); move(SETS['mug'], T(.16, 0, 0)); move(SETS['post2'], T(.03, 0, 0))
+    for o in SETS['radio']: o.hide_render = False
+    off([o for o in SETS['front'] if name(o) not in ('bench', 'beam', 'felt', 'iron')])
+# ---- the other 3 walls, the floor and the ceiling ----
+def boards(gap=None):
+    x = -H - .05
+    while x < H + .05:
+        w = rnd.uniform(.15, .2); cx = x + w / 2
+        if gap and gap[0] < cx < gap[1]: box(cx, 0, (gap[2] + 3) / 2, w - .004, .024, 3 - gap[2], W_WALL, .0035, wob=.0008)
+        else: box(cx, 0, 1.5, w - .004, .024, 3, W_WALL, .0035, wob=.0008, knots=rnd.choice((0, 0, 1)))
+        for z in (.35, 1.5, 2.5):
+            if not (gap and gap[0] < cx < gap[1]): [cyl(cx + s * w * .3, -.0125, z, .0045, .003, IRON, (pi / 2, 0, 0), 12, bev=.0012) for s in (-1, 1)]
+        x += w
+    box(0, .03, 1.5, 2 * H + .1, .02, 3, felt, .001, knots=0); box(0, -.05, ROOF - .06, 2 * H, .10, .12, W_BEAM, .007, wob=.004); box(0, -.02, .06, 2 * H, .03, .12, W_BEAM, .006, wob=.002)
+for key, i in (('queens', 1), ('door', 2), ('shelves', 3)):
+    with wallside(key, i): boards((-.70, .12, 2.03) if key == 'door' else None)
+PLACED['bench'] = [o for o in W0 if o not in MAPS] + SETS['sill']
+with made(Matrix()) as fl:
+    y = .05
+    while y > -2 * H - .1: w = rnd.uniform(.13, .17); box(rnd.uniform(-.2, .2), y - w / 2, -.012, 4.7, w - .005, .024, W_OLD, .004, wob=.0012); y -= w
+    box(0, -H, -.04, 4.8, 4.6, .02, felt, .001, knots=0)
+with made(Matrix()) as rf:
+    y = .1
+    while y > -2 * H - .1: w = .15; box(0, y - w / 2, ROOF + .02, 4.6, w - .004, .02, W_WALL, .003, wob=.0008); y -= w
+    for i in range(4): box(-1.5 + i * 1.0, -H, ROOF - .04, .07, 2 * H, .085, W_BEAM, .005, wob=.002)
+    box(0, -H, ROOF + .05, 4.8, 4.6, .02, felt, .001, knots=0)
+# ---- what's on them ----
+PAPER = plain('paper', (.78, .69, .50), .9, .16, 5, .0003); GREENP = wood('door', (.44, .29, .165), (.22, .12, .055), 180, 0, .7, .55, .6, paint=(.10, .22, .15), chip=.45, grime=.45)
+KRAFT = plain('kraft', (.42, .27, .14), .85, .2, 14, .0006); GLASS = mat('glass', Base_Color=(.93, .97, .95), Roughness=.05, Transmission_Weight=1.0, IOR=1.35)
+HONEYS = [plain(f'hon{i}', c, .15, .06, 9, 0, Coat_Weight=.8) for i, c in enumerate([(.56, .19, .008), (.72, .34, .02), (.20, .045, .004), (.78, .46, .07)])]
+def cobweb(x, y, z, sx, sz, r=.34, k=9):   # across a corner
+    m = COB; a = [pi / 2 * i / (k - 1) for i in range(k)]; P = lambda i, q: V((x + sx * math.cos(a[i]) * r * q * (1 + .13 * math.sin(i * 2.7)), y - .10 * q * (1 - abs(i / (k - 1) - .5)), z + sz * math.sin(a[i]) * r * q * (1 + .13 * math.sin(i * 2.7))))
+    for i in range(k): tube([tuple(P(i, .02)), tuple(P(i, .5)), tuple(P(i, 1))], .0008, m)
+    for j in range(2, 12):
+        q = j / 12
+        for i in range(k - 1): p, n = P(i, q), P(i + 1, q); mid = (p + n) / 2 * 1.0; mid.x -= sx * .012 * q; mid.z -= sz * .012 * q + .004; tube([tuple(p), tuple(mid), tuple(n)], .0006, m, 4)
+COB = plain('cob', (.72, .70, .64), .95, .05, 5)
+def jar(x, y, z, h=1, full=True, lab=True):
+  with made(Matrix.Translation(V((x, y, z))) @ Matrix.Scale(1.65, 4) @ Matrix.Translation(V((-x, -y, -z)))):
+    r = .040; lathe(smooth([(0, .002), (r - .004, .002), (r, .008), (r, .088), (r - .003, .098), (.031, .105), (.031, .118)], 5), HONEYS[h] if full else GLASS, 40, at=(x, y, z))
+    if full: cyl(x, y, z + .106, .034, .017, BRASS, n=40)
+    if full and lab: o = lathe([(r + .0008, .026), (r + .0008, .074)], CREAM, 40, at=(x, y, z))
+THINGS = {}
+def thing(n, obs): THINGS.setdefault(n, []).extend(obs)
+LOWZ, LOWD = .70, .47
+def low(key, i, long=3.4):   # a low bench along a wall
+    with wallside(key, i):
+        for y in (-.13, -.37): [box(q * long / 4, y, LOWZ, long / 2 - .003, .235, .04, W_BENCH, .006, wob=.002, knots=0) for q in (-1, 1)]
+        for x in (-long / 2 + .1, 0, long / 2 - .1): [box(x, y, .34, .07, .07, .68, W_BEAM, .006, wob=.002) for y in (-.07, -.42)]
+        box(0, -.45, .645, long - .1, .025, .08, W_BENCH, .005)
+low('queens', 1); low('shelves', 3)
+CX = (JARS[0] + JARS[1]) / 2; CUP = turn(3) @ T(-CX, 0, LOWZ + .02 - TOP)
+move(SETS['case'], CUP); [o.__setattr__('hide_render', False) for o in SETS['case']]
+if BARE:
+    with wallside('shelves', 3): cobweb(-.55, -.21, LOWZ + 1.55, -1, 1, .26); cobweb(1.96, -.06, ROOF - .13, -1, -1, .5)
+else:
+    for i_, (n_, dx) in enumerate(zip(NUCS, (-.40, 0, .40))): move(n_, turn(1) @ T(dx - NX[i_], .08, LOWZ + .02 - TOP)); [o.__setattr__('hide_render', False) for o in n_]; thing(f'nuc{i_ + 1}', n_)
+    for n_, x_ in (('tank', 1.05), ('smoker', -.98)): 
+        move(SETS[n_], turn(3) @ T(x_ - {'tank': 3.31, 'smoker': 3.0}[n_], 0, LOWZ + .02 - TOP)); [o.__setattr__('hide_render', False) for o in SETS[n_]]; thing(n_, SETS[n_])
+    move(SETS['shelf'], turn(3) @ T(-1.35 - 3.15, 0, 0)); [o.__setattr__('hide_render', False) for o in SETS['shelf']]
+# the door, with hooks by it
+with wallside('door', 2):
+    DX = -.29; LEDGE = wood('ledge', (.44, .29, .165), (.22, .12, .055), 180, 0, .7, .55, .6, paint=(.055, .13, .085), chip=.5, grime=.5)
+    # the same stable door as at the start (inside_door in models/start.py): 2 halves, 2 ledges and a brace to each
+    DL, DS, DT = DX - .425, 1.065, 1.99; pw = .85 / 6
+    for za, zb in ((.012, DS - .004), (DS + .004, DT)):
+        for i in range(6): box(DL + pw * (i + .5), 0, (za + zb) / 2, pw - .0035, .035, zb - za, GREENP, .004, wob=.0006)
+        lo, hi = za + .11, zb - .12; [box(DX, -.032, z, .75, .028, .125, LEDGE, .006, wob=.001) for z in (lo, hi)]
+        ln = math.hypot(.61, hi - lo - .125); box(DX, -.031, (lo + hi) / 2, ln, .026, .105, LEDGE, .006, (0, math.atan2(hi - lo - .125, .61), 0), 'x', .001)
+        for z in (lo, hi): [cyl(DL + pw * (i + .5) + q * .022, -.0468, z + q * .022, .0045, .003, IRON, (pi / 2, 0, 0), 12, bev=.001) for i in range(6) for q in (-1, 1)]
+    box(DL + .147, -.058, .925, .235, .007, .026, IRON, .003, knots=0); box(DL + .094, -.056, .925, .012, .024, .075, IRON, .003, knots=0)
+    box(DL + .11, -.022, DS + .30, .20, .006, .060, IRON, .002, knots=0); cyl(DL + .10, -.032, DS + .30, .0085, .23, IRON, (0, pi / 2, 0), 28); [box(DL + .10 + x, -.029, DS + .30, .018, .020, .034, IRON, .004, knots=0) for x in (-.055, .075)]
+    for q in (-1, 1): box(DX + q * .485, -.022, 1.03, .09, .05, 2.06, W_BEAM, .006, wob=.002)
+    box(DX, -.022, 2.09, 1.06, .055, .10, W_BEAM, .006, wob=.002)
+    box(.47, -.03, 1.78, .40, .03, .09, W_OLD, .006); [tube([(x, -.045, 1.79), (x, -.09, 1.78), (x, -.10, 1.81)], .006, IRON) for x in (.34, .47, .60)]
+    box(DX, -.34, .008, .74, .46, .014, plain('mat', (.23, .15, .08), .98, .4, 160, .004), .006, knots=0)
+    if BARE: cobweb(-.80, -.03, 2.14, 1, 1, .16); cobweb(.70, -.05, ROOF - .13, -1, -1, .5)
+    # a small table by the door, for what's come: on the floor you'd have to look down to see it
+    for y in (-.13, -.37): box(-1.21, y, LOWZ, .62, .235, .04, W_BENCH, .006, wob=.002, knots=0)
+    for x in (-1.47, -.95): [box(x, y, .34, .055, .055, .68, W_BEAM, .006, wob=.002) for y in (-.06, -.43)]
+    box(-1.21, -.45, .645, .52, .022, .08, W_BENCH, .005)
+    if 1: BEFORE = set(coll.objects)
+    if BARE:   # what you sent for, and the bees somebody's left
+        for x, y, z, a, b, c, t in ((-1.22, -.25, LOWZ + .02, .48, .34, .26, .10), (-1.18, -.24, LOWZ + .28, .29, .22, .12, -.17)):
+            with made(T(x, y, z, t)): box(0, 0, c / 2, a, b, c, KRAFT, .008, knots=0); [tube([(p * a / 2 * 1.01 if q else 0, 0 if q else p * b / 2 * 1.01, 0.0) if 0 else (0, 0, c + .003), (0, 0, c + .003)], .001, TWINE) for p in (1,) for q in (1,)]; box(0, 0, c / 2, a + .004, .006, c + .004, TWINE, .001, knots=0); box(0, 0, c / 2, .006, b + .004, c + .004, TWINE, .001, knots=0); box(a * .26, -b * .20, c + .002, .10, .07, .002, CREAM, .0005, (0, 0, .1), knots=0)
+if BARE: thing('order', [o for o in coll.objects if o not in BEFORE])
+if not BARE:
+    move(SETS['suit'], turn(2) @ T(.47 - SX, 0, -.22)); move(MAPS, turn(2) @ T(-.31 - MAPX, -.045, -.40)); thing('suit', SETS['suit']); thing('map', MAPS)
+# a letter-sized booklet on the bench: the catalogue
+B4 = set(coll.objects)
+with made(T(.07, -.42, TOP + .004, .06)):
+    for i in range(5): box(rnd.uniform(-.001, .001), 0, .002 + i * .002, .20, .275, .0018, CREAM, .0004, (0, 0, rnd.uniform(-.01, .01)), knots=0)
+    o = surf(.20, .275, picture('cat', ART + '/cover.png'), lambda u, v: .012 + .006 * u ** 3, 20, 20)
+thing('catalogue', [o for o in coll.objects if o not in B4])
+if BARE:
+    cobweb(WL + .01, -.02, WT - .01, 1, -1, .30); cobweb(1.95, -.05, ROOF - .13, -1, -1, .55); cobweb(-1.95, -.05, ROOF - .13, 1, -1, .42)
+    with made(T(.72, -.30, TOP)): lathe(smooth([(0, .004), (.036, .004), (.040, .010), (.040, .088), (.038, .092), (.036, .088), (.036, .012), (0, .010)], 5), CREAM, 48)   # somebody's mug
+    # a sheet over whatever was left, on the side by the queens
+    B5 = set(coll.objects)
+    with made(Matrix()):
+        a_, b_, c_ = .34, .26, .30; b0 = box(1.20, -.33, TOP + c_ / 2, a_, b_, c_, W_OLD, .02); sh = surf(.95, .85, LINEN, lambda u, v: 0, 70, 64); sh.location = (1.20, -.33, TOP + c_ + .03); bench_ = box(1.2, -.324, TOP - .018, 1.8, .64, .036, W_BENCH, .004)
+        for o in (b0, bench_): md = o.modifiers.new('c', 'COLLISION'); o.collision.thickness_outer = .006
+        cl = sh.modifiers.new('cloth', 'CLOTH'); cl.settings.quality = 6; cl.settings.mass = .25; cl.settings.bending_stiffness = .4; cl.collision_settings.use_self_collision = False; cl.collision_settings.distance_min = .006; cl.point_cache.frame_end = 45
+        for f in range(1, 46): sc.frame_set(f)
+        bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); me_ = bpy.data.meshes.new_from_object(sh.evaluated_get(dg)); sh.modifiers.clear(); sh.data = me_; bench_.hide_render = True; thing('sheet', [b0, sh])
+# ---- dust: a film on everything, and thick on whatever faces up ----
+if BARE:
+    for m in bpy.data.materials:
+        if not m.use_nodes or m in (COB, FIL, felt, GLASS, KRAFT, TWINE, *W_NUC) or m.name == 'sun' or m.name == 'cat' or 'Principled BSDF' not in m.node_tree.nodes: continue
+        g = G(m); geo = g.new('NewGeometry'); up = g.step(g.xyz(geo.outputs['Normal'])[2], .45, .95); n1 = g.step(g.noise(geo.outputs['Position'], (5, 5, 5), 5, .65), .30, .62, (.45, 1)); n2 = g.noise(geo.outputs['Position'], (240, 240, 240), 2)
+        i = g.b.inputs['Base Color']; was = i.links[0].from_socket if i.links else tuple(i.default_value)[:3]
+        amt = g.f('ADD', g.f('MULTIPLY', g.f('MULTIPLY', up, n1), .80), g.f('MULTIPLY', n1, .07)); g.put(i, g.mix(amt, was, g.mix(n2, (.30, .265, .215), (.50, .455, .385))))
+        r_ = g.b.inputs['Roughness']; wr = r_.links[0].from_socket if r_.links else r_.default_value; g.put(r_, g.f('ADD', wr, g.f('MULTIPLY', amt, .5), clamp=True))
+    MOTE = mat('mote', Base_Color=(1, .9, .7)); b = MOTE.node_tree.nodes['Principled BSDF']; b.inputs['Emission Color'].default_value = (1, .80, .48, 1); b.inputs['Emission Strength'].default_value = 1.1
+    d = V((-2.1, -2.2, -2.3)).normalized()
+    for i in range(170): p = V((rnd.uniform(WL, WR), 0, rnd.uniform(WB, WT))) + d * rnd.uniform(.1, 1.9); p.y > -1.15 and ball(p.x, p.y, p.z, rnd.uniform(.0007, .0016), MOTE)
+air = mat('air'); t = air.node_tree; t.nodes.clear(); vs_ = t.nodes.new('ShaderNodeVolumeScatter'); vs_.inputs['Density'].default_value = .022 if BARE else .009; vs_.inputs['Anisotropy'].default_value = .45; vs_.inputs['Color'].default_value = (1, .93, .82, 1); t.links.new(vs_.outputs[0], t.nodes.new('ShaderNodeOutputMaterial').inputs['Volume'])
+bpy.ops.mesh.primitive_cube_add(size=1, location=(0, -H, ROOF / 2)); av = bpy.context.object; av.scale = (2 * H - .02, 2 * H - .06, ROOF - .02); av.data.materials.append(air); AIR = int(arg.get('air', 0)); av.hide_render = not AIR
+# outside: morning sky over a hedge
+out = mat('out', Base_Color=(0, 0, 0)); g = G(out); q = g.xyz(g.new('NewGeometry').outputs['Position']); hz = g.f('ADD', q[2], g.f('MULTIPLY', g.noise(g.new('NewGeometry').outputs['Position'], (2.2, 2.2, 2.2), 5), .35)); k = g.step(hz, 1.55, 1.60)
+sky = g.mix(g.step(q[2], 1.3, 2.6), (1.0, .80, .52), (.50, .66, .80)); grass_ = g.mix(g.step(q[2], .6, 1.4), (.20, .26, .08), (.09, .15, .06)); g.end(Emission_Color=g.mix(k, grass_, sky)); g.b.inputs['Emission Strength'].default_value = 1.5
+OUTSIDE = box(0, 1.6, 1.6, 7, .02, 5, out, .001, knots=0); OUTSIDE.visible_shadow = OUTSIDE.visible_camera = False
+# ---- light ----
+SUN.data.energy = 24 if BARE else 14
+lamp('AREA', (0, .22, WZ), (0, -2, .9), 40 if BARE else 34, (1, .90, .74), 1.0, .7); lamp('AREA', (0, -H, ROOF - .12), (0, -H, 0), 30 if BARE else 48, (1, .86, .68), 2.6); lamp('AREA', (0, -H, .15), (0, -H, 3), 12 if BARE else 20, (.86, .88, 1), 2.6)
+for o in SETS['lamp1']: o.matrix_world = Matrix.Translation(V((-.03, -.99, .04))) @ o.matrix_world
+if BARE: FIL.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 0
+else: l = lamp('POINT', (0, -H, 2.36), (0, -H, 0), 70, (1, .70, .40)); l.data.shadow_soft_size = .05
+
+# ---- things on the bench, by name ----
+if not BARE:
+    [o.__setattr__('hide_render', False) for o in B_]
+    pass
+    for n_ in ('guide', 'slate', 'radio', 'post1', 'post2'): thing(n_, SETS[n_])
+# ---- pictures: 6 flat faces of the room, all from 1 point in the middle of it ----
+EYE, LAP = 1.44, .02; O = C + V((0, 0, EYE)); PPM = int(arg.get('ppm', 520))
+cam = bpy.data.cameras.new('cam'); co = bpy.data.objects.new('cam', cam); coll.objects.link(co); sc.camera = co; cam.clip_end = 40; cam.clip_start = .02; cam.sensor_fit = 'HORIZONTAL'; cam.sensor_width = 36
+sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'; sc.view_settings.exposure = float(arg.get('ev', .75))
+R = sc.render; R.image_settings.file_format = 'PNG'; R.use_persistent_data = True; R.resolution_percentage = 100; sc.cycles.volume_bounces = 1; sc.cycles.adaptive_threshold = .04; sc.cycles.max_bounces = 6; sc.cycles.diffuse_bounces = 4; sc.world.node_tree.nodes['Background'].inputs[0].default_value = (.03, .024, .02, 1)
+av.visible_camera = True
+# right, up and out for each, how far off it is, and how much of it there is: left, right, bottom, top
+FACE = {k: (V((math.cos(i * pi / 2), math.sin(i * pi / 2), 0)), V((0, 0, 1)), V((-math.sin(i * pi / 2), math.cos(i * pi / 2), 0)), H, (-H - LAP, H + LAP, -3.2 if k == 'door' else -1.88, 1.88)) for i, k in enumerate(('bench', 'queens', 'door', 'shelves'))}
+def aim(face, box_=None):
+    r, u, f, d, all_ = FACE[face]; l, rr, b, t = box_ or all_; w, h = rr - l, t - b; k = PPM
+    R.resolution_x, R.resolution_y = max(4, round(w * k)), max(4, round(h * k)); cam.lens = 36 * d / w; cam.shift_x = (l + rr) / 2 / w; cam.shift_y = (b + t) / 2 / w
+    co.matrix_world = Matrix.Translation(O) @ Matrix((r, u, -f)).transposed().to_4x4()
+def snap(path, clear=False): R.film_transparent = clear; R.image_settings.color_mode = 'RGBA' if clear else 'RGB'; R.filepath = path; bpy.ops.render.render(write_still=True); print('shot', os.path.basename(path), flush=True)
+def seen(obs, face, more):   # the part of a face they and their shadows take up
+    r, u, f, d, (l, rr, b, t) = FACE[face]; xs, ys, sure = [], [], False
+    for o in obs:
+        for c_ in o.bound_box:
+            p = o.matrix_world @ V(c_) - O; z = p.dot(f)
+            if z < .12: continue
+            xs.append(p.dot(r) / z * d); ys.append(p.dot(u) / z * d)
+    if not xs: return None
+    q = (max(l, min(xs) - more), min(rr, max(xs) + more), max(b, min(ys) - more), min(t, max(ys) + more)); core = min(max(xs), rr) - max(min(xs), l) > .02 and min(max(ys), t) - max(min(ys), b) > .02
+    return q if core and q[1] - q[0] > .05 and q[3] - q[2] > .05 else None
+bpy.context.view_layer.update()
+print('things', {k: len(v) for k, v in THINGS.items()}, flush=True)
+gone = lambda obs, y: [o.__setattr__('hide_render', y) for o in obs]
+ALL = [o for v in THINGS.values() for o in v] 
+WITH = arg.get('with', '')
+if WITH != 'all': gone(ALL, True)
+if FACES != ['']:
+    for f_ in FACES: aim(f_); snap(f'{OUT}/{STATE}-{f_}.png', f_ == 'bench')
+import json
+rects, cores = {}, {}
+if 'things' in arg:
+    want = list(THINGS) if arg['things'] == 'all' else arg['things'].split(',')
+    meshes = [o for o in coll.objects if o.type in ('MESH', 'CURVE')]
+    for n_ in want:
+        obs = THINGS[n_]
+        if not obs: continue
+        for f_ in FACE:
+            q = seen(obs, f_, .22)
+            if not q: continue
+            l_, b_ = FACE[f_][4][0], FACE[f_][4][2]; q = tuple(o_ + round((v - o_) * PPM) / PPM for v, o_ in zip(q, (l_, l_, b_, b_)))   # to the pixel, so what's there without it can be cut out of the wall
+            rects[f'{n_}@{f_}'] = [round(v, 5) for v in q]; cores[f'{n_}@{f_}'] = [round(v, 5) for v in seen(obs, f_, 0)]; aim(f_, q); gone(obs, False); snap(f'{OUT}/{n_}@{f_}-1.png', f_ == 'bench')
+            # which of it is the thing itself: everything else cut out
+            was = sc.cycles.samples; sc.cycles.samples = 24; av.hide_render = True
+            for o in meshes: o.is_holdout = o not in obs
+            snap(f'{OUT}/{n_}@{f_}-m.png', True)
+            for o in meshes: o.is_holdout = False
+            sc.cycles.samples = was; av.hide_render = not AIR
+        gone(obs, True)
+json.dump({'half': H, 'eye': EYE, 'roof': ROOF, 'lap': LAP, 'ppm': PPM, 'walls': {k: list(v[4]) for k, v in FACE.items()}, 'rects': rects, 'cores': cores}, open(f'{OUT}/where-{STATE}.json', 'w'), indent=1)

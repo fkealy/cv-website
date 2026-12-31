@@ -131,3 +131,6 @@
 @media (max-width: 340px) { .is-shelf .sh-held { padding: 0 0.4rem; } .is-shelf .sh-paper { gap: 0.3rem; padding: calc(var(--u) * 1.7 + 0.2rem) 0.65rem 0.8rem; } .is-shelf .sh-paper > * + :not(h3) { padding-top: 0.25rem; } .is-shelf .sh-held { --tw: 57vw; } }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) { .is-shelf :is(.sh-jar .hg-jarpic, .sh-bottle .sh-vial) { transition: transform 0.2s; } .is-shelf :is(.sh-jar:hover .hg-jarpic, .sh-bottle:hover .sh-vial) { transform: translateY(-0.3rem); } }
 @media (prefers-reduced-motion: reduce) { .is-shelf :is(.sh-shade, .sh-bench) { transition: none; } .is-shelf :is(.sh-tag, .sh-string) { animation: none; } }
+.hg .is-shelf .sh-sell { display: flex; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; min-height: 2.75rem; padding: 0 0.8rem; border: 2px solid #2a211a; border-radius: 4px; background: none; color: #2a211a; font: 700 1rem/1 var(--font-body); cursor: pointer; }
+.hg .is-shelf .sh-sell.is-sure { background: #2a211a; color: #f1e6ca; }
+.hg .is-shelf .sh-sell:focus-visible { outline: 2px solid #7d4f00; outline-offset: 3px; }

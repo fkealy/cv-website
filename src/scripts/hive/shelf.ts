@@ -7,6 +7,7 @@
 // harvest of 4 is 4 jars side by side with its day on the shelf's edge. Pick 1 up
 // and it comes to the bench in front of you with its tag, while the shelves stay put.
 // The wood, bottles, papers and tags are pictures from models/shelf.py.
+import { bob } from './finders';
 import { jarHTML, jarsOf, paintJars } from './jars';
 import type { Page, ShelfDeps, ShelfJar } from './pages';
 
@@ -63,7 +64,7 @@ export function createShelf(root: HTMLElement, d: ShelfDeps): Page {
     const rows: string[][] = [[]];
     let left = PER, top = 1;
     d.jars().map((j, i) => ({ j, i })).reverse().forEach(({ j, i }, nth) => {
-      for (let k = jarsOf(j.look).length, from = 0; k > 0;) {
+      for (let k = j.left, from = 0; k > 0;) {
         if (k > left && left < PER) { rows.push([]); left = PER; }
         const now = Math.min(k, left);
         rows[rows.length - 1].push(jarLi(j, i, now, from, near));
@@ -150,6 +151,7 @@ export function createShelf(root: HTMLElement, d: ShelfDeps): Page {
   const jarTag = (j: ShelfJar) => `<h3>${j.name}</h3>${j.say ? `<p>${j.say}</p>` : ''}
     <p class="sh-honey">${j.honey}</p>${j.flowers ? `<div class="sh-mix">${j.bar}<p>${j.flowers}</p></div>` : ''}
     <p>${j.by}</p><p>${j.taken}. ${j.winter}.</p>${j.pure ? `<p class="sh-pure">${SEAL}Pure</p>` : ''}`;
+  const sellHTML = (j: ShelfJar, i: string, sure = false) => (j.worth ? `<button type="button" class="sh-sell${sure ? ' is-sure' : ''}" data-jar-sell="${i}">${sure ? 'Sell it? ' : 'Sell a jar '}${bob(j.worth, sure ? '#2a211a' : '#f1e6ca')}</button>` : '');
   const hold = (from: HTMLElement) => {
     if (held?.from === from) { down(); return; }
     down();
@@ -157,7 +159,7 @@ export function createShelf(root: HTMLElement, d: ShelfDeps): Page {
     if (!j && !p) return;
     const el = document.createElement('div');
     el.className = `sh-held${p ? ' is-small' : ''}`;
-    el.innerHTML = `<div class="sh-pic">${j ? jarHTML(jarsOf(j.look)[0], true) : vial(p!.col, p!.got, Number(from.dataset.pure))}</div><svg class="sh-string" aria-hidden="true"></svg><div class="sh-tag" role="status"><div class="sh-paper">${j ? jarTag(j) : `<h3>${p!.name}</h3><p>${p!.say}</p>`}</div></div>`;
+    el.innerHTML = `<div class="sh-pic">${j ? jarHTML(jarsOf(j.look)[0], true) : vial(p!.col, p!.got, Number(from.dataset.pure))}</div><svg class="sh-string" aria-hidden="true"></svg><div class="sh-tag" role="status"><div class="sh-paper">${j ? jarTag(j) + sellHTML(j, i!) : `<h3>${p!.name}</h3><p>${p!.say}</p>`}</div></div>`;
     root.querySelector('[data-shelf-near]')!.append(el);
     held = { el, from };
     from.setAttribute('aria-pressed', 'true');
@@ -170,6 +172,14 @@ export function createShelf(root: HTMLElement, d: ShelfDeps): Page {
 
   root.addEventListener('click', (e) => {
     e.stopPropagation();
+    const sell = (e.target as HTMLElement).closest?.<HTMLElement>('[data-jar-sell]');
+    if (sell) { // twice, so a slip never sells one
+      const i = Number(sell.dataset.jarSell), j = d.jars()[i];
+      if (!sell.classList.contains('is-sure')) { sell.outerHTML = sellHTML(j, String(i), true); root.querySelector<HTMLElement>('[data-jar-sell]')?.focus({ preventScroll: true }); return; }
+      held = null; root.classList.remove('is-holding');
+      d.sell(i); const top = root.querySelector('[data-shelf-view]')?.scrollTop ?? 0; draw(); root.querySelector('[data-shelf-view]')!.scrollTop = top;
+      return;
+    }
     const t = e.target as HTMLElement, b = t.closest?.<HTMLElement>('[data-jar-open], [data-pure]');
     if (b) hold(b);
     else if (!t.closest?.('.sh-tag')) down();

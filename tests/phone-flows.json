@@ -733,12 +733,36 @@
         "await tap('[data-pause-open]', 700); if (!document.querySelector('[data-shed-small]').checkVisibility()) throw new Error('no map'); if (document.querySelector('[data-map]').checkVisibility()) throw new Error('the big map is over the shed');"
       ],
       [
-        "shed left",
-        "const shown = (s) => { const r = document.querySelector(s).getBoundingClientRect(); const m = (r.left + r.right) / 2; return m > innerWidth * 0.2 && m < innerWidth * 0.8; }; if (innerWidth < 700) { for (let i = 0; i < 3 && !shown('[data-shed-line]'); i++) await tap('[data-shed-go=\"-1\"]', 900); if (!shown('[data-shed-line]')) throw new Error('the signs did not go to the queens'); for (let i = 0; i < 3 && !shown('[data-shed-slate]'); i++) await tap('[data-shed-go=\"1\"]', 900); if (!shown('[data-shed-slate]')) throw new Error('the sign did not come back'); await tap('[data-shed-go=\"-1\"]', 900); } await tap('[data-shed-line]', 900); await tap('[data-colony-back]', 500);"
+        "shed queens",
+        "await tap('[data-shed-go=\"1\"]', 900); if (!document.querySelector('[data-shed-line]').checkVisibility({ visibilityProperty: true })) throw new Error('the sign did not go to the queens');"
       ],
       [
-        "shed right",
-        "document.querySelector('[data-shed-view]').scrollLeft = 9999; await wait(400);"
+        "shed door",
+        "await tap('[data-shed-go=\"1\"]', 900);"
+      ],
+      [
+        "shed jars",
+        "await tap('[data-shed-go=\"1\"]', 900);"
+      ],
+      [
+        "shop cover",
+        "await tap('[data-shed-go=\"1\"]', 900); await tap('[data-shed-shop]', 900);"
+      ],
+      [
+        "shop order",
+        "await tap('[data-fk-open]', 400); await tap('[data-fk-tick]', 200);"
+      ],
+      [
+        "shop good",
+        "await tap('[data-fk-see=\"wbc\"]', 400);"
+      ],
+      [
+        "shop sent",
+        "await tap('[data-fk-add]', 300); await tap('[data-fk-tick=\"wbc\"]', 200); await tap('[data-fk-post]', 400);"
+      ],
+      [
+        "shed order",
+        "await tap('[data-colony-back]', 900); __hive.probe.save.stats.days++; await tap('[data-shed-jars]', 900); await tap('[data-colony-back]', 900); await tap('[data-shed-order]', 500);"
       ],
       [
         "shed slate",
@@ -770,8 +794,24 @@
         "await tap('[data-ar=\"door\"]', 300); for (let i = 0; i < 200 && !document.querySelector('[data-ar=\"card\"]:not([hidden])'); i++) await wait(50); await wait(500);"
       ],
       [
+        "start bench",
+        "await tap('[data-ar=\"go\"]', 300); for (let i = 0; i < 200 && !document.querySelector('[data-ar=\"book\"].is-ready'); i++) await wait(50); await wait(500);"
+      ],
+      [
+        "start shop",
+        "await tap('[data-ar=\"book\"]', 700);"
+      ],
+      [
+        "start order",
+        "await tap('[data-fk-open]', 400);"
+      ],
+      [
+        "start posted",
+        "await tap('[data-fk-tick]', 200); await tap('[data-fk-tick=\"trap\"]', 300);"
+      ],
+      [
         "start knock",
-        "await tap('[data-ar=\"go\"]', 300); for (let i = 0; i < 200 && !document.querySelector('[data-ar=\"doorin\"].is-ready'); i++) await wait(50); await wait(500);"
+        "await tap('[data-fk-post]', 300); for (let i = 0; i < 200 && !document.querySelector('[data-ar=\"doorin\"].is-ready'); i++) await wait(50); await wait(500);"
       ],
       [
         "start step",

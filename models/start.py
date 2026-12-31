@@ -231,7 +231,7 @@ W_SIDE = damp(wood('side', (.215, .165, .118), (.092, .066, .046), 210, .6, .95,
 W_POST = damp(wood('post', (.20, .135, .085), (.080, .048, .028), 150, .7, .9, .75, 1.2, (.42, .32, .22), .2, grime=.7), .4)
 W_DOOR = wood('door', (.36, .25, .15), (.17, .10, .052), 170, 0, .8, .56, .9, paint=(.060, .135, .112), chip=.60, grime=.5, vary=.3)
 W_DOOR = damp(W_DOOR, .42, (.50, .48, .36))
-W_IN = wood('inner', (.215, .130, .074), (.098, .052, .027), 200, .6, .8, .7, .9, (.42, .29, .18), .3, grime=.5)
+W_IN = wood('inner', (.36, .25, .15), (.17, .10, .052), 200, 0, .8, .7, .7, paint=(.10, .22, .15), chip=.45, grime=.5); W_LEDGE = wood('ledge', (.36, .25, .15), (.17, .10, .052), 180, 0, .8, .7, .7, paint=(.055, .13, .085), chip=.5, grime=.5)   # the same greens as in models/shed.py
 W_BOX = wood('nucbox', (.46, .31, .18), (.23, .13, .06), 180, 0, .75, .52, .7, paint=(.50, .565, .52), chip=.50, grime=.55, vary=.1)
 RUST = metal('rust', (.14, .115, .10), (.17, .062, .024), .55, .75, 1.6)
 def leafy(name, a, b, through=.35, rough=.55):   # each leaf its own green, and the light comes through it
@@ -418,8 +418,8 @@ if want('front', 'front-wide', 'door'):
 def inside_door():
     x0, x1, S = door_leaf(True)
     for za, zb in ((.012, S - .004), (S + .004, DH - .006)):   # what holds the planks together: 2 ledges and a brace to each half
-        a, b = za + .11, zb - .12; [box(0, -.014, z, DW - .10, .028, .125, W_POST, .007, wob=.0014) for z in (a, b)]
-        l = math.hypot(DW - .24, b - a - .125); box(0, -.013, (a + b) / 2, l, .026, .105, W_POST, .006, (0, math.atan2(b - a - .125, DW - .24), 0), 'x', .0014)
+        a, b = za + .11, zb - .12; [box(0, -.014, z, DW - .10, .028, .125, W_LEDGE, .007, wob=.0014) for z in (a, b)]
+        l = math.hypot(DW - .24, b - a - .125); box(0, -.013, (a + b) / 2, l, .026, .105, W_LEDGE, .006, (0, math.atan2(b - a - .125, DW - .24), 0), 'x', .0014)
         for z in (a, b): [cyl(x0 + (x1 - x0) / 6 * (i + .5) + s * .022, -.0288, z + s * .022, .0045, .003, RUST, (pi / 2, 0, 0), 12, bev=.001) for i in range(6) for s in (-1, 1)]
     with made(T(x0 + .072, -.029, .905)):   # the bar that lifts when it's knocked at, its catch, and a bolt
         box(.075, -.010, .02, .235, .007, .026, IRON, .003, knots=0); box(.022, -.008, .02, .012, .024, .075, IRON, .003, knots=0); box(0, -.020, .012, .016, .018, .030, IRON, .004, knots=0); cyl(.180, -.014, .02, .008, .010, RUST, (pi / 2, 0, 0), 20)
@@ -515,6 +515,11 @@ if want('step', 'step-wide', 'door-in', 'nuc'):
     # its tag, tied to the lifting bar at the end you can see, and lying against the box
     TM = T(NX_, NY_, -.0125, NT_) @ T(-.482 / 2 - .024, .012, .119) @ Matrix.Rotation(-pi / 2, 4, 'Z') @ Matrix.Rotation(.10, 4, 'Y'); before = things(); hx = tagged(TM @ Matrix.Translation(V((.004, 0, 0))), .092, .047); L2 = lambda *p: tuple(TM @ V(p)); string([L2(hx + .004, .001, 0), L2(hx + .001, -.004, .012), L2(hx + .010, -.004, .040), L2(hx + .020, .002, .068)]); string([L2(hx + .004, .001, 0), L2(hx + .006, .003, .014), L2(hx + .016, -.003, .042), L2(hx + .022, .002, .068)])
     NUC = set(sum(parts.values(), [])) | (things() - before)
+    # what you sent for, behind it: brown paper and string
+    KRAFT = mat('kraft', Base_Color=(.42, .27, .14), Roughness=.85); TWINE = mat('twine', Base_Color=(.78, .68, .48), Roughness=.9); SLIP = mat('slip', Base_Color=(.80, .74, .60), Roughness=.9)
+    for x, y, z, a, b, c, t in ((-.25, .56, -.018, .44, .26, .30, .10), (-.27, .55, .283, .27, .19, .12, -.18)):
+        P_ = T(x, y, z, t); at_ = lambda *q: tuple(P_ @ V(q))
+        box(*at_(0, 0, c / 2), a, b, c, KRAFT, .010, (0, 0, t), knots=0); box(*at_(0, 0, c / 2), a + .005, .010, c + .005, TWINE, .001, (0, 0, t), knots=0); box(*at_(0, 0, c / 2), .010, b + .005, c + .005, TWINE, .001, (0, 0, t), knots=0); box(*at_(-a * .26, -b / 2 - .001, c * .62), .10, .002, .07, SLIP, .0005, (0, 0, t), knots=0)
     def on_wall(ps): return [p.x * 2.6 / (p.y + 2.6) for p in ps], [EYE + (p.z - EYE) * 2.6 / (p.y + 2.6) for p in ps]
     def tagspot(n): c = [TM @ V((.004 + a * .092, -.002, b * .047)) for a, b in ((-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5))]; q = [on(n, p) for p in c]; xs, ys = zip(*q); return (min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)), (math.degrees(math.atan2((q[1][1] - q[0][1]) * WHERE[n]['size'][1], (q[1][0] - q[0][0]) * WHERE[n]['size'][0])),)
     nb_ = lambda n: round_(n, *[o.matrix_world @ V(c) for o in NUC for c in o.bound_box])

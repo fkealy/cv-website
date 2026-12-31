@@ -1,6 +1,6 @@
 // The start of the game. You walk up to the beekeeper's hut, meet yourself in the
-// mirror, answer a knock, and there's a box of bees on the step with your name on
-// it. You find the queen, name her, and take them outside. The pictures are made by
+// mirror, send for a hive out of the catalogue on the bench, and answer a knock:
+// it's come, and there's a box of bees with it with your name on. You find the queen, name her, and take them outside. The pictures are made by
 // models/start.py (and the bees by models/start-bees.ts), and where things are on
 // them is start-where.ts. The room is the real shed (shed.ts), looked at through
 // `stand`, and what's out of the door is the real meadow (`out` says where it's seen).
@@ -10,15 +10,18 @@
 // (`to`), and turning the phone round halfway through one is only drawing it again.
 // Nothing's saved, and it never reads the save: it gives back who you are and what
 // she's called. It has dice of its own, never the game's.
-import { cleanName, escHTML, type Keeper, KEEPER_NAMES, KEEPER_ROWS, NAME_MAX, QUEEN_NAMES } from './catalogue';
+import { cleanName, escHTML, type HiveKind, type Keeper, KEEPER_NAMES, KEEPER_ROWS, NAME_MAX, QUEEN_NAMES } from './catalogue';
+import { createFinders, GOODS, type GoodKey, isHive, POCKET } from './finders';
 import { handLong, loadHand, write } from './hand';
+import { metre, type Stood } from './shed';
+import { ROOM, THINGS } from './shed-where';
 import { START } from './start-where';
 
 const DIR = '/assets/hive/start/', DESK = '/assets/hive/shed/desk.webp';
-/** where the mirror hangs in the shed, in metres. It's where the suit goes, which you've got on */
-const MIRROR = { x: 6.02, y: 1.27 };
-/** the middle of the room, the queens' wall, and the lamps */
-const ROOM = { x: 3.6, y: 1.375 }, WALL = { x: 1.25, y: 1.045, w: 2, h: 1.42 }, LAMPS = [{ x: 3.63, y: 0.66 }, { x: 6.4, y: 0.66 }];
+/** where the mirror hangs on the door's wall, in metres from straight ahead: where the suit goes, which you've got on */
+const MIRROR = { x: 0.62, y: 0.12 };
+/** the door in that wall, and the floor; the catalogue on the bench; and the middle of the queens' roll */
+const DOOR_X = -0.29, FLOOR = -ROOM.eye, BOOK = { x: (THINGS.catalogue[1] + THINGS.catalogue[2]) / 2, y: (THINGS.catalogue[3] + THINGS.catalogue[4]) / 2 }, ROLL_Y = 0.32;
 /** the middle of the doorway on the pictures of the wall */
 const DOOR = { x: 1, y: START.front.doorway[1] * START.front.h + START.door.h / 2 };
 
@@ -41,7 +44,7 @@ const NUC = { x: START.step.nuc[0] * 2 - 0.008, y: START.step.nuc[1] * 2.8 - 0.0
 // The door swings in a box of its own with nothing else in it: an iPhone sorts what's in 1 by depth, so the dark behind it is outside
 export const arrivalHTML = () => `
   <div class="ar-mirror" data-ar="mirror" hidden><div class="ar-glass" style="${at(START.mirror.glass)}">${img('keeper-back', 'mirror')}<div class="ar-you" data-ar="you">${img('keeper', 'mirror')}</div><i class="ar-breath" data-ar="breath"></i></div>${img('mirror', 'mirror')}</div>
-  <i class="ar-dim" data-ar="dim"></i><i class="ar-glow" data-ar="glow"></i><i class="ar-dust" data-ar="dust"><b></b><b></b></i>
+  <i class="ar-dim" data-ar="dim"></i><i class="ar-dust" data-ar="dust"><b></b><b></b></i>
   <div class="ar-wall" data-ar="front" hidden><i class="ar-dark" data-ar="dark"></i>
     <div class="ar-doorway" data-ar="outway"><button type="button" class="ar-door" data-ar="door" aria-label="Go in">${img('door', 'front')}<i class="ar-shade" data-ar="doorshade"></i><span class="ar-label">Go in</span></button></div>
     ${img('front', 'front')}<i class="ar-sun"></i>
@@ -56,6 +59,7 @@ export const arrivalHTML = () => `
     <canvas class="ar-bees" data-ar="bees" aria-hidden="true"></canvas><i class="ar-near" data-ar="near"></i>
     <button type="button" class="ar-find" data-ar="find" aria-label="Find the queen. She's longer than the rest, with a white dot on her back" hidden></button>
   </div>
+  <button type="button" class="ar-find is-book" data-ar="book" hidden><span class="ar-label">Open the catalogue</span></button><div class="hg-page is-finders" data-ar="shop" role="dialog" aria-label="Finders Keepers, the catalogue" hidden></div>
   <i class="ar-day" data-ar="day"></i>
   <div class="ar-tag" data-ar="tag" hidden>${img('tag', 'box')}<div class="ar-write" style="${at(START.tag.write)}"><label for="ar-queen">Queen</label><input id="ar-queen" type="text" maxlength="${NAME_MAX}" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" data-ar="queen"><canvas data-ar="hand" aria-hidden="true"></canvas></div></div>
   <div class="ar-card" data-ar="card" hidden>${img('card', 'mirror')}<div class="ar-lines" style="${at(START.card.write)}">
@@ -65,7 +69,7 @@ export const arrivalHTML = () => `
   <button type="button" class="ar-go" data-ar="go" hidden></button>
   <button type="button" class="ar-skip" data-arrive-skip aria-label="Skip to the first morning">Skip</button>`;
 
-export type Arrived = { keeper: Keeper; queen: string };
+export type Arrived = { keeper: Keeper; queen: string; /** what they sent for */ order: GoodKey[] };
 export type ArrivalDeps = {
   /** no moving: everything's there at once */
   still: boolean;
@@ -75,20 +79,20 @@ export type ArrivalDeps = {
     load: () => void;
     /** put what's on its walls there. They need to be on the screen first, to be measured */
     draw: () => void;
-    /** stand in front of x, y (metres), k times nearer, with it at cx, cy (0 to 1) on the screen. null: as it was */
-    stand: (to: { x: number; y: number; k: number; cx?: number; cy?: number } | null) => void;
-    /** where x, y is on the screen, and how many pixels a metre is */
-    where: (x: number, y: number) => { x: number; y: number; u: number } | null;
+    /** stand somewhere in it. null: as it was */
+    stand: (to: Stood | null) => void;
   };
   /** puts her up on the queens' wall, however that's drawn */
   hang: (name: string) => void;
+  /** the hive they've sent for */
+  ordered: (k: HiveKind) => void;
   /** what to play a knock on, if the sound's on */
   ctx: () => AudioContext | null;
   /** how many times the meadow's been drawn */
   drawn: () => number;
 };
 
-type Scene = '' | 'front' | 'mirror' | 'step' | 'box' | 'wall';
+type Scene = '' | 'front' | 'mirror' | 'shop' | 'step' | 'box' | 'wall';
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const mix = (a: number, b: number, p: number) => a + (b - a) * p;
 /** nearer by the same amount each moment, which is what walking up to something looks like */
@@ -98,13 +102,11 @@ const across = (k0: number, k1: number, k: number) => (Math.abs(k1 - k0) < 1e-6 
 const ease = (p: number) => (p < 0.5 ? 4 * p ** 3 : 1 - (2 - 2 * p) ** 3 / 2);
 const land = (p: number) => 1 - (1 - p) ** 3;
 const steady = (p: number) => p;
-/** an old bulb: it catches twice before it stays on */
-const bulb = (p: number) => (p < 0.1 ? 0.55 : p < 0.2 ? 0.08 : p < 0.3 ? 0.75 : p < 0.42 ? 0.3 : 0.7 + 0.3 * land((p - 0.42) / 0.58));
 const dice = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 /** a queen's name goes in a lot of places, so nothing in it can be mistaken for the page's own code */
 export const queenName = (x: string, or: string) => cleanName(x.replace(/[<>&"`]/g, '')) || or;
 
-const S0 = { door: 0, walk: 0, lamp: 0, glide: 0, near: 0, turn: 0, open: 0, move: 0, lift: 0, bench: 0, lid: 0, rise: 0, big: 0, way: 0, meet: 0, tag: 0, hand: 0, close: 0, day: 0 };
+const S0 = { door: 0, walk: 0, lamp: 0, glide: 0, near: 0, desk: 0, turn: 0, open: 0, move: 0, lift: 0, bench: 0, lid: 0, rise: 0, big: 0, way: 0, meet: 0, tag: 0, hand: 0, close: 0, day: 0 };
 
 // the bees on the frame are the game's own, as models/start-bees.ts drew them. EM is a cell of comb, in metres
 const CELL = { w: 208, h: 128, em: 48, off: -0.35 }, EM = 0.0062, LONG = EM * 2.05;
@@ -113,16 +115,19 @@ type Bee = { x: number; y: number; a: number; want: number; go: number; t: numbe
 export function createArrival(root: HTMLElement, d: ArrivalDeps) {
   const el = <T extends HTMLElement = HTMLElement>(k: string) => root.querySelector<T>(`[data-ar="${k}"]`)!;
   const E = {
-    mirror: el('mirror'), you: el('you'), breath: el('breath'), dim: el('dim'), glow: el('glow'), dust: el('dust'), front: el('front'), dark: el('dark'), door: el<HTMLButtonElement>('door'), doorshade: el('doorshade'), outway: el('outway'),
+    mirror: el('mirror'), you: el('you'), breath: el('breath'), dim: el('dim'), dust: el('dust'), front: el('front'), dark: el('dark'), door: el<HTMLButtonElement>('door'), doorshade: el('doorshade'), outway: el('outway'),
     step: el('step'), floor: el('floor'), nucwall: el('nucwall'), nuc: el<HTMLButtonElement>('nuc'), for_: el('for'), doorwall: el('doorwall'), inway: el('inway'), doorin: el<HTMLButtonElement>('doorin'), inshade: el('inshade'), day: el('day'),
     bench: el('bench'), box: el('box'), lid: el<HTMLButtonElement>('lid'), frame: el('frame'), bees: el<HTMLCanvasElement>('bees'), near: el('near'), find: el<HTMLButtonElement>('find'), tag: el('tag'), queen: el<HTMLInputElement>('queen'), hand: el<HTMLCanvasElement>('hand'),
-    card: el('card'), name: el<HTMLInputElement>('name'), say: el('say'), go: el<HTMLButtonElement>('go'),
+    card: el('card'), name: el<HTMLInputElement>('name'), say: el('say'), book: el<HTMLButtonElement>('book'), shop: el('shop'), go: el<HTMLButtonElement>('go'),
   };
+  let order: GoodKey[] = ['national'], sent: (() => void) | null = null;
   let S = { ...S0 }, scene: Scene = '', trip = 0, on = false, R = dice(1);
   let keeper: Keeper = { hair: 0, face: 0, suit: 0, looks: 50, name: '' }, given = { me: 'Sam', her: 'Matilda' };
   /** false: not just now, as something's still opening or shutting */
   let done: (a: Arrived) => boolean = () => true;
 
+  // the mirror hangs in the room itself, so it turns with it
+  const pics = (set = '') => [root, E.mirror].flatMap((r) => [...r.querySelectorAll<HTMLImageElement>(`[data-ar-img^="${set}"]`)]);
   // ---- pictures, fetched a scene ahead ----
   /** a big screen with room at the sides gets the wide walls. A phone never does */
   const roomy = () => Math.min(root.clientWidth, root.clientHeight) >= 600 && root.clientWidth / root.clientHeight > 0.9;
@@ -132,7 +137,7 @@ export function createArrival(root: HTMLElement, d: ArrivalDeps) {
   const soonOr = (p: Promise<unknown>) => (root.clientWidth ? Promise.race([p.catch(() => {}), new Promise((r) => setTimeout(r, 6000))]).then(() => {}) : Promise.resolve());
   const load = (set: string) => {
     if (!root.clientWidth) return Promise.resolve();
-    const all = [...root.querySelectorAll<HTMLImageElement>(`[data-ar-img^="${set}:"]`)];
+    const all = pics(`${set}:`);
     all.forEach((i) => { if (i.getAttribute('src') !== src(i)) i.src = src(i); });
     if (set === 'box') { if (!bees) { bees = new Image(); bees.src = `${DIR}bees.webp`; } E.bench.style.setProperty('--desk', `url(${DESK})`); all.push(bees); }
     return soonOr(Promise.all(all.map((i) => i.decode?.().catch(() => {}))));
@@ -179,6 +184,7 @@ export function createArrival(root: HTMLElement, d: ArrivalDeps) {
     if (!on) return;
     const hit = e.target as HTMLElement;
     if (hit.closest('[data-arrive-skip]')) { finish(); return; }
+    if (hit.closest('.is-finders')) return;
     const row = hit.closest<HTMLElement>('[data-ar-row]');
     if (row) { turn(row.dataset.arRow as 'hair'); return; }
     if (press && (press.any || press.on.contains(hit))) { press.go(e); return; }
@@ -218,20 +224,29 @@ export function createArrival(root: HTMLElement, d: ArrivalDeps) {
   let view = { x: 0, y: 0, kx: 1, ky: 1, cut: Infinity }; // the frame: where its corner is, how big, and the edge it's coming up from behind
   let her = { x: 0, y: 0 }, seenAt = { x: 0, y: 0, k: 1 };
   const show = (e: HTMLElement, v: number) => { e.style.opacity = String(+clamp(v, 0, 1).toFixed(3)); };
+  /** where you're stood in the room: a is which way you're facing, in degrees round to the left of the window. k is how much nearer than usual what's at x, y looks */
+  type Pose = { a: number; x: number; y: number; k: number; cx: number; cy: number };
+  const from = (p: Pose, q: Pose, s_: number): Pose => ({ a: mix(p.a, q.a, s_), k: nearer(p.k, q.k, s_), x: mix(p.x, q.x, s_), y: mix(p.y, q.y, s_), cx: mix(p.cx, q.cx, s_), cy: mix(p.cy, q.cy, s_) });
   const drawRoom = (L: ReturnType<typeof lay>) => {
-    const u = Math.max(H / 2.75, W / 7.8);
-    if (scene === 'wall') { // all of the queens' wall that fits, and then a step nearer
-      const k0 = Math.max(1, Math.min((W * 0.94) / (WALL.w * u), (H * 0.7) / (WALL.h * u)));
-      d.shed.stand({ x: WALL.x, y: WALL.y, k: k0 * mix(1, 1.1, S.close), cy: 0.42 });
+    const u = metre(W, H), mid: Pose = { a: 0, x: 0, y: 0, k: 1, cx: 0.5, cy: 0.5 };
+    let p: Pose;
+    if (scene === 'wall') { // all of the queens' roll that fits, and then a step nearer
+      const [w, h] = H > W ? [1.3, 1.5] : [2, 1.42];
+      p = { ...mid, a: 90, y: ROLL_Y, k: Math.max(1, Math.min((W * 0.94) / (w * u), (H * 0.7) / (h * u))) * mix(1, 1.08, S.close), cy: 0.44 };
     } else {
-      const n = S.near;
-      d.shed.stand({ x: mix(ROOM.x, MIRROR.x, S.glide), y: mix(ROOM.y, MIRROR.y + L.mid - START.mirror.h / 2, n), k: n ? nearer(1, Math.max(1, L.k / u), n) : mix(0.82, 1, S.walk), cx: mix(0.5, L.cx / W, n), cy: mix(0.5, L.cy / H, n) });
-      const m = d.shed.where(MIRROR.x - START.mirror.w / 2, MIRROR.y - START.mirror.h / 2);
-      if (m) put(E.mirror, START.mirror.w, START.mirror.h, L.k, 0, 0, m.u, m.x, m.y);
+      p = from({ ...mid, k: 0.82 }, mid, S.walk);
+      if (S.glide) p = { ...mid, a: 180 * S.glide };
+      if (S.near) p = from({ ...mid, a: 180 }, { a: 180, x: MIRROR.x, y: MIRROR.y + START.mirror.h / 2 - L.mid, k: Math.max(1, L.k / u), cx: L.cx / W, cy: L.cy / H }, S.near);
+      const desk: Pose = { a: 360, x: BOOK.x, y: BOOK.y, k: 1.9, cx: 0.5, cy: 0.56 };
+      if (S.desk) p = from(p, desk, S.desk);
+      // the same way on round to the door, which ends up just where the picture of it is
+      if (S.turn) { const k0 = wallK(); p = from(desk, { a: 540, x: DOOR_X, y: FLOOR + (2.8 * (START.front.doorway[1] + START.front.doorway[3]) - wallY(k0)), k: k0 / u, cx: 0.5, cy: 0.5 }, S.turn); }
     }
-    d.room.style.translate = E.mirror.style.translate = S.turn && scene !== 'wall' ? `${-S.turn * W * 1.04}px 0` : '';
-    LAMPS.forEach((l, i) => { const p = d.shed.where(l.x, l.y); if (p) { E.glow.style.setProperty(`--x${i}`, `${p.x}px`); E.glow.style.setProperty(`--y${i}`, `${p.y}px`); E.glow.style.setProperty('--u', `${p.u}px`); } });
-    const win = d.shed.where(ROOM.x, 1.2); if (win) E.dim.style.setProperty('--wx', `${win.x}px`);
+    d.shed.stand({ wall: 'bench', x: p.x, y: p.y, k: p.k, cx: p.cx, cy: p.cy, more: p.a });
+    const b = L.k, w = START.mirror.w, h = START.mirror.h;
+    E.mirror.style.width = `${w * b}px`; E.mirror.style.height = `${h * b}px`;
+    E.mirror.style.transform = `translate(${(MIRROR.x - w / 2) * u}px, ${-(MIRROR.y + h / 2) * u}px) scale(${u / b})`;
+    E.dim.style.setProperty('--wx', '50%');
   };
   const drawFront = () => {
     const k0 = wallK(), k1 = Math.max(W / 0.7, H / 1.6) * 1.15, k = nearer(k0, k1, S.walk), way = at((wide ? START['front-wide'] : START.front).doorway);
@@ -243,8 +258,9 @@ export function createArrival(root: HTMLElement, d: ArrivalDeps) {
   };
   const drawStep = () => {
     const w = wide ? START['step-wide'] : START.step, k0 = wallK(), k1 = nucK(), k = nearer(k0, k1, S.move), p = across(k0, k1, k), off = wallW() / 2 - 1, side = sideways();
+    for (const e of [E.step, E.nucwall, E.doorwall]) show(e, (S.turn - 0.86) / 0.14); // over the room's own door, once you're square on to it
     // the tag ends up a bit above the middle, so there's room under it for a thumb
-    const [tl, tt, tw, th] = START.nuc.tag, cx = W / 2 + (1 - S.turn) * W * 1.04, x = mix(1, NUC.x + START.nuc.w * (tl + tw / 2) + (side ? 0.1 : 0.03), p) + off, y = mix(wallY(k0), NUC.y + START.nuc.h * (tt + th / 2) - (side ? 0.09 : 0.04), p);
+    const [tl, tt, tw, th] = START.nuc.tag, cx = W / 2, x = mix(1, NUC.x + START.nuc.w * (tl + tw / 2) + (side ? 0.1 : 0.03), p) + off, y = mix(wallY(k0), NUC.y + START.nuc.h * (tt + th / 2) - (side ? 0.09 : 0.04), p);
     put(E.step, wallW(), 2.8, k0, x, y, k, cx, H / 2);
     put(E.doorwall, wallW(), 2.8, k0, x, y, k, cx, H / 2);
     // it's what you go up to, so it's laid out big, and it comes off the step towards you, always over the 1 that's painted there
@@ -282,11 +298,10 @@ export function createArrival(root: HTMLElement, d: ArrivalDeps) {
     W = root.clientWidth; H = root.clientHeight;
     if (!W || !on) return;
     if (roomy() !== wide) { wide = roomy(); for (const set of ['front', 'step']) if (root.querySelector(`[data-ar-img^="${set}:"][src]`)) void load(set); }
-    const L = lay(), inRoom = scene === 'front' || scene === 'mirror' || scene === 'wall' || (scene === 'step' && S.turn < 1);
+    const L = lay(), inRoom = scene === 'front' || scene === 'mirror' || scene === 'shop' || scene === 'wall' || (scene === 'step' && S.turn < 1);
     d.room.classList.toggle('is-gone', !inRoom);
     if (inRoom) drawRoom(L);
     show(E.dim, inRoom && scene !== 'wall' ? 0.96 * (1 - S.lamp) : 0);
-    show(E.glow, inRoom && scene !== 'step' ? S.lamp * (scene === 'wall' ? 0.5 : 1 - 0.45 * S.near) : 0);
     show(E.dust, scene === 'front' ? S.walk * 0.8 : scene === 'mirror' ? 1 - S.near : 0);
     show(E.day, S.day);
     if (scene === 'front') drawFront();
@@ -421,7 +436,7 @@ export function createArrival(root: HTMLElement, d: ArrivalDeps) {
   // ---- the scenes ----
   const go = (s: Scene, name: string) => {
     scene = s;
-    E.front.hidden = s !== 'front'; E.mirror.hidden = s === 'box' || s === 'wall'; E.step.hidden = E.nucwall.hidden = E.doorwall.hidden = s !== 'step'; E.bench.hidden = s !== 'box';
+    E.front.hidden = s !== 'front'; E.mirror.hidden = s === 'box'; E.shop.hidden = E.book.hidden = true; E.step.hidden = E.nucwall.hidden = E.doorwall.hidden = s !== 'step'; E.bench.hidden = s !== 'box';
     E.card.hidden = E.tag.hidden = E.go.hidden = E.nuc.hidden = true;
     root.dataset.at = s; root.setAttribute('aria-label', name);
     say(''); draw();
@@ -440,13 +455,13 @@ export function createArrival(root: HTMLElement, d: ArrivalDeps) {
     await rest(620);
     await to('walk', 1, 1700);
     await rest(260);
-    void to('lamp', 1, 1100, bulb);
-    await rest(900);
+    void to('lamp', 1, 1500); // your eyes get used to it
+    await rest(1300);
     await mine(load('mirror'));
     go('mirror', 'The mirror');
-    await to('glide', 1, 1900);
-    await rest(150);
-    await to('near', 1, 1200);
+    await to('glide', 1, 2600);
+    await rest(100);
+    await to('near', 1, 1100);
   };
   const looking = async () => {
     rows(); E.name.value = keeper.name || given.me; keeper.name = E.name.value;
@@ -456,17 +471,37 @@ export function createArrival(root: HTMLElement, d: ArrivalDeps) {
     keeper.name = me();
     E.name.blur();
   };
-  const knocking = async () => {
+  /** the catalogue on the bench: a hive to put them in, and whatever else 20 bob gets */
+  const shop = createFinders(E.shop, {
+    first: true, bob: () => POCKET, waiting: () => '', goods: () => Object.fromEntries(GOODS.filter((g) => g.key !== 'topbar').map((g) => [g.key, {}])),
+    send: (keys) => { order = keys; const h = keys.find(isHive); if (h) d.ordered(h); sent?.(); },
+  });
+  const ordering = async () => {
     E.card.hidden = true; say('');
-    await rest(450);
+    go('shop', 'The bench');
+    await to('desk', 1, 2400);
+    say("You'll want a hive. There's a catalogue, and 20 bob in your pocket.");
+    await choose(E.book);
+    E.book.hidden = true; say('');
+    E.shop.hidden = false;
+    await mine(new Promise<void>((r) => { sent = r; shop.open(''); }));
+    sent = null;
+    E.shop.hidden = true;
+    say("That's in the post, then.");
+  };
+  const knocking = async () => {
+    await rest(1300);
+    say('');
+    await rest(300);
     await knock(0.75);
-    await rest(350);
+    say('That was quick.');
+    await rest(900);
     await mine(Promise.all([load('step'), soonOr(loadHand())]));
     go('step', 'Somebody at the door');
     E.doorin.disabled = true;
     address();
     void load('box');
-    await to('turn', 1, 1150);
+    await to('turn', 1, 2300);
     await knock();
     await choose(E.doorin);
     E.doorin.disabled = true;
@@ -474,7 +509,7 @@ export function createArrival(root: HTMLElement, d: ArrivalDeps) {
     void to('day', 0.45, 260, land).then(() => to('day', 0, 1500));
     await to('open', 1, 1300);
     E.doorwall.hidden = true;
-    root.setAttribute('aria-label', 'A box on the step, and nobody there');
+    root.setAttribute('aria-label', 'Your order on the step, a box of bees with it, and nobody there');
     await rest(650);
     await to('move', 1, 1900);
     await choose(E.nuc);
@@ -528,14 +563,13 @@ export function createArrival(root: HTMLElement, d: ArrivalDeps) {
     await rest(700);
     await to('day', 1, 420);
   };
-  /** the queens' wall as it is now, laid 1 cm in front of itself, so what's new on it comes up through this */
+  /** the queens' wall as it is now, laid over itself, so what's new on it comes up through this */
   const asItIs = () => {
     const box = d.room.querySelector<HTMLElement>('[data-far="line"]');
     if (!box || d.still || !root.clientWidth) return null;
     const old = box.cloneNode(true) as HTMLElement, was = box.querySelectorAll('canvas');
     old.querySelectorAll('canvas').forEach((c, i) => { if (was[i].width && was[i].height) c.getContext('2d')?.drawImage(was[i], 0, 0); });
     old.removeAttribute('data-far'); old.classList.add('ar-was');
-    old.style.transform += ' translateZ(calc(var(--shed-u) * 0.01))';
     box.after(old);
     return old;
   };
@@ -564,13 +598,15 @@ export function createArrival(root: HTMLElement, d: ArrivalDeps) {
     listen(true);
     trip++; on = true; moves = []; press = null; quick = 1; S = { ...S0 }; sayN = 0; stir = -9; stirs = 0; t = 0; done = then;
     R = dice(Date.now() | 0);
+    order = ['national']; sent = null; d.ordered('national');
     given = { me: KEEPER_NAMES[Math.floor(R() * KEEPER_NAMES.length)], her: QUEEN_NAMES[Math.floor(R() * QUEEN_NAMES.length)] };
     keeper = { ...from, name: cleanName(from.name) || given.me }; E.name.value = keeper.name!; E.queen.value = given.her;
     root.classList.remove('is-in', 'is-knock', 'is-written');
     d.room.classList.add('is-arrival'); d.room.hidden = false; d.room.inert = true;
+    d.room.querySelector('[data-wall="door"]')?.append(E.mirror);
     d.shed.load(); d.shed.draw(); wide = roomy();
     cancelAnimationFrame(raf); last = performance.now(); if (root.clientWidth) raf = requestAnimationFrame(frame);
-    void (async () => { await outside(); await looking(); await knocking(); await box(); await naming(); await upOnTheWall(); finish(); })();
+    void (async () => { await outside(); await looking(); await ordering(); await knocking(); await box(); await naming(); await upOnTheWall(); finish(); })();
   };
   const stop = () => {
     if (!on) return;
@@ -580,9 +616,9 @@ export function createArrival(root: HTMLElement, d: ArrivalDeps) {
     d.room.classList.remove('is-arrival', 'is-gone'); d.room.querySelector('.ar-was')?.remove(); d.room.inert = false; d.room.style.translate = '';
     d.shed.stand(null);
     // a phone needs the room back
-    root.querySelectorAll<HTMLImageElement>('[data-ar-img]').forEach((i) => i.removeAttribute('src')); bees = null; all = []; E.bees.width = E.bees.height = 1;
+    pics().forEach((i) => i.removeAttribute('src')); root.prepend(E.mirror); bees = null; all = []; E.bees.width = E.bees.height = 1;
   };
-  const finish = () => { const a = { keeper: { ...keeper, name: me() }, queen: herName() }; if (done(a)) { trip++; moves = []; press = null; } };
+  const finish = () => { const a = { keeper: { ...keeper, name: me() }, queen: herName(), order }; if (done(a)) { trip++; moves = []; press = null; } };
 
   return {
     /** the hut's front is what a first game sees next, so it's fetched while they look at the title */

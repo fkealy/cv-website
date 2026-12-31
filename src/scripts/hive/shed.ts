@@ -1,76 +1,75 @@
 // The beekeeper's shed: where a pause is spent, and where everything you own is
-// kept. It's a real room made in Blender (models/shed.py) and taken apart: the
-// wall, the bench and each thing on it is a flat picture, stood here at its own
-// depth, so moving along gives real perspective and nothing's drawn again. The
-// view scrolls as anything does, but what's in it stays put and the room is moved
-// past instead: 1 transform, on 2 layers. The 2nd is what's to be touched, over
-// all the pictures, so the bench can't cut its tags off. The window's a hole in the wall, so
-// whatever's behind it (the stopped meadow, or the country) shows through. The
-// queens' roll and the shelves of jars are the very things you go up close to
-// (`far` in pages.ts), so moving in (`near`) is only getting nearer.
-// This only draws it and moves it: what a touch does is the game's.
-import { PARTS, ROOM, WHERE } from './shed-where';
+// kept. You stand in the middle of it and turn round. It has 4 walls and each
+// has 1 job: the bench and the window, the queens, the door, and the jars. It's a
+// real room made in Blender (models/shed.py). As you never move, only turn, 1
+// flat picture of each wall, taken from right where you stand, is exact at every
+// angle, bench, floor and ceiling included. So a frame is 1 transform for each
+// wall in sight, and none of it has any depth for a phone to sort.
+// What comes and goes (a letter, a box of bees, an order at the door) is a
+// picture laid over its wall, with its shadow. The window's a hole, so whatever's
+// behind it (the stopped meadow, or the country) shows through. The queens'
+// roll and the shelves of jars are the very things you go up close to (`far` in
+// pages.ts), so moving in (`near`) is only getting nearer.
+// This only draws it and turns it: what a touch does is the game's.
+import { PICS, ROOM, THINGS, type WallName, WALLS } from './shed-where';
 
-const DIR = '/assets/hive/shed/', PICS = ['wall', 'bench', 'things', 'ends', 'glass'];
-/** a phone gets the small ones: the big wall alone takes 55MB once it's unpacked */
+const DIR = '/assets/hive/shed/';
+/** a phone gets the small ones */
 const SET = globalThis.screen && Math.min(Math.max(screen.width, innerWidth), Math.max(screen.height, innerHeight)) < 700 ? '-s.webp' : '.webp';
-/** how far past the ends of the wall you can stand, in metres, so you see it turn the corner */
-const PAST = 0.3;
-const SPAN = ROOM.w + PAST * 2, MID = SPAN / 2;
+/** the walls, in the order you come to them turning left. A quarter turn each */
+export const ROUND: WallName[] = ['bench', 'queens', 'door', 'shelves'];
+const NAMES: Record<WallName, string> = { bench: 'Bench', queens: 'Queens', door: 'Door', shelves: 'Jars' };
+/** how many metres of wall fit up the screen, and the most there's ever across it */
+const TALL = 2.7, WIDE = 4.1;
+/** pixels to a metre of wall on a screen this big */
+export const metre = (w: number, h: number) => Math.max(h / TALL, w / WIDE);
+type Pic = keyof typeof PICS;
+type Box = readonly [l: number, r: number, b: number, t: number];
+/** the hole in the wall, and the front of the case the jars are in */
+const WINDOW: Box = [-0.53, 0.53, -0.15, 0.59], CASE: Box = [-0.611, 0.611, -0.8, 1.2];
+/** the queens' roll. On a tall screen it's a tall one, so all of it's there when you face it. They match WALL in roll-board.ts */
+const ROLL: Record<'tall' | 'wide', Box> = { tall: [-0.65, 0.65, -0.43, 1.07], wide: [-1, 1, -0.4, 1.02] };
 
-type Part = keyof typeof PARTS;
-type Thing = 'family' | 'map' | 'jars' | 'guide' | 'radio' | 'slate' | 'nucs' | 'post';
-/** Nothing may lie at the very depth of what's behind it: an iPhone can't tell which is in front, and the queens' wall went missing as you
- *  scrolled. So what's flat on something stands a centimetre off it */
-const OFF = 0.01;
-/** the queens' roll stands on brackets, so it's further out, and its button's a centimetre in front of it */
-const ROLL = 0.05;
 const m = (n: number) => `calc(var(--shed-u) * ${+n.toFixed(4)})`;
-const pc = (n: number) => `${+(n * 100).toFixed(3)}%`;
-/** where a flat thing stands: its top left corner across, down and out from the wall, how big, and how it's turned. All in metres */
-const stand = (x: number, y: number, out: number, w: number, h: number, round = 0, back = 0) =>
-  `left:${m(x + PAST)};top:${m(y)};width:${m(w)};height:${m(h)}${out || round || back ? `;transform:translateZ(${m(out)})${round ? ` rotateY(${round}deg)` : ''}${back ? ` rotateX(${back}deg)` : ''}` : ''}`;
-const part = (k: Part, more = '') => {
-  const [pic, l, t, w, h, x, y, out, wide, tall, round, back] = PARTS[k];
-  return `<i class="hg-shed-bit"${more} style="${stand(x, k.startsWith('nucs-top') ? y - OFF / 2 : y, out, wide, tall, round, back)};background-image:url(${DIR}${pic}${SET});background-size:${pc(1 / w)} ${pc(1 / h)};background-position:${pc(w < 1 ? l / (1 - w) : 0)} ${pc(h < 1 ? t / (1 - h) : 0)}"></i>`;
-};
-/** a box that's really a box: you see its near side, its top, and whichever end you're off to */
-const solid = (k: 'hive' | 'nuc1' | 'nuc2' | 'nuc3') => (['top', 'left', 'right', 'front'] as const).map((s) => part(`${k}-${s}`)).join('');
-const inMetres = (k: Thing | 'window') => { const [l, t, w, h, out] = WHERE[k]; return { x: l * ROOM.w, y: t * ROOM.h, w: w * ROOM.w, h: h * ROOM.h, out, /** how much bigger it looks than it would on the wall */ k: ROOM.eye / (ROOM.eye - out) }; };
-const thing = (k: Thing, act: string, inside: string) => {
-  const b = inMetres(k), [, , , , , x, y, out, w, h, , back] = PARTS.slate;
-  return `<button type="button" class="hg-shed-it is-${k}" style="--k:${+(1 / b.k).toFixed(3)};${k === 'slate' ? stand(x, y, out + 0.004, w, h, 0, back) : stand(b.x, b.y, k === 'family' ? ROLL + OFF : b.out && b.out + 0.004, b.w, b.h)}" ${act}>${inside}</button>`;
+/** where something goes on its wall. 0, 0 is straight ahead of you */
+const put = ([l, r, b, t]: Box) => `left:${m(l)};top:${m(-t)};width:${m(r - l)};height:${m(t - b)}`;
+const boxOf = (k: keyof typeof THINGS): Box => THINGS[k].slice(1) as unknown as Box;
+const join = (...all: Box[]): Box => [Math.min(...all.map((b) => b[0])), Math.max(...all.map((b) => b[1])), Math.min(...all.map((b) => b[2])), Math.max(...all.map((b) => b[3]))];
+const thing = (k: string, box: Box, act: string, inside: string) => `<button type="button" class="hg-shed-it is-${k}" style="${put(box)}" ${act}>${inside}</button>`;
+const tag = (say: string, more = '') => `<span class="hg-shed-tag"${more}>${say}</span>`;
+
+/** what's pressed, on each wall */
+const TOUCH: Record<WallName, () => string> = {
+  bench: () => `${thing('radio', boxOf('radio'), 'data-music data-radio', tag(''))}${thing('sheet', boxOf('sheet'), 'data-shed-sheet', tag('What\'s under here?'))}
+    ${thing('guide', boxOf('guide'), 'data-pause-guide', tag('Field guide<em data-pause-n hidden></em>'))}${thing('catalogue', boxOf('catalogue'), 'data-shed-shop', tag('Catalogue'))}
+    ${thing('post', boxOf('post2'), 'data-shed-post', tag('Post<em data-shed-n="post" hidden></em>'))}
+    ${thing('slate', boxOf('slate'), 'data-shed-slate', '<span class="hg-shed-chalk" data-shed-chalk></span><canvas data-shed-small hidden></canvas><span class="hg-shed-tag" data-shed-near>What you\'ve found</span>')}`,
+  queens: () => `<div class="hg-shed-far" aria-hidden="true" data-far="line" data-roll></div><button type="button" class="hg-shed-it is-family" data-roll data-shed-line aria-label="Your queens">${tag('Your queens')}</button>
+    ${thing('nucs', join(boxOf('nuc1'), boxOf('nuc2'), boxOf('nuc3')), 'data-shed-spares', tag('', ' data-shed-n="spares"'))}`,
+  door: () => `${thing('map', boxOf('map'), 'data-shed-out', tag('The map'))}${thing('order', boxOf('order'), 'data-shed-order', tag('Your order'))}`,
+  shelves: () => `<div class="hg-shed-far" aria-hidden="true" data-far="jars" style="${put(CASE)}"></div>${thing('jars', CASE, 'data-shed-jars', tag('', ' data-shed-n="jars"'))}`,
 };
 
-/** the queens' roll and the jars, drawn from here as they are up close. The roll's rollers stand off the wall */
-const far = (k: Thing, what: string, off = OFF) => { const b = inMetres(k); return `<div style="${stand(b.x, b.y, b.out || off, b.w, b.h)}" class="hg-shed-far" aria-hidden="true" data-far="${what}"></div>`; };
-
-export const shedHTML = () => {
-  const win = inMetres('window');
-  return `<div class="hg-shed-view" data-shed-view><div class="hg-shed-walk" style="--shed-w:${ROOM.w};--shed-span:${SPAN};--shed-h:${ROOM.h};--shed-eye:${ROOM.eye}"><div class="hg-shed-stage"><div class="hg-shed-room" data-shed-room>
-  <img class="hg-shed-glass" alt="" draggable="false" style="${stand(win.x, win.y, -OFF, win.w, win.h)}" data-shed-pic="glass"><img class="hg-shed-wall" alt="" draggable="false" style="${stand(-ROOM.lap, 0, 0, ROOM.w + ROOM.lap * 2, ROOM.h)}" data-shed-pic="wall">
-  ${(['end-l', 'end-r', 'roof', 'sill-top', 'sill', 'under', 'top', 'front', 'suit', 'shelf', 'crock', 'plane', 'radio', 'mug', 'case-left', 'case-right', 'guide', 'guide-edge', 'slate', 'twine', 'wax', 'smoker', 'tank', 'lids'] as Part[]).map((k) => part(k, k === 'suit' ? ' data-suit' : '')).join('')}${solid('hive')}${part('comb')}<div class="hg-shed-bits" data-shed-bits></div>
-  ${far('family', 'line', ROLL)}${far('jars', 'jars')}
-  ${part('lamp1')}${part('lamp2')}
-</div><div class="hg-shed-room is-near-you" data-shed-room>
-  ${thing('family', 'data-shed-line aria-label="Your queens"', '<span class="hg-shed-tag">Your queens</span>')}
-  ${thing('map', 'data-shed-out', '<span class="hg-shed-tag">The map</span>')}
-  ${thing('nucs', 'data-shed-spares', '<span class="hg-shed-tag" data-shed-n="spares"></span>')}
-  ${thing('radio', 'data-music data-radio', '<span class="hg-shed-tag"></span>')}
-  ${thing('guide', 'data-pause-guide', '<span class="hg-shed-tag">Field guide<em data-pause-n hidden></em></span>')}
-  ${thing('post', 'data-shed-post', '<span class="hg-shed-tag">Post<em data-shed-n="post" hidden></em></span>')}
-  ${thing('slate', 'data-shed-slate', '<span class="hg-shed-chalk" data-shed-chalk></span><canvas data-shed-small hidden></canvas><span class="hg-shed-tag" data-shed-near>What you\'ve found</span>')}
-  ${thing('jars', 'data-shed-jars', '<span class="hg-shed-tag" data-shed-n="jars"></span>')}
-</div></div></div></div>
-  <button type="button" class="hg-shed-sign is-l" data-shed-go="-1" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span></span></button><button type="button" class="hg-shed-sign" data-shed-go="1" hidden><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>`;
-};
+export const shedHTML = () => `<div class="hg-shed-view" data-shed-view><div class="hg-shed-eye">${ROUND.map((w) => `<div class="hg-shed-wall" data-wall="${w}">
+  ${w === 'bench' ? `<img class="hg-shed-glass" alt="" draggable="false" style="${put(WINDOW)}" data-shed-pic="glass">` : ''}<img alt="" draggable="false" style="${put(WALLS[w])}" data-shed-wall="${w}">
+  ${(Object.keys(PICS) as Pic[]).filter((k) => PICS[k][0] === w).map((k) => `<img alt="" draggable="false" style="${put(PICS[k].slice(1) as unknown as Box)}" data-shed-pic="${k.split('_')[0]}-${w}" data-its="${k.split('_')[0]}" hidden>`).join('')}
+  ${TOUCH[w]()}</div>`).join('')}</div></div>
+  <button type="button" class="hg-shed-sign is-l" data-shed-go="1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span></span></button><button type="button" class="hg-shed-sign" data-shed-go="-1"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>`;
 
 export type ShedLook = {
+  /** nobody's been in for years */
+  dusty: boolean;
   /** how many jars there are with honey in */
   jars: number;
   spares: number;
   /** letters in the rack, and how many haven't been opened */
   post: [all: number, fresh: number];
+  /** still under its sheet */
+  covered: boolean;
+  /** on the mat: what you sent for */
+  order: boolean;
+  /** all there is so far is the catalogue */
+  first: boolean;
   /** draws the queens' roll or the jars, as they look from here */
   far: (what: 'line' | 'jars', box: HTMLElement) => void;
   /** what's chalked on the slate: a big line and a small one */
@@ -78,151 +77,233 @@ export type ShedLook = {
   /** the map of the meadow's on the slate in place of the words */
   near: boolean;
 };
+/** Standing somewhere, for the start of the game: facing this wall with x, y on it (metres from straight ahead) at cx, cy (0 to 1) on
+ *  the screen, k times nearer. more: turned on from there, in degrees left. down: looking down, in degrees */
+export type Stood = { wall: WallName; x: number; y: number; k: number; cx?: number; cy?: number; more?: number; down?: number };
 
+export type Shed = ReturnType<typeof createShed>;
 export function createShed(root: HTMLElement, still: boolean) {
   const $ = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
-  const view = $('[data-shed-view]'), rooms = [...root.querySelectorAll<HTMLElement>('[data-shed-room]')], room = rooms[0];
+  const view = $('[data-shed-view]'), walls = ROUND.map((w) => $(`[data-wall="${w}"]`));
+  let look: ShedLook | null = null;
+
+  // ---- the pictures ----
+  let asked = false, dusty: boolean | null = null;
+  const fetchPic = (i: HTMLImageElement, name: string) => { const src = `${DIR}${name}${SET}`; if (i.getAttribute('src') !== src) i.src = src; return i.decode?.().catch(() => {}); };
+  /** what's in it now, and nothing that isn't */
+  const dress = () => {
+    if (!asked) return Promise.resolve();
+    const l = look, was = dusty, now = !!l?.dusty;
+    dusty = now;
+    const on: Record<Pic, boolean> = {
+      catalogue: true, sheet: !!l?.covered, radio: !l?.covered, guide: !l?.first, slate: !l?.first, post1: !!l && !l.first && l.post[0] < 2, post2: !!l && !l.first && l.post[0] > 1,
+      nuc1: !!l && l.spares > 0, nuc2: !!l && l.spares > 1, nuc3: !!l && l.spares > 2, suit: !l?.first, map: !l?.first, order: !!l?.order, tank: !!l?.jars, smoker: !!l && !l.first && !l.dusty,
+    };
+    const wait: (Promise<void> | undefined)[] = [];
+    root.querySelectorAll<HTMLImageElement>('[data-shed-wall]').forEach((i) => {
+      if (was && !now && !still && i.getAttribute('src')) { // it's had a sweep since you were last in
+        const old = i.cloneNode() as HTMLImageElement;
+        old.removeAttribute('data-shed-wall'); i.after(old); wait.push(fetchPic(i, `full-${i.dataset.shedWall}`));
+        setTimeout(() => { old.classList.add('is-going'); setTimeout(() => old.remove(), 1700); }, 700);
+      } else wait.push(fetchPic(i, `${now ? 'bare' : 'full'}-${i.dataset.shedWall}`));
+    });
+    root.querySelectorAll<HTMLImageElement>('[data-its]').forEach((i) => { i.hidden = !on[i.dataset.its as Pic]; if (!i.hidden) wait.push(fetchPic(i, i.dataset.shedPic!)); });
+    wait.push(fetchPic($('[data-shed-pic="glass"]'), 'glass'));
+    return Promise.all(wait).then(() => {});
+  };
   /** fetched before it's wanted, if there's time. It's shown once all of it's here */
-  let asked = false;
   const load = () => {
-    if (asked) return;
+    if (asked || !view.isConnected) return;
     asked = true;
-    root.querySelectorAll<HTMLImageElement>('[data-shed-pic]').forEach((i) => { i.src = `${DIR}${i.dataset.shedPic}${SET}`; });
-    void Promise.all(PICS.map((f) => { const i = new Image(); i.src = `${DIR}${f}${SET}`; return i.decode?.().catch(() => {}); })).then(() => root.classList.add('is-ready'));
+    void dress().then(() => root.classList.add('is-ready'));
   };
 
-  // ---- along the bench: a finger scrolls it as it would anything, and the mouse drags it ----
-  /** pixels to a metre of wall */
-  const unit = () => room.offsetHeight / ROOM.h || 1;
-  /** how many metres the middle of the view is from the middle of the window */
-  const along = () => (view.clientWidth ? (view.scrollLeft + view.clientWidth / 2) / unit() - MID : 0);
-  /** how far it's scrolled to stand in front of x metres */
-  const mid = (x: number) => (x + MID) * unit() - view.clientWidth / 2;
-  const half = () => view.clientWidth / unit() / 2;
-  /** the scroll moves nothing by itself: the room goes past by this much */
-  const move = () => { const t = `translate3d(${-view.scrollLeft}px, 0, 0)`; for (const r of rooms) r.style.transform = t; };
-  /** where the middle of the screen starts: the window, and as much of the jars as there's room for */
-  const rest = () => (half() > 1.6 ? 0.15 : 0);
-  // On a screen too narrow for all of it, a sign at the edge says what's over
-  // there, and goes to it. Only for things you can use: the suit's a find
-  const span = (...ks: (Thing | 'window')[]) => { const all = ks.map(inMetres); return { l: Math.min(...all.map((b) => b.x)) - ROOM.w / 2, r: Math.max(...all.map((b) => b.x + b.w)) - ROOM.w / 2 }; };
-  const stop1 = (say: string, b: { l: number; r: number }, at = () => (b.l + b.r) / 2) => ({ say, ...b, at });
-  const stops = [stop1('Queens', span('family')), stop1('Map', span('map')), stop1('Window', span('guide', 'window'), rest), stop1('Jars', span('jars'))];
+  // ---- turning ----
+  /** which way you're facing, in degrees round to the left from the window */
+  let a = 0, speed = 0, W = 0, H = 0, u = 1;
+  let stood: Stood | null = null;
+  const RAD = Math.PI / 180, wrap = (d: number) => ((((d + 180) % 360) + 360) % 360) - 180;
+  const tall = () => H > W;
+  const measure = () => {
+    W = view.clientWidth; H = view.clientHeight;
+    if (!W || !H) return false;
+    const was = u; u = metre(W, H);
+    if (was !== u || !view.style.getPropertyValue('--shed-u')) {
+      view.style.setProperty('--shed-u', `${u}px`);
+      root.querySelectorAll<HTMLElement>('[data-roll]').forEach((e) => { const b = ROLL[tall() ? 'tall' : 'wide']; e.style.cssText = put(b); });
+    }
+    return true;
+  };
+  /** where the picture of it is on the screen when you're not just stood in the middle: how much bigger, and shifted by how much */
+  const lens = () => {
+    if (!stood) return { k: 1, x: 0, y: 0, down: 0 };
+    const { x, y, k, cx = 0.5, cy = 0.5, down = 0 } = stood;
+    return { k, x: (cx - 0.5) * W - x * u * k, y: (cy - 0.5) * H + y * u * k, down };
+  };
   const signs = [...root.querySelectorAll<HTMLElement>('[data-shed-go]')];
-  const next = (dir: number) => {
-    const at = along(), l = at - half(), r = at + half();
-    // hidden enough to need saying: more than a third of it's off the screen
-    const off = stops.filter((s) => Math.max(0, l - s.l) + Math.max(0, s.r - r) > (s.r - s.l) / 3 && (s.at() - at) * dir > 0.14);
-    return view.clientWidth ? (dir < 0 ? off.at(-1) : off[0]) : undefined;
+  const facing = () => ROUND[((Math.round(a / 90) % 4) + 4) % 4];
+  const move = () => {
+    if (!W && !measure()) return;
+    const P = u * ROOM.half, l = lens(), half = Math.atan((W / 2 + Math.abs(l.x)) / l.k / P) / RAD;
+    walls.forEach((w, i) => {
+      const off = wrap(a - i * 90), on = l.down ? Math.abs(off) < 120 : Math.abs(off) < 46 + half;
+      w.style.visibility = on ? '' : 'hidden';
+      if (on) w.style.transform = `translate(${l.x.toFixed(2)}px, ${l.y.toFixed(2)}px) scale(${l.k}) perspective(${P}px) translateZ(${P}px) rotateX(${-l.down}deg) rotateY(${(-off).toFixed(3)}deg) translateZ(${-P}px)`;
+    });
+    const at = Math.round(a / 90);
+    signs.forEach((b) => { const say = NAMES[ROUND[(((at + Number(b.dataset.shedGo)) % 4) + 4) % 4]], s = b.querySelector('span')!; if (s.textContent !== say) { s.textContent = say; b.setAttribute('aria-label', `Turn to the ${say.toLowerCase()}`); } });
   };
-  const sign = () => signs.forEach((b) => {
-    const to = next(Number(b.dataset.shedGo));
-    b.hidden = !to;
-    if (to) b.querySelector('span')!.textContent = to.say;
-  });
-  signs.forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); const to = next(Number(b.dataset.shedGo)); if (to) glide(mid(to.at()), 700); }));
-  const onScroll = () => { move(); sign(); };
-  view.addEventListener('scroll', onScroll, { passive: true });
-  // what's on the wall is drawn to fit, so a new size draws it again. You stay where you were along it
-  let far = () => {}, size = 0, later = 0, was = 0;
-  const onSize = () => {
-    if (!stood && view.clientWidth && size && room.offsetHeight !== size) view.scrollLeft = mid(was);
-    onScroll();
-    clearTimeout(later); later = window.setTimeout(() => { if (room.offsetHeight && room.offsetHeight !== size) far(); }, 160);
-  };
-  window.addEventListener('resize', onSize);
-  view.addEventListener('scroll', () => { if (room.offsetHeight === size) was = along(); }, { passive: true });
-  // on to something with the keyboard that's off the edge: go to it
-  view.addEventListener('focusin', (e) => {
-    const b = (e.target as HTMLElement).getBoundingClientRect(), v = view.getBoundingClientRect();
-    if (b.width && (b.left < v.left || b.right > v.right) && (e.target as HTMLElement).matches(':focus-visible')) glide(view.scrollLeft + b.left + b.width / 2 - v.left - v.width / 2, 380);
-  });
-  let seen = false; // the first time in, a look along all of it
-  let gliding = 0;
-  const stop = () => { cancelAnimationFrame(gliding); gliding = 0; };
-  const glide = (to: number, ms: number, wait = 0) => {
+  let going = 0, end: (() => void) | null = null;
+  const stop = () => { cancelAnimationFrame(going); going = 0; speed = 0; end?.(); end = null; };
+  /** round to face this, by the short way */
+  const turnTo = (to: number, ms: number, wait = 0) => {
     stop();
-    if (still) { view.scrollLeft = to; move(); return; }
-    const from = view.scrollLeft, t0 = performance.now() + wait;
+    const from = a, by = wrap(to - from);
+    if (still || !W || Math.abs(by) < 0.05) { a = to; move(); return Promise.resolve(); }
+    return new Promise<void>((r) => {
+      const t0 = performance.now() + wait;
+      end = r;
+      const go = (now: number) => {
+        const p = Math.min(1, Math.max(0, (now - t0) / ms));
+        a = from + by * (p < 0.5 ? 4 * p ** 3 : 1 - (2 - 2 * p) ** 3 / 2);
+        move();
+        if (p < 1 && root.isConnected) going = requestAnimationFrame(go); else { going = 0; end = null; r(); }
+      };
+      going = requestAnimationFrame(go);
+      setTimeout(() => { if (end === r) { a = from + by; stop(); move(); } }, ms + wait + 800); // a page that's stalled still gets there
+    });
+  };
+  /** let go of: it runs on a little, and if it's nearly square to a wall it settles there */
+  const coast = () => {
+    let last = performance.now();
+    if (still) { a = Math.abs(wrap(a - Math.round(a / 90) * 90)) < 14 ? Math.round(a / 90) * 90 : a; move(); return; }
     const go = (now: number) => {
-      const p = Math.min(1, Math.max(0, (now - t0) / ms));
-      view.scrollLeft = from + (to - from) * (p < 0.5 ? 4 * p ** 3 : 1 - (2 - 2 * p) ** 3 / 2);
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      speed *= Math.exp(-dt * 3.2);
+      a += speed * dt;
+      const near = Math.round(a / 90) * 90 - a, settles = Math.abs(speed) < 40 && Math.abs(near) < 14;
+      if (settles) { speed *= Math.exp(-dt * 8); a += near * (1 - Math.exp(-dt * 7)); }
       move();
-      gliding = p < 1 && root.isConnected ? requestAnimationFrame(go) : 0;
+      going = (settles ? Math.abs(near) > 0.03 : Math.abs(speed) > 0.6) && root.isConnected ? requestAnimationFrame(go) : 0;
+      if (!going && settles) { a = Math.round(a / 90) * 90; move(); }
     };
-    gliding = requestAnimationFrame(go);
+    going = requestAnimationFrame(go);
   };
-  let held: { x: number; from: number; moved: boolean } | null = null;
-  view.addEventListener('pointerdown', (e) => { stop(); held = e.pointerType === 'mouse' && e.button === 0 ? { x: e.clientX, from: view.scrollLeft, moved: false } : null; });
+  const step = (dir: number, ms = 620) => void turnTo((Math.round(a / 90) + dir) * 90, ms);
+  signs.forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); step(Number(b.dataset.shedGo)); }));
+
+  let held: { x: number; id: number; from: number; at: number; moved: boolean } | null = null, dragged = 0;
+  view.addEventListener('pointerdown', (e) => { if (stood || held || (e.pointerType === 'mouse' && e.button)) return; stop(); held = { x: e.clientX, id: e.pointerId, from: a, at: performance.now(), moved: false }; });
   const onMove = (e: PointerEvent) => {
-    if (!held) return;
-    if (!(e.buttons & 1)) { held = null; view.classList.remove('is-held'); return; }
-    if (Math.abs(e.clientX - held.x) > 6) { held.moved = true; view.classList.add('is-held'); }
-    if (held.moved) view.scrollLeft = held.from - (e.clientX - held.x);
+    if (!held || e.pointerId !== held.id) return;
+    if (e.pointerType === 'mouse' && !(e.buttons & 1)) { onUp(e); return; }
+    if (!held.moved) { if (Math.abs(e.clientX - held.x) < 7) return; held.moved = true; held.x = e.clientX; view.classList.add('is-held'); }
+    // what's under your finger stays under it
+    const to = held.from + Math.atan((e.clientX - held.x) / (u * ROOM.half)) / RAD, now = performance.now(), dt = Math.max(4, now - held.at) / 1000;
+    speed = speed * 0.55 + ((to - a) / dt) * 0.45; held.at = now;
+    a = to; move();
   };
-  const onUp = () => { if (held && !held.moved) held = null; view.classList.remove('is-held'); };
+  const onUp = (e: PointerEvent) => {
+    if (!held || e.pointerId !== held.id) return;
+    const was = held; held = null; view.classList.remove('is-held');
+    if (!was.moved) { if (Math.abs(wrap(a - Math.round(a / 90) * 90)) < 14) coast(); return; }
+    dragged = performance.now();
+    if (performance.now() - was.at > 90) speed = 0; // stopped before letting go
+    speed = Math.max(-260, Math.min(260, speed));
+    coast();
+  };
   window.addEventListener('pointermove', onMove);
   window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onUp);
   // letting go of a drag over something isn't pressing it
-  view.addEventListener('click', (e) => { if (held?.moved) { e.stopPropagation(); e.preventDefault(); } held = null; }, true);
-  view.addEventListener('wheel', (e) => { stop(); if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { view.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
-
-  // The start of the game stands where it likes (arrival.ts): in front of x, y in metres, k times nearer
-  let stood: { x: number; y: number; k: number; cx?: number; cy?: number } | null = null, off = { x: 0, y: 0, k: 1 };
-  const stand = (to: typeof stood) => {
-    if (!to && !stood) return;
-    stood = to;
-    const w = view.clientWidth, h = view.clientHeight, u = unit();
-    if (!to || !w) { off = { x: 0, y: 0, k: 1 }; view.style.transform = ''; return; }
-    const { x, y, k, cx = 0.5, cy = 0.5 } = to, hold = (v: number, size: number) => (k >= 1 ? Math.min(0, Math.max(size - size * k, v)) : v); // never past the edge of the picture
-    view.scrollLeft = (x + PAST) * u - cx * w;
-    move();
-    off = { k, x: hold(cx * w - k * ((x + PAST) * u - view.scrollLeft), w), y: hold(cy * h - k * (room.offsetTop + y * u), h) };
-    view.style.transform = `translate(${off.x}px, ${off.y}px) scale(${k})`;
+  view.addEventListener('click', (e) => { if (performance.now() - dragged < 350) { e.stopPropagation(); e.preventDefault(); } }, true);
+  let wheel = 0;
+  view.addEventListener('wheel', (e) => { if (stood) return; e.preventDefault(); stop(); a -= ((Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX) / (u * ROOM.half)) / RAD; move(); clearTimeout(wheel); wheel = window.setTimeout(coast, 140); }, { passive: false });
+  // on to something with the keyboard that's off the edge: turn to it
+  view.addEventListener('focusin', (e) => {
+    const it = e.target as HTMLElement, b = it.getBoundingClientRect(), v = view.getBoundingClientRect();
+    if (b.width && !held && it.matches(':focus-visible') && (b.left < v.left || b.right > v.right)) void turnTo(angleOf(it), 380);
+  });
+  /** which way to face to have this in front of you */
+  const angleOf = (it: Element) => {
+    const i = ROUND.indexOf((it.closest<HTMLElement>('[data-wall]')?.dataset.wall ?? 'bench') as WallName), e = it as HTMLElement;
+    return i * 90 - Math.atan((e.offsetLeft + e.offsetWidth / 2) / (u * ROOM.half)) / RAD;
   };
 
+  // what's on the wall is drawn to fit, so a new size draws it again
+  let size = 0, later = 0;
+  const far = () => { if (!measure() || !look) return; size = u; root.querySelectorAll<HTMLElement>('[data-far]').forEach((b) => look!.far(b.dataset.far as 'line', b)); };
+  const onSize = () => { if (!measure()) return; move(); clearTimeout(later); later = window.setTimeout(() => { if (u !== size) far(); }, 160); };
+  window.addEventListener('resize', onSize);
+
+  let seen = false; // the first time in, a look round
   return {
     load,
-    along,
-    stand,
-    /** where x, y on the wall is on the screen just now, and how many pixels a metre is */
-    where: (x: number, y: number) => { const u = unit(); return view.clientWidth ? { x: off.x + off.k * ((x + PAST) * u - view.scrollLeft), y: off.y + off.k * (room.offsetTop + y * u), u: u * off.k } : null; },
-    /** in through the door: it slides along from the map to the window */
-    open: () => {
+    /** which way you're facing (radians, to the left of the window), how much you can see up and down (degrees), and whether that takes in the window */
+    look: () => ({ yaw: a * RAD, fov: (2 * Math.atan(H / 2 / (u * ROOM.half) / lens().k)) / RAD, window: Math.abs(wrap(a)) < 18 + Math.atan(W / 2 / (u * ROOM.half) / lens().k) / RAD }),
+    stand: (to: Stood | null) => {
+      if (!to && !stood) return;
+      stop();
+      stood = to;
+      measure();
+      a = to ? ROUND.indexOf(to.wall) * 90 + (to.more ?? 0) : 0;
+      move();
+    },
+    /** where x, y on the wall you're facing is on the screen just now, and how many pixels a metre is */
+    where: (x: number, y: number) => { if (!W && !measure()) return null; const l = lens(); return { x: W / 2 + l.x + x * u * l.k, y: H / 2 + l.y - y * u * l.k, u: u * l.k }; },
+    get facing() { return facing(); },
+    /** round to a wall */
+    face: (w: WallName, ms = 620) => turnTo(ROUND.indexOf(w) * 90, ms),
+    /** in through the door, to the window, or to whatever's come */
+    open: (w: WallName = 'bench') => {
       load();
+      measure();
       const first = !seen;
       seen = true;
-      view.scrollLeft = still ? mid(rest()) : mid(first ? stops[0].at() : rest() - 0.45);
-      if (!still) glide(mid(rest()), first ? 1500 : 700, first ? 700 : 0);
-      onScroll();
+      const to = ROUND.indexOf(w) * 90;
+      a = still ? to : to + (first ? 62 : 24);
+      move();
+      if (!still) void turnTo(to, first ? 1700 : 760, first ? 500 : 0);
     },
-    /** the arrow keys */
-    nudge: (dir: number) => glide(Math.max(0, Math.min(view.scrollWidth - view.clientWidth, view.scrollLeft + dir * view.clientWidth * 0.5)), 380),
+    /** the arrow keys: a wall at a time */
+    nudge: (dir: number) => step(-dir, 480),
     draw: (l: ShedLook) => {
-      const full = l.jars, boxes = Math.min(3, l.spares);
-      $('[data-shed-bits]').innerHTML = (boxes ? part(`nucs-top${boxes as 1 | 2 | 3}`) + ([1, 2, 3] as const).slice(0, boxes).map((n) => solid(`nuc${n}`)).join('') : '') + part(l.post[0] > 1 ? 'post2' : 'post1');
+      look = l;
+      void dress();
+      const its = (s: string, on: boolean) => { $(s).hidden = !on; };
+      its('[data-shed-sheet]', l.covered && !l.first); its('[data-radio]', !l.covered);
+      for (const s of ['[data-pause-guide]', '[data-shed-post]', '[data-shed-slate]', '[data-shed-out]']) its(s, !l.first);
+      its('[data-shed-order]', l.order);
       $('[data-shed-n="post"]').hidden = !l.post[1];
       $('[data-shed-n="post"]').textContent = String(l.post[1]);
-      $('[data-shed-n="jars"]').textContent = full ? `${full} jar${full > 1 ? 's' : ''}` : 'No jars yet';
-      $('[data-shed-spares]').hidden = !boxes;
+      $('[data-shed-n="jars"]').textContent = l.jars ? `${l.jars} jar${l.jars > 1 ? 's' : ''}` : 'No jars yet';
+      its('[data-shed-spares]', l.spares > 0);
       $('[data-shed-n="spares"]').textContent = `${l.spares} spare queen${l.spares > 1 ? 's' : ''}`;
-      far = () => { size = room.offsetHeight; if (size) root.querySelectorAll<HTMLElement>('[data-far]').forEach((b) => l.far(b.dataset.far as 'line', b)); };
       far();
       $('[data-shed-chalk]').innerHTML = `<b>${l.chalk[0]}</b><small>${l.chalk[1]}</small>`;
       $('[data-shed-chalk]').hidden = l.near;
       $('[data-shed-small]').hidden = $('[data-shed-near]').hidden = !l.near;
-      const slate = $<HTMLButtonElement>('[data-shed-slate]');
-      slate.disabled = !l.near;
+      $<HTMLButtonElement>('[data-shed-slate]').disabled = !l.near;
+      move();
     },
     /** Going up to something, or back from it (`out`). The room and the page over it move as 1: the thing's box in the shed goes to `spot`, which
      *  is where it is up close, and the page fades in over it on the way. Resolves once you're there. spot: null for things that are only near it */
     near: async (what: Element, page: HTMLElement, spot: DOMRect | null, out = false) => {
       if (still || !view.animate) return;
       root.classList.add('is-near'); // it may be hidden, and has to be there to be measured
+      const w = what.closest<HTMLElement>('[data-wall]')?.dataset.wall as WallName, square = ROUND.indexOf(w) * 90;
+      measure();
+      if (out) { stop(); a = square; }
       move();
-      const b = what.getBoundingClientRect(), w = view.clientWidth, h = view.clientHeight;
+      if (Math.abs(wrap(a - square)) > 0.05) { // square on to it first
+        page.style.visibility = 'hidden';
+        await turnTo(square, 200 + Math.abs(wrap(a - square)) * 5);
+        page.style.visibility = '';
+      }
+      stop();
+      const b = what.getBoundingClientRect(), vw = view.clientWidth, vh = view.clientHeight;
       if (!b.width) { root.classList.remove('is-near'); return; }
-      if (!spot) { const k = Math.min((w * 0.94) / b.width, (h * 0.86) / b.height); spot = new DOMRect((w - b.width * k) / 2, (h - b.height * k) / 2, b.width * k, b.height * k); }
+      if (!spot) { const k = Math.min((vw * 0.94) / b.width, (vh * 0.86) / b.height); spot = new DOMRect((vw - b.width * k) / 2, (vh - b.height * k) / 2, b.width * k, b.height * k); }
       const k = spot.width / b.width, o: KeyframeAnimationOptions = { duration: out ? 460 : 620, easing: 'cubic-bezier(0.5, 0, 0.2, 1)', direction: out ? 'reverse' : 'normal', fill: 'both' };
       const to = (x: number, y: number, s: number) => ({ transform: `translate(${x}px, ${y}px) scale(${s})`, transformOrigin: '0 0' });
       // both go in a straight line at the same pace, so they never come apart
@@ -231,8 +312,8 @@ export function createShed(root: HTMLElement, still: boolean) {
         page.animate([to(b.left - spot.left / k, b.top - spot.top / k, 1 / k), to(0, 0, 1)], o),
         page.animate([{ opacity: 0 }, { opacity: 0, offset: 0.3 }, { opacity: 1, offset: 0.75 }, { opacity: 1 }], { ...o, easing: 'linear' }),
       ];
-      await Promise.race([Promise.all(all.map((a) => a.finished)), new Promise((r) => setTimeout(r, 900))]).catch(() => {});
-      all.forEach((a) => a.cancel());
+      await Promise.race([Promise.all(all.map((x) => x.finished)), new Promise((r) => setTimeout(r, 900))]).catch(() => {});
+      all.forEach((x) => x.cancel());
       root.classList.remove('is-near');
     },
     /** the way out through the map: it grows from where it's pinned */
@@ -241,6 +322,6 @@ export function createShed(root: HTMLElement, still: boolean) {
       root.style.setProperty('--mx', `${b.left + b.width / 2 - v.left}px`);
       root.style.setProperty('--my', `${b.top + b.height / 2 - v.top}px`);
     },
-    stop: () => { stop(); window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('resize', onSize); clearTimeout(later); },
+    stop: () => { stop(); window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp); window.removeEventListener('resize', onSize); clearTimeout(later); },
   };
 }

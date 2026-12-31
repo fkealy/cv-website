@@ -70,6 +70,8 @@ export type ShelfJar = {
   bar: string; flowers: string;
   by: string; taken: string; winter: string;
   pure: boolean;
+  /** how many of them are still on the shelf, and what 1 would sell for in bob (0: it wouldn't) */
+  left: number; worth: number;
 };
 export type ShelfDeps = {
   still: boolean;
@@ -82,6 +84,8 @@ export type ShelfDeps = {
   /** the 15 pure honeys there are to collect */
   pure(): { name: string; col: string; say: string; got: boolean }[];
   pureSay(): { count: string; how: string };
+  /** 1 of them, the oldest first being 0 */
+  sell(i: number): void;
 };
 
 // ---- the notebook (notebook.ts) ----
@@ -130,4 +134,16 @@ export type PostDeps = {
   letters(): (Pick<import('./post').Letter, 'key' | 'from' | 'sign' | 'text' | 'reply'> & { fresh: boolean })[];
   /** it's been opened. It's saved */
   read(key: string): void;
+};
+
+// ---- the catalogue (finders.ts) ----
+export type FindersDeps = {
+  /** the very first order: it has to have a hive in it, and only 1 */
+  first: boolean;
+  bob(): number;
+  /** what's in it for you. has: why you can't have another, such as "You've got one". price: if it isn't the usual */
+  goods(): Partial<Record<import('./finders').GoodKey, { has?: string; price?: number; say?: string }>>;
+  /** a line on what's already been sent for, or '' */
+  waiting(): string;
+  send(keys: import('./finders').GoodKey[]): void;
 };

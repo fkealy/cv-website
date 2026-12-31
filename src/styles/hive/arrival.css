@@ -22,7 +22,6 @@
 .hg-shed .ar-was { transition: opacity 1.1s ease-in-out; }
 
 .ar-dim { inset: 0; background: radial-gradient(ellipse 42vmin 60vmin at var(--wx, 50%) 44%, rgba(13, 8, 5, 0.42), rgba(13, 8, 5, 0.93) 100%); }
-.ar-glow { inset: 0; background: radial-gradient(circle calc(var(--u, 200px) * 1.5) at var(--x0) var(--y0), rgba(255, 196, 110, 0.26), rgba(255, 180, 90, 0)), radial-gradient(circle calc(var(--u, 200px) * 1.5) at var(--x1) var(--y1), rgba(255, 196, 110, 0.26), rgba(255, 180, 90, 0)); }
 /* 2 sheets of it, drifting past each other */
 .ar-dust { inset: 0; overflow: hidden; }
 .ar-dust b { position: absolute; inset: -12%; background: radial-gradient(circle 1.6px at 22% 30%, #ffe8be 40%, transparent), radial-gradient(circle 1.2px at 71% 18%, #ffe8be 40%, transparent), radial-gradient(circle 1.8px at 46% 62%, #ffe8be 40%, transparent), radial-gradient(circle 1.2px at 84% 71%, #ffe8be 40%, transparent), radial-gradient(circle 1.4px at 12% 78%, #ffe8be 40%, transparent), radial-gradient(circle 1.3px at 58% 41%, #ffe8be 40%, transparent); opacity: 0.55; animation: ar-mote 19s ease-in-out infinite alternate; }
@@ -122,3 +121,10 @@
 .hg-setup .hg-pick-lock.is-can { color: #7d4f00; }
 .hg .hg-setup > .hg-actions [data-setup-next] { background: #f5b942; border-color: #f5b942; color: #1b1206; }
 .hg .hg-setup > .hg-actions [data-setup-back] { border: 0; background: none; color: #f6ecd6; }
+
+/* the catalogue on the bench */
+.ar-find.is-book .ar-label { top: 66%; opacity: 1; }
+.hg-arrive .is-finders { z-index: 8; pointer-events: auto; }
+.hg-arrive .is-finders .fk-sheet { padding-top: 3.4rem; }
+.hg-arrive[data-at='shop'] .ar-skip { z-index: 10; }
+.hg-arrive:has(.is-finders:not([hidden])) .ar-skip { color: #141013; }

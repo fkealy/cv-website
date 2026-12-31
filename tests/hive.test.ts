@@ -570,6 +570,17 @@ test('the start: the beekeeper, the box and the queen you name are the first day
   write('name', '  Sam <b> ');
   $('[data-ar-row="hair"]').click();
   await press('go');
+  await press('book');
+  await new Promise((r) => setTimeout(r, 20));
+  // 20 bob, and it has to have a hive in it
+  $('[data-fk-open]').click();
+  expect(($('[data-fk-post]') as HTMLButtonElement).disabled).toBe(true);
+  $('[data-fk-tick="trap"]').click();
+  expect(($('[data-fk-post]') as HTMLButtonElement).disabled).toBe(true);
+  $('[data-fk-tick="national"]').click();
+  $('[data-fk-tick="wbc"]').click(); // 1 box of bees, so it's this one in place of that
+  expect($('[data-fk-tick="national"]').getAttribute('aria-checked')).toBe('false');
+  $('[data-fk-post]').click();
   await press('doorin');
   expect(ar('nuc').getAttribute('aria-label')).toContain('For Sam');
   await press('nuc');
@@ -584,12 +595,52 @@ test('the start: the beekeeper, the box and the queen you name are the first day
   await new Promise((r) => setTimeout(r, 50));
   const c = world().cols[0];
   expect(probe.phase).toBe('forage');
-  expect(c).toMatchObject({ day: 1, breed: 'buckfast', hiveKind: 'national', keeper: { hair: 1 } });
+  expect(c).toMatchObject({ day: 1, breed: 'buckfast', hiveKind: 'wbc', keeper: { hair: 1 } });
+  expect([probe.save.bob, probe.save.hives, probe.save.traps]).toEqual([0, ['wbc'], 1]);
   expect(c.keeper.name).toStartWith('Sam');
   expect(c.queen.n).toBe(probe.save.line[0].n);
   expect(c.queen.n).not.toMatch(/[<>"&]/);
   expect(probe.save.keeper).toEqual(c.keeper);
 }, 30000);
+
+test('the shed: what you send for comes the next day, and jars sell for bob', async () => {
+  seed(9);
+  const save: Record<string, string> = await Bun.file(`${import.meta.dir}/phone-save.json`).json();
+  for (const k in save) localStorage.setItem(k, save[k]);
+  const { root, probe } = await openGame(), $ = (s: string) => root.querySelector(s) as HTMLElement, s = probe.save;
+  expect(s.bob).toBe(20); // everyone gets it, and keeps the hives there were
+  expect(s.hives).toEqual(expect.arrayContaining(['national', 'skep']));
+  $('[data-title-look]').click();
+  $('.hg-ap3-tag.is-shed').click();
+  $('[data-shed-shop]').click();
+  $('[data-fk-open]').click();
+  expect($('[data-fk-tick="national"]')).toBeNull(); // you've got one
+  const floor = s.up.floor, had = s.traps;
+  $('[data-fk-tick="floor"]').click();
+  $('[data-fk-tick="trap"]').click();
+  $('[data-fk-post]').click();
+  expect([s.bob, s.up.floor, s.traps]).toEqual([11, floor, had]);
+  expect($('.fk-wait').textContent).toContain('tomorrow');
+  $('[data-colony-back]').click();
+  expect($('[data-shed-order]').hidden).toBe(true);
+  s.stats.days++; // the next day
+  $('[data-resume]').click();
+  $('.hg-ap3-tag.is-shed').click();
+  expect($('[data-shed-order]').hidden).toBe(false);
+  $('[data-shed-order]').click();
+  expect([s.up.floor, s.traps, s.sent]).toEqual([floor + 1, had + 1, undefined]);
+  expect($('[data-shed-say]').textContent).toBe('A mesh floor and a hornet trap. Put the trap out at midday.');
+  // a jar off the shelf: asked twice, and it still counts as a harvest
+  s.jars.push({ n: 500, key: 'heather', name: 'Heather honey', col: '#b06a1c', say: '', q: 'Ivy', day: 7, season: 1, at: 0, home: [8, 8], when: 0 });
+  $('[data-shed-jars]').click();
+  const i = s.jars.length - 1, all = () => root.querySelectorAll(`.sh-view [data-jar-open="${i}"]`).length;
+  expect(all()).toBe(2);
+  $(`.sh-view [data-jar-open="${i}"]`).click();
+  $('[data-jar-sell]').click();
+  expect(s.bob).toBe(11);
+  $('[data-jar-sell]').click();
+  expect([s.bob, all(), s.jars.length]).toEqual([16, 1, i + 1]);
+}, 20000);
 
 test('an old save never sees the start, and starting again never asks who you are', async () => {
   seed(5);

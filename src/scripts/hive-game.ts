@@ -74,8 +74,9 @@ import { addDay, deeds0, knownFor, newRecord, queenOf, recordsOf, type Reigned, 
 import { BEATS, createNightComb } from './hive/night-comb';
 import { COVER_PICKS, createShare } from './hive/share';
 import { createShed, shedHTML } from './hive/shed';
+import { bob, createFinders, goodOf, GOODS, type GoodKey, isHive, JAR_BOB, PURE_BOB } from './hive/finders';
 import { createNotebook } from './hive/notebook';
-import type { NoteDeps, NotePage, Page, PostDeps, ShelfDeps, TreeDeps, TreeQueen } from './hive/pages';
+import type { NoteDeps, NotePage, Page, FindersDeps, PostDeps, ShelfDeps, TreeDeps, TreeQueen } from './hive/pages';
 import { createPost, postFor } from './hive/post';
 import { createShelf } from './hive/shelf';
 import { createTree } from './hive/tree';
@@ -1825,7 +1826,7 @@ export function createHiveGame(o: Opts) {
   const has = (k: GiftKey) => save.gifts.includes(k);
   const perBee = () => (has('stores') ? 6 : PER_BEE);
   /** what a defence costs. lvl: the one it has now, 0 for a new one. Caucasians make their own propolis */
-  const priceOf = (k: TowerKind, lvl = 0, b: Breed = breed) => Math.round(TOWERS[k].cost[lvl] * (k === 'patch' && b === 'caucasica' ? 0.5 : 1));
+  const priceOf = (k: TowerKind, lvl = 0, b: Breed = breed) => (k === 'trap' && !lvl && save.traps > today.traps ? 0 : Math.round(TOWERS[k].cost[lvl] * (k === 'patch' && b === 'caucasica' ? 0.5 : 1)));
   /** as far as it goes for now: the last level of some waits for a harvest */
   const topOfKind = (k: TowerKind) => (LAST[k] && !sighted() ? LAST[k]!.lvl - 1 : TOWERS[k].cost.length);
   const blind = () => trait('skep'); // no looking inside a skep
@@ -1836,7 +1837,7 @@ export function createHiveGame(o: Opts) {
   const WEAR_DAY = 100;
   const CROWD = 16; // bees, queen included, before the hive raises a new queen
   // (and, for the night's story, the flowers worked, what was built, who came, who got in)
-  const today = { down: 0, lost: 0, gathered: 0, honey0: 0, made: 0, spent: 0, stolen: 0, gift: 0, flowers: [] as string[], built: 0, cost: 0, loot: 0, came: {} as Record<string, number>, downPM: 0, inside: 0 };
+  const today = { down: 0, lost: 0, gathered: 0, honey0: 0, made: 0, spent: 0, stolen: 0, gift: 0, flowers: [] as string[], built: 0, cost: 0, loot: 0, came: {} as Record<string, number>, downPM: 0, inside: 0, /** ones out of the catalogue that have been put out */ traps: 0 };
   // who did it, if the hive falls
   let lastFoe = 'hornets';
   const keys = { l: false, r: false, u: false, d: false };
@@ -2033,6 +2034,7 @@ export function createHiveGame(o: Opts) {
       <div class="hg-page is-shelf" data-page="jars" hidden></div>
       <div class="hg-page is-notebook" data-page="guide" hidden></div>
       <div class="hg-page is-post" data-page="post" hidden></div>
+      <div class="hg-page is-finders" data-page="shop" hidden></div>
       <button type="button" class="hg-page-back" data-colony-back><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span></span></button>
     </div>
     <div class="hg-ap3" data-ap3 hidden>
@@ -2296,6 +2298,7 @@ export function createHiveGame(o: Opts) {
     for (const el of new Set(Object.values(SHEETS))) el.hidden = !now.sheet || el !== SHEETS[now.sheet];
     elAp3.hidden = now.height !== 'apiary';
     if (was.sheet === 'arrive' && now.sheet !== 'arrive') { arrival.stop(); newcomer = null; }
+    hive.visible = meadowJar.group.visible = now.sheet !== 'arrive'; // it's still in its box
     if (now.sheet === 'pause') shedDraw();
     if (apWas && !apOn()) ap3.clear();
     apWas = apOn();
@@ -2614,18 +2617,19 @@ export function createHiveGame(o: Opts) {
   $('[data-scouts]').addEventListener('click', pickScout);
   $('[data-scoutmap]').addEventListener('click', pickScout);
   // the upgrades on show (the heat ball's is for hornets: no use before you've met one), and how many you can buy now
-  const upsShown = () => UPGRADES.filter((u) => u.key !== 'heat' || metHornets());
-  // hives you haven't got yet, bought once with banked honey for every colony after
-  const hiveLocked = (k: HiveKind) => HIVES[k].cost > 0 && !save.hives.includes(k);
+  const upsShown = () => UPGRADES.filter((u) => u.key !== 'floor' && (u.key !== 'heat' || metHornets()));
+  // hives you haven't got yet, bought once for every colony after (finders.ts). There's always the one you started with
+  const hiveLocked = (k: HiveKind) => !save.hives.includes(k) && (save.hives.length > 0 || k !== 'national');
+  const hivePrice = (k: HiveKind) => goodOf(k)!.price;
+  /** the day's settled, so the ones put out today are gone from the shed */
+  const usedTraps = () => { save.traps = Math.max(0, save.traps - today.traps); today.traps = 0; };
   const unlockHive = (k: HiveKind) => {
-    if (!hiveLocked(k) || save.bank < HIVES[k].cost) return false;
-    const was = save.bank;
-    save.bank -= HIVES[k].cost;
+    if (!hiveLocked(k) || save.bob < hivePrice(k)) return false;
+    save.bob -= hivePrice(k);
     save.hives.push(k);
+    if (save.sent) save.sent.keys = save.sent.keys.filter((x) => x !== k);
     store(save);
-    hud.querySelectorAll('[data-bank]').forEach((x) => (x.textContent = String(save.bank)));
     toast(`${HIVES[k].name} hive: yours for every new colony`, true);
-    queueMicrotask(() => spendFx(HIVES[k].cost, was));
     return true;
   };
   // ---------------- the colony ----------------
@@ -2816,7 +2820,7 @@ export function createHiveGame(o: Opts) {
     if (cost > (act === 'reducer' ? save.bank : Math.min(stockLeft(c), save.bank))) return;
     if (act === 'reducer') { if (c.reducer) return; c.reducer = true; }
     else if (act === 'up' && t && t.lvl < topOfKind(t.kind)) t.lvl++;
-    else if (stockRing >= 0 && !t) c.towers.push({ slot: stockRing, kind, lvl: 1 });
+    else if (stockRing >= 0 && !t) { c.towers.push({ slot: stockRing, kind, lvl: 1 }); if (kind === 'trap' && !cost) save.traps--; }
     else return;
     save.bank -= cost;
     if (act !== 'reducer') c.stock = { day: c.day, spent: (c.stock?.day === c.day ? c.stock.spent : 0) + cost };
@@ -2914,7 +2918,7 @@ export function createHiveGame(o: Opts) {
         <button type="button" class="hg-ap3-go" data-play="${sel.id}">${sel.due ? 'Take the harvest' : `Start day ${sel.day} here`}</button></div>`;
   };
   // what's new in the guide, on the shed it's kept in
-  const shedSay = () => (unread().length ? `${unread().length} new` : 'Jars and guide');
+  const shedSay = () => (orderIn() ? 'Your order\'s here' : unread().length ? `${unread().length} new` : 'Jars and guide');
   const guideNew = () => {
     const t = elAp3.querySelector('.hg-ap3-tag.is-shed small');
     if (t) t.textContent = shedSay();
@@ -2940,7 +2944,7 @@ export function createHiveGame(o: Opts) {
     const spares = w.cols.reduce((n, c) => n + (!up && c.id === w.active ? queens : c.queens ?? 0), 0);
     const today = up ? r?.day ?? 1 : today1();
     shed.draw({
-      jars: save.jars.flatMap(jarsOf).filter((j) => j.n).length, spares, near: out,
+      jars: save.jars.reduce((n, j) => n + (j.n ? leftOf(j) : 0), 0), spares, near: out, first: arrival.on, dusty: save.stats.days < 2, covered: !save.radio, order: orderIn(),
       post: ((all) => [all.length, all.filter((l) => l.fresh).length] as [number, number])(postDeps.letters()),
       far: (what, box) => pages[what].far?.(box),
       chalk: r ? [`Day ${today}`, up ? `${r.queen?.n ?? 'Your hive'}: ${seasonSay(r).toLowerCase()}` : nightsTo(today) ? `Harvest in ${plural(nightsTo(today), 'night')}` : 'Harvest tonight'] : ['', ''],
@@ -2952,6 +2956,19 @@ export function createHiveGame(o: Opts) {
     elPause.classList.toggle('is-far', up);
   };
   const shedSpeak = (say: string) => { elShedSay.textContent = say; elShedSay.hidden = false; clearTimeout(shedT); shedT = window.setTimeout(() => (elShedSay.hidden = true), 6000); };
+  // ---- the catalogue, and what's been sent for: it comes the next morning ----
+  const orderIn = () => !!save.sent && save.stats.days > save.sent.day;
+  const unpack = (keys: string[]) => keys.forEach((k) => {
+    if (isHive(k)) { if (!save.hives.includes(k)) save.hives.push(k); } else if (k === 'floor') save.up.floor = Math.min(2, save.up.floor + 1); else if (k === 'trap') save.traps++;
+  });
+  const openOrder = () => {
+    if (!save.sent || !orderIn()) return;
+    const keys = save.sent.keys;
+    unpack(keys); delete save.sent; store(save);
+    shedDraw();
+    shedSpeak(`${listOf(keys.map((k) => `a ${goodOf(k)?.full ?? k}`).map((x) => x.replace(/^a (National|WBC|Straw|Top|Mesh|Hornet)/, (m) => (/National|WBC/.test(m) ? m : m.toLowerCase())))).replace(/^a/, 'A')}.${keys.includes('trap') ? ' Put the trap out at midday.' : ''}${keys.some(isHive) ? ' The hive\'s for your next colony.' : ''}`);
+    $('[data-shed-out]').focus({ preventScroll: true });
+  };
   const goShed = () => {
     if (going) return;
     shed.load();
@@ -2961,7 +2978,7 @@ export function createHiveGame(o: Opts) {
       apDraw();
       views.open({ height: 'apiary', sheet: 'pause' });
       ap3.select('', true); // the whole country's out of the window
-      shed.open();
+      shed.open(orderIn() ? 'door' : 'bench');
       $('[data-resume]').focus({ preventScroll: true });
     });
   };
@@ -2974,6 +2991,10 @@ export function createHiveGame(o: Opts) {
   const mapShut = () => { elMap.hidden = true; $('[data-shed-slate]').focus({ preventScroll: true }); };
   /** the drawing on the wall opens out into the country it's of */
   const outMap = () => {
+    const there = shed.face('door', 420); // it's pinned to the door
+    if (shed.facing === 'door') throughMap(); else void there.then(() => { if (views.at.sheet === 'pause') throughMap(); });
+  };
+  const throughMap = () => {
     shed.aim();
     seam(elPause, 'is-map', 620, () => views.at.sheet === 'pause', () => {
       if (views.at.height === 'apiary') { views.back(); apFocus(); return; }
@@ -3257,8 +3278,9 @@ export function createHiveGame(o: Opts) {
     jars: () => save.jars.map((j) => {
       const [saw, of] = j.home;
       return {
+        left: leftOf(j), worth: jarsIn(j.n) > (j.sold ?? 0) ? (j.pure ? PURE_BOB : JAR_BOB) : 0,
         look: lookOf(j), name: j.name, say: j.say, pure: !!j.pure, bar: j.mix ? mixBar(j.mix) : '', flowers: j.mix ? mixSay(j.mix, 4) : '',
-        honey: j.n ? `${jarsIn(j.n) ? `${inJars(j.n)}, ` : ''}${j.n}g${save.jars.length > 1 && biggest(save.jars) === j ? ', your biggest harvest' : ''}` : 'None',
+        honey: j.n ? `${jarsIn(j.n) ? `${inJars(j.n)}, ` : ''}${j.n}g${save.jars.length > 1 && biggest(save.jars) === j ? ', your biggest harvest' : ''}${j.sold ? `. ${j.sold} sold` : ''}` : 'None',
         by: `Queen ${j.q}'s bees, ${inPlace(j.at)}`, taken: `Day ${j.day}`, winter: saw === of ? `All ${of} bees saw the spring` : `${saw} of ${of} bees saw the spring`,
       };
     }),
@@ -3274,6 +3296,13 @@ export function createHiveGame(o: Opts) {
       const known = save.guide.includes(c.key), at = PLACES.filter((pl, i) => save.places.includes(i) && pl.flowers.includes(c.key)).map((pl) => pl.short), nm = plain(c.key);
       return { name: known || c.pure ? nm[0].toUpperCase() + nm.slice(1) : 'Not found yet', col: c.col, got: c.pure, say: c.pure ? 'Pure' : c.best ? `Best ${pct(c.best)}%` : at.length ? at.join(', ') : 'Somewhere new' };
     }),
+    sell: (i) => {
+      const j = save.jars[i];
+      if (!j || jarsIn(j.n) <= (j.sold ?? 0)) return;
+      j.sold = (j.sold ?? 0) + 1; save.bob += j.pure ? PURE_BOB : JAR_BOB;
+      store(save);
+      toast(`Sold. You have ${save.bob} bob`);
+    },
     pureSay: () => ({ count: `${pureSoFar(save.jars)} of ${HONEYS.length}`, how: `Get ${PURE * 100}% of a season's honey from one flower and fill a jar. It's worth more at the harvest.` }),
   };
   // ---- the post ----
@@ -3284,12 +3313,30 @@ export function createHiveGame(o: Opts) {
   };
   // Up close to 1 of them. From the shed you move in to it, and back out again (`near` in shed.ts)
   const pageEl = (tab: string) => $(`[data-page="${tab}"]`);
-  const pages: Record<string, Page> = { line: createTree(pageEl('line'), treeDeps), jars: createShelf(pageEl('jars'), shelfDeps), guide: createNotebook(pageEl('guide'), noteDeps), post: createPost(pageEl('post'), postDeps) };
-  const SHED_ITS: Record<string, string> = { line: '[data-far="line"]', jars: '[data-far="jars"]', guide: '[data-pause-guide]', post: '[data-shed-post]' };
+  // ---- “Finders Keepers” ----
+  const shopDeps: FindersDeps = {
+    first: false, bob: () => save.bob,
+    goods: () => Object.fromEntries(GOODS.map((g) => {
+      const sent = save.sent?.keys.includes(g.key) ? (orderIn() ? 'It\'s at the door' : 'On its way') : '', f = save.up.floor;
+      return [g.key, { has: sent || (isHive(g.key) ? (hiveLocked(g.key) ? '' : "You've got one") : g.key === 'floor' && f > 1 ? "You've got the best" : ''),
+        ...(g.key === 'floor' && f === 1 ? { price: 10, say: 'A finer mesh than the one you\'ve got. Mites build up 60% slower with it, in every hive you have.' } : {}) }];
+    })),
+    waiting: () => (!save.sent ? '' : orderIn() ? "Your last order's here. It's by the door." : 'Your order comes tomorrow morning.'),
+    send: (keys) => {
+      const goods = shopDeps.goods(), cost = keys.reduce((n, k) => n + (goods[k]?.price ?? goodOf(k)!.price), 0);
+      if (cost > save.bob) return;
+      if (save.sent && orderIn()) { unpack(save.sent.keys); delete save.sent; } // it's yours already
+      save.bob -= cost;
+      save.sent = { keys: [...(save.sent?.keys ?? []), ...keys], day: save.stats.days };
+      store(save);
+    },
+  };
+  const pages: Record<string, Page> = { shop: createFinders(pageEl('shop'), shopDeps), line: createTree(pageEl('line'), treeDeps), jars: createShelf(pageEl('jars'), shelfDeps), guide: createNotebook(pageEl('guide'), noteDeps), post: createPost(pageEl('post'), postDeps) };
+  const SHED_ITS: Record<string, string> = { line: '[data-far="line"]', jars: '[data-far="jars"]', guide: '[data-pause-guide]', post: '[data-shed-post]', shop: '[data-shed-shop]' };
   // ---- the start of the game (hive/arrival.ts) ----
   let meadowN = 0;
   const arrival = createArrival(SHEETS.arrive, {
-    still: o.reduceMotion, room: elPause, shed: { ...shed, draw: shedDraw }, ctx: () => (music.on ? song.ctx : null), drawn: () => meadowN,
+    still: o.reduceMotion, room: elPause, shed: { ...shed, draw: shedDraw }, ordered: setHiveLook, ctx: () => (music.on ? song.ctx : null), drawn: () => meadowN,
     hang: (n) => { newcomer = { id: 'new', n, mum: null, at: 0, day: 1, col: '', br: 'buckfast' }; pages.line.far?.($('[data-far="line"]')); },
   });
   let nearing = false; // on the way up to something, or back from it
@@ -4249,7 +4296,7 @@ export function createHiveGame(o: Opts) {
     if (paused || !canPause()) return;
     halt();
     views.go({ height: 'meadow', sheet: 'pause' });
-    shed.open();
+    shed.open(orderIn() ? 'door' : 'bench');
     $<HTMLButtonElement>('[data-resume]').focus({ preventScroll: true });
   };
   const unpause = () => {
@@ -4319,7 +4366,7 @@ export function createHiveGame(o: Opts) {
     });
     dance.on = false; dance.beam = -1; dance.read = -1; nextDance = 3.4; drinkK = 0; misread = 0;
     towers.forEach((t) => { t.caught = 0; t.on = undefined; t.ball = undefined; t.out = undefined; t.load = 0; t.k = (t.k ?? 0) + (t.kills ?? 0); t.kills = 0; if (t.fill) t.fill.scale.y = 0.02; });
-    Object.assign(today, { down: 0, lost: 0, gathered: 0, honey0: honey, made: 0, spent: 0, stolen: 0, gift: 0, flowers: [], built: 0, cost: 0, loot: 0, came: {}, downPM: 0, inside: 0 });
+    Object.assign(today, { down: 0, lost: 0, gathered: 0, honey0: honey, made: 0, spent: 0, stolen: 0, gift: 0, flowers: [], built: 0, cost: 0, loot: 0, came: {}, downPM: 0, inside: 0, traps: 0 });
     nectar = 0; time = 0; wave = 0; wavesDone = 0;
     stageT = forageT(); nextCloud = 14 * (1 + Math.min(1, save.up.farmer));
     tod = 0;
@@ -4608,6 +4655,7 @@ export function createHiveGame(o: Opts) {
     season.honey += dayStats.honey;
     due = isHarvest(day);
     if (due) void loadJars();
+    usedTraps();
     save.stats.alone = (save.stats.alone ?? save.stats.honey) + dayStats.honey / shareOf(hivesAt(place));
     Object.entries(dayStats).forEach(([k, v]) => { save.stats[k as keyof typeof dayStats] += v; });
     addTally(dayStats);
@@ -4859,6 +4907,8 @@ export function createHiveGame(o: Opts) {
     if (old.length) nightComb.redraw({ ws: inside().ws, raised: 0, gone: [] });
     nightComb.spend(save.bank);
   };
+  /** how many of a harvest's jars are still on the shelf. One that never filled always is */
+  const leftOf = (j: Jar) => (jarsIn(j.n) ? jarsIn(j.n) - (j.sold ?? 0) : 1);
   const lookOf = (j: Jar) => ({ n: j.n, col: j.col, name: j.name, by: `Queen ${j.q}, day ${j.day}`, lid: true });
   const jarLi = (j: Jar, cls = '') => { const all = jarsOf({ ...lookOf(j), by: undefined }).slice(0, 5); return `<li class="${cls}${all.length > 1 ? ' is-lot' : ''}" style="--honey:${j.n ? j.col : 'transparent'}"><div class="hg-jar">${all.map((l) => jarHTML(l)).join('')}</div><h3>${j.name}</h3><p>${j.n ? (jarsIn(j.n) ? `${inJars(j.n)}, ${j.n}g` : `${j.n}g`) : 'Nothing in it'}</p><p>Queen ${j.q}<br>Day ${j.day}</p></li>`; };
   const drawWinter = () => {
@@ -5021,6 +5071,7 @@ export function createHiveGame(o: Opts) {
     save.best = Math.max(save.best, honey);
     addTally({ honey: Math.max(0, honey - today.honey0 + today.spent), down: today.down, lost: today.lost });
     save.bank += honey - today.honey0;
+    usedTraps();
     save.stats.down += today.down; save.stats.lost += today.lost;
     wroteDay(q, { day, honey: Math.max(0, honey - today.honey0 + today.spent), stopped: today.downPM, lost: today.lost, away: false });
     today.honey0 = honey;
@@ -5137,15 +5188,16 @@ export function createHiveGame(o: Opts) {
   };
   const leaveNow = () => { if (views.at.sheet !== 'leave') return; unpause(); gameOver(true); };
   // a first game starts at the hut (hive/arrival.ts): there's a box of Buckfasts on the
-  // step, and a National to put them in. After that they're yours to pick
+  // step, and what you sent for to put them in. After that they're yours to pick
   const firstDay = () => {
-    setHiveLook('national'); // it's out there waiting for them, with nobody in it yet
     views.open({ height: 'meadow', sheet: 'arrive' });
-    arrival.start(KEEPER0, ({ keeper: k, queen: q }) => {
+    arrival.start(KEEPER0, ({ keeper: k, queen: q, order }) => {
       if (going) return false;
+      const mine = order.find(isHive) ?? 'national';
+      save.bob -= order.reduce((n, x) => n + goodOf(x)!.price, 0); unpack(order); store(save);
       elDoor.classList.add('is-day'); // out into the daylight
       setTimeout(() => elDoor.classList.remove('is-day'), 2600);
-      seam(SHEETS.arrive, 'is-out', 700, () => views.at.sheet === 'arrive', () => beginDays(true, false, { breed: 'buckfast', hive: 'national', keeper: k, queen: q }));
+      seam(SHEETS.arrive, 'is-out', 700, () => views.at.sheet === 'arrive', () => beginDays(true, false, { breed: 'buckfast', hive: mine, keeper: k, queen: q }));
       return true;
     });
   };
@@ -5235,10 +5287,10 @@ export function createHiveGame(o: Opts) {
       body.innerHTML = `<div class="hg-picks" role="radiogroup" aria-label="Your bees">${breedPicks().map((k, i) => { const B = BREEDS[k]; return `<button type="button" role="radio" aria-checked="${choice.breed === k}" data-pick="${k}"${coarse ? '' : ` aria-keyshortcuts="${i + 1}"`}>${beeArt(k)}<span class="hg-pick-text"><b>${B.name}</b><small>${B.latin}</small><span class="hg-pick-trait">${B.trait}</span><span class="hg-pick-fact">${B.fact}</span></span></button>`; }).join('')}</div>`;
     } else {
       body.innerHTML = `<div class="hg-picks" role="radiogroup" aria-label="Your hive">${HIVE_PICKS.map((k, i) => {
-        const H = HIVES[k], locked = hiveLocked(k), short = H.cost - save.bank;
+        const H = HIVES[k], locked = hiveLocked(k), short = hivePrice(k) - save.bob;
         const lock = !locked ? '' : short > 0
-          ? `<span class="hg-pick-lock">Unlock with ${H.cost} banked honey. ${short} more to go</span>`
-          : `<span class="hg-pick-lock is-can"><i class="hg-hex"></i>${coarse ? 'Tap' : 'Click'} to unlock for ${H.cost} banked honey</span>`;
+          ? `<span class="hg-pick-lock">${hivePrice(k)} bob from the catalogue. You're ${short} short</span>`
+          : `<span class="hg-pick-lock is-can">${coarse ? 'Tap' : 'Click'} to buy it for ${hivePrice(k)} bob</span>`;
         return `<button type="button" role="radio" aria-checked="${choice.hive === k}" data-pick="${k}"${locked ? ' aria-disabled="true" class="is-locked"' : ''}${coarse ? '' : ` aria-keyshortcuts="${i + 1}"`}>${HIVE_ART[k]}<span class="hg-pick-text"><b>${H.name}</b><span class="hg-pick-fact">${H.fact}</span><span class="hg-pick-up">+ ${H.up}</span><span class="hg-pick-down">− ${H.down}</span>${lock}</span></button>`;
       }).join('')}</div>`;
     }
@@ -5267,9 +5319,9 @@ export function createHiveGame(o: Opts) {
   };
   const facingLocked = () => small.matches && setupStep === 1 && hiveLocked(facing as HiveKind);
   const drawNext = () => {
-    const next = $<HTMLButtonElement>('[data-setup-next]'), locked = facingLocked(), H = HIVES[facing as HiveKind];
-    next.disabled = locked && save.bank < H.cost;
-    next.textContent = locked ? (next.disabled ? `${H.cost - save.bank} more honey` : `Unlock for ${H.cost}`) : setupStep ? 'Start day 1' : 'Next';
+    const next = $<HTMLButtonElement>('[data-setup-next]'), locked = facingLocked(), cost = locked ? hivePrice(facing as HiveKind) : 0;
+    next.disabled = locked && save.bob < cost;
+    next.textContent = locked ? (next.disabled ? `${cost - save.bob} bob short` : `Buy it for ${cost} bob`) : setupStep ? 'Start day 1' : 'Next';
   };
   const setPick = (k: string) => {
     if (setupStep === 0 && k in BREEDS) choice.breed = k as Breed;
@@ -5285,7 +5337,7 @@ export function createHiveGame(o: Opts) {
     const last = loadRun();
     if (last?.breed && last.breed !== 'local') { choice.breed = last.breed; choice.hive = hiveOf(last); }
     choice.keeper = { ...KEEPER0, ...(last?.keeper ?? save.keeper) };
-    if (hiveLocked(choice.hive)) choice.hive = 'national';
+    if (hiveLocked(choice.hive)) choice.hive = HIVE_PICKS.find((k) => !hiveLocked(k)) ?? 'national';
     setupStep = setupFirst = first;
     if (first) setHiveLook(choice.hive);
     views.open({ height: 'meadow', sheet: 'setup' });
@@ -5317,7 +5369,7 @@ export function createHiveGame(o: Opts) {
       // a locked hive you can afford: the card says the price, and a click buys it
       const k = b.dataset.pick as HiveKind;
       if (unlockHive(k)) { choice.hive = k; setHiveLook(k); drawSetup(); }
-      else toast(`${HIVES[k].cost - save.bank} more banked honey for the ${HIVES[k].name}`);
+      else toast(`You're ${hivePrice(k) - save.bob} bob short for the ${HIVES[k].name}`);
     } else if (b.dataset.pick) setPick(b.dataset.pick);
   });
   // keys: 1 to 4 pick, arrows move between them, Enter goes on, Esc goes back
@@ -5638,7 +5690,7 @@ export function createHiveGame(o: Opts) {
     if (say) {
       const short = k ? priceOf(k) - n : 0;
       say.innerHTML = k
-        ? `<b>${TOWERS[k].name}</b><span>${TOWERS[k].what}.</span>${short > 0 ? `<em>${needs(priceOf(k!))}</em>` : coarse && radialPick === k ? `<button type="button" class="hg-rad-go" data-build-go>Build it <i class="hg-hex"></i>${priceOf(k)}</button>` : ''}`
+        ? `<b>${TOWERS[k].name}</b><span>${TOWERS[k].what}.</span>${short > 0 ? `<em>${needs(priceOf(k!))}</em>` : coarse && radialPick === k ? `<button type="button" class="hg-rad-go" data-build-go>${priceOf(k) ? `Build it <i class="hg-hex"></i>${priceOf(k)}` : 'Put it out'}</button>` : ''}`
         : `<b>Build here</b><span>${coarse ? 'Tap a defence to see what it does. The clock waits for you' : 'Point at a defence to see its reach'}.</span>`;
       if (coarse) {
         say.insertAdjacentHTML('beforeend', '<button type="button" class="hg-dismiss" data-build-no aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>');
@@ -5661,7 +5713,7 @@ export function createHiveGame(o: Opts) {
       const short = priceOf(k) - n;
       return `<button type="button" class="hg-rad-opt${short > 0 ? ' is-short' : ''}" data-build="${k}" data-ang="${angs[i]}" aria-label="${TOWERS[k].name}, ${priceOf(k)} honey"${coarse ? '' : ` aria-keyshortcuts="${i + 1}"`}>
         ${k !== 'guard' && !save.bought.includes(k) ? '<em>New</em>' : ''}<span class="hg-rad-hex">${iconOf(k)}${coarse ? '' : `<kbd>${i + 1}</kbd>`}</span>
-        <span class="hg-rad-cost"><i class="hg-hex"></i>${priceOf(k)}</span>
+        <span class="hg-rad-cost">${priceOf(k) ? `<i class="hg-hex"></i>${priceOf(k)}` : 'Yours'}</span>
       </button>`;
     }).join('') + '<p class="hg-radial-say" aria-live="polite"></p>';
     elRadial.hidden = false;
@@ -5745,7 +5797,7 @@ export function createHiveGame(o: Opts) {
     if (!unlocked(k)) return;
     const c = priceOf(k);
     if (canSpend() < c) { toast(`${c - canSpend()} more honey for that`); return; }
-    spend(c);
+    if (c) spend(c); else { today.traps++; today.built++; } // out of the catalogue
     placeTower(slot, k, 1);
     markBought(k);
     const s = SLOTS[slot];
@@ -6070,6 +6122,9 @@ export function createHiveGame(o: Opts) {
   on('[data-shed-line]', () => openBook('line'));
   on('[data-shed-jars]', () => openBook('jars'));
   on('[data-shed-post]', () => openBook('post'));
+  on('[data-shed-shop]', () => openBook('shop'));
+  on('[data-shed-order]', openOrder);
+  on('[data-shed-sheet]', () => { save.radio = true; store(save); shedDraw(); shedSpeak('A radio. It still works.'); });
   on('[data-shed-spares]', () => shedSpeak(spareSay()));
   on('[data-shed-slate]', () => { elMap.hidden = false; $('[data-map-shut]').focus({ preventScroll: true }); });
   on('[data-map-shut]', mapShut);
@@ -6246,14 +6301,12 @@ export function createHiveGame(o: Opts) {
     winAt = true;
     if (apOn() || arrival.on) tod = todShown = 0.25; // no day going on, so it's a fine morning
     winWas.copy(camera.position); winQ.copy(camera.quaternion);
-    camera.fov = 84; camera.updateProjectionMatrix(); // only the middle of it's seen
+    // the same eye as the room's, so what's out there stays put behind the frame as you turn
+    const at = shed.look();
+    camera.fov = at.fov; camera.updateProjectionMatrix();
     camera.position.set(-3.4, 1.9, 7.6);
-    camera.lookAt(-0.5, 1.25, -2);
-    // As far along as you are, so what's out there slides past the frame. The meadow's seen wider than
-    // the room is, so it's turned back towards the window or you'd see round the end of the sky
-    const along = shed.along();
-    camera.translateX(along * 0.7);
-    camera.rotateY(Math.atan(along * 0.13) - Math.atan(along * 0.655));
+    camera.lookAt(-0.5, 1.9, -2);
+    camera.rotateY(at.yaw);
     camera.updateMatrixWorld();
   };
   // Out of the shed's door at the start: from where you're stood, so eye level out there is eye level on the
@@ -7849,7 +7902,7 @@ export function createHiveGame(o: Opts) {
   };
   // a way in for tests/phone.ts, on the dev server only
   if (import.meta.env.DEV) Object.assign(window, { __hive: { probe, midday, night, evening, music, song } });
-  return { mist, scene, camera, /** in the shed, with the meadow out of the window */ indoors: inShed, /** none of what's drawn can be seen: the start of the game's over it */ unseen: () => arrival.unseen(), /** a frame's been drawn */ drew: () => { meadowN++; }, /** how far into bee sight it is, 0 to 1 */ see: () => (nightComb.on() || apSeen() ? 0 : sight.k), start, stop, update, resize, covered: () => closeUp > 0 && performance.now() - closeUp > 500, view: () => (nightComb.on() ? nightComb : apSeen() ? ap3 : { scene, camera }), focus: () => (nightComb.on() ? nightComb.focusY() : apSeen() ? ap3.focus() : focusY), blur: () => (nightComb.on() ? 0.32 : 1 - firstFlight.glow * 0.6),
+  return { mist, scene, camera, /** in the shed, with the meadow out of the window */ indoors: inShed, /** none of what's drawn can be seen: the start of the game's over it */ unseen: () => arrival.unseen() || (views.at.sheet === 'pause' && !elPause.classList.contains('is-map') && !shed.look().window), /** a frame's been drawn */ drew: () => { meadowN++; }, /** how far into bee sight it is, 0 to 1 */ see: () => (nightComb.on() || apSeen() ? 0 : sight.k), start, stop, update, resize, covered: () => closeUp > 0 && performance.now() - closeUp > 500, view: () => (nightComb.on() ? nightComb : apSeen() ? ap3 : { scene, camera }), focus: () => (nightComb.on() ? nightComb.focusY() : apSeen() ? ap3.focus() : focusY), blur: () => (nightComb.on() ? 0.32 : 1 - firstFlight.glow * 0.6),
     /** how quickly it goes soft towards the foot of the screen: hardly at all when that's where the hive is */
     foot: () => (nightComb.on() || apSeen() ? 1.6 : 0.4 + 1.2 * roamK), probe };
 }
