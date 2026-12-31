@@ -1,4 +1,4 @@
-// The things in the shed you go up close to: the family tree on the wall, the
+// The things in the shed you go up close to: the queens' roll on the wall, the
 // shelf of jars and the notebook. Each fills the screen, is drawn by a file of
 // its own, and is given everything it says by the game (`hive-game.ts`), so none
 // of them reads the save or knows the rules.
@@ -21,7 +21,7 @@ export type Page = {
   spot?(): DOMRect;
 };
 
-// ---- the family tree (tree.ts) ----
+// ---- the queens' roll: the family tree, pictures and rosettes (tree.ts) ----
 /** a queen, in the order `familyOf` gives them: down a family, then its next branch, then the next family */
 export type TreeQueen = {
   id: string; n: string;
@@ -46,7 +46,7 @@ export type TreeQueen = {
   facts: string;
   days?: number;
   flower: { name: string; col: string };
-  /** a favourite: her picture's hung by the tree */
+  /** a favourite: her picture's hung on the roll */
   hung: boolean;
 };
 export type TreeDeps = {

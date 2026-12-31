@@ -6,7 +6,7 @@
 // past instead: 1 transform, on 2 layers. The 2nd is what's to be touched, over
 // all the pictures, so the bench can't cut its tags off. The window's a hole in the wall, so
 // whatever's behind it (the stopped meadow, or the country) shows through. The
-// queens' wall and the shelves of jars are the very things you go up close to
+// queens' roll and the shelves of jars are the very things you go up close to
 // (`far` in pages.ts), so moving in (`near`) is only getting nearer.
 // This only draws it and moves it: what a touch does is the game's.
 import { PARTS, ROOM, WHERE } from './shed-where';
@@ -23,6 +23,8 @@ type Thing = 'family' | 'map' | 'jars' | 'guide' | 'radio' | 'slate' | 'nucs' | 
 /** Nothing may lie at the very depth of what's behind it: an iPhone can't tell which is in front, and the queens' wall went missing as you
  *  scrolled. So what's flat on something stands a centimetre off it */
 const OFF = 0.01;
+/** the queens' roll stands on brackets, so it's further out, and its button's a centimetre in front of it */
+const ROLL = 0.05;
 const m = (n: number) => `calc(var(--shed-u) * ${+n.toFixed(4)})`;
 const pc = (n: number) => `${+(n * 100).toFixed(3)}%`;
 /** where a flat thing stands: its top left corner across, down and out from the wall, how big, and how it's turned. All in metres */
@@ -37,18 +39,18 @@ const solid = (k: 'hive' | 'nuc1' | 'nuc2' | 'nuc3') => (['top', 'left', 'right'
 const inMetres = (k: Thing | 'window') => { const [l, t, w, h, out] = WHERE[k]; return { x: l * ROOM.w, y: t * ROOM.h, w: w * ROOM.w, h: h * ROOM.h, out, /** how much bigger it looks than it would on the wall */ k: ROOM.eye / (ROOM.eye - out) }; };
 const thing = (k: Thing, act: string, inside: string) => {
   const b = inMetres(k), [, , , , , x, y, out, w, h, , back] = PARTS.slate;
-  return `<button type="button" class="hg-shed-it is-${k}" style="--k:${+(1 / b.k).toFixed(3)};${k === 'slate' ? stand(x, y, out + 0.004, w, h, 0, back) : stand(b.x, b.y, b.out && b.out + 0.004, b.w, b.h)}" ${act}>${inside}</button>`;
+  return `<button type="button" class="hg-shed-it is-${k}" style="--k:${+(1 / b.k).toFixed(3)};${k === 'slate' ? stand(x, y, out + 0.004, w, h, 0, back) : stand(b.x, b.y, k === 'family' ? ROLL + OFF : b.out && b.out + 0.004, b.w, b.h)}" ${act}>${inside}</button>`;
 };
 
-/** the queens' wall and the jars, drawn from here as they are up close */
-const far = (k: Thing, what: string) => { const b = inMetres(k); return `<div style="${stand(b.x, b.y, b.out || OFF, b.w, b.h)}" class="hg-shed-far" aria-hidden="true" data-far="${what}"></div>`; };
+/** the queens' roll and the jars, drawn from here as they are up close. The roll's rollers stand off the wall */
+const far = (k: Thing, what: string, off = OFF) => { const b = inMetres(k); return `<div style="${stand(b.x, b.y, b.out || off, b.w, b.h)}" class="hg-shed-far" aria-hidden="true" data-far="${what}"></div>`; };
 
 export const shedHTML = () => {
   const win = inMetres('window');
   return `<div class="hg-shed-view" data-shed-view><div class="hg-shed-walk" style="--shed-w:${ROOM.w};--shed-span:${SPAN};--shed-h:${ROOM.h};--shed-eye:${ROOM.eye}"><div class="hg-shed-stage"><div class="hg-shed-room" data-shed-room>
   <img class="hg-shed-glass" alt="" draggable="false" style="${stand(win.x, win.y, -OFF, win.w, win.h)}" data-shed-pic="glass"><img class="hg-shed-wall" alt="" draggable="false" style="${stand(-ROOM.lap, 0, 0, ROOM.w + ROOM.lap * 2, ROOM.h)}" data-shed-pic="wall">
-  ${(['end-l', 'end-r', 'roof', 'sill-top', 'sill', 'under', 'top', 'front', 'suit', 'shelf', 'crock', 'plane', 'radio', 'mug', 'case-left', 'case-right', 'guide', 'guide-edge', 'slate', 'twine', 'wax', 'smoker', 'tank', 'lids'] as Part[]).map((k) => part(k)).join('')}${solid('hive')}${part('comb')}<div class="hg-shed-bits" data-shed-bits></div>
-  ${far('family', 'line')}${far('jars', 'jars')}
+  ${(['end-l', 'end-r', 'roof', 'sill-top', 'sill', 'under', 'top', 'front', 'suit', 'shelf', 'crock', 'plane', 'radio', 'mug', 'case-left', 'case-right', 'guide', 'guide-edge', 'slate', 'twine', 'wax', 'smoker', 'tank', 'lids'] as Part[]).map((k) => part(k, k === 'suit' ? ' data-suit' : '')).join('')}${solid('hive')}${part('comb')}<div class="hg-shed-bits" data-shed-bits></div>
+  ${far('family', 'line', ROLL)}${far('jars', 'jars')}
   ${part('lamp1')}${part('lamp2')}
 </div><div class="hg-shed-room is-near-you" data-shed-room>
   ${thing('family', 'data-shed-line aria-label="Your queens"', '<span class="hg-shed-tag">Your queens</span>')}
@@ -69,7 +71,7 @@ export type ShedLook = {
   spares: number;
   /** letters in the rack, and how many haven't been opened */
   post: [all: number, fresh: number];
-  /** draws the queens' wall or the jars, as they look from here */
+  /** draws the queens' roll or the jars, as they look from here */
   far: (what: 'line' | 'jars', box: HTMLElement) => void;
   /** what's chalked on the slate: a big line and a small one */
   chalk: [string, string];
@@ -124,7 +126,7 @@ export function createShed(root: HTMLElement, still: boolean) {
   // what's on the wall is drawn to fit, so a new size draws it again. You stay where you were along it
   let far = () => {}, size = 0, later = 0, was = 0;
   const onSize = () => {
-    if (view.clientWidth && size && room.offsetHeight !== size) view.scrollLeft = mid(was);
+    if (!stood && view.clientWidth && size && room.offsetHeight !== size) view.scrollLeft = mid(was);
     onScroll();
     clearTimeout(later); later = window.setTimeout(() => { if (room.offsetHeight && room.offsetHeight !== size) far(); }, 160);
   };
@@ -165,9 +167,26 @@ export function createShed(root: HTMLElement, still: boolean) {
   view.addEventListener('click', (e) => { if (held?.moved) { e.stopPropagation(); e.preventDefault(); } held = null; }, true);
   view.addEventListener('wheel', (e) => { stop(); if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { view.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
 
+  // The start of the game stands where it likes (arrival.ts): in front of x, y in metres, k times nearer
+  let stood: { x: number; y: number; k: number; cx?: number; cy?: number } | null = null, off = { x: 0, y: 0, k: 1 };
+  const stand = (to: typeof stood) => {
+    if (!to && !stood) return;
+    stood = to;
+    const w = view.clientWidth, h = view.clientHeight, u = unit();
+    if (!to || !w) { off = { x: 0, y: 0, k: 1 }; view.style.transform = ''; return; }
+    const { x, y, k, cx = 0.5, cy = 0.5 } = to, hold = (v: number, size: number) => (k >= 1 ? Math.min(0, Math.max(size - size * k, v)) : v); // never past the edge of the picture
+    view.scrollLeft = (x + PAST) * u - cx * w;
+    move();
+    off = { k, x: hold(cx * w - k * ((x + PAST) * u - view.scrollLeft), w), y: hold(cy * h - k * (room.offsetTop + y * u), h) };
+    view.style.transform = `translate(${off.x}px, ${off.y}px) scale(${k})`;
+  };
+
   return {
     load,
     along,
+    stand,
+    /** where x, y on the wall is on the screen just now, and how many pixels a metre is */
+    where: (x: number, y: number) => { const u = unit(); return view.clientWidth ? { x: off.x + off.k * ((x + PAST) * u - view.scrollLeft), y: off.y + off.k * (room.offsetTop + y * u), u: u * off.k } : null; },
     /** in through the door: it slides along from the map to the window */
     open: () => {
       load();

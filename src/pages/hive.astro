@@ -7,6 +7,7 @@ import '../styles/hive/tree.css';
 import '../styles/hive/shelf.css';
 import '../styles/hive/notebook.css';
 import '../styles/hive/post.css';
+import '../styles/hive/arrival.css';
 ---
 
 <V2Layout nav="none" noZoom title="Hold the hive — fkealy" description="Wasps, then hornets, are coming for the hive. Steer the swarm and it stings for you. A game, from fkealy in Bristol." ogImage="/og-hive.png?v=1" ogImageAlt="Hold the hive: a swarm of honeybees over a honeycomb, and a hornet coming in" favicon={{ href: '/hive-app/favicon-64.png', type: 'image/png' }}>
@@ -1375,11 +1376,10 @@ import '../styles/hive/post.css';
   .hg .hg-cols .hg-save-del:hover { border-color: #ff6b4a; color: #ff6b4a; }
   .hg .hg-cols [data-save-yes] { border-color: #ff6b4a; background: #ff6b4a; color: #0a0a0e; }
   @media (max-width: 30rem) { .hg-saves .hg-cols li { flex-wrap: wrap; } .hg-save-btns { margin-left: auto; } }
-  /* a new colony: bees, hive, beekeeper */
+  /* a new colony: bees and hive. The paper and wood are in styles/hive/arrival.css */
   .hg-panel.hg-setup { display: flex; flex-direction: column; width: min(46rem, calc(100% - 1.5rem)); max-height: calc(100% - 1.5rem); box-sizing: border-box; overflow: hidden; }
   .hg-setup[hidden] { display: none; }
   .hg-setup > * { flex: none; }
-  .hg-setup .hg-stepdots { margin-bottom: 0.8rem; }
   .hg-setup-kick { margin: 0; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: #f5b942 !important; }
   .hg-setup h2 { margin: 0.2rem 0 0.3rem; }
   .hg-setup p.hg-setup-sub { margin: 0 0 1rem; font-size: 0.9rem; color: #a9a5b0; }
@@ -1402,50 +1402,16 @@ import '../styles/hive/post.css';
   .hg-pick-lock.is-can { color: #f5b942; }
   .hg .hg-picks button.is-locked { border-style: dashed; }
   .hg .hg-picks button.is-locked svg, .hg .hg-picks button.is-locked .hg-pick-fact, .hg .hg-picks button.is-locked b { opacity: 0.55; }
-  /* the character creator. Every option is under the suit */
-  .hg-keeper { display: grid; grid-template-columns: 12rem minmax(0, 1fr); gap: 1.2rem; align-items: center; text-align: left; }
-  .hg-kp-fig { position: relative; margin: 0; padding: 0.9rem 0.6rem 0.7rem; border-radius: 12px; background: radial-gradient(circle at 50% 40%, rgba(245, 185, 66, 0.16), rgba(242, 239, 232, 0.03) 70%); border: 1px solid rgba(242, 239, 232, 0.1); text-align: center; }
-  .hg-kp-fig svg { display: block; width: 100%; max-width: 9rem; height: auto; margin: 0 auto; animation: hg-kp-idle 3s ease-in-out infinite alternate; transform-origin: 50% 100%; }
-  .hg-kp-fig.is-redo svg { animation: hg-kp-redo 0.45s ease-out; }
-  .hg-kp-fig figcaption { min-height: 2.6em; margin-top: 0.5rem; font-size: 0.8rem; line-height: 1.3; color: #f2efe8; }
-  .hg-kp-tag { position: absolute; top: 0.55rem; left: 0.6rem; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: #8d8a94; }
-  @keyframes hg-kp-idle { to { transform: rotate(1.5deg) translateY(-2px); } }
-  @keyframes hg-kp-redo { 0% { transform: scale(1); filter: brightness(1); } 35% { transform: scale(0.92, 1.06); filter: brightness(1.8); } 100% { transform: scale(1); filter: brightness(1); } }
-  @media (prefers-reduced-motion: reduce) { .hg-kp-fig svg, .hg-kp-fig.is-redo svg { animation: none; } }
-  .hg-kp-rows { display: grid; gap: 0.45rem; }
-  .hg-kp-row { display: grid; grid-template-columns: 5.6rem 2rem minmax(0, 1fr) 2rem; align-items: center; gap: 0.35rem; padding: 0.35rem 0.4rem 0.35rem 0.7rem; border-radius: 12px; background: rgba(242, 239, 232, 0.05); }
-  .hg-kp-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.12em; color: #a9a5b0; }
-  .hg .hg-kp-row button { width: 2rem; height: 2rem; border-radius: 50%; border: 1px solid rgba(242, 239, 232, 0.22); background: transparent; font-size: 1rem; line-height: 1; }
-  .hg .hg-kp-row button:hover { border-color: #f5b942; color: #f5b942; }
-  .hg-kp-row output { display: grid; text-align: center; line-height: 1.15; }
-  /* the beekeeper's name: 16px so a phone doesn't zoom in when it's tapped */
-  .hg-kp-row.hg-kp-name { grid-template-columns: 5.6rem minmax(0, 1fr); }
-  .hg-kp-name input { width: 100%; min-width: 0; box-sizing: border-box; padding: 0.5rem 0.7rem; border-radius: 8px; border: 1px solid rgba(242, 239, 232, 0.22); background: rgba(7, 7, 11, 0.6); color: #f2efe8; font: 600 16px/1.2 var(--font-body); text-align: center; user-select: text; -webkit-user-select: text; pointer-events: auto; }
-  .hg-kp-name input::placeholder { color: #8d8a94; font-weight: 400; }
-  .hg-kp-name input:focus { outline: none; border-color: #f5b942; box-shadow: 0 0 0 3px rgba(245, 185, 66, 0.2); }
-  .hg-kp-row output b { font-weight: 600; font-size: 0.9rem; }
-  .hg-kp-row output small { font-size: 0.75rem; font-style: italic; color: #8d8a94; }
-  .hg-kp-slide { grid-template-columns: 5.6rem minmax(0, 1fr) 2.2rem; padding-right: 0.7rem; }
-  .hg-kp-slide input { width: 100%; accent-color: #f5b942; }
-  .hg-kp-slide output { font-family: var(--font-mono); font-size: 0.9rem; color: #f5b942; }
-  .hg .hg-kp-rand { justify-self: start; margin-top: 0.2rem; padding: 0.55rem 1.1rem; border-radius: 999px; border: 1px solid rgba(245, 185, 66, 0.6); background: transparent; color: #f5b942; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.14em; }
-  .hg .hg-kp-rand:hover { background: rgba(245, 185, 66, 0.1); }
   @media (max-width: 640px) {
     .hg-panel.hg-setup { padding: 1.1rem 0.9rem; }
     .hg-setup h2 { font-size: 2.2rem; }
     .hg-setup p.hg-setup-sub { margin-bottom: 0.7rem; font-size: 0.8rem; }
-    .hg-kp-row { grid-template-columns: 4.6rem 2.75rem minmax(0, 1fr) 2.75rem; padding: 0 0.2rem 0 0.7rem; }
-    .hg .hg-kp-row button { width: 2.75rem; height: 2.75rem; border-color: transparent; font-size: 1.5rem; color: #f5b942; }
-    .hg-kp-row output small { display: none; }
-    .hg-kp-slide { grid-template-columns: 4.6rem minmax(0, 1fr) 2.2rem; min-height: 2.75rem; padding-right: 0.7rem; }
   }
   @media (max-width: 759px) {
     /* one card at a time, the next one showing at the edge */
     .hg-panel.hg-setup { height: calc(100% - 1.5rem); padding: 1.1rem 0 1rem; }
     .hg-setup > :not(.hg-setup-body) { margin-inline: 1.1rem; }
     .hg-setup .hg-setup-body { display: grid; margin: 0; padding: 0; }
-    .hg-setup[data-at='2'] .hg-setup-body { align-content: center; padding: 0 1.1rem; }
-    .hg-setup[data-at='2'] .hg-setup-sub { display: none; }
     .hg-picks { position: relative; display: flex; gap: 0.7rem; min-height: 0; padding: 0.2rem 11%; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
     .hg .hg-picks button { flex: 0 0 100%; scroll-snap-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.8rem; padding: 1rem 1.2rem; border-radius: 18px; text-align: center; opacity: 0.55; transition: opacity 0.2s; }
     .hg .hg-picks button[aria-checked='true'], .hg .hg-picks button.is-locked { opacity: 1; }
@@ -1459,16 +1425,6 @@ import '../styles/hive/post.css';
     .hg-setup > .hg-actions { display: grid; grid-template-columns: 2fr 1fr; gap: 0.6rem; }
     .hg .hg-setup > .hg-actions button { min-height: 3.2rem; margin: 0; }
     .hg .hg-setup > .hg-actions button:disabled { opacity: 0.45; }
-    .hg-keeper { grid-template-columns: 1fr; gap: 0.5rem; }
-    .hg-kp-fig { display: grid; justify-items: center; padding: 0.4rem; }
-    .hg-kp-fig svg { width: auto; max-width: none; height: clamp(5rem, 16vh, 9rem); }
-    .hg-kp-fig figcaption, .hg-kp-tag { display: none; }
-    .hg-kp-row.hg-kp-name { grid-template-columns: 4.6rem minmax(0, 1fr); padding-right: 0; }
-    .hg-kp-rows { gap: 0.3rem; }
-    .hg-kp-name input { min-height: 2.75rem; }
-    .hg-keeper { position: relative; }
-    .hg .hg-kp-rand { position: absolute; top: 0.4rem; right: 0.4rem; margin: 0; min-height: 2.75rem; padding: 0 0.9rem; font-size: 0.8rem; letter-spacing: 0; text-transform: none; }
-    .hg-setup .hg-stepdots { display: none; }
   }
   /* ---- the night: inside the hive ----
      The comb is the whole screen, with the queen in the middle. Everything
@@ -1917,10 +1873,7 @@ import '../styles/hive/post.css';
     .hg-saves .hg-menu-more { margin-top: 0.5rem; }
     .hg-saves > .hg-actions { margin-top: 0.5rem; }
     .hg-panel.hg-setup { padding-top: 0.7rem; }
-    .hg-setup[data-at='2'] h2 { font-size: 1.6rem; margin: 0; }
     .hg-setup > .hg-actions { margin-top: 0.6rem; }
-    .hg-kp-fig svg { height: 3.6rem; }
-    .hg-kp-rows { gap: 0.15rem; }
   }
   @media (max-width: 380px) {
     .hg-hivebar { gap: 0.75rem; padding: 0.5rem 0.7rem; }
@@ -2133,6 +2086,7 @@ import '../styles/hive/post.css';
         const view = game.view(); // the meadow, or the apiary
         const ready = warm.scene(view.scene, view.camera);
         if (!ready.ready && !first && game.indoors()) return; // only a window's worth: what was in it stays till this is built
+        if (game.unseen()) return;
         if (!(looks && ready.ready)) { held = ready; section.classList.add('is-held'); return; }
         renderPass.scene = view.scene;
         renderPass.camera = view.camera;
@@ -2143,6 +2097,7 @@ import '../styles/hive/post.css';
         tiltH.uniforms.uAmount.value = tiltV.uniforms.uAmount.value = game.blur();
         tiltH.uniforms.uFoot.value = tiltV.uniforms.uFoot.value = game.foot();
         composer.render();
+        game.drew();
         if (held) { held = null; section.classList.remove('is-held'); } // after, since the first picture of anywhere is a slow one
         if (first) { first = false; requestAnimationFrame(() => section.classList.add('is-in')); setTimeout(() => warm.scene(game.scene, game.camera), 300); }
       };

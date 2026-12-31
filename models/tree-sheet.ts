@@ -17,8 +17,10 @@ if (await has('boards')) {
   await sharp(out, { raw: { width: info.width, height, channels: 3 } }).webp({ quality: 80, effort: 6 }).toFile(`${to}/boards.webp`);
 }
 // what her card's cut from. The sheet on the wall is this one, bent and lit
-await sharp(`${from}/paper.png`).resize(1000).webp({ quality: 70, effort: 6 }).toFile(`${to}/paper.webp`);
+if (await has('paper')) await sharp(`${from}/paper.png`).resize(1000).webp({ quality: 70, effort: 6 }).toFile(`${to}/paper.webp`);
 // the render takes the sun off white paper, so it's lifted back up to cream
 for (const f of ['sheet', 'card1', 'card2', 'slip', 'plate']) if (await has(f)) await sharp(`${from}/${f}.png`).linear([1.13, 1.14, 1.13, 1], [0, 0, 0, 0]).webp({ quality: 80, alphaQuality: 85, effort: 6 }).toFile(`${to}/${f}.webp`);
 for (const f of ['oak', 'oval', 'pine', 'green', 'red', 'blue', 'gold', 'moss']) if (await has(f)) await sharp(`${from}/${f}.png`).resize({ width: 480, withoutEnlargement: true }).webp({ quality: 82, alphaQuality: 85, effort: 6 }).toFile(`${to}/${f}.webp`);
 if (await has('pin')) await sharp(`${from}/pin.png`).resize(72).webp({ quality: 85 }).toFile(`${to}/pin.webp`);
+// the frame. A phone has a small set of its own (-s)
+for (const [f, big] of [['rail', 60], ['block', 118], ['ribbon', 150]] as const) if (await has(f)) for (const [end, k] of [['', 1], ['-s', 0.62]] as const) await sharp(`${from}/${f}.png`).resize({ height: Math.round(big * k) }).linear(f === 'ribbon' ? 1.2 : 1, 0).webp({ quality: 78, alphaQuality: 85, effort: 6 }).toFile(`${to}/${f}${end}.webp`);

@@ -1,5 +1,5 @@
-# What's on the queens' wall (src/scripts/hive/tree.ts): the boards, the sheet the tree's painted on, 4 frames,
-# the rosettes and their cards, name slips and a brass pin. The tree itself is drawn in code.
+# What the queens' roll is made of (src/scripts/hive/tree.ts): the boards behind it, its rails, blocks and ribbons, 4 frames,
+# the rosettes and their cards, name slips and a brass pin. The rollers, the paper's bends and the tree are drawn in code.
 #   B="/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup"
 #   $B -P models/tree-paper.py -- <dir>            the paper's fibres and stains. First: the sheet's made of it
 #   $B -P models/tree.py -- <dir> [only these]     everything else, with the sun where it is in the shed
@@ -170,6 +170,23 @@ for i, (n, w_, h_, bw) in enumerate([('oak', .20, .16, .026), ('oval', .21, .165
     finish(n, X, w_, h_, bw, h_ / 2 + bw + .05)
 if want('pin'):
     X = 20; wall.location = (X, 0, 0); ball(X, 0, -.004, .010, brass, .45); shoot('pin', X + .003, -.003, .036, .036, 3000)
+
+# ---- the frame the rollers turn in: a rail for the top and bottom, the block over each end of it, and the cloth of the ribbons.
+# Nothing round them, as the page does their shadows. 2 m of rail, so a short frame has only the middle of it ----
+if want('rail'):
+    X = 60; wall.hide_render = True; box(X, 0, -.012, 2.1, .046, .026, wood('rail', (.115, .052, .024), (.30, .155, .075), 0, .46, .5, far=.42), .006); shoot('rail', X, 0, 2, .046, 1400); wall.hide_render = False
+if want('block'):
+    X = 66; wall.hide_render = True; box(X, 0, -.016, .130, .060, .034, wood('blk', (.075, .032, .015), (.19, .092, .044), 0, .44, .5, far=.36), .007)
+    box(X, 0, -.0345, .074, .030, .003, brass, .0014)
+    for s in (-1, 1):
+        ball(X + s * .029, 0, -.0362, .0046, brass, .45); box(X + s * .029, 0, -.0384, .0072, .0011, .0012, iron, .0002, .5 * s + .3)
+    ball(X, 0, -.036, .0088, iron, .3); shoot('block', X, 0, .132, .062, 2400); wall.hide_render = False
+if want('ribbon'):
+    X = 70; wall.hide_render = True; m = mat('linen', (.86, .84, .80), .85); q = Nodes(m); tc = q.n('TexCoord'); bu = q.n('Bump'); bu.inputs['Strength'].default_value = .5; bu.inputs['Distance'].default_value = .0005
+    ws = [q.n('TexWave') for _ in 'xy']
+    for wv, way in zip(ws, 'XY'): wv.bands_direction = way; wv.inputs['Scale'].default_value = 60 if way == 'X' else 30; wv.inputs['Distortion'].default_value = .6; q.L(tc.outputs['UV'], wv.inputs[0])
+    q.L(q.math('ADD', ws[0].outputs[1], ws[1].outputs[1]), bu.inputs['Height']); q.L(bu.outputs[0], q.b.inputs['Normal'])
+    grid(120, 70, lambda u, v: (X + (u - .5) * .25, -.02 - .0125 * math.sin(u * 11 + v * 1.4) * (.3 + .7 * (1 - v)) - .0055 * math.sin(u * 24 + 1 - v * 2.4) * (1.1 - v), (v - .5) * .13), m); shoot('ribbon', X, 0, .236, .118, 1500); wall.hide_render = False
 
 # ---- rosettes: satin ribbon, knife-pleated by hand round a card middle with a foil bee on it ----
 def satin(name, col, edge):

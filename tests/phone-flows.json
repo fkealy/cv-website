@@ -8,7 +8,7 @@
       ],
       [
         "first morning",
-        "await tap('[data-start]', 1500); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click()); await wait(400);"
+        "await tap('[data-start]', 1500); await tap('[data-arrive-skip]', 1500); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click()); await wait(400);"
       ],
       [
         "midday",
@@ -148,10 +148,6 @@
       [
         "setup hive locked",
         "document.querySelector('.hg-picks .is-locked').scrollIntoView({ inline: 'center' }); await wait(600);"
-      ],
-      [
-        "setup keeper",
-        "document.querySelector('.hg-picks').scrollLeft = 0; await wait(600); await tap('[data-setup-next]', 600);"
       ]
     ]
   },
@@ -194,15 +190,27 @@
       ],
       [
         "queens card",
-        "document.querySelector('[data-queen].is-now').click(); await wait(1200); if (document.querySelector('.tr-card').hidden) throw new Error('no card');"
+        "document.querySelector('.is-tree .tr-q.is-now').click(); await wait(1200); if (document.querySelector('.tr-card').hidden) throw new Error('no card');"
+      ],
+      [
+        "queens next",
+        "const at = (s) => { const r = document.querySelector('.is-tree ' + s).getBoundingClientRect(), m = (r.left + r.right) / 2; return m > 0 && m < innerWidth; }; const h = () => document.querySelector('.tr-card h3').textContent, was = h(); await tap('.tr-on.is-next', 900); if (h() === was) throw new Error('still on her'); if (!at('.tr-q.is-on')) throw new Error('she is off the screen');"
       ],
       [
         "queens hung",
-        "document.querySelector('[data-hang]').click(); await wait(300); await tap('[data-colony-back]', 1800); if (!document.querySelector('[data-pic]')) throw new Error('not hung');"
+        "const at = (s) => { const r = document.querySelector('.is-tree ' + s).getBoundingClientRect(), m = (r.left + r.right) / 2; return m > 0 && m < innerWidth; }; await tap('[data-hang]', 3200); if (!document.querySelector('.tr-card').hidden) throw new Error('her card is in the way'); if (!at('[data-pic]')) throw new Error('not hung in sight');"
       ],
       [
         "queens records",
-        "document.querySelector('[data-win]').scrollIntoView({ block: 'center', inline: 'center' }); await wait(500);"
+        "const at = (s) => { const r = document.querySelector('.is-tree ' + s).getBoundingClientRect(), m = (r.left + r.right) / 2; return m > 0 && m < innerWidth; }; await tap('button[data-stop=\"wins\"]', 2000); if (!at('[data-win]')) throw new Error('the ribbon did not get there');"
+      ],
+      [
+        "queens wound",
+        "const w = document.querySelector('[data-wall]'); w.scrollLeft = 260; await wait(700); if (w.scrollHeight > w.clientHeight + 1) throw new Error('it goes up and down'); if (!document.querySelector('[data-paper] > canvas')) throw new Error('nothing painted');"
+      ],
+      [
+        "queens back",
+        "const at = (s) => { const r = document.querySelector('.is-tree ' + s).getBoundingClientRect(), m = (r.left + r.right) / 2; return m > 0 && m < innerWidth; }; await tap('button[data-stop=\"now\"]', 1500); if (!at('.tr-q.is-now')) throw new Error('not back at who reigns'); await tap('[data-colony-back]', 1400); if (!document.querySelector('[data-far=\"line\"] .tr-board')) throw new Error('not on the wall');"
       ]
     ]
   },
@@ -613,7 +621,7 @@
     "steps": [
       [
         "lesson fly",
-        "await tap('[data-start]', 2500); __hive.probe.firstFlight.end(); await wait(1500);"
+        "await tap('[data-start]', 1500); await tap('[data-arrive-skip]', 2500); __hive.probe.firstFlight.end(); await wait(1500);"
       ],
       [
         "lesson find",
@@ -747,6 +755,47 @@
       [
         "morning ending",
         "await tap('[data-resume]', 400); __hive.probe.left = 9; await wait(900); if (!/Home in/i.test(document.querySelector('.hg-time').innerText)) throw new Error('no countdown');"
+      ]
+    ]
+  },
+  {
+    "save": "none",
+    "steps": [
+      [
+        "start outside",
+        "await tap('[data-start]', 500); for (let i = 0; i < 200 && !document.querySelector('[data-ar=\"door\"].is-ready'); i++) await wait(50); await wait(500);"
+      ],
+      [
+        "start mirror",
+        "await tap('[data-ar=\"door\"]', 300); for (let i = 0; i < 200 && !document.querySelector('[data-ar=\"card\"]:not([hidden])'); i++) await wait(50); await wait(500);"
+      ],
+      [
+        "start knock",
+        "await tap('[data-ar=\"go\"]', 300); for (let i = 0; i < 200 && !document.querySelector('[data-ar=\"doorin\"].is-ready'); i++) await wait(50); await wait(500);"
+      ],
+      [
+        "start step",
+        "await tap('[data-ar=\"doorin\"]', 300); for (let i = 0; i < 200 && !document.querySelector('[data-ar=\"nuc\"].is-ready'); i++) await wait(50); await wait(500);"
+      ],
+      [
+        "start box",
+        "await tap('[data-ar=\"nuc\"]', 300); for (let i = 0; i < 200 && !document.querySelector('[data-ar=\"lid\"].is-ready'); i++) await wait(50); await wait(500);"
+      ],
+      [
+        "start bees",
+        "await tap('[data-ar=\"lid\"]', 300); for (let i = 0; i < 200 && !document.querySelector('[data-ar=\"find\"]:not([hidden])'); i++) await wait(50); await wait(500);"
+      ],
+      [
+        "start name",
+        "await tap('[data-ar=\"find\"]', 300); for (let i = 0; i < 200 && !document.querySelector('[data-ar=\"tag\"]:not([hidden])'); i++) await wait(50); await wait(500);"
+      ],
+      [
+        "start wall",
+        "await tap('[data-ar=\"go\"]', 1500); for (let i = 0; i < 200 && !document.querySelector('[data-ar=\"go\"].is-ready'); i++) await wait(50); await wait(500);"
+      ],
+      [
+        "start done",
+        "await tap('[data-ar=\"go\"]', 2500); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click());"
       ]
     ]
   }
