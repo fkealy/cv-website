@@ -48,21 +48,32 @@
 .fk-bob b { font-weight: inherit; }
 .fk-bob i { position: absolute; clip-path: inset(50%); }
 .fk-head .fk-bob { font-size: 1.05rem; font-weight: 800; }
-.is-finders :is(h3, p, ul) { margin: 0; color: inherit; }
-.hg .is-finders h3 { font-family: var(--font-display); font-weight: 900; font-size: 2.1rem; line-height: 0.9; text-transform: uppercase; color: inherit; }
+.hg .hg-page.is-finders :is(h3, p, ul), .is-finders :is(h3, p, ul) { color: inherit; }
+.is-finders :is(h3, p, ul) { margin: 0; }
+.hg .is-finders h3 { font-family: var(--font-display); font-weight: 900; font-size: 1.75rem; line-height: 0.9; text-transform: uppercase; color: inherit; }
 .fk-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 1rem 0; }
 .fk-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem 0.75rem; padding: 0; list-style: none; }
-.hg .is-finders .fk-body .fk-list { margin: 0.6rem 0 1.4rem; }
+.hg .is-finders .fk-body .fk-list { margin: 0.5rem 0 1rem; }
 .fk-list li { display: grid; align-content: start; font-size: 0.9rem; line-height: 1.2; }
 .hg .is-finders button { font: inherit; color: inherit; border: 0; border-radius: 0; background: none; padding: 0; cursor: pointer; text-align: left; }
 .hg .is-finders button:focus-visible { outline: 3px solid #f0612a; outline-offset: 2px; }
-.hg .is-finders .fk-pic { display: grid; place-items: center; height: clamp(6rem, 17vh, 8.5rem); margin-bottom: 0.4rem; padding: 0.6rem; background: #e3dccd; }
+.hg .is-finders .fk-pic { display: grid; place-items: center; height: clamp(4.6rem, 12.5vh, 8.5rem); margin-bottom: 0.4rem; padding: 0.6rem; background: #e3dccd; }
 .hg .is-finders li.is-on .fk-pic { background: var(--sun); }
 .fk-pic img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
 .hg .is-finders .fk-tick { display: flex; align-items: center; justify-content: space-between; min-height: 2.75rem; font-family: var(--font-display); font-weight: 900; font-size: 1.5rem; line-height: 1; }
 .fk-box { display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border: 2px solid; font-size: 1rem; }
-li.is-on .fk-box { background: var(--ink); }
-.fk-box svg { width: 1.1rem; fill: none; stroke: var(--page); stroke-width: 3; }
+/* a pencil tick, that doesn't stay in the box */
+.fk-box { position: relative; }
+.fk-tk { position: absolute; left: -0.25rem; bottom: -0.2rem; width: 2.5rem; height: 2.5rem; fill: none; stroke: #d83a12; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; overflow: visible; }
+/* your bob, in a row. What's going goes up out of it */
+.fk-purse { display: flex; gap: 1px; padding: 0.55rem 0 0.45rem; border-top: 2px solid; }
+.is-finders .fk-purse > i { position: static; flex: 0 1 1.5rem; min-width: 0; transition: transform 0.2s cubic-bezier(0.3, 1.6, 0.6, 1), opacity 0.2s; }
+.fk-purse .fk-bob { display: block; } .fk-purse .fk-bob :is(b, i) { display: none; }
+.fk-purse svg { display: block; width: 100%; height: auto; }
+.is-finders .fk-purse > .is-out { opacity: 0.2; transform: scale(0.72); }
+.hg .is-finders .fk-foot > .fk-purse + p:not(.fk-has) { border-top: 0; padding-top: 0; }
+.fk-stamp { position: absolute; z-index: 2; left: 50%; top: 45%; padding: 0.5rem 1rem; border: 7px double #d83a12; color: #d83a12; transform: translate(-50%, -50%) rotate(-9deg); mix-blend-mode: multiply; pointer-events: none; }
+.fk-stamp b { display: block; font: 900 4.6rem/0.9 var(--font-display); text-transform: uppercase; }
 .hg .is-finders .fk-has { min-height: 2.75rem; padding-top: 0.35rem; font-size: 0.8rem; font-weight: 550; line-height: 1.25; }
 .hg .is-finders .fk-wait { margin-bottom: 1rem; padding: 0.7rem 0.85rem; background: var(--sun); font-size: 0.95rem; font-weight: 650; line-height: 1.3; }
 .hg .is-finders .fk-how { font-size: 0.875rem; font-weight: 550; }
@@ -88,5 +99,5 @@ li.is-on .fk-box { background: var(--ink); }
 .fk-cover img { flex: 1; min-height: 0; width: 100%; padding: 1rem 0; object-fit: contain; }
 .fk-open { font-size: 1.05rem; font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; min-height: 2.75rem; display: grid; align-items: center; }
 @media (max-height: 520px) { .hg .is-finders .fk-about p { font-size: 0.95rem; } .fk-about { padding: 0.5rem 0; } .hg .is-finders .fk-about h3 { font-size: 2rem; } .hg .is-finders .fk-pic { height: 5.4rem; } .hg .is-finders .fk-go { min-height: 3rem; } }
-@media (prefers-reduced-motion: no-preference) { .fk-box svg { animation: fk-tick 0.18s; } @keyframes fk-tick { from { transform: scale(0.4); } } }
+@media (prefers-reduced-motion: no-preference) { .fk-tk.is-new { animation: fk-tick 0.24s linear; } @keyframes fk-tick { from { stroke-dashoffset: 1; } } .fk-stamp { animation: fk-stamp 0.3s cubic-bezier(0.5, 0, 0.9, 0.6) backwards; } @keyframes fk-stamp { 0% { opacity: 0; transform: translate(-50%, -60%) rotate(-3deg) scale(1.9); } 45% { opacity: 1; transform: translate(-50%, -50%) rotate(-9deg) scale(0.96); } } }
 @media (max-width: 350px) { .fk-cover .fk-name { font-size: 2.05rem; } .fk-head { gap: 0.5rem; font-size: 0.8rem; } .fk-head .fk-name { font-size: 1.3rem; } }

@@ -582,6 +582,9 @@ test('the start: the beekeeper, the box and the queen you name are the first day
   await press('doorin');
   expect(ar('parcel').getAttribute('aria-label')).toContain('For Sam');
   await press('parcel');
+  await press('unwrap'); // the string
+  await new Promise((r) => setTimeout(r, 20));
+  await press('unwrap'); // the paper
   await press('lid');
   await press('find');
   for (let i = 0; i < 400 && ar('tag').hidden; i++) await new Promise((r) => setTimeout(r, 10));

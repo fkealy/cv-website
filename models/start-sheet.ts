@@ -25,6 +25,13 @@ const PICS: Record<string, { q: number; fade?: number; says: string }> = {
   lid: { q: 80, says: "its lid, from the same place. Lay it on box at 'over', and it's shut" },
   frame: { q: 50, says: '1 frame, face on' },
   tag: { q: 80, says: 'the luggage tag' },
+  carton: { q: 74, says: 'the big parcel on the bench, with no string on it. This and the rest are all from 1 place: lay them over each other' },
+  twine: { q: 74, says: 'the string round it, done up' },
+  'twine-undone': { q: 74, says: 'the same, with the bow coming out' },
+  'twine-loose': { q: 74, says: 'the same, with the knot gone' },
+  'hive-national': { q: 76, fade: 0.06, says: 'a National, stood on the paper it came in' },
+  'hive-wbc': { q: 76, fade: 0.06, says: 'a WBC, the same' },
+  'hive-skep': { q: 76, fade: 0.06, says: 'a skep, the same' },
 };
 
 let all = 0, open = 0;

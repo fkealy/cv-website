@@ -81,6 +81,7 @@ import { createPost, postFor } from './hive/post';
 import { createShelf } from './hive/shelf';
 import { createTree } from './hive/tree';
 import { arrivalHTML, createArrival } from './hive/arrival';
+import { createFoley } from './hive/foley';
 import { createViews, type Sheet as SheetName, type Spot } from './hive/views';
 
 type Opts = {
@@ -3315,8 +3316,9 @@ export function createHiveGame(o: Opts) {
   // Up close to 1 of them. From the shed you move in to it, and back out again (`near` in shed.ts)
   const pageEl = (tab: string) => $(`[data-page="${tab}"]`);
   // ---- “Finders Keepers” ----
+  const foley = createFoley(() => (music.on ? song.ctx : null));
   const shopDeps: FindersDeps = {
-    first: false, still: o.reduceMotion, bob: () => save.bob,
+    first: false, still: o.reduceMotion, foley, bob: () => save.bob,
     goods: () => Object.fromEntries(GOODS.map((g) => {
       const sent = save.sent?.keys.includes(g.key) ? (orderIn() ? 'It\'s at the door' : 'On its way') : '', f = save.up.floor;
       return [g.key, { has: sent || (isHive(g.key) ? (hiveLocked(g.key) ? '' : "You've got one") : g.key === 'floor' && f > 1 ? "You've got the best" : g.key === 'suit' && save.suit ? "You've got one" : ''),
@@ -3338,7 +3340,7 @@ export function createHiveGame(o: Opts) {
   // ---- the start of the game (hive/arrival.ts) ----
   let meadowN = 0;
   const arrival = createArrival(SHEETS.arrive, {
-    still: o.reduceMotion, room: elPause, shed: { ...shed, draw: shedDraw }, ordered: setHiveLook, ctx: () => (music.on ? song.ctx : null), drawn: () => meadowN,
+    still: o.reduceMotion, room: elPause, shed: { ...shed, draw: shedDraw }, ordered: setHiveLook, foley, hop: () => shed.hop('catalogue'), drawn: () => meadowN,
     hang: (n) => { newcomer = { id: 'new', n, mum: null, at: 0, day: 1, col: '', br: 'buckfast' }; pages.line.far?.($('[data-far="line"]')); },
   });
   let nearing = false; // on the way up to something, or back from it
@@ -3360,6 +3362,7 @@ export function createHiveGame(o: Opts) {
       if (up) { nearing = true; void up.then(() => { nearing = false; }); }
       return;
     }
+    if (fromShed) foley.lift();
     if (fromShed && !o.reduceMotion) { nearing = true; elColony.classList.add('is-moving'); void shed.near($(it), pageEl(tab), pages[tab].spot?.() ?? null).then(() => { nearing = false; elColony.classList.remove('is-moving'); }); }
   };
   // out of the book, the apiary or a hive, a step at a time, the way you came
@@ -3373,6 +3376,7 @@ export function createHiveGame(o: Opts) {
     }
     const spot = pages[bookTab].spot?.() ?? null, page = pageEl(bookTab), to = views.back();
     if (to.sheet === 'pause') {
+      foley.drop();
       $('[data-resume]').focus({ preventScroll: true });
       if (!o.reduceMotion) { nearing = true; elColony.classList.add('is-moving'); void shed.near($(SHED_ITS[bookTab]), page, spot, true).then(() => { nearing = false; elColony.classList.remove('is-moving'); }); }
     }
@@ -4399,8 +4403,9 @@ export function createHiveGame(o: Opts) {
     // her first morning here: out of the door with them
     if (mine && !o.reduceMotion && mine.out !== place) { mine.out = place; store(save); firstFlight.begin(); dive = 0; }
     else firstFlight.end();
+    elToast.classList.toggle('is-high', firstFlight.on); // they come past right where it'd be
     // a first go: the coach takes them through the morning once the day's title has had its moment
-    if (!learned('fly')) startCoach('coach-am', amSteps(), firstFlight.on ? firstFlight.T : 1.6);
+    if (!learned('fly')) startCoach('coach-am', amSteps(), firstFlight.on ? firstFlight.T : 3.3);
     else if (sighted()) startCoach('coach-see', seeSteps(), firstFlight.on ? firstFlight.T : 2.5);
   };
   // nectar into honey: drops pour out of the hive into the honey count, and it counts up as they land
@@ -7898,7 +7903,7 @@ export function createHiveGame(o: Opts) {
     window.removeEventListener('keydown', onKeyFrom, true);
     window.removeEventListener('pointerup', onWake, true);
     window.removeEventListener('keydown', onWake, true);
-    music.stop(); song.stop(); shed.stop(); arrival.stop();
+    music.stop(); song.stop(); shed.stop(); arrival.stop(); foley.stop();
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', onUp);
     document.documentElement.removeEventListener('pointerleave', onOut);
@@ -7919,7 +7924,7 @@ export function createHiveGame(o: Opts) {
   };
   // a way in for tests/phone.ts, on the dev server only
   if (import.meta.env.DEV) Object.assign(window, { __hive: { probe, midday, night, evening, music, song } });
-  return { mist, scene, camera, /** in the shed, with the meadow out of the window */ indoors: inShed, /** none of what's drawn can be seen: the start of the game's over it */ unseen: () => arrival.unseen() || (views.at.sheet === 'pause' && !elPause.classList.contains('is-map') && !shed.look().window), /** a frame's been drawn */ drew: () => { meadowN++; }, /** how far into bee sight it is, 0 to 1 */ see: () => (nightComb.on() || apSeen() ? 0 : sight.k), start, stop, update, resize, covered: () => closeUp > 0 && performance.now() - closeUp > 500, view: () => (nightComb.on() ? nightComb : apSeen() ? ap3 : { scene, camera }), focus: () => (nightComb.on() ? nightComb.focusY() : apSeen() ? ap3.focus() : focusY), blur: () => (nightComb.on() ? 0.32 : 1 - firstFlight.glow * 0.6),
+  return { mist, scene, camera, /** in the shed, with the meadow out of the window */ indoors: inShed, /** none of what's drawn can be seen: the start of the game's over it */ unseen: () => arrival.unseen() || (views.at.sheet === 'pause' && !elPause.classList.contains('is-map') && !shed.look().window), /** a frame's been drawn */ drew: () => { meadowN++; }, /** how far into bee sight it is, 0 to 1 */ see: () => (nightComb.on() || apSeen() ? 0 : sight.k), start, stop, update, resize, covered: () => closeUp > 0 && performance.now() - closeUp > 500, view: () => (nightComb.on() ? nightComb : apSeen() ? ap3 : { scene, camera }), focus: () => (nightComb.on() ? nightComb.focusY() : apSeen() ? ap3.focus() : focusY), blur: () => (nightComb.on() ? 0.32 : arrival.out() ? 0.1 : 1 - firstFlight.glow * 0.6),
     /** how quickly it goes soft towards the foot of the screen: hardly at all when that's where the hive is */
     foot: () => (nightComb.on() || apSeen() ? 1.6 : 0.4 + 1.2 * roamK), probe };
 }

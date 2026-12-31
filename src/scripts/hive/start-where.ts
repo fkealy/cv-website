@@ -30,4 +30,18 @@ export const START = {
   frame: { w: 0.4375, h: 0.232, comb: [0.1097, 0.0593, 0.7806, 0.8685], brood: [0.231, 0.2933, 0.5152, 0.5385], queen: [0.48, 0.5453] },
   /** the luggage tag */
   tag: { w: 0.137, h: 0.054, card: [0.2664, 0.037, 0.7153, 0.9259], write: [0.4343, 0.1482, 0.511, 0.7037], hole: [0.3577, 0.5] },
+  /** the big parcel on the bench, with no string on it. This and the rest are all from 1 place: lay them over each other */
+  carton: { w: 0.86, h: 0.86, tag: [0.2142, 0.6252, 0.2482, 0.1501], turn: 7.8941, knot: [0.5438, 0.6114] },
+  /** the string round it, done up */
+  twine: { w: 0.86, h: 0.86 },
+  /** the same, with the bow coming out */
+  'twine-undone': { w: 0.86, h: 0.86 },
+  /** the same, with the knot gone */
+  'twine-loose': { w: 0.86, h: 0.86 },
+  /** a National, stood on the paper it came in */
+  'hive-national': { w: 0.86, h: 0.86 },
+  /** a WBC, the same */
+  'hive-wbc': { w: 0.86, h: 0.86 },
+  /** a skep, the same */
+  'hive-skep': { w: 0.86, h: 0.86 },
 } as const;

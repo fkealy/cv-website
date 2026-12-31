@@ -8,7 +8,7 @@
       ],
       [
         "first morning",
-        "await tap('[data-start]', 1500); await tap('[data-arrive-skip]', 1500); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click()); await wait(400);"
+        "await tap('[data-start]', 1500); await tap('[data-arrive-skip]', 4400); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click()); await wait(400);"
       ],
       [
         "midday",
@@ -815,7 +815,15 @@
       ],
       [
         "start box",
-        "await tap('[data-ar=\"parcel\"]', 300); for (let i = 0; i < 200 && !document.querySelector('[data-ar=\"lid\"].is-ready'); i++) await wait(50); await wait(500);"
+        "await tap('[data-ar=\"parcel\"]', 300); for (let i = 0; i < 200 && !document.querySelector('[data-ar=\"unwrap\"].is-ready'); i++) await wait(50); await wait(500);"
+      ],
+      [
+        "start paper",
+        "await tap('[data-ar=\"unwrap\"]', 100); for (let i = 0; i < 200 && !document.querySelector('[data-ar=\"unwrap\"].is-ready'); i++) await wait(50); await wait(500);"
+      ],
+      [
+        "start nuc",
+        "await tap('[data-ar=\"unwrap\"]', 100); for (let i = 0; i < 200 && !document.querySelector('[data-ar=\"lid\"].is-ready'); i++) await wait(50); await wait(500);"
       ],
       [
         "start bees",
@@ -831,7 +839,7 @@
       ],
       [
         "start done",
-        "await tap('[data-ar=\"go\"]', 2500); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click());"
+        "await tap('[data-ar=\"go\"]', 4400); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click());"
       ]
     ]
   }

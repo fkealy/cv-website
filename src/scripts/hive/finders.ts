@@ -31,7 +31,8 @@ export const JAR_BOB = 5, PURE_BOB = 9;
 /** bob's mark: a bee from above, in a cell. ink: the cell. The bee's cut out of it in whatever's behind, `cut` */
 export const bob = (n: number | string = '', cut = 'var(--cut, #efeae0)') => `<span class="fk-bob"><svg viewBox="0 0 40 42" aria-hidden="true"><path d="M20 1L37 10.700V31.300L20 41L3 31.300V10.700z" fill="currentColor"/><g fill="${cut}"><ellipse cx="11.600" cy="17" rx="7.600" ry="4.100" transform="rotate(28 11.600 17)"/><ellipse cx="28.400" cy="17" rx="7.600" ry="4.100" transform="rotate(-28 28.400 17)"/><circle cx="20" cy="11.600" r="4"/><path d="M20 14.500c5.600 0 7.400 5 7.400 9.400 0 5.600-4.200 9.600-7.400 12.200-3.200-2.600-7.400-6.600-7.400-12.200 0-4.400 1.800-9.400 7.400-9.400z" stroke="currentColor" stroke-width="1.600"/></g><path d="M12 22.300H28M13.400 28H26.600" stroke="currentColor" stroke-width="2.500"/></svg><b>${n}</b><i> bob</i></span>`;
 const NAME = '<span class="fk-name">“Finders Keepers”</span>';
-const TICK = '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 9.500L7.500 14 15.500 4"/></svg>';
+/** a pencil tick, done quickly, so it doesn't stay in the box */
+const TICK = '<svg class="fk-tk" viewBox="0 0 32 32" aria-hidden="true"><path pathLength="1" d="M5.500 17.200C7.600 18.900 9.700 21.700 11.300 25.200 14.700 16.600 20.300 8.700 29.500 2.300"/></svg>';
 const art = (k: string) => `/assets/hive/shop/${k}.webp`;
 const things = (n: number) => `${n} thing${n === 1 ? '' : 's'}`;
 
@@ -75,9 +76,21 @@ export function createFinders(root: HTMLElement, d: FindersDeps): Finders {
     return `<li class="${on ? 'is-on' : ''}${g.has ? ' is-has' : ''}"><button type="button" class="fk-pic" data-fk-see="${g.key}" aria-label="About the ${g.full}"><img alt="" draggable="false" decoding="sync" src="${art(g.key)}"></button><b>${g.name}</b>
       ${g.has ? `<p class="fk-has">${g.has}</p>` : `<button type="button" class="fk-tick" role="checkbox" aria-checked="${on}" aria-label="${name}" data-fk-tick="${g.key}">${bob(g.price)}<span class="fk-box">${on ? TICK : ''}</span></button>`}</li>`;
   };
+  /** your bob, laid out in a row, with what you're about to spend slid out of it. Any more than this and it's only a number */
+  const purse = () => { const n = d.bob(), left = Math.max(0, n - cost()); return n > 0 && n <= 20 ? `<div class="fk-purse" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i class="${i < left ? '' : 'is-out'}">${bob('')}</i>`).join('')}</div>` : ''; };
+  let clinks: ReturnType<typeof setTimeout>[] = [];
+  /** the ones that have changed go over 1 at a time, and the number goes with them */
+  const count = (was: number, now: number) => {
+    clinks.forEach(clearTimeout); clinks = [];
+    if (was === now || !moves()) return;
+    const row = [...sheet.querySelectorAll('.fk-purse > i')], say = sheet.querySelector('[data-fk-left]'), way = now < was ? -1 : 1, n = Math.abs(now - was), gap = Math.min(48, 420 / n);
+    const at_ = (k: number) => { row.forEach((x, i) => x.classList.toggle('is-out', i >= k)); if (say) say.textContent = k >= 0 ? `${k} bob left over` : ''; };
+    at_(was);
+    for (let i = 1; i <= n; i++) clinks.push(setTimeout(() => { at_(was + way * i); if (was + way * i >= 0) d.foley.bob(way < 0 ? i : n - i); }, 170 + i * gap));
+  };
   const foot = () => {
     const stop = why(), left = d.bob() - cost();
-    return `<footer class="fk-foot"><p><span>${things(order.size)}</span><span>${left >= 0 ? `${left} bob left over` : ''}</span></p><button type="button" class="fk-go" data-fk-post ${stop ? 'disabled' : ''}><span>${stop || 'Post the order'}</span>${cost() ? bob(cost(), 'var(--ink)') : ''}</button></footer>`;
+    return `<footer class="fk-foot">${purse()}<p><span>${things(order.size)}</span><span data-fk-left>${left >= 0 ? `${left} bob left over` : ''}</span></p><button type="button" class="fk-go" data-fk-post ${stop ? 'disabled' : ''}><span>${stop || 'Post the order'}</span>${cost() ? bob(cost(), 'var(--ink)') : ''}</button></footer>`;
   };
   /** its pages, front to back */
   const all = (): At[] => ['cover', 'order', ...(d.first ? ['Hives', 'Clothing', 'Extras'] : ['Extras', 'Clothing', 'Hives']).flatMap((w) => goods().filter((g) => g.group === w).map((g) => g.key))];
@@ -89,7 +102,7 @@ export function createFinders(root: HTMLElement, d: FindersDeps): Finders {
     if (at === 'cover') { sheet.innerHTML = `<button type="button" class="fk-cover" data-fk-open aria-label="Finders Keepers. Beekeeping supplies, spring 1969. Open the catalogue">${NAME}<span class="fk-when"><span>Beekeeping supplies</span><span>Spring 1969</span></span><img alt="" draggable="false" decoding="sync" src="${art('cover')}"><span class="fk-open">Open it</span></button>`; left.innerHTML = ''; }
     else if (at === 'order') {
       const its = goods(), wait = d.waiting();
-      sheet.innerHTML = `${head(`You have ${bob(d.bob())}`)}<div class="fk-body" data-long>${wait ? `<p class="fk-wait">${wait}</p>` : ''}${(d.first ? (['Hives', 'Clothing', 'Extras'] as const) : (['Extras', 'Clothing', 'Hives'] as const)).map((w) => `<h3>${w}</h3><ul class="fk-list">${its.filter((g) => g.group === w).map(cell).join('')}</ul>`).join('')}${d.first ? '' : `<p class="fk-how">Sell jars from your shelf to get more bob.</p>`}</div>${foot()}`;
+      sheet.innerHTML = `${head(`You have ${bob(d.bob())}`)}<div class="fk-body" data-long>${wait ? `<p class="fk-wait">${wait}</p>` : ''}${(d.first ? (['Hives', 'Everything else'] as const) : (['Everything else', 'Hives'] as const)).map((w) => `<h3>${w}</h3><ul class="fk-list">${its.filter((g) => (g.group === 'Hives') === (w === 'Hives')).map(cell).join('')}</ul>`).join('')}${d.first ? '' : `<p class="fk-how">Sell jars from your shelf to get more bob.</p>`}</div>${foot()}`;
       left.innerHTML = `<h3>How to order</h3><p>Tick what you want.</p><p>Post the order.</p><p>It comes to the door.</p><span class="fk-mark">${bob('', 'var(--sun)')}</span>`;
       sheet.querySelector('.fk-body')!.scrollTop = top;
     } else {
@@ -173,11 +186,12 @@ export function createFinders(root: HTMLElement, d: FindersDeps): Finders {
     if (to === at) return Promise.resolve();
     if (to !== 'cover') opened = true;
     if (!moves()) { at = to; draw(); return Promise.resolve(); }
+    d.foley.page(at === 'cover' || to === 'cover');
     return run(begin(to), 1, ms);
   };
   // ---- or with a finger ----
   let held: { x: number; y: number; id: number; w: number; from: At; leaf: Leaf | null; dir: number; at: number; v: number; last: number } | null = null, dragged = 0;
-  hand.addEventListener('pointerdown', (e) => { if (held || lifting || !moves() || (e.pointerType === 'mouse' && e.button)) return; held = { x: e.clientX, y: e.clientY, id: e.pointerId, w: sheet.offsetWidth, from: at, leaf: null, dir: 0, at: performance.now(), v: 0, last: e.clientX }; });
+  hand.addEventListener('pointerdown', (e) => { if (held || lifting || posting || !moves() || (e.pointerType === 'mouse' && e.button)) return; held = { x: e.clientX, y: e.clientY, id: e.pointerId, w: sheet.offsetWidth, from: at, leaf: null, dir: 0, at: performance.now(), v: 0, last: e.clientX }; });
   root.addEventListener('pointermove', (e) => {
     const h = held; if (!h || e.pointerId !== h.id) return;
     if (e.pointerType === 'mouse' && !(e.buttons & 1)) { up(e); return; }
@@ -189,18 +203,18 @@ export function createFinders(root: HTMLElement, d: FindersDeps): Finders {
       h.dir = dx < 0 ? 1 : -1; h.from = at;
       const to = all()[all().indexOf(at) + h.dir];
       if (!to) { held = null; return; }
-      h.leaf = begin(to); h.x = e.clientX; h.last = e.clientX; h.at = performance.now();
+      d.foley.rub('page', 0); h.leaf = begin(to); h.x = e.clientX; h.last = e.clientX; h.at = performance.now();
       try { hand.setPointerCapture(h.id); } catch { /* it's gone already */ }
       return;
     }
     const now = performance.now(), dt = Math.max(4, now - h.at); h.v = h.v * 0.5 + ((e.clientX - h.last) / dt) * 0.5; h.last = e.clientX; h.at = now;
-    if (leaf === h.leaf) h.leaf.set(Math.min(0.98, Math.max(0, (-dx * h.dir) / (h.w * 1.15))));
+    if (leaf === h.leaf) d.foley.rub('page', h.leaf.p), h.leaf.set(Math.min(0.98, Math.max(0, (-dx * h.dir) / (h.w * 1.15))));
   });
   const up = (e: PointerEvent) => {
     const h = held; if (!h || e.pointerId !== h.id) return;
     held = null;
     if (!h.leaf || leaf !== h.leaf) return;
-    dragged = performance.now();
+    dragged = performance.now(); d.foley.drop();
     const goes = e.type !== 'pointercancel' && (h.leaf.p > 0.4 || (-h.v * h.dir > 0.25 && performance.now() - h.at < 120));
     if (goes) { if (at !== 'cover') opened = true; void run(h.leaf, 1, 620); }
     else void run(h.leaf, 0, 420).then(() => { at = h.from; draw(); });
@@ -211,10 +225,10 @@ export function createFinders(root: HTMLElement, d: FindersDeps): Finders {
   // ---- picking it up ----
   let kept: HTMLImageElement[] = [];
   const warm = () => { if (d.still || kept.length) return; kept = ['cover', ...goods().map((g) => g.key)].map((k) => { const i = new Image(); i.src = art(k); i.decode?.().catch(() => {}); return i; }); };
-  let lifting = false;
+  let lifting = false, posting = false;
   const lift = (from: Pt[] | null, out = false) => (moves() && from ? carry(from, out) : null);
   const carry = async (from: Pt[], out: boolean) => {
-    lifting = true;
+    lifting = true; if (!out) d.foley.lift();
     if (out && at !== 'cover') { hand.classList.add('is-quick'); await turn('cover', 420); }
     hand.style.transition = 'none'; hand.style.transform = '';
     const w = hand.offsetWidth, h = hand.offsetHeight, o = root.getBoundingClientRect(), b = hand.getBoundingClientRect(), l = b.left - o.left, t = b.top - o.top;
@@ -235,8 +249,23 @@ export function createFinders(root: HTMLElement, d: FindersDeps): Finders {
       go(t0); requestAnimationFrame(go);
       setTimeout(end, ms + 700);
     });
-    lifting = false; hand.classList.remove('is-quick');
+    lifting = false; hand.classList.remove('is-quick'); if (out) d.foley.drop();
     if (!out && opened) void turn('order');
+  };
+  /** stamped, and off it goes */
+  const post = () => {
+    const its = [...order], gone = () => { posting = false; order.clear(); d.send(its); if (!d.first) draw(); };
+    if (!moves()) { gone(); return; }
+    posting = true;
+    sheet.insertAdjacentHTML('beforeend', `<div class="fk-stamp" aria-hidden="true"><b>Posted</b></div>`);
+    setTimeout(() => d.foley.stamp(), 130); // as it lands
+    setTimeout(gone, 980);
+  };
+  /** a tick, or it's rubbed out */
+  const mark = (k: GoodKey) => {
+    const was = d.bob() - cost(); put(k);
+    if (order.has(k)) d.foley.tick(); else d.foley.rubOut();
+    return () => count(was, d.bob() - cost());
   };
   const put = (k: GoodKey) => {
     if (order.has(k)) order.delete(k);
@@ -247,21 +276,21 @@ export function createFinders(root: HTMLElement, d: FindersDeps): Finders {
     const b = (e.target as Element).closest<HTMLElement>('button');
     if (!b || !root.contains(b)) return;
     e.stopPropagation();
-    if (lifting) return;
+    if (lifting || posting) return;
     const { fkSee, fkTick, fkAdd, fkNext } = b.dataset;
     if ('fkOpen' in b.dataset) { void turn('order'); focus('[data-fk-tick]'); }
     else if (fkSee || fkNext) { void turn((fkSee ?? fkNext) as GoodKey); focus('[data-fk-back]'); }
-    else if (fkTick) { put(fkTick as GoodKey); draw(true); }
-    else if (fkAdd) { put(fkAdd as GoodKey); void turn('order'); focus(`[data-fk-tick="${fkAdd}"]`); }
+    else if (fkTick) { const go = mark(fkTick as GoodKey); draw(true); sheet.querySelector(`[data-fk-tick="${fkTick}"] .fk-tk`)?.classList.add('is-new'); go(); }
+    else if (fkAdd) { const go = mark(fkAdd as GoodKey); void turn('order').then(go); focus(`[data-fk-tick="${fkAdd}"]`); }
     else if ('fkBack' in b.dataset) { const was = at; void turn('order'); focus(`[data-fk-see="${was}"]`); }
-    else if ('fkPost' in b.dataset && !why()) { const its = [...order]; order.clear(); d.send(its); if (!d.first) draw(); }
+    else if ('fkPost' in b.dataset && !why()) post();
   });
   return {
     // seen before, it's picked up shut and falls open at the list
     open: () => { leaf?.done(); order.clear(); at = opened && !moves() ? 'order' : 'cover'; draw(); dim.style.opacity = ''; focus('[data-fk-open], [data-fk-tick]'); },
-    back: () => { if (lifting) return true; if (at === 'cover' || at === 'order') return false; void turn('order'); return true; },
+    back: () => { if (lifting || posting) return true; if (at === 'cover' || at === 'order') return false; void turn('order'); return true; },
     key: (code) => {
-      const to = code === 'ArrowRight' ? 1 : code === 'ArrowLeft' ? -1 : 0, next = to && !lifting && all()[all().indexOf(at) + to];
+      const to = code === 'ArrowRight' ? 1 : code === 'ArrowLeft' ? -1 : 0, next = to && !lifting && !posting && all()[all().indexOf(at) + to];
       if (next) void turn(next);
       return !!to;
     },

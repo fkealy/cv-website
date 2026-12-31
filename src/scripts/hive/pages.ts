@@ -142,6 +142,8 @@ export type FindersDeps = {
   still: boolean;
   /** the very first order: it has to have a hive in it, and only 1 */
   first: boolean;
+  /** what it sounds like */
+  foley: import('./foley').Foley;
   bob(): number;
   /** what's in it for you. has: why you can't have another, such as "You've got one". price: if it isn't the usual */
   goods(): Partial<Record<import('./finders').GoodKey, { has?: string; price?: number; say?: string }>>;

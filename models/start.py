@@ -6,7 +6,8 @@
 #
 # k is how big the pictures are next to how the game has them: k=.3 with spp=16 is a quick look.
 # They're made for an upright phone. front-wide and step-wide are the same places with more wall at
-# the sides, for a laptop. The names for only: front front-wide door door-in (and floor-shut) step step-wide parcel card tag box lid frame.
+# the sides, for a laptop. The names for only: front front-wide door door-in (and floor-shut) step step-wide parcel card tag box lid frame
+# carton twine twine-undone twine-loose hive-national hive-wbc hive-skep.
 # The first half (what things are made of, and shapes) is the shed's own, from models/shed.py, so
 # the timber's the same timber.
 import bpy, math, sys, os, random, json
@@ -544,6 +545,102 @@ if want('box', 'lid'):
         seen(things()); take('box', 1000, BWD, BHT); top = lambda y: round_('box', *[(x, y + d, .2305) for x in (-.218, .218) for d in (-.011, .011)]); spot('box', lift=top(0), **{f'frame{i + 1}': top((i - 2) * .0388) for i in range(5)}, inside=round_('box', *[(x, y, .24) for x in (-.226, .226) for y in (-.103, .103)]))
         for o in parts['lid']: o.hide_render = False
     if want('lid'): fl.hide_render = True; seen(set(parts['lid'])); take('lid', 1000, BWD, BHT); spot('lid', lid=round_('lid', *[(x, y, z) for x in (-.256, .256) for y in (-.133, .133) for z in (.236, .2715)]))
+
+# ---- on the bench: what came in the big parcel. The parcel, the string round it (done up, coming undone, and loose) and each hive it could be, all from the same place, so they lie over each other ----
+HIVES_ = ('hive-national', 'hive-wbc', 'hive-skep'); TWINES = ('twine', 'twine-undone', 'twine-loose')
+if want('carton', *TWINES, *HIVES_):
+    fresh(37, .16)
+    BROWN = plain('brown', (.40, .245, .118), .88, .10, 14, .0003); PINE = wood('pine', (.70, .47, .25), (.50, .29, .125), 200, .15, .45, .56, .05, (.78, .60, .40), .12, grime=.04, relief=.5); WHITE = wood('whitewood', (.62, .44, .26), (.42, .25, .11), 200, 0, .6, .5, .1, paint=(.80, .78, .70), chip=.12, grime=.12, vary=.06)
+    fl = box(0, 0, -.02, 3, 3, .04, mat('floor', Base_Color=(.30, .17, .08), Roughness=1), .003, knots=0); fl.is_shadow_catcher = True; fl.visible_glossy = False
+    lamp('AREA', (-1.5, -1.1, 1.9), (0, 0, .2), 74, (1, .80, .56), .5); lamp('AREA', (1.5, -1.8, 1.0), (0, 0, .2), 13, (1, .88, .74), 1.4); lamp('AREA', (.3, 1.6, 1.4), (0, 0, .3), 18, (1, .74, .44), .8)
+    TILT = .56; co = sc.camera; cam = co.data; cam.type = 'PERSP'; cam.sensor_fit = 'HORIZONTAL'; at_ = V((0, 0, .235)); far = 2.3; pos = at_ + V((0, -math.cos(TILT), math.sin(TILT))) * far; co.matrix_world = Matrix.Translation(pos) @ (at_ - pos).to_track_quat('-Z', 'Y').to_matrix().to_4x4(); PW_, PH_ = .86, .86; cam.lens = far * 36 / PW_
+    TURN = T(0, 0, 0, -.22); CW, CD, CH = .47, .43, .47
+    def shot(n, obs): seen(obs); take(n, 1000, PW_, PH_)
+    # the paper it was in, open under it
+    def lies(u, v): a, b = abs(u * 2 - 1), abs(v * 2 - 1); r = max(0, max(a, b) - .72) / .28; return .002 + r ** 2 * (.030 + .045 * NZ.noise(V((u * 4, v * 4, 3)))) + .006 * abs(NZ.noise(V((u * 9, v * 8, 1)))) * (1 if max(a, b) > .55 else .2)
+    b0 = things(); sh = surf(.66, .62, BROWN, lies, 70, 70); sh.matrix_world = TURN; SHEET = things() - b0
+    KIT = {}
+    b0 = things()
+    with made(TURN):   # a National: a box for the brood, a shallow one for honey, and a flat metal roof
+        W = .385
+        for sx in (-1, 1): box(sx * .165, 0, .012, .05, W, .024, PINE, .002, knots=0)
+        box(0, -.012, .032, W + .012, W + .036, .018, PINE, .003); box(0, -W / 2 + .002, .049, W - .05, .006, .014, BLACK, .0005, knots=0)
+        def tier(z, h):
+            for s in (-1, 1): box(0, s * (W / 2 - .009), z + h / 2, W, .018, h - .0015, PINE, .0022, wob=.0002); box(s * (W / 2 - .009), 0, z + h / 2, .018, W - .037, h - .0015, PINE, .002, grain='y', knots=0); box(0, s * (W / 2 + .006), z + h - .030, W * .98, .014, .024, PINE, .003, knots=0)
+        for s in (-1, 1): box(s * (W / 2 - .02), -W / 2 + .009, .049, .04, .018, .016, PINE, .001, knots=0)
+        box(0, W / 2 - .009, .049, W, .018, .016, PINE, .001, knots=0); tier(.057, .188); tier(.2455, .125)
+        r_ = box(0, 0, .3985, W + .034, W + .034, .064, TIN, .0035, knots=0)
+    KIT['hive-national'] = things() - b0; b0 = things()
+    with made(TURN):   # a WBC: white, with flared lifts and a pointed roof
+        W = .355
+        for sx in (-1, 1):
+            for sy in (-1, 1): box(sx * .150, sy * .150, .032, .030, .030, .064, WHITE, .003, (0, 0, 0), knots=0)
+        box(0, -.02, .070, W + .03, W + .07, .018, WHITE, .003)
+        def flare(z, h, w):   # each lift's a little wider at the foot
+            a, b = w / 2 + .013, w / 2; vs = [(sx * k, sy * k, zz) for zz, k in ((z, a), (z + h, b)) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+            for i in range(4):
+                j = (i + 1) % 4; A, B, C, D = V(vs[i]), V(vs[j]), V(vs[4 + j]), V(vs[4 + i]); mid = (A + B + C + D) / 4; X = (B - A).normalized(); Y = ((D + C) / 2 - (A + B) / 2).normalized(); Z = X.cross(Y); o = block((B - A).length, h, .013, WHITE, .002, .0002); o.matrix_world = Matrix.Translation(mid) @ Matrix((X, Y, Z)).transposed().to_4x4()
+        for i in range(3): flare(.079 + i * .088, .086, W - i * .006)
+        box(0, -W / 2 - .014, .098, .16, .012, .022, BLACK, .0006, knots=0); box(0, -W / 2 - .035, .126, .19, .050, .008, WHITE, .002, (.35, 0, 0), knots=0)
+        z = .345; a, h = W / 2 + .032, .105
+        for i in range(4):   # 4 slopes to a point
+            q = Matrix.Rotation(i * pi / 2, 4, 'Z'); tri = mesh('roof', [q @ V(p) for p in ((-a, -a, z), (a, -a, z), (.018, -.018, z + h), (-.018, -.018, z + h))], [(0, 1, 2, 3)], WHITE, smooth=False); tri['heart'] = (.05, -.05, 0.0); [tri.__setitem__(f'k{k}', (50.0, 50.0, .0001)) for k in (1, 2, 3)]; md = tri.modifiers.new('s', 'SOLIDIFY'); md.thickness = .012
+            box(*(q @ V((0, -a + .004, z - .012))), 2 * a, .013, .030, WHITE, .002, (0, 0, i * pi / 2), 'x', knots=0)
+        box(0, 0, z + h + .008, .046, .046, .022, WHITE, .004, knots=0)
+    KIT['hive-wbc'] = things() - b0; b0 = things()
+    with made(TURN):   # a skep: a rope of straw, wound round and round, and sewn
+        N_, HT = 13, .335; prof = []
+        dome = lambda t: .178 * (1 - max(0, (t - .42) / .58) ** 2.3) ** .5 if t < 1 else 0
+        for i in range(N_ * 9 + 1): t = i / (N_ * 9); prof.append((max(.0001, dome(min(t, .9995)) + .0125 * abs(math.sin(t * N_ * pi)) ** .7), .012 + t * HT))
+        lathe(prof, SKEP, 180, lambda r, z, a, s: (r + .0022 * NZ.noise(V((math.cos(a) * 3, math.sin(a) * 3, z * 9))) * 2, z + .0016 * math.sin(a * 2 + z * 9)))
+        SEW = plain('sew', (.44, .27, .10), .8, .2, 90)
+        for i in range(N_ - 2):
+            t = (i + .5) / N_; r = dome(t) + .0135; m = max(6, int(r * 190)); z = .012 + t * HT
+            for j in range(m): a = (j + (i % 2) * .5) / m * math.tau; box(math.cos(a) * (r - .001), math.sin(a) * (r - .001), z, .0030, .0040, HT / N_ * 1.02, SEW, .001, (.38, 0, a), 'z', knots=0)
+        lathe(smooth([(.0001, 0), (.020, .002), (.024, .012), (.014, .024), (.0001, .026)], 5), SKEP, 40, at=(0, 0, .012 + HT - .004))
+        d_ = lathe([(.0001, 0), (.030, 0), (.030, .02), (.0001, .02)], BLACK, 30); d_.matrix_world = T(0, -.178, .018, 0, pi / 2); box(0, 0, .006, .44, .42, .012, PINE, .003)
+    KIT['hive-skep'] = things() - b0; b0 = things()
+    # brown paper, with its corners folded in, and a label
+    with made(TURN):
+        box(0, 0, CH / 2 + .001, CW, CD, CH, BROWN, .009, knots=0)
+        fold = surf(CW * .985, .11, BROWN, lambda u, v: ((u - .5) * CW * .985, -CD / 2 - .0012 - .0010 * NZ.noise(V((u * 6, v * 3, 2))), CH - .125 + v * .12), 30, 8); fold.modifiers.new('s', 'SOLIDIFY').thickness = .0012
+        SLIP_ = plain('slip2', (.80, .74, .60), .9, .06, 20); LB = (-.085, .165); LW, LH = .205, .118; box(LB[0], -CD / 2 - .003, LB[1], LW, .0016, LH, SLIP_, .0005, knots=0)
+    CARTON = things() - b0
+    F_ = -CD / 2 - .0035; KX, KZ = .085, CH * .60   # where the knot is, on the front of it
+    def round_box(slack, r=.0036):   # right round it, 2 ways. slack: how far it's come away
+        w = lambda k: slack * k
+        up = [(KX, F_ - w(.02), KZ), (KX + w(.01), F_ - w(.05), .20), (KX - w(.02), F_ - w(.03), .004), (KX, 0, -.001), (KX, CD / 2, .004), (KX, CD / 2 + .003, CH), (KX + w(.02), 0, CH + .004 + w(.01)), (KX + w(.01), F_ + .004, CH + .003), (KX, F_ - w(.03), CH - .03), (KX, F_ - w(.02), KZ)]
+        rnd_ = [(KX, F_ - w(.02), KZ), (0, F_ - w(.05), KZ - w(.09)), (-CW / 2 + .01, F_ - w(.01), KZ - w(.03)), (-CW / 2 - .003, 0, KZ), (-CW / 2, CD / 2, KZ), (CW / 2, CD / 2, KZ), (CW / 2 + .003, 0, KZ), (CW / 2 - .006, F_ - w(.02), KZ - w(.05)), (KX, F_ - w(.02), KZ)]
+        for q in (up, rnd_):
+            pts = [];   # straight between corners, or it'd sag through the paper
+            for a, b in zip(q, q[1:]): pts += [tuple(V(a).lerp(V(b), t)) for t in (.02, .25, .5, .75, .98)]
+            string(pts, r)
+    f_ = F_ - .006
+    def loop(sx, big, droop): return [(KX, f_, KZ), (KX + sx * .030 * big, f_ - .012, KZ + .030 * big), (KX + sx * .078 * big, f_ - .016, KZ + .030 * big - droop), (KX + sx * .082 * big, f_ - .012, KZ - .012 * big - droop), (KX + sx * .040 * big, f_ - .008, KZ - .014 * big), (KX, f_, KZ)]
+    TW = {}
+    for n_, slack, big, tail in (('twine', 0, 1, .10), ('twine-undone', .12, .42, .17), ('twine-loose', .8, 0, .17)):
+        b0 = things()
+        with made(TURN):
+            round_box(slack)
+            if big: string(loop(-1, big, .016), .0036); string(loop(1, big, .020), .0036); ball(KX, f_ - .002, KZ, .0125, STRING, (1.1, .8, .9), .3)
+            string([(KX, f_, KZ), (KX - .012, f_ - .010, KZ - .03), (KX - .030, f_ - .006, KZ - tail * .6), (KX - .022, f_ - .010, KZ - tail)], .0036); string([(KX, f_, KZ), (KX + .016, f_ - .012, KZ - .03), (KX + .036, f_ - .008, KZ - tail * .8), (KX + .052, f_ - .014, KZ - tail * 1.35)], .0036)
+        TW[n_] = things() - b0
+    ALL_ = [*KIT.values(), *TW.values(), CARTON, SHEET]
+    def only(*sets):   # nothing else is even there, so it throws no shadow
+        k = set().union(*sets)
+        for s_ in ALL_:
+            for o in s_: o.hide_render = o not in k
+    for n_ in HIVES_:
+        if want(n_): only(KIT[n_], SHEET); shot(n_, things())
+    if want('carton'):
+        only(CARTON); shot('carton', CARTON); c = [TURN @ V((LB[0] + a * LW, -CD / 2 - .004, LB[1] + b * LH)) for a, b in ((-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5))]; q = [on('carton', p) for p in c]; xs, ys = zip(*q)
+        spot('carton', tag=(min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)), turn=(math.degrees(math.atan2(q[1][1] - q[0][1], q[1][0] - q[0][0])),), knot=on('carton', TURN @ V((KX, f_, KZ))))
+    for n_ in TWINES:
+        if want(n_):
+            only(TW[n_], CARTON)
+            for o in CARTON: o.is_holdout = True   # the parcel hides what's round the back of it, and isn't in the picture
+            shot(n_, things() - {fl})
+            for o in CARTON: o.is_holdout = False
 
 # ---- 1 frame, face on: every cell of it ----
 def comb(W_=.3415, H_=.2015, p=.0054):

@@ -37,10 +37,6 @@
 .ar-shade { inset: 0; background: #0b0604; opacity: 0; }
 .ar-sun { inset: -8%; background: radial-gradient(ellipse 22% 10% at 24% 30%, rgba(255, 214, 140, 0.2), transparent), radial-gradient(ellipse 14% 8% at 70% 22%, rgba(255, 220, 150, 0.17), transparent), radial-gradient(ellipse 26% 12% at 58% 58%, rgba(255, 206, 130, 0.13), transparent), radial-gradient(ellipse 12% 8% at 14% 68%, rgba(255, 214, 140, 0.16), transparent); animation: ar-drift 13s ease-in-out infinite alternate; }
 @keyframes ar-drift { from { transform: translate(-2.4%, -1.4%); } to { transform: translate(2.6%, 1.8%) rotate(1.2deg); } }
-/* the shed's own paper tags */
-.ar-label { position: absolute; left: 50%; top: 40%; translate: -50% 0; padding: 0.5rem 0.95rem; border-radius: 5px; border: 1px solid #cdbb8f; background: linear-gradient(#f4ead0, #eadcb8); color: #2a211a; font: 600 1rem/1.15 var(--font-body); white-space: nowrap; box-shadow: 0 2px 7px rgba(16, 8, 2, 0.5); opacity: 0; transition: opacity 0.35s; }
-.is-ready > .ar-label { opacity: 1; }
-@media (hover: hover) { .is-ready:hover > .ar-label { background: #f5b942; border-color: #f5b942; } }
 .hg .hg-arrive button:focus-visible { outline: 2px solid #f5b942; outline-offset: 3px; }
 
 /* the note on the door */
@@ -73,7 +69,11 @@
 .ar-bench { position: absolute; inset: 0; overflow: hidden; background: #2a180c var(--desk) center / cover; }
 .ar-bench::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 40% 40%, rgba(255, 200, 120, 0.12), rgba(14, 7, 3, 0.62) 95%); }
 .hg .ar-lid { position: absolute; padding: 0; border: 0; background: none; cursor: grab; touch-action: none; }
-.ar-lid .ar-label { top: 44%; }
+.hg-arrive.is-haul, .hg-arrive.is-haul * { touch-action: none; }
+.hg-arrive.is-haul button:not(.ar-skip) { cursor: grab; }
+.hg-arrive.is-haul:active button:not(.ar-skip) { cursor: grabbing; }
+.ar-off { position: absolute; inset: 0; pointer-events: none; transform-origin: 50% 60%; }
+.ar-pack .ar-for { pointer-events: none; }
 .ar-bees { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .ar-near { inset: 0; background: radial-gradient(ellipse 75vmax 62vmax at var(--hx, 50%) var(--hy, 50%), rgba(12, 6, 2, 0) 35%, rgba(12, 6, 2, 0.88)); }
 .hg .ar-find { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 0; background: none; cursor: pointer; }
@@ -114,7 +114,6 @@
 .hg .hg-setup > .hg-actions [data-setup-next] { background: #f5b942; border-color: #f5b942; color: #1b1206; }
 .hg .hg-setup > .hg-actions [data-setup-back] { border: 0; background: none; color: #f6ecd6; }
 
-/* the catalogue on the bench */
-.ar-find.is-book .ar-label { left: clamp(6.5rem, var(--lx, 50%), 100% - 6.5rem); top: var(--ly, 60%); translate: -50% -100%; opacity: 1; }
+/* the catalogue, picked up */
 .hg-arrive .is-finders { z-index: 8; pointer-events: auto; }
 .hg-arrive[data-at='shop'] .ar-skip { z-index: 10; }

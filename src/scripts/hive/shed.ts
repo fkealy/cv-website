@@ -274,6 +274,8 @@ export function createShed(root: HTMLElement, still: boolean) {
     },
     /** it's in your hands, so it isn't there */
     lend: (k: Pic, gone: boolean) => { root.querySelectorAll<HTMLElement>(`[data-its="${k.split('_')[0]}"]`).forEach((i) => { i.style.visibility = gone ? 'hidden' : ''; }); },
+    /** it gives a little hop, to be noticed */
+    hop: (k: Pic) => { if (!still) root.querySelectorAll<HTMLElement>(`[data-its="${k.split('_')[0]}"]`).forEach((i) => i.animate?.([{ translate: '0 0' }, { translate: '0 -5%', offset: 0.35 }, { translate: '0 0', offset: 0.65 }, { translate: '0 -1.4%', offset: 0.8 }, { translate: '0 0' }], { duration: 520, easing: 'ease-out' })); },
     get facing() { return facing(); },
     /** round to a wall */
     face: (w: WallName, ms = 620) => turnTo(ROUND.indexOf(w) * 90, ms),
