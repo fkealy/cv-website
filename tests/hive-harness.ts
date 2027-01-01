@@ -39,7 +39,7 @@ export async function openGame(onExit = () => {}, reduceMotion = true) {
 }
 
 type Open = Awaited<ReturnType<typeof openGame>>;
-export type Row = { day: number; bees: number; made: number; towers: number; came: number; downed: number; inside: number; lost: number; hp: number; mites: number; bank: number; place: number; end: string };
+export type Row = { day: number; bees: number; made: number; towers: number; came: number; downed: number; inside: number; broke: number; lost: number; hp: number; mites: number; bank: number; place: number; end: string };
 
 /** Plays whole days. aim: steer at whatever reaches the hive soonest. build: fill the rings with guard posts */
 export function play({ game, root, probe: g }: Open, o: { days: number; aim: boolean; build: boolean; /** aims like a person: a second late, and a bit off */ sloppy?: boolean; stopAtNight?: boolean; queen?: 'keep' | 'split' | 'swarm' }) {
@@ -57,6 +57,7 @@ export function play({ game, root, probe: g }: Open, o: { days: number; aim: boo
       step();
     }
     if (o.build) {
+      for (const x of [...g.towers]) if (x.broke) g.mendPost(x.slot);
       if (!g.reducer && g.day > 1 && g.canSpend() >= 50) g.buy('reducer');
       for (const ring of g.RING_ORDER) if (g.canSpend() >= g.TOWERS.guard.cost[0] && !g.towers.some((x) => x.slot === ring)) g.buyTower(ring, 'guard');
     }
@@ -73,7 +74,7 @@ export function play({ game, root, probe: g }: Open, o: { days: number; aim: boo
       step();
     }
     if ((g.phase as string) === 'evening') g.goIn(); // no hurry, but a bot has nothing to look at
-    rows.push({ day, bees: g.bees, made: g.today.made, towers: g.towers.length, came: Object.values(g.today.came).reduce((a, b) => a + b, 0), downed: g.today.downPM, inside: g.today.inside, lost: g.today.lost, hp: Math.round(g.hp * 10) / 10, mites: Math.round(g.mites * 10) / 10, bank: g.save.bank, place: g.place, end: g.phase });
+    rows.push({ day, bees: g.bees, made: g.today.made, towers: g.towers.length, came: Object.values(g.today.came).reduce((a, b) => a + b, 0), downed: g.today.downPM, inside: g.today.inside, broke: g.today.broke, lost: g.today.lost, hp: Math.round(g.hp * 10) / 10, mites: Math.round(g.mites * 10) / 10, bank: g.save.bank, place: g.place, end: g.phase });
     if (g.phase !== 'night' || o.stopAtNight) break;
     // through the night the way a player goes, choosing when there's a new queen
     for (let k = 0; g.phase === 'night' && k < 12; k++) {

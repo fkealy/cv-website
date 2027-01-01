@@ -842,5 +842,22 @@
         "await tap('[data-ar=\"go\"]', 4400); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click());"
       ]
     ]
+  },
+  {
+    "save": "two",
+    "steps": [
+      [
+        "post torn midday",
+        "await tap('[data-title-look]', 900); await tap('.hg-ap3-tag', 700); await tap('[data-play]', 1500); const q = __hive.probe; q.firstFlight.end(); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click()); q.save.bestDay = 12; q.save.guide = [...q.guideKeys]; q.day = 5; q.save.bank = 400; q.honey = 0; q.today.honey0 = 0; Object.assign(q.season(), { from: 1, honey: 300, days: [[1, 48, 8], [2, 71, 10], [3, 82, 12], [4, 99, 14]] }); q.placeTower(1, 'guard', 2); q.afternoon(); q.towers.find((t) => t.slot === 1).hp = 0.01; { const a = q.towers.find((t) => t.slot === 1).obj.position; q.enemies.length = 0; q.enemies.push({ kind: 'euro', x: a.x - 0.4, z: a.z - 0.4, t: 0, weave: 0, hit: 0, alive: true, hp: 99, hpMax: 99, hx: 0, hz: 1, r: 0.58, scale: 1.3, v: 2.4 }); } for (let i = 0; i < 60 && !q.towers.some((t) => t.broke); i++) await wait(100); if (!q.towers.some((t) => t.broke)) throw new Error('still standing'); q.enemies.length = 0; __hive.midday(); q.today.made = 90; await wait(1500); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click()); document.querySelector('[data-mid-no]')?.click(); await wait(3500);"
+      ],
+      [
+        "post mend",
+        "__hive.probe.openSlot(1); await wait(600); if (!/Mend it/.test(document.querySelector('[data-pop]').textContent)) throw new Error('no way to mend it');"
+      ],
+      [
+        "course night",
+        "document.querySelector('[data-pop] .hg-dismiss').click(); __hive.night(); await wait(2500); if (!document.querySelector('.hg-week')) throw new Error('no week');"
+      ]
+    ]
   }
 ]

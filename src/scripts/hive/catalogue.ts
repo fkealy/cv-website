@@ -111,7 +111,7 @@ export const FROM_BANK = 40;
 // who comes for the hive, by day: wasps first (the raiders every beekeeper
 // knows), then the Asian hornet turns up, then Britain's own hornet joins in
 export const HORNET_DAY = 4;
-export const EURO_DAY = 7;
+export const EURO_DAY = 5;
 // day 1's midday: the beekeeper puts in enough for one defence, so the first
 // build teaches building. Only spendable that midday; it never reaches the bank
 export const STARTER = 30;

@@ -49,10 +49,11 @@ import { createEvening } from './hive/evening';
 import { WEATHER, type WeatherKey, weatherOf } from './hive/weather';
 import { fateOf, FULL, sayOf, tagOf, thenOf } from './hive/fate';
 import { type Gift, giftsFor, GIFTS, type GiftKey } from './hive/gifts';
+import { another, brief, courseOf, type Day, headed, usualOf, USUAL, weekHTML } from './hive/course';
 import { haul, inJars, JAR, jarNow, jarsIn, lootOf, sizeOf, SIZES } from './hive/honey';
 import { createMeadowJars } from './hive/meadow-jar';
 import { createPostEffects } from './hive/post-effects';
-import { BALL_COOK, BALL_EVERY, BALL_GIANT, BALL_R, FED, FOCUS, FORAGE_RATE, SORTIE, type Form, FORM_KEYS, FORMS, postName, STING, WORTH } from './hive/posts';
+import { BALL_COOK, BALL_EVERY, BALL_GIANT, BALL_R, BITE, FED, FOCUS, FORAGE_RATE, holdsOf, mendOf, reachOfPost, SHRUG, SORTIE, type Form, FORM_KEYS, FORMS, postName, STING, WORTH } from './hive/posts';
 import { afterWinter, biggest, harvestDay, isHarvest, mostOf, nightsTo, PER_BEE, season0, seasonOf, startAt, STEP, stepOf } from './hive/harvest';
 import { giantOn, raidOf } from './hive/raids';
 import { createSight } from './hive/sight';
@@ -117,7 +118,7 @@ type Shot = { x: number; z: number; vx: number; vz: number; dmg: number; life: n
 type Drop = { x: number; z: number; y: number; vx: number; vz: number; spin: number };
 type Cloud = { x: number; z: number; tx: number; tz: number; r: number; hold: number; sprites: THREE.Sprite[]; tick: number; fade: number; mark: THREE.Mesh; tag: HTMLElement; warned: boolean; wall: boolean; ang: number; half: number; side: number };
 type Spark = { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; max: number; col: THREE.Color; g?: number };
-type Tower = { slot: number; kind: TowerKind; lvl: number; cd: number; caught: number; obj: THREE.Object3D; fill?: THREE.Mesh; form?: Form; q?: string; /** who they're cooking, and for how long */ ball?: { e: Enemy; t: number }; /** a queen's own swarm: where it is, and how long it's been out (or home, under 0) */ out?: { x: number; z: number; t: number; hit: number }; /** nectar its foragers brought home today */ load?: number; /** stopped today, and before today */ kills?: number; k?: number; /** the patch its foragers are on */ on?: number; look?: number; /** what its guards are flying at, and how long since they set off */ dart?: { x: number; z: number; t: number } };
+type Tower = { slot: number; kind: TowerKind; lvl: number; cd: number; caught: number; obj: THREE.Object3D; fill?: THREE.Mesh; form?: Form; q?: string; /** who they're cooking, and for how long */ ball?: { e: Enemy; t: number }; /** a queen's own swarm: where it is, and how long it's been out (or home, under 0) */ out?: { x: number; z: number; t: number; hit: number }; /** nectar its foragers brought home today */ load?: number; /** stopped today, and before today */ kills?: number; k?: number; /** the patch its foragers are on */ on?: number; look?: number; /** what its guards are flying at, and how long since they set off */ dart?: { x: number; z: number; t: number }; /** how much more it can take today (`holdsOf`), and whether it's been torn down */ hp: number; broke?: boolean };
 
 const MAX_SWARM = 60;
 const MAX_GUARDS = 110; // guard bees round the posts, drawn with the swarm
@@ -1290,6 +1291,14 @@ export function createHiveGame(o: Opts) {
     scene.add(onGrass(m));
     return m;
   });
+  // what a guard post has left, as an arc round its foot: only up once something's been at it
+  const holds = SLOTS.map((s) => {
+    const m = new THREE.Mesh(new THREE.RingGeometry(1, 1.13, 48, 1, Math.PI / 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false, fog: false }));
+    m.position.set(s.x, 0.06, s.z);
+    m.visible = false;
+    scene.add(onGrass(m));
+    return m;
+  });
   // at midday an empty ring is a socket of comb with a + in it, so it reads as
   // somewhere to build before you've touched anything
   const socketGeo = new THREE.CircleGeometry(0.85, 6);
@@ -1829,6 +1838,7 @@ export function createHiveGame(o: Opts) {
   const perBee = () => (has('stores') ? 6 : PER_BEE);
   /** what a defence costs. lvl: the one it has now, 0 for a new one. Caucasians make their own propolis */
   const priceOf = (k: TowerKind, lvl = 0, b: Breed = breed) => (k === 'trap' && !lvl && save.traps > today.traps ? 0 : Math.round(TOWERS[k].cost[lvl] * (k === 'patch' && b === 'caucasica' ? 0.5 : 1)));
+  const mendCost = (t: { kind: TowerKind; lvl: number; form?: Form }, b: Breed = breed) => mendOf(t.form ? FORMS[t.form].cost : priceOf(t.kind, t.lvl - 1, b));
   /** as far as it goes for now: the last level of some waits for a harvest */
   const topOfKind = (k: TowerKind) => (LAST[k] && !sighted() ? LAST[k]!.lvl - 1 : TOWERS[k].cost.length);
   const blind = () => trait('skep'); // no looking inside a skep
@@ -1839,7 +1849,7 @@ export function createHiveGame(o: Opts) {
   const WEAR_DAY = 100;
   const CROWD = 16; // bees, queen included, before the hive raises a new queen
   // (and, for the night's story, the flowers worked, what was built, who came, who got in)
-  const today = { down: 0, lost: 0, gathered: 0, honey0: 0, made: 0, spent: 0, stolen: 0, gift: 0, flowers: [] as string[], built: 0, cost: 0, loot: 0, came: {} as Record<string, number>, downPM: 0, inside: 0, /** ones out of the catalogue that have been put out */ traps: 0 };
+  const today = { down: 0, lost: 0, gathered: 0, honey0: 0, made: 0, spent: 0, stolen: 0, gift: 0, flowers: [] as string[], built: 0, cost: 0, loot: 0, came: {} as Record<string, number>, downPM: 0, inside: 0, /** ones out of the catalogue that have been put out */ traps: 0, /** guard posts torn down */ broke: 0 };
   // who did it, if the hive falls
   let lastFoe = 'hornets';
   const keys = { l: false, r: false, u: false, d: false };
@@ -2683,7 +2693,7 @@ export function createHiveGame(o: Opts) {
     // what stops them
     const bees = r.bees?.length ?? r.base;
     const patch = 1 + FC.patch * r.towers.filter((t) => t.kind === 'patch').reduce((a, t) => a + t.lvl, 0);
-    let budget = r.towers.filter((t) => t.kind === 'guard').reduce((a, t) => a + (((1 + t.lvl) * (1 + 0.35 * (t.lvl - 1))) / 0.7) * (0.8 + 0.4 * (t.lvl - 1)) * (t.form ? WORTH[t.form] : 1), 0) * T * FC.guard * (has('guards') ? 1.25 : 1);
+    let budget = r.towers.filter((t) => t.kind === 'guard' && !t.broke).reduce((a, t) => a + (((1 + t.lvl) * (1 + 0.35 * (t.lvl - 1))) / 0.7) * STING[t.lvl - 1] * (t.form ? WORTH[t.form] : 1), 0) * T * FC.guard * (has('guards') ? 1.25 : 1);
     budget += (((bees + 1) * (r.dmg ?? 1)) / (r.fireEvery || 0.4)) * T * FC.swarm;
     budget *= patch;
     // traps and bees on the hive take out whole ones, not hit points
@@ -2726,7 +2736,7 @@ export function createHiveGame(o: Opts) {
     const bees = [...(c.bees ?? [])], bees0 = bees.length;
     // your average as it would be with the flowers to yourself, so sharing isn't counted twice
     const avg = save.stats.days ? (save.stats.alone ?? save.stats.honey) / save.stats.days : 20;
-    const made = Math.max(0, Math.round(avg * AWAY_HONEY * share * (breedOf(c) === 'ligustica' ? 1.1 : 1) + c.towers.filter((t) => t.form === 'forage').length * 8 * share));
+    const made = Math.max(0, Math.round(avg * AWAY_HONEY * share * (breedOf(c) === 'ligustica' ? 1.1 : 1) + c.towers.filter((t) => t.form === 'forage' && !t.broke).length * 8 * share));
     const stolen = Math.min(Math.round(fc.stolen), save.bank + made);
     save.bank = Math.max(0, save.bank + made - stolen);
     const fate = fateOf(fc.harm, bees0, !!c.weak, c.queens ?? 0);
@@ -2766,13 +2776,14 @@ export function createHiveGame(o: Opts) {
     if (!c.due) {
       const s = (c.season ??= season0(d)), here = PLACES[c.place ?? 0].flowers;
       s.honey += made;
+      s.days = [...(s.days ?? []), [d, made, bees.length]];
       here.forEach((f) => { s.flowers[f] = (s.flowers[f] ?? 0) + made / here.length; });
     }
     wroteDay(c.queen, { day: d, honey: made, stopped: 0, lost: bees0 - bees.length, away: true });
     // the night: one more bee (two in a top bar), the old ones go, mites grow
     const taken = new Set(bees.map((b) => b.n));
     const mt = c.mites ?? 4;
-    const born = 1 + (hiveOf(c) === 'topbar' ? 1 : 0) + (breedOf(c) === 'siciliana' ? 1 : 0) + c.towers.filter((t) => t.form === 'queen').length;
+    const born = 1 + (hiveOf(c) === 'topbar' ? 1 : 0) + (breedOf(c) === 'siciliana' ? 1 : 0) + c.towers.filter((t) => t.form === 'queen' && !t.broke).length;
     for (let i = 0; i < born; i++) {
       const free = NAMES.filter((x) => !taken.has(x));
       const nm = free.length ? pick(free) : `${pick(NAMES)} ${['II', 'III', 'IV'][Math.floor(Math.random() * 3)]}`;
@@ -2817,18 +2828,19 @@ export function createHiveGame(o: Opts) {
     const c = w.cols.find((x) => x.id === id);
     if (!c) return;
     const t = c.towers.find((tw) => tw.slot === stockRing);
-    const cost = act === 'reducer' ? REDUCER_COST : act === 'up' && t ? priceOf(t.kind, t.lvl, breedOf(c)) : priceOf(kind, 0, breedOf(c));
+    const cost = act === 'reducer' ? REDUCER_COST : act === 'mend' && t ? mendCost(t, breedOf(c)) : act === 'up' && t ? priceOf(t.kind, t.lvl, breedOf(c)) : priceOf(kind, 0, breedOf(c));
     // the reducer is fitted once, so it sits outside the day's allowance
     if (cost > (act === 'reducer' ? save.bank : Math.min(stockLeft(c), save.bank))) return;
     if (act === 'reducer') { if (c.reducer) return; c.reducer = true; }
-    else if (act === 'up' && t && t.lvl < topOfKind(t.kind)) t.lvl++;
+    else if (act === 'mend' && t?.broke) delete t.broke;
+    else if (act === 'up' && t && !t.broke && t.lvl < topOfKind(t.kind)) t.lvl++;
     else if (stockRing >= 0 && !t) { c.towers.push({ slot: stockRing, kind, lvl: 1 }); if (kind === 'trap' && !cost) save.traps--; }
     else return;
     save.bank -= cost;
     if (act !== 'reducer') c.stock = { day: c.day, spent: (c.stock?.day === c.day ? c.stock.spent : 0) + cost };
     storeWorld(w);
     store(save);
-    toast(act === 'reducer' ? 'Reducer sent over' : act === 'up' ? `${TOWERS[kind].name} upgraded` : `${TOWERS[kind].name} sent over`);
+    toast(act === 'reducer' ? 'Reducer sent over' : act === 'mend' ? 'Guard post mended' : act === 'up' ? `${TOWERS[kind].name} upgraded` : `${TOWERS[kind].name} sent over`);
   };
   // who's coming today, in a few words
   const raidersOf = (r: Run) => {
@@ -3108,9 +3120,9 @@ export function createHiveGame(o: Opts) {
       const t = c.towers.find((tw) => tw.slot === i);
       const pips = t ? `<span class="hg-sock-pips">${Array.from({ length: topOfKind(t.kind) }, (_, k) => `<i class="${k < t.lvl ? 'on' : ''}"></i>`).join('')}</span>` : '';
       // the hive at the apiary faces the other way to the one in the meadow
-      return [{ i, dx: -sl.x * RING_K, dz: -sl.z * RING_K, cls: `${t ? 'is-built' : ''}${t?.form ? ' is-grown' : ''}${stockRing === i ? ' is-sel' : ''}`,
+      return [{ i, dx: -sl.x * RING_K, dz: -sl.z * RING_K, cls: `${t ? 'is-built' : ''}${t?.broke ? ' is-broke' : ''}${t?.form ? ' is-grown' : ''}${stockRing === i ? ' is-sel' : ''}`,
         html: t ? `${iconOf(t.kind)}${pips}` : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v10M7 12h10"/></svg>',
-        label: t ? (t.form ? postName(t.form, t.q) : `${TOWERS[t.kind].name}, level ${t.lvl}`) : 'Empty ring' }];
+        label: t ? (t.form ? postName(t.form, t.q) : `${TOWERS[t.kind].name}, level ${t.lvl}`) + (t.broke ? ', broken' : '') : 'Empty ring' }];
     });
   };
   const apDefHTML = (c: Run) => {
@@ -3119,6 +3131,7 @@ export function createHiveGame(o: Opts) {
     const btn = (k: TowerKind, cost: number, label: string, act: string) => `<button type="button" class="hg-st-buy" data-stock="${act}" data-kind="${k}"${cost > left ? ' disabled' : ''}>${iconOf(k)}<span>${label}</span><b><i class="hg-hex"></i>${cost}</b></button>`;
     let pick = `<p class="hg-small">Tap a ring in front of the hive to build on it, or one with a defence to upgrade it.</p>`;
     if (stockRing >= 0 && !t) pick = `<div class="hg-st-opts">${builds().map((k) => btn(k, priceOf(k, 0, breedOf(c)), TOWERS[k].name, 'build')).join('')}</div>`;
+    else if (t?.broke) pick = `<div class="hg-st-opts">${btn(t.kind, mendCost(t, breedOf(c)), 'Mend it', 'mend')}</div>`;
     else if (t && t.lvl < topOfKind(t.kind)) pick = `<div class="hg-st-opts">${btn(t.kind, priceOf(t.kind, t.lvl, breedOf(c)), `${TOWERS[t.kind].name} to level ${t.lvl + 1}`, 'up')}</div>`;
     else if (t) pick = `<p class="hg-small">${t.form ? `${postName(t.form, t.q)}. ${FORMS[t.form].what}.` : t.kind === 'guard' && sighted() ? 'It can grow into something better. Go to the hive and do it at midday.' : `That ${TOWERS[t.kind].name.toLowerCase()} is fully upgraded.`}</p>`;
     const reducer = c.reducer ? '' : `<button type="button" class="hg-st-buy is-reducer" data-stock="reducer"${REDUCER_COST > save.bank ? ' disabled' : ''}>${iconOf('reducer')}<span>Entrance reducer<small>Fitted once${sighted() ? '' : ', outside the daily limit'}</small></span><b><i class="hg-hex"></i>${REDUCER_COST}</b></button>`;
@@ -3527,7 +3540,7 @@ export function createHiveGame(o: Opts) {
   type Incoming = { e: Enemy; el: HTMLElement; w: number; h: number; meet?: Enemy[] }; // meet: a new kind's first wave, so its name stays with it all the way in
   const incoming: Incoming[] = [];
   const tagged = new Set<Enemy['kind']>(); // kinds that have had their 'after the honey' line this afternoon
-  const AFTER_TAG: Partial<Record<Enemy['kind'], string>> = { wasp: 'After the honey', hornet: 'After your bees', euro: 'After the hive' };
+  const AFTER_TAG: Partial<Record<Enemy['kind'], string>> = { wasp: 'After the honey', hornet: 'After your bees', euro: 'After your guard posts' };
   const dropIncoming = (i: number) => { incoming[i].el.remove(); incoming.splice(i, 1); };
   const callWave = (es: Enemy[], where: string, leads: number[], meet = false) => {
     if (!es.length) return;
@@ -3778,7 +3791,7 @@ export function createHiveGame(o: Opts) {
     const obj = towerObj(kind, lvl, form);
     obj.position.set(SLOTS[slot].x, 0, SLOTS[slot].z);
     scene.add(solidly(obj));
-    const t: Tower = { slot, kind, lvl, cd: Math.random() * 0.5, caught: 0, obj, form, q, k };
+    const t: Tower = { slot, kind, lvl, cd: Math.random() * 0.5, caught: 0, obj, form, q, k, hp: holdsOf(lvl, form) };
     if (kind === 'trap') {
       // the jar fills with what it catches
       t.fill = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 1, 18), new THREE.MeshStandardMaterial({ color: '#d98a1c', roughness: 0.3, emissive: new THREE.Color('#4a2400') }));
@@ -3789,10 +3802,42 @@ export function createHiveGame(o: Opts) {
     towers.push(t);
     return t;
   };
+  /** torn down: the skep's on its side in the grass, and nobody's in it until it's mended */
+  const tearDown = (t: Tower) => { t.broke = true; t.hp = 0; t.ball = undefined; t.out = undefined; t.dart = undefined; t.on = undefined; t.obj.rotation.set(0.25, t.slot, 0.5); t.obj.scale.set(1.15, 0.5, 1.15); holds[t.slot].visible = false; };
+  /** something's at a guard post */
+  const gnaw = (t: Tower, n: number) => {
+    const was = t.hp, full = holdsOf(t.lvl, t.form), s = SLOTS[t.slot];
+    t.hp -= n;
+    if (Math.floor(was / 3) !== Math.floor(t.hp / 3)) burst(s.x, 0.5, s.z, 4, '#d9a441', 2); // straw
+    if (t.hp > 0) {
+      const ring = holds[t.slot], k = t.hp / full;
+      ring.visible = true;
+      (ring.geometry as THREE.BufferGeometry).setDrawRange(0, Math.max(1, Math.ceil(48 * k)) * 6);
+      (ring.material as THREE.MeshBasicMaterial).color.set(k < 0.35 ? '#ff5a3c' : '#f5b942');
+      return;
+    }
+    postFx.ball(towers.indexOf(t), 0, 0, 0, 0, -1);
+    tearDown(t);
+    today.broke++;
+    burst(s.x, 0.5, s.z, 40, '#d9a441', 4);
+    shake = Math.max(shake, 0.4);
+    song.inside();
+    toast(`${t.form ? postName(t.form, t.q) : 'A guard post'} ${t.form === 'heat' || t.form === 'forage' ? 'are' : 'is'} down. Mend it at midday`, true);
+  };
+  /** the guard post a raider that's after them goes for: the nearest still up */
+  const preyOf = (e: Enemy) => {
+    let best: Tower | null = null, bd = 1e9;
+    if (phase === 'defend' && BITE[e.kind]) for (const t of towers) {
+      if (t.kind !== 'guard' || t.broke) continue;
+      const d = (SLOTS[t.slot].x - e.x) ** 2 + (SLOTS[t.slot].z - e.z) ** 2;
+      if (d < bd) { bd = d; best = t; }
+    }
+    return best;
+  };
   const trapCap = (t: Tower) => 3 + (t.lvl - 1) * 2;
   /** the spare queen who lives in a post */
   const moveIn = () => { queens--; return newQueen(day - 7, queen.id ?? null).n; };
-  const clearTowers = () => { towers.forEach((t) => scene.remove(t.obj)); towers.length = 0; };
+  const clearTowers = () => { holds.forEach((m) => { m.visible = false; }); towers.forEach((t) => scene.remove(t.obj)); towers.length = 0; };
 
   // ---------------- the morning's flowers ----------------
   growPatches();
@@ -4139,12 +4184,12 @@ export function createHiveGame(o: Opts) {
   elCoach.addEventListener('pointerdown', (e) => e.stopPropagation());
 
   // ---------------- runs ----------------
-  const snapshot = (): Run => ({ day, base, honey, reducer, dmg, fireEvery, towers: towers.map(({ slot, kind, lvl, form, q, k, kills }) => ({ slot, kind, lvl, ...(form && { form }), ...(q && { q }), ...((k || kills) && { k: (k ?? 0) + (kills ?? 0) }) })), place, queens, moves, cell: cell || undefined, season, due: due || undefined, bees: swarm.map((b) => b.w), queen, id: colId, mites: Math.round(mites * 10) / 10, venomBonus, venomFill, breed, hiveKind: hiveChosen ? hiveKind : undefined, keeper, waggles, tally });
+  const snapshot = (): Run => ({ day, base, honey, reducer, dmg, fireEvery, towers: towers.map(({ slot, kind, lvl, form, q, k, kills, broke }) => ({ slot, kind, lvl, ...(broke && { broke }), ...(form && { form }), ...(q && { q }), ...((k || kills) && { k: (k ?? 0) + (kills ?? 0) }) })), place, queens, moves, cell: cell || undefined, season, due: due || undefined, bees: swarm.map((b) => b.w), queen, id: colId, mites: Math.round(mites * 10) / 10, venomBonus, venomFill, breed, hiveKind: hiveChosen ? hiveKind : undefined, keeper, waggles, tally });
   const restore = (r: Run) => {
     day = r.day; base = r.base; honey = r.honey; reducer = r.reducer; dmg = r.dmg; fireEvery = r.fireEvery; venomBonus = r.venomBonus ?? 0; venomFill = r.venomFill ?? VENOM_FILL;
     waggles = r.waggles ?? 1;
     place = r.place ?? 0; queens = r.queens ?? 0; moves = r.moves ?? 0; cell = r.cell ?? 0; mites = r.mites ?? 4;
-    season = r.season ? { ...r.season, flowers: { ...r.season.flowers } } : season0(day); due = !!r.due;
+    season = r.season ? { ...r.season, flowers: { ...r.season.flowers }, ...(r.season.days && { days: [...r.season.days] }) } : season0(day); due = !!r.due;
     breed = breedOf(r);
     paintSwarm(breed);
     hiveKind = hiveOf(r);
@@ -4157,7 +4202,7 @@ export function createHiveGame(o: Opts) {
     if (r.bees?.length) { reserve = r.bees.slice(); swarm = []; setSwarm(r.bees.length); reserve = []; reslot(); }
     dressPlace();
     clearTowers();
-    r.towers.forEach((t) => placeTower(t.slot, t.kind, t.lvl, t.form, t.q, t.k));
+    r.towers.forEach((t) => { const x = placeTower(t.slot, t.kind, t.lvl, t.form, t.q, t.k); if (t.broke) tearDown(x); });
   };
 
   // ---------------- flow ----------------
@@ -4387,8 +4432,9 @@ export function createHiveGame(o: Opts) {
       }
     });
     dance.on = false; dance.beam = -1; dance.read = -1; nextDance = 3.4; drinkK = 0; misread = 0;
-    towers.forEach((t) => { t.caught = 0; t.on = undefined; t.ball = undefined; t.out = undefined; t.load = 0; t.k = (t.k ?? 0) + (t.kills ?? 0); t.kills = 0; if (t.fill) t.fill.scale.y = 0.02; });
-    Object.assign(today, { down: 0, lost: 0, gathered: 0, honey0: honey, made: 0, spent: 0, stolen: 0, gift: 0, flowers: [], built: 0, cost: 0, loot: 0, came: {}, downPM: 0, inside: 0, traps: 0 });
+    towers.forEach((t) => { t.caught = 0; t.on = undefined; t.ball = undefined; t.out = undefined; t.load = 0; t.k = (t.k ?? 0) + (t.kills ?? 0); t.kills = 0; if (!t.broke) t.hp = holdsOf(t.lvl, t.form); holds[t.slot].visible = false; if (t.fill) t.fill.scale.y = 0.02; });
+    Object.assign(today, { down: 0, lost: 0, gathered: 0, honey0: honey, made: 0, spent: 0, stolen: 0, gift: 0, flowers: [], built: 0, cost: 0, loot: 0, came: {}, downPM: 0, inside: 0, traps: 0, broke: 0 });
+    usualSaid = false;
     nectar = 0; time = 0; wave = 0; wavesDone = 0;
     stageT = forageT(); nextCloud = 14 * (1 + Math.min(1, save.up.farmer));
     tod = 0;
@@ -4436,7 +4482,7 @@ export function createHiveGame(o: Opts) {
   // until the first wave is in. New ones are marked
   const elFoes = $('[data-foes]');
   let foesT = 0, foesUp = false;
-  const AFTER: Record<Foe, string> = { wasp: 'After the honey', hornet: 'After your bees', euro: 'After the hive' };
+  const AFTER: Record<Foe, string> = { wasp: 'After the honey', hornet: 'After your bees', euro: 'After your guard posts' };
   // ---- midday on a phone: the meadow's clear, and a tap says one thing at a
   // time in a sheet along the bottom, where the build menu's words go too.
   // Nothing's bought until the button on the sheet is pressed, and the clock waits
@@ -4570,15 +4616,22 @@ export function createHiveGame(o: Opts) {
     return `<b${m >= 25 ? ' class="is-bad"' : ''}>${m}%</b>${up > 0 ? `, up ${up}` : ''}. ${m >= 50 ? 'Bad. Bees are dying young.' : m >= 25 ? "Getting high. They shorten every bee's life." : m >= 10 ? 'Some. Keep an eye on them.' : 'Hardly any.'}`;
   };
   // the day told back, each part as it happens in the comb
+  /** the season so far and what it's heading for, drawn. d: the day that's just been */
+  const courseHTML = (d: number) => {
+    const c = courseNow();
+    if (!c) return '';
+    const more = another(c);
+    return `${weekHTML(season.days ?? [], d, jarNowIs(), c)}<p class="hg-week-say">${headed(c)}, if nothing else is bought.${more ? ` ${more}` : ''}</p>`;
+  };
   const showStory = (r: NightReport) => {
     const t = storyOf(r, cleanName(keeper.name) ? who() : '');
-    const beats: [when: number, name: string, text: string][] = [[1, 'Honey', t.honey], [2, 'Attack', t.attack], [3, 'Bees', t.bees]];
+    const beats: [when: number, name: string, text: string, more?: string][] = [[1, 'Honey', t.honey], [2, 'Attack', t.attack], [3, 'Bees', t.bees]];
     // mites only when there's something to be done about them
     if (blind() || mites >= 10) beats.push([4, 'Mites', miteSay(r.mites0)]);
     if (r.cell || r.tore) beats.push([4, 'Queen', r.tore ? "There's room again, so they've torn down the queen cell." : r.cell === 1 ? "The hive's full, so they're building a <em>queen cell</em>. If it stays full, a new queen's out tomorrow night." : 'A new queen is out of her cell, and a hive only keeps one.']);
     const soon = nightsTo(r.day), when = soon === 1 ? 'Harvest tomorrow night' : `Harvest in ${soon} nights`;
-    if (soon) beats.push([4, 'Jar', r.day === 1 ? `Fill a jar by day 7. The bees keep what they need for the winter, and every full jar after that is yours. They get the family something for good.` : `${jarSay()}. ${mixSoFar()}${when}.`]);
-    return `<ol class="hg-story">${beats.map(([at, name, text]) => `<li style="--t:${BEATS[at]}s"><span class="hg-story-when">${name}</span><p>${text}</p></li>`).join('')}</ol>${r.record ? `<p class="hg-night-record">${ICON.line}<span>${r.record}</span></p>` : `<p class="hg-nmeet">${coarse ? 'Tap' : 'Click'} a bee to meet her. Drag to look round.</p>`}`;
+    if (soon) beats.push([4, 'Jar', r.day === 1 ? `Fill a jar by day 7. The bees keep what they need for the winter, and every full jar after that is yours. They get the family something for good.` : `${mixSoFar()}${when}.`, courseHTML(r.day)]);
+    return `<ol class="hg-story">${beats.map(([at, name, text, more]) => `<li style="--t:${BEATS[at]}s"><span class="hg-story-when">${name}</span><p>${text}</p>${more ?? ''}</li>`).join('')}</ol>${r.record ? `<p class="hg-night-record">${ICON.line}<span>${r.record}</span></p>` : `<p class="hg-nmeet">${coarse ? 'Tap' : 'Click'} a bee to meet her. Drag to look round.</p>`}`;
   };
   // What honey can buy: a list with nothing hidden, each line saying what it
   // does, with its price on the button that buys it
@@ -4656,7 +4709,7 @@ export function createHiveGame(o: Opts) {
     save.best = Math.max(save.best, honey);
     // pollen feeds the young: a new bee for every 3
     // (and in a top bar hive, where the bees build their own comb, one more)
-    const born = Math.floor(pollen / 3) + (trait('topbar') ? 1 : 0) + (breed === 'siciliana' ? 1 : 0) + towers.filter((t) => t.form === 'queen').length;
+    const born = Math.floor(pollen / 3) + (trait('topbar') ? 1 : 0) + (breed === 'siciliana' ? 1 : 0) + towers.filter((t) => t.form === 'queen' && !t.broke).length;
     base += 1 + born;
     pollen = 0;
     queen.raised += 1 + born;
@@ -4676,6 +4729,7 @@ export function createHiveGame(o: Opts) {
     if (old.length) { swarm = swarm.filter((b) => !old.includes(b)); reslot(); }
     const dayStats = { honey: honey - today.honey0 + today.spent, down: today.down, lost: today.lost, raised: 1 + born, days: 1 };
     season.honey += dayStats.honey;
+    season.days = [...(season.days ?? []), [day, Math.max(0, dayStats.honey), beesNow()]];
     due = isHarvest(day);
     if (due) void loadJars();
     usedTraps();
@@ -4707,7 +4761,7 @@ export function createHiveGame(o: Opts) {
     return {
       day: day - 1, queen: queen.n,
       gathered: Math.round(today.gathered), flowers: [...today.flowers],
-      made: today.made, spent: today.spent, built: today.built, cost: today.cost,
+      made: today.made, spent: today.spent, built: today.built, cost: today.cost, broke: today.broke,
       came: Object.entries(today.came).filter(([k]) => k in WHO).sort((x, y) => y[1] - x[1]), downed: today.downPM, inside: today.inside, stolen: today.stolen,
       banked, bank: save.bank,
       best: ((t?: Tower): [string, number] | undefined => t?.kills ? [t.form ? postName(t.form, t.q) : `A ${TOWERS[t.kind].name.toLowerCase()}`, t.kills] : undefined)([...towers].sort((a, b) => (b.kills ?? 0) - (a.kills ?? 0))[0]),
@@ -5497,6 +5551,23 @@ export function createHiveGame(o: Opts) {
   };
   // ---- the season's jar, beside the hive ----
   const jarNowIs = (less = 0) => jarNow(Math.max(0, purse() - less), beesNow(), perBee());
+  /** a day's honey, before this season's had one: what the family's usually come to */
+  const wasUsual = () => (save.stats.days ? save.stats.honey / save.stats.days : USUAL);
+  /** the days to go by. Once today's honey is in, it's one of them */
+  const daysSoFar = (): Day[] => { const d = season.days ?? []; return (phase === 'build' || phase === 'defend') && today.made ? [...d, [day, today.made, beesNow()]] : d; };
+  /** what the harvest's heading for. less: with this much spent first */
+  const courseNow = (less = 0) => {
+    if (due) return null; // it's here
+    const nights = nightsTo(day) + 1;
+    return courseOf({ pot: Math.max(0, purse() - less), bees: beesNow(), perBee: perBee(), days: daysSoFar(), nights, left: phase === 'build' || phase === 'defend' ? nights - 1 : nights, before: wasUsual() });
+  };
+  /** the price of whatever's being looked at, so the forecast can dip before it's spent */
+  let popCost = 0;
+  const eyeing = () => {
+    if (phase !== 'build') return 0;
+    const c = radialPeek ? priceOf(radialPeek) : !elPop.hidden ? popCost : peek && !(peek === 'reducer' && reducer) ? shopCost(peek) : 0;
+    return Math.max(0, Math.min(c, canSpend()) - today.gift);
+  };
   /** where the jars have got to, in a few words. The winter's comes first */
   const jarSay = (j = jarNowIs()) => j.fed < j.need ? `Winter food <b>${j.fed}g</b> of ${j.need}g`
     : `${j.jars ? `${inJars(j.spare)} full, ` : ''}<b>${j.part}g</b> of ${JAR}g`;
@@ -5505,6 +5576,11 @@ export function createHiveGame(o: Opts) {
   const mixSoFar = () => {
     const [k, s] = mixNow()[0] ?? ['', 0];
     return !s ? '' : s >= PURE ? `<b>${pct(s)}%</b> ${plain(k)}, so it's pure so far. ` : s >= NAMED ? `<b>${pct(s)}%</b> ${plain(k)} so far, and ${PURE * 100}% makes it pure. ` : `Mixed flowers so far, <b>${pct(s)}%</b> of it ${plain(k)}. `;
+  };
+  /** what spending this does to the harvest, said before it's spent */
+  const courseCost = (cost: number) => {
+    const spent = Math.max(0, cost - today.gift), a = courseNow(), b = courseNow(spent);
+    return a && b && spent ? `<p class="hg-pop-jar">${ICON.jar}<span>Harvest: about ${brief(a)} <i aria-label="to">→</i> <b>${brief(b)}</b></span></p>` : '';
   };
   /** what spending this does to them, said before it's spent */
   const jarCost = (cost: number) => {
@@ -5537,19 +5613,19 @@ export function createHiveGame(o: Opts) {
   }
   // what a defence does at a level, as numbers you can compare
   const towerStats = (k: TowerKind, l: number, form?: Form): [string, number, string][] => k === 'guard'
-    ? [['Stings a second', Math.round(((1 + l) * (1 + 0.35 * (l - 1))) / 0.7 * (form === 'heat' ? 0.5 : 1) * (has('guards') ? 1.25 : 1) * 10) / 10, ''], ['Reach', form ? FORMS[form].reach : Math.round((5 + l * 1.2) * 10) / 10, 'm']]
+    ? [['Stings a second', Math.round(((1 + l) * (1 + 0.35 * (l - 1))) / 0.7 * (form === 'heat' ? 0.5 : 1) * (has('guards') ? 1.25 : 1) * 10) / 10, ''], ['Reach', form ? FORMS[form].reach : Math.round(reachOfPost(l) * 10) / 10, 'm'], ['Takes before it breaks', holdsOf(l, form), '']]
     : k === 'patch' ? [['Width', Math.round(patchR(l) * 20) / 10, 'm']]
       : [['Holds', 3 + (l - 1) * 2, '']];
   const pipsOf = (l: number, max: number) => `<span class="hg-lvl" aria-label="Level ${l} of ${max}">${Array.from({ length: max }, (_, i) => `<i${i < l ? ' class="on"' : ''}></i>`).join('')}</span>`;
   // how far a defence reaches at a level, for the ring drawn round it
-  const reachR = (k: TowerKind, l: number) => (k === 'guard' ? 5 + l * 1.2 : k === 'patch' ? patchR(l) : 0.9);
+  const reachR = (k: TowerKind, l: number) => (k === 'guard' ? reachOfPost(l) : k === 'patch' ? patchR(l) : 0.9);
   const FORM_ART: Record<Form, string> = {
     heat: '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 6c1.6 6.4 8.5 8.8 8.5 17a8.5 8.5 0 0 1-17 0c0-3.4 1.7-5.8 3.4-7.5.5 2.4 1.7 3.4 2.9 3.7C17.4 15.3 17.4 11 20 6z" fill="none" stroke="#ff8a3a" stroke-width="2" stroke-linejoin="round"/><circle cx="20" cy="25" r="3" fill="#f5b942"/></svg>',
     forage: '<svg viewBox="0 0 40 40" aria-hidden="true"><g fill="none" stroke="#e7a3ff" stroke-width="2"><circle cx="25" cy="10" r="3.6"/><circle cx="31" cy="15" r="3.6"/><circle cx="29" cy="22" r="3.6"/><circle cx="21" cy="22" r="3.6"/><circle cx="19" cy="15" r="3.6"/></g><circle cx="25" cy="16.5" r="2.6" fill="#f5b942"/><path d="M7 33c4-1 7-4 9-8" stroke="#f5b942" stroke-width="2" stroke-dasharray="2 3" fill="none"/></svg>',
     queen: '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M9 27l-2-14 7 6 6-10 6 10 7-6-2 14z" fill="none" stroke="#f5b942" stroke-width="2" stroke-linejoin="round"/><path d="M9 32h22" stroke="#f5b942" stroke-width="2" stroke-linecap="round"/></svg>',
   };
   /** a guard post at its best, that could be more than one */
-  const canGrow = (t: Tower) => t.kind === 'guard' && t.lvl === TOWERS.guard.cost.length && !t.form && sighted();
+  const canGrow = (t: Tower) => t.kind === 'guard' && t.lvl === TOWERS.guard.cost.length && !t.form && !t.broke && sighted();
   // the card beside a built ring: what it does now, and what an upgrade gets
   // (an empty ring opens the build menu round it instead)
   const openSlot = (slot: number) => {
@@ -5564,6 +5640,12 @@ export function createHiveGame(o: Opts) {
       (Object.keys(TOWERS) as TowerKind[]).forEach((k) => opts.push({ kind: k, cost: priceOf(k), act: () => placeTower(slot, k, 1) }));
       body = `<div class="hg-pop-head"><p class="hg-pop-title">Build here</p></div>
         <div class="hg-pop-opts">${opts.map((x, i) => { const short = x.cost - n; return `<button type="button" class="hg-pop-opt" data-i="${i}" ${short > 0 ? 'disabled' : ''}>${iconOf(x.kind)}<span class="hg-up-name">${TOWERS[x.kind].name}</span><span class="hg-up-what">${TOWERS[x.kind].what}</span><span class="hg-up-cost">${short > 0 ? `<em>${short} short</em>` : ''}<i class="hg-hex"></i>${x.cost}</span></button>`; }).join('')}</div>`;
+    } else if (t.broke) {
+      const cost = mendCost(t), short = cost - n;
+      opts.push({ kind: t.kind, cost, say: 'Mended', act: () => { placeTower(slot, t.kind, t.lvl, t.form, t.q); } });
+      body = `<div class="hg-pop-head">${iconOf(t.kind)}<div><p class="hg-pop-title">${t.form ? postName(t.form, t.q) : TOWERS[t.kind].name}</p>${t.form ? '' : pipsOf(t.lvl, TOWERS[t.kind].cost.length)}</div></div>
+        <p class="hg-pop-say">Torn down. Mend it and it's as good as it was.</p>
+        <button type="button" class="hg-pop-buy" data-i="0" ${short > 0 ? 'disabled' : ''}><span>${short > 0 ? needs(cost) : 'Mend it'}</span><span class="hg-up-cost"><i class="hg-hex"></i>${cost}</span></button>${short > 0 ? '' : courseCost(cost)}`;
     } else {
       const def = TOWERS[t.kind], max = topOfKind(t.kind), next = t.lvl + 1, last = LAST[t.kind];
       const stops = (t.k ?? 0) + (t.kills ?? 0), sofar: [string, number, string][] = stops ? [['Stopped so far', stops, '']] : [];
@@ -5574,7 +5656,7 @@ export function createHiveGame(o: Opts) {
         ${t.form ? `<p class="hg-pop-say">${FORMS[t.form].what}.</p>` : grown ? `<p class="hg-pop-say"><b>${last!.name}.</b> ${last!.what}.</p>` : ''}
         ${canGrow(t) ? '' : `<dl class="hg-pop-stats">${now.map(([label, v, unit], i) => `<div><dt>${label}</dt><dd>${then ? `<span>${v}${unit}</span><i aria-label="to">→</i><b>${then[i][1]}${unit}</b>` : `<b>${v}${unit}</b>`}</dd></div>`).join('')}</dl>`}
         ${then
-          ? `<button type="button" class="hg-pop-buy" data-i="0" ${short > 0 ? 'disabled' : ''}><span>${short > 0 ? `${needs(cost)}` : `Upgrade to level ${next}`}</span><span class="hg-up-cost"><i class="hg-hex"></i>${cost}</span></button>${cost > 100 ? jarCost(cost) : ''}`
+          ? `<button type="button" class="hg-pop-buy" data-i="0" ${short > 0 ? 'disabled' : ''}><span>${short > 0 ? `${needs(cost)}` : `Upgrade to level ${next}`}</span><span class="hg-up-cost"><i class="hg-hex"></i>${cost}</span></button>${cost > 100 ? jarCost(cost) : short > 0 ? '' : courseCost(cost)}`
           : canGrow(t) ? `<p class="hg-pop-say">It can grow into 1 of these.</p><div class="hg-pop-opts">${FORM_KEYS.map((f, i) => {
             const F = FORMS[f], lone = f === 'queen' && queens < 1, dear = F.cost > n;
             opts.push({ kind: t.kind, cost: F.cost, no: lone, say: F.name, act: () => { placeTower(slot, t.kind, t.lvl, f, f === 'queen' ? moveIn() : undefined); } });
@@ -5582,9 +5664,11 @@ export function createHiveGame(o: Opts) {
           }).join('')}</div>`
           : `<p class="hg-pop-max">${t.form || sighted() ? 'As good as it gets' : 'Better after your first harvest'}</p>`}`;
     }
+    popCost = opts.length === 1 ? opts[0].cost : 0; // more than 1 to choose from, and it's the one that's pointed at
     elPop.innerHTML = `${body}<button type="button" class="hg-dismiss" aria-label="Close">✕</button>`;
     reachOf = { slot, r: t.form ? FORMS[t.form].reach : reachR(t.kind, Math.min(t.lvl + 1, topOfKind(t.kind))) };
     elPop.querySelector('.hg-dismiss')!.addEventListener('click', (e) => { e.stopPropagation(); elPop.hidden = true; });
+    if (opts.length > 1) elPop.querySelectorAll<HTMLButtonElement>('button[data-i]').forEach((b) => ['pointerenter', 'focus'].forEach((ev) => b.addEventListener(ev, () => { popCost = opts[Number(b.dataset.i)].cost; })));
     elPop.querySelectorAll<HTMLButtonElement>('button[data-i]').forEach((b) => b.addEventListener('click', (e) => {
       e.stopPropagation();
       const x = opts[Number(b.dataset.i)];
@@ -5597,8 +5681,8 @@ export function createHiveGame(o: Opts) {
       elPop.hidden = true;
       if (t) {
         const now = towers.find((y) => y.slot === slot)!, end = LAST[t.kind];
-        toast(now.form ? (now.q ? `Queen ${now.q} has moved in` : x.say!) : end?.lvl === now.lvl ? end.name : `${TOWERS[t.kind].name}, level ${now.lvl}`, !!now.form);
-        if (now.form) burst(s.x, 0.9, s.z, 50, '#ffd27a', 3.4);
+        toast(t.broke ? 'Mended' : now.form ? (now.q ? `Queen ${now.q} has moved in` : x.say!) : end?.lvl === now.lvl ? end.name : `${TOWERS[t.kind].name}, level ${now.lvl}`, !t.broke && !!now.form);
+        if (now.form && !t.broke) burst(s.x, 0.9, s.z, 50, '#ffd27a', 3.4);
       }
     }));
     elPop.hidden = false;
@@ -5651,6 +5735,7 @@ export function createHiveGame(o: Opts) {
   const isTower = (k: ShopKey): k is TowerKind => k !== 'reducer';
   const wantReducer = () => !reducer && foesToday().includes('wasp');
   const elJarSay = $('[data-jarsay]');
+  let usualSaid = false;
   const elPans = [...hud.querySelectorAll<HTMLButtonElement>('[data-pan]')];
   for (const b of elPans) b.addEventListener('click', (e) => { e.stopPropagation(); panBy(Number(b.dataset.pan) * 0.55); });
   const nudgeOn = () => !elNudge.hidden;
@@ -5685,7 +5770,7 @@ export function createHiveGame(o: Opts) {
     const done = k === 'reducer' && reducer;
     const how = !it ? '' : done ? ' Fitted.' : shopCost(it.key) > n ? ` ${needs(shopCost(it.key))}.` : '';
     // until the first thing's built, the line says where building happens
-    const hint = !it && !towers.length && radialSlot < 0 && !coach ? `${coarse ? 'Tap' : 'Click'} a glowing ring to build on it.${panMax ? ' Drag to look round.' : ''}` : '';
+    const hint = !it && !towers.length && radialSlot < 0 && !coach ? `${coarse ? 'Tap' : 'Click'} a glowing ring to build on it.${panMax ? ' Drag to look round.' : ''}` : !it && radialSlot < 0 && !coach && towers.some((t) => t.broke) ? `A guard post is down. ${coarse ? 'Tap' : 'Click'} it to mend it.` : '';
     elShopTip.innerHTML = it ? `<b>${it.key === 'reducer' ? 'Entrance reducer' : it.name}</b> ${it.does}.${how}` : hint;
     elShopTip.hidden = !elShopTip.innerHTML;
     const cost = it && !done ? shopCost(it.key) : radialPeek ? priceOf(radialPeek) : 0;
@@ -5713,7 +5798,7 @@ export function createHiveGame(o: Opts) {
     if (say) {
       const short = k ? priceOf(k) - n : 0;
       say.innerHTML = k
-        ? `<b>${TOWERS[k].name}</b><span>${TOWERS[k].what}.</span>${short > 0 ? `<em>${needs(priceOf(k!))}</em>` : coarse && radialPick === k ? `<button type="button" class="hg-rad-go" data-build-go>${priceOf(k) ? `Build it <i class="hg-hex"></i>${priceOf(k)}` : 'Put it out'}</button>` : ''}`
+        ? `<b>${TOWERS[k].name}</b><span>${TOWERS[k].what}.</span>${short > 0 ? '' : courseCost(priceOf(k))}${short > 0 ? `<em>${needs(priceOf(k!))}</em>` : coarse && radialPick === k ? `<button type="button" class="hg-rad-go" data-build-go>${priceOf(k) ? `Build it <i class="hg-hex"></i>${priceOf(k)}` : 'Put it out'}</button>` : ''}`
         : `<b>Build here</b><span>${coarse ? 'Tap a defence to see what it does. The clock waits for you' : 'Point at a defence to see its reach'}.</span>`;
       if (coarse) {
         say.insertAdjacentHTML('beforeend', '<button type="button" class="hg-dismiss" data-build-no aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>');
@@ -5816,6 +5901,14 @@ export function createHiveGame(o: Opts) {
     drawShop();
   };
   const markBought = (k: ShopKey) => { if (!save.bought.includes(k)) { save.bought.push(k); store(save); } };
+  /** put a torn down post back up */
+  const mendPost = (slot: number) => {
+    const t = towers.find((x) => x.slot === slot), cost = t ? mendCost(t) : 0;
+    if (!t?.broke || canSpend() < cost) return;
+    spend(cost);
+    placeTower(slot, t.kind, t.lvl, t.form, t.q);
+    drawShop();
+  };
   const buyTower = (slot: number, k: TowerKind) => {
     if (!unlocked(k)) return;
     const c = priceOf(k);
@@ -6087,7 +6180,7 @@ export function createHiveGame(o: Opts) {
       flowers: patches.map((pt) => SPECIES[pt.sp].key), on: on && { key: SPECIES[on.sp].key, x: on.x },
       vx: P.vx, vz: P.vz, turn: P.turn, angle: P.a / SWEEP, slide: P.va, stinging: volleyT > -0.15 && !dry,
       raiders: out ? enemies : [], rest: wavesDone < waves ? nextWave : Infinity, ready: heat >= 1 && heatOn(),
-      built: towers.map((tw) => { const s = SLOTS[tw.slot]; return { slot: tw.slot, kind: tw.kind, lvl: tw.lvl, x: s.x, on: out && (tw.kind === 'guard' ? tw.cd > -0.2 : tw.kind === 'trap' ? tw.caught < trapCap(tw) && enemies.length > 0 : enemies.some((e) => (e.x - s.x) ** 2 + (e.z - s.z) ** 2 < patchR(tw.lvl) ** 2)) }; }),
+      built: towers.map((tw) => { const s = SLOTS[tw.slot]; return { slot: tw.slot, kind: tw.kind, lvl: tw.lvl, x: s.x, on: out && (tw.kind === 'guard' ? !tw.broke && tw.cd > -0.2 : tw.kind === 'trap' ? tw.caught < trapCap(tw) && enemies.length > 0 : enemies.some((e) => (e.x - s.x) ** 2 + (e.z - s.z) ** 2 < patchR(tw.lvl) ** 2)) }; }),
     });
   };
   const playMusic = (dt: number) => {
@@ -6664,7 +6757,7 @@ export function createHiveGame(o: Opts) {
     // once the honey's going to have a name on it, the foragers go to that flower first
     const keepTo = phase === 'forage' && fighting && towers.some((tw) => tw.form === 'forage') ? honeyOf(season.flowers).key : '';
     if (phase === 'forage' && fighting) for (const tw of towers) {
-      if (tw.form !== 'forage') continue;
+      if (tw.form !== 'forage' || tw.broke) continue;
       const s = SLOTS[tw.slot], free = (i: number) => { const p = patches[i]; return !!p && p.n > p.max * 0.06 && p !== drinking && !towers.some((x) => x !== tw && x.on === i); };
       if (tw.on === undefined || !free(tw.on)) tw.on = patches.map((p, i) => ({ i, d: Math.hypot(p.x - s.x, p.z - s.z) })).filter(({ i }) => free(i) && !patches[i].watch && !patches[i].flow).sort((a, b) => Number(SPECIES[patches[b.i].sp].key === keepTo) - Number(SPECIES[patches[a.i].sp].key === keepTo) || a.d - b.d)[0]?.i;
       const f = tw.on === undefined ? undefined : patches[tw.on].at.reduce((a, b) => (b.n > a.n ? b : a));
@@ -6939,8 +7032,9 @@ export function createHiveGame(o: Opts) {
     let gi = swarm.length; // guard bees are drawn after the swarm
     for (const tw of towers) {
       const s = SLOTS[tw.slot];
+      if (tw.broke) continue;
       if (tw.kind === 'guard') {
-        const range = tw.form ? FORMS[tw.form].reach : 5 + tw.lvl * 1.2, sharp = has('guards') ? 1.25 : 1;
+        const range = tw.form ? FORMS[tw.form].reach : reachOfPost(tw.lvl), sharp = has('guards') ? 1.25 : 1;
         if (tw.form === 'heat') cook(tw, s, range, dt);
         if (tw.form === 'queen') sortie(tw, s, sharp, dt);
         tw.cd -= dt;
@@ -7004,7 +7098,7 @@ export function createHiveGame(o: Opts) {
           if (!e.alive || e.balled) continue;
           const dx = s.x - e.x, dz = s.z - e.z;
           if (dx * dx + dz * dz < e.r * e.r * 1.4) {
-            e.hp -= s.dmg;
+            e.hp -= s.dmg * (s.by ? SHRUG[e.kind] ?? 1 : 1);
             e.hit = 0.08;
             if (e.hp <= 0) kill(e, s.by);
             else if (Math.random() < 0.25) burst(s.x, FLY, s.z, 2, '#ffd27a', 1.5);
@@ -7039,6 +7133,13 @@ export function createHiveGame(o: Opts) {
       const hunt = phase === 'defend' && (e.kind === 'hornet' || e.kind === 'scout') && (e.x - P.x) ** 2 + (e.z - P.z) ** 2 < 9;
       const off = phase === 'over'; // they've got what they came for
       let gx = off ? e.x * 9 : phase === 'defend' && !hunt ? 0 : P.x, gz = off ? e.z * 9 - 30 : phase === 'defend' && !hunt ? 0 : P.z, pace = off ? 1.6 : 1;
+      // the big ones go for the guard posts first, and stop at one till it's down
+      const prey = !hunt && !off ? preyOf(e) : null;
+      let biting = false;
+      if (prey) {
+        gx = SLOTS[prey.slot].x; gz = SLOTS[prey.slot].z;
+        biting = Math.hypot(e.x - gx, e.z - gz) < 0.75 + e.r * 0.5;
+      }
       // a patch's guards go round it, and only come for the swarm once it's close
       const gp = e.guard !== undefined && phase === 'forage' ? patches[e.guard] : null;
       if (gp && (P.x - gp.x) ** 2 + (P.z - gp.z) ** 2 > (gp.r + 5) ** 2) {
@@ -7065,13 +7166,15 @@ export function createHiveGame(o: Opts) {
         if (c.fade > 0.5 && (e.x - c.x) ** 2 + (e.z - c.z) ** 2 < c.r * c.r) { sprayed = true; slowBy = Math.min(slowBy, e.kind === 'giant' ? 0.8 : 0.5); break; }
       }
       if (off && Math.hypot(e.x, e.z) > 40) { e.alive = false; continue; }
-      if (e.kind === 'giant' && !off) {
+      if (biting) gnaw(prey!, BITE[e.kind] * dt * Math.max(0.3, slowBy));
+      if (e.kind === 'giant' && phase === 'defend' && Math.random() < dt * 0.6) makeEnemy('hornet', e.x, e.z);
+      if (biting) { ix *= 0.01; iz *= 0.01; } // it's got its jaws in
+      else if (e.kind === 'giant' && !off && !prey) {
         // it comes most of the way, then holds off, sending hornets in and lunging now and then
         const hold = ARC + 5;
         const want = d > hold + 0.5 ? d - e.v * slowBy * dt : hold - Math.max(0, Math.sin(e.t * 0.5)) ** 8 * 4.5;
-        const k = want / d;
+        const k = (d + THREE.MathUtils.clamp(want - d, -9 * dt, 9 * dt)) / d; // back from the last post, not there in one go
         e.x *= k; e.z *= k;
-        if (phase === 'defend' && Math.random() < dt * 0.6) makeEnemy('hornet', e.x, e.z);
       } else {
         const tx = -iz, tz = ix; // across
         const w = e.weave * Math.cos(e.t * 2.2) * 1.6;
@@ -7377,17 +7480,17 @@ export function createHiveGame(o: Opts) {
       const built = towers.some((tw) => tw.slot === i);
       const on = i === radialSlot;
       const pulse = o.reduceMotion ? 0.7 : 0.55 + Math.sin(t * 4 + i) * 0.25;
-      (r.material as THREE.MeshBasicMaterial).opacity = !ringOpen(i) ? 0 : phase === 'build' ? (on ? 1 : built ? 0.35 : pulse) : 0;
+      (r.material as THREE.MeshBasicMaterial).opacity = !ringOpen(i) ? 0 : phase === 'build' ? (on ? 1 : built && !towers.some((tw) => tw.slot === i && tw.broke) ? 0.35 : pulse) : 0;
       const empty = phase === 'build' && ringOpen(i) && !built;
       (sockets[i].fill.material as THREE.MeshBasicMaterial).opacity = empty ? (on ? 0.32 : 0.12) : 0;
       (sockets[i].plus.material as THREE.MeshBasicMaterial).opacity = empty && !on ? pulse : 0;
     });
     // the jar, and at midday what's in it
-    { const j = jarNowIs(); meadowJar.set(j.fed + j.spare, j.need, o.reduceMotion || jarNew); jarNew = false; meadowJar.update(dtRaw);
+    { const j = jarNowIs(), course = phase === 'forage' || phase === 'home' || phase === 'build' ? courseNow(eyeing()) : null; meadowJar.set(j.fed + j.spare, j.need, o.reduceMotion || jarNew, course); jarNew = false; meadowJar.update(dtRaw);
       const say = phase === 'build' && !coach && !choosing() && !paused;
       elJarSay.classList.toggle('is-on', say);
       if (say) {
-        const mix = mixNow(), html = `<span>${jarSay(j)}</span>${mix.length ? `${mixBar(mix)}<small>${pct(mix[0][1])}% ${plain(mix[0][0])}</small>` : ''}`, g = meadowJar.at, p = project(g.x, g.y + 0.2, g.z), w = o.root.clientWidth, h = o.root.clientHeight, half = elJarSay.offsetWidth / 2 + 8;
+        const mix = mixNow(), html = `<span>${jarSay(j)}</span>${course ? `<em>${headed(course)}</em>` : ''}${mix.length ? `${mixBar(mix)}<small>${pct(mix[0][1])}% ${plain(mix[0][0])}</small>` : ''}`, g = meadowJar.at, p = project(g.x, g.y + 0.2, g.z), w = o.root.clientWidth, h = o.root.clientHeight, half = elJarSay.offsetWidth / 2 + 8;
         // never down on what's along the bottom, and gone when the jar's out of view
         const low = [...o.root.querySelectorAll<HTMLElement>('.hg-shop-tip, .hg-shop')].filter((e) => e.offsetHeight).map((e) => e.getBoundingClientRect().top - o.root.getBoundingClientRect().top - 8), floor = Math.min(h, ...low);
         elJarSay.classList.toggle('is-on', p.z < 1 && Math.abs(p.x) < 1.05 && p.y < 0.6 && !elHint.textContent);
@@ -7633,7 +7736,14 @@ export function createHiveGame(o: Opts) {
     }
     if (!dots.length) { flyN = 0; flyP = 0; }
     const shownP = Math.max(0, pollen - flyP - dotP), brood = Math.floor(shownP / 3 + 1e-6);
-    if (!necPour) elNec.textContent = String(Math.floor(Math.max(0, nectar - flyN - dotN) + 1e-6));
+    if (!necPour) {
+      const n = Math.max(0, nectar - flyN - dotN), k = Math.min(1, n / Math.max(1, usualOf(season.days ?? [], wasUsual())));
+      elNec.textContent = String(Math.floor(n + 1e-6));
+      // it fills up like a jar would, to what a day usually brings in
+      elNecStat.style.setProperty('--k', k.toFixed(3));
+      elNecStat.classList.toggle('is-usual', k >= 1);
+      if (k >= 1 && phase === 'forage' && !usualSaid) { usualSaid = true; if (season.days?.length) toast("That's a usual day's honey. The rest is extra"); }
+    }
     elPolN.textContent = String(Math.floor(shownP + 1e-6));
     basketFill(elPolFill, Math.max(0, shownP / 3 - brood));
     if (brood > broodWas && gathering) {
@@ -7937,7 +8047,7 @@ export function createHiveGame(o: Opts) {
     get hp() { return hiveHp; }, set hp(v: number) { hiveHp = v; }, get honey() { return honey; }, set honey(v: number) { honey = v; }, get mites() { return mites; }, set mites(v: number) { mites = v; }, get queens() { return queens; }, set queens(v: number) { queens = v; },
     get reducer() { return reducer; }, get place() { return place; }, set place(v: number) { place = v; }, get moves() { return moves; }, get heat() { return heat; }, set heat(v: number) { heat = v; },
     ringsAt: () => { const r = o.root.getBoundingClientRect(); return SLOTS.map((s, i) => { const p = project(s.x, 0, s.z); return { i, x: Math.round(((p.x + 1) / 2) * r.width), y: Math.round(((1 - p.y) / 2) * r.height) }; }); },
-    stroked, get seeing() { return seeing; }, views, beginDays, arrival, openSlot, placeTower, see, pickOut, get focusT() { return focusT; }, get eye() { return sharpEye; }, set eye(v: number) { sharpEye = v; }, get mark() { return mark; }, season: () => season, jarNow: () => jarNowIs(), haul: () => haul(swarm.length), get due() { return due; }, fall: gameOver, askLeave, coachOff: () => endCoach(), canSpend, buyTower, buy, openRadial, afternoon, heatBall, found, showCard, levelUp, guideKeys: GUIDE.map((e) => e.key), get paused() { return paused; },
+    stroked, get seeing() { return seeing; }, views, beginDays, arrival, openSlot, placeTower, see, pickOut, get focusT() { return focusT; }, get eye() { return sharpEye; }, set eye(v: number) { sharpEye = v; }, get mark() { return mark; }, season: () => season, jarNow: () => jarNowIs(), course: (less = 0) => courseNow(less), haul: () => haul(swarm.length), get due() { return due; }, fall: gameOver, askLeave, coachOff: () => endCoach(), canSpend, buyTower, mendPost, mendCost, buy, openRadial, afternoon, heatBall, found, showCard, levelUp, guideKeys: GUIDE.map((e) => e.key), get paused() { return paused; },
   };
   // a way in for tests/phone.ts, on the dev server only
   if (import.meta.env.DEV) Object.assign(window, { __hive: { probe, midday, night, evening, music, song } });

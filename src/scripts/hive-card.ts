@@ -31,7 +31,7 @@ const HIVES: Record<string, string> = { national: 'National', wbc: 'WBC', topbar
 const HAIR = ['Short', 'Curly', 'Long', 'Mohican', 'Bald', 'Bun', 'Mullet'];
 const FACE = ['Freckles', 'Beard', 'Big grin', 'Moustache', 'Stern', 'Winking'];
 const SUIT = ['White', 'Also white', 'Ivory', 'Brilliant white', 'Eggshell', 'Magnolia'];
-const HORNET_DAY = 4, EURO_DAY = 7;
+const HORNET_DAY = 4, EURO_DAY = 5;
 const TREE_MAX = 24;
 
 const isQueen = (x: unknown): x is string => typeof x === 'string' && /^[A-Za-z]+( [IVXLC]{1,6})?$/.test(x) && QUEENS.includes(x.split(' ')[0]);

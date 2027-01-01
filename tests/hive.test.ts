@@ -1127,6 +1127,33 @@ test('a new thing: 1 guard post drops a wasp with its first volley, even one fly
   expect(post.kills).toBe(1);
 }, 20000);
 
+test('a new thing: a European hornet tears a guard post down, it stays down, and mending it puts it back', async () => {
+  seed(4);
+  const { game, probe: g } = await openGame();
+  g.beginDays(true, false, BEES);
+  g.day = 5;
+  g.placeTower(1, 'guard', 2);
+  g.afternoon();
+  let t = 0;
+  const post = g.towers[0], at = post.obj.position, hp = post.hp;
+  const put = (kind: 'euro' | 'wasp') => { g.enemies.length = 0; g.enemies.push({ kind, x: at.x - 0.5, z: at.z - 0.5, t: 0, weave: 0, hit: 0, alive: true, hp: 999, hpMax: 999, hx: 1, hz: 0, r: 0.5, scale: 1, v: 2.4 }); };
+  const run = (s: number) => { for (let i = 0; i < s * 60 && !post.broke; i++) { g.mouseAt.on = false; g.P.ta = 1.4; game.update(1 / 60, (t += 1 / 60)); } };
+  put('wasp'); // they're after the honey, not this
+  run(1);
+  expect(post.hp).toBe(hp);
+  put('euro');
+  run(0.5);
+  expect(post.hp).toBeLessThan(hp);
+  run(20);
+  expect([post.broke, g.today.broke]).toEqual([true, 1]);
+  // mended for half of what its last level cost
+  g.enemies.length = 0;
+  Object.assign(g.today, { gift: 100 });
+  expect(g.mendCost(post)).toBe(20);
+  g.mendPost(1);
+  expect([g.towers.length, g.towers[0].lvl, !!g.towers[0].broke, g.towers[0].hp, g.today.gift]).toEqual([1, 2, false, hp, 80]);
+}, 20000);
+
 test('bee sight in a fight: slows them down, everyone goes for the one picked out, and it has to come back', async () => {
   seed(9);
   const { game, root, probe: g } = await openGame();
