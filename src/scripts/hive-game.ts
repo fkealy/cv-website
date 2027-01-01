@@ -7498,16 +7498,15 @@ export function createHiveGame(o: Opts) {
       (sockets[i].fill.material as THREE.MeshBasicMaterial).opacity = empty ? (on ? 0.32 : 0.12) : 0;
       (sockets[i].plus.material as THREE.MeshBasicMaterial).opacity = empty && !on ? pulse : 0;
     });
-    // at midday, over the hive: what's in the jar, and what the harvest's heading for
-    { const say = phase === 'build' && !coach && !choosing() && !paused;
+    // at midday, up over the trees, clear of the rings: who'll survive the winter and what there'll be to take. On a
+    // phone what's being looked at is up there too, and says it itself
+    { const say = phase === 'build' && !coach && !choosing() && !paused && !elHint.textContent && (!!elPop.hidden || o.root.clientWidth >= 760);
       elJarSay.classList.toggle('is-on', say);
       if (say) {
-        const c = courseNow(eyeing()), mix = mixNow(), html = `<span>${nightsTo(day) ? `At harvest, day ${day + nightsTo(day)}` : 'At harvest tonight'}</span>${rowHTML(c.bees, c.lost)}<em>${survive(c)}</em><em>${forJars(c)}</em>${mix.length ? `${mixBar(mix)}<small>${pct(mix[0][1])}% ${plain(mix[0][0])}</small>` : ''}`, p = project(0, 2.1, 0), w = o.root.clientWidth, h = o.root.clientHeight, half = elJarSay.offsetWidth / 2 + 8;
-        // never down on what's along the bottom, and gone when the hive's out of view
-        const low = [...o.root.querySelectorAll<HTMLElement>(w > 360 ? '.hg-shop-tip, .hg-shop' : '.hg-shop-tip, .hg-shop, .hg-pan')].filter((e) => e.offsetHeight).map((e) => e.getBoundingClientRect().top - o.root.getBoundingClientRect().top - 8), floor = Math.min(h, ...low);
-        elJarSay.classList.toggle('is-on', p.z < 1 && Math.abs(p.x) < 1.05 && p.y < 0.6 && !elHint.textContent);
+        const c = courseNow(eyeing()), mix = mixNow(), html = `<span>${nightsTo(day) ? `At harvest, day ${day + nightsTo(day)}` : 'At harvest tonight'}</span>${rowHTML(c.bees, c.lost)}<em>${survive(c)}</em><em>${forJars(c)}</em>${mix.length ? `${mixBar(mix)}<small>${pct(mix[0][1])}% ${plain(mix[0][0])}</small>` : ''}`;
         if (elJarSay.innerHTML !== html) elJarSay.innerHTML = html;
-        elJarSay.style.transform = `translate(${THREE.MathUtils.clamp(((p.x + 1) / 2) * w, half, w - half).toFixed(1)}px, ${Math.min(((1 - p.y) / 2) * h, floor).toFixed(1)}px) translate(-50%, -100%)`;
+        const over = elWho.offsetHeight ? elWho : elTime;
+        elJarSay.style.transform = `translate(-50%, ${(over.getBoundingClientRect().bottom - o.root.getBoundingClientRect().top + 8).toFixed(1)}px)`;
       }
     }
     // the reach of what's being looked at
