@@ -32,22 +32,22 @@ export const habit = (t: number, age: number) => (age < 18 && TRAITS[t][2]) || T
 export const jobOf = (age: number) => (age <= 2 ? 'Cleaner' : age <= 11 ? 'Nurse' : age <= 17 ? 'Builder' : age <= 21 ? 'Guard' : 'Forager');
 export const pick = <T,>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)];
 
-// hive upgrades, bought with banked honey between runs (and at night)
+// hive upgrades, bought with pollen (at night)
 export const UPGRADES = [
-  { key: 'bees', name: 'Bigger colony', what: (l: number) => `Start with ${5 + (l + 1) * 2} bees. More bees carry more nectar home`, cost: (l: number) => 40 + l * 40, max: 5 },
-  { key: 'stings', name: 'Bigger venom sacs', what: (l: number) => `Venom for ${Math.round((VENOM0 + (l + 1) * VENOM_UP) * 0.4)} seconds of stinging`, cost: (l: number) => 30 + l * 30, max: 5 },
-  { key: 'heat', name: 'Warmer hive', what: (l: number) => `Heat ball charges ${(l + 1) * 20}% faster`, cost: (l: number) => 50 + l * 50, max: 4 },
+  { key: 'bees', name: 'Bigger colony', what: (l: number) => `2 more bees now, and every new hive starts with ${5 + (l + 1) * 2}`, cost: (l: number) => 9 + l * 9, max: 5 },
+  { key: 'stings', name: 'Bigger venom sacs', what: (l: number) => `Venom for ${Math.round((VENOM0 + (l + 1) * VENOM_UP) * 0.4)} seconds of stinging`, cost: (l: number) => 6 + l * 6, max: 5 },
+  { key: 'heat', name: 'Warmer hive', what: (l: number) => `Heat ball charges ${(l + 1) * 20}% faster`, cost: (l: number) => 9 + l * 9, max: 4 },
   // a beekeeper's fix: mites that fall off the bees drop through the mesh and can't climb back
   { key: 'floor', name: 'Mesh floor', what: (l: number) => `Mites build up ${(l + 1) * 30}% slower`, cost: (l: number) => 60 + l * 60, max: 2 },
   // what beekeepers actually do about spray: get the farmer to ring first, and shut the bees in that day
-  { key: 'farmer', name: 'Word with the farmer', what: (l: number) => (l === 0 ? 'The farmer rings before spraying. Half as much spray' : 'Bees shut in on spray days. No spray at the hive'), cost: (l: number) => 45 + l * 45, max: 2 },
+  { key: 'farmer', name: 'Word with the farmer', what: (l: number) => (l === 0 ? 'The farmer rings before spraying. Half as much spray' : 'Bees shut in on spray days. No spray at the hive'), cost: (l: number) => 9 + l * 9, max: 2 },
 ] as const;
 
-// defences, bought with honey at midday
+// defences, bought with pollen at midday. 3 is a full basket, and a basket raises a bee
 export const TOWERS: Record<TowerKind, { name: string; what: string; cost: number[] }> = {
-  guard: { name: 'Guard post', what: 'Guard bees that sting anything in reach', cost: [30, 40, 60] },
-  patch: { name: 'Propolis', what: 'Sticky ground. Anything crossing it slows right down', cost: [20, 30, 160] },
-  trap: { name: 'Hornet trap', what: 'A jar that catches the first few that come close', cost: [25, 35, 160] },
+  guard: { name: 'Guard post', what: 'Guard bees that sting anything in reach', cost: [5, 9, 12] },
+  patch: { name: 'Propolis', what: 'Sticky ground. Anything crossing it slows right down', cost: [4, 6, 27] },
+  trap: { name: 'Hornet trap', what: 'A jar that catches the first few that come close', cost: [5, 7, 27] },
 };
 /** the last level of these waits for a harvest */
 export const LAST: Partial<Record<TowerKind, { lvl: number; name: string; what: string }>> = {
@@ -56,7 +56,9 @@ export const LAST: Partial<Record<TowerKind, { lvl: number; name: string; what: 
 };
 // one new thing to build a day, so each gets learned: guard posts, propolis, then traps the day before the hornets
 export const BUILD_DAY: Record<TowerKind, number> = { guard: 1, patch: 2, trap: 3 };
-export const REDUCER_COST = 50;
+export const REDUCER_COST = 9;
+/** pollen to raise 1 more bee: a full basket */
+export const BEE_COST = 3;
 
 // ---- a new colony: which bees, which hive, and the beekeeper ----
 // Each kind of honeybee gets one small thing it's really known for. Colonies
@@ -105,16 +107,13 @@ export const KEEPER_ROWS: { key: Exclude<keyof Keeper, 'looks' | 'name'>; label:
   { key: 'face', label: 'Face', under: 'behind the veil', opts: ['Freckles', 'Beard', 'Big grin', 'Moustache', 'Stern', 'Winking'] },
   { key: 'suit', label: 'Suit', under: 'bees go for dark colours', opts: ['White', 'Also white', 'Ivory', 'Brilliant white', 'Eggshell', 'Magnolia'] },
 ];
-// at midday the hive spends today's honey on defences, plus this much from the bank.
-// Only until the family's first harvest: after that it's all theirs to spend, or not
-export const FROM_BANK = 40;
 // who comes for the hive, by day: wasps first (the raiders every beekeeper
 // knows), then the Asian hornet turns up, then Britain's own hornet joins in
 export const HORNET_DAY = 4;
 export const EURO_DAY = 5;
 // day 1's midday: the beekeeper puts in enough for one defence, so the first
 // build teaches building. Only spendable that midday; it never reaches the bank
-export const STARTER = 30;
+export const STARTER = 6;
 // where defences can go: rings in front of the hive, on the hornets' way in
 export const SLOTS = [
   { a: -0.7, d: 6.4 }, { a: -0.23, d: 6.4 }, { a: 0.23, d: 6.4 }, { a: 0.7, d: 6.4 },

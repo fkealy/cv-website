@@ -151,7 +151,7 @@ test('the shed: post comes for what has happened, and stays opened', async () =>
   expect(root.querySelectorAll('[data-letter="farmer"], [data-letter="neighbour"]').length).toBe(0);
 });
 
-test('inside the hive at night: the lost are named, and honey spent leaves the comb', async () => {
+test('inside the hive at night: the lost are named, and pollen buys upgrades', async () => {
   seed(9);
   const open = await openGame(), { root, probe } = open;
   play(open, { days: 1, aim: true, build: false, stopAtNight: true });
@@ -159,12 +159,15 @@ test('inside the hive at night: the lost are named, and honey spent leaves the c
   expect(root.querySelectorAll('.hg-ncomb [data-cell]').length).toBe(probe.bees + 1); // everyone alive, and the queen
   const names = [...root.querySelectorAll('.hg-gone-name')].map((x) => x.textContent);
   expect(names.length).toBeGreaterThanOrEqual(probe.today.lost);
-  probe.save.bank = 500;
+  probe.save.pol = 50; probe.save.bank = 500;
   for (let i = 0; i < 4 && (root.querySelector('[data-step="spend"]') as HTMLElement).hidden; i++) (root.querySelector('[data-morning]') as HTMLElement).click();
   (root.querySelector('[data-job="stings"]') as HTMLElement).click();
   // the day's on her page, for the records
   expect(probe.save.line[0].deeds).toMatchObject({ full: true, last: 1, lost: probe.today.lost });
-  expect(probe.save.bank).toBe(470);
+  expect([probe.save.pol, probe.save.bank]).toEqual([44, 500]); // honey's never spent
+  const had = probe.base;
+  (root.querySelector('[data-job="raise1"]') as HTMLElement).click();
+  expect([probe.save.pol, probe.base]).toEqual([41, had + 1]);
   expect(probe.save.up.stings).toBe(1);
 });
 
@@ -252,9 +255,9 @@ test('a new thing to build each day, and all of them for an old save', async () 
   const TIPS = TAUGHT.filter((k) => !/patch|trap|heat/.test(k));
   let t = 0;
   const run = (s: number) => { for (let i = 0; i < s * 30; i++) game.update(1 / 30, (t += 1 / 30)); };
-  // midday on a day you've got as far as, with honey to spend
-  const midday = (day: number, held: number, bank = 400) => {
-    probe.save.tips = [...TIPS]; probe.save.bought = []; probe.save.bank = bank; probe.save.bestDay = held;
+  // midday on a day you've got as far as, with pollen to spend
+  const midday = (day: number, held: number, pol = 80) => {
+    probe.save.tips = [...TIPS]; probe.save.bought = []; probe.save.pol = pol; probe.save.bestDay = held;
     probe.beginDays(true, false, BEES);
     probe.day = day;
     for (let i = 0; i < 4000 && probe.phase !== 'build'; i++) run(1 / 30);
@@ -540,7 +543,7 @@ test('looking inside a hive buys upgrades, and changes nothing else about it', a
   const esc = () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
   probe.beginDays(true, false, BEES);
   game.stop(); game.start();
-  probe.save.bank = 500;
+  probe.save.pol = 50;
   const was = localStorage.getItem('fk-hive-world');
   click('[data-title-look]');
   click('.hg-ap3-tag');
@@ -551,7 +554,7 @@ test('looking inside a hive buys upgrades, and changes nothing else about it', a
   expect(root.querySelector('[data-job="treat"]')).toBeNull(); // that's a job for the night
   click('[data-job="stings"]');
   expect(probe.save.up.stings).toBe(1);
-  expect(probe.save.bank).toBeLessThan(500);
+  expect(probe.save.pol).toBeLessThan(50);
   esc(); esc();
   expect(probe.views.at).toEqual({ height: 'apiary' });
   expect($('[data-ap3-in]')).toBeTruthy(); // back on the same hive's sheet
@@ -1023,14 +1026,14 @@ test('the harvest: a jar, a winter, and a new season, even if the page is closed
   // the night before says so, and has no harvest in it
   probe.day = 6;
   probe.night();
-  expect($('[data-night-tally]').textContent).toContain("at harvest, tomorrow night");
+  expect($('[data-night-tally]').textContent).toContain('Winter tomorrow night');
   expect(probe.due).toBe(false);
   for (let i = 0; i < 8 && probe.phase === 'night'; i++) next();
   expect(probe.day).toBe(7);
   // the 7th: fill a jar, and leave enough
   probe.base = 12;
   Object.assign(probe.season(), { from: 1, honey: 300, flowers: { heather: 8, clover: 2 } });
-  probe.save.bank = 400;
+  probe.save.bank = 600;
   probe.evening();
   probe.goIn();
   to('harvest');
@@ -1038,7 +1041,7 @@ test('the harvest: a jar, a winter, and a new season, even if the page is closed
   take(227);
   expect($('[data-hv-say]').textContent).toBe('Every bee will survive winter.');
   next();
-  expect(probe.save.bank).toBe(400 - 227 - bees * 8);
+  expect(probe.save.bank).toBe(600 - 227 - bees * 16);
   expect(probe.save.jars.length).toBe(1);
   expect(probe.save.jars[0]).toMatchObject({ n: 227, name: 'Pure heather honey', day: 7, season: 1, home: [bees, bees] });
   expect($('[data-winter-shelf] .is-new')).toBeTruthy();
@@ -1107,8 +1110,8 @@ test('the harvest gets you 1 of 3 things for good, and a page closed before you 
   $('[data-gift="stores"]').click();
   next();
   expect([probe.save.gifts, probe.save.owed]).toEqual([['stores'], 0]);
-  // with a jar on the shelf, all the bank is there to spend, and a guard post can grow up
-  probe.save.bank = 900;
+  // with a jar on the shelf, a guard post can grow up
+  probe.save.pol = 90;
   for (let i = 0; i < 9 && probe.phase === 'night'; i++) next();
   probe.afternoon();
   probe.queens = 1;
@@ -1116,10 +1119,10 @@ test('the harvest gets you 1 of 3 things for good, and a page closed before you 
   probe.openSlot(1);
   expect(root.querySelectorAll('.hg-pop [data-i]').length).toBe(3);
   const had = probe.canSpend();
-  expect(had).toBeGreaterThanOrEqual(900);
+  expect(had).toBeGreaterThanOrEqual(90);
   (root.querySelector('.hg-pop [data-i="2"]') as HTMLElement).click();
   const post = probe.towers.find((t) => t.slot === 1)!;
-  expect([post.form, probe.queens, had - probe.canSpend()]).toEqual(['queen', 0, 320]);
+  expect([post.form, probe.queens, had - probe.canSpend()]).toEqual(['queen', 0, 54]);
   expect(post.q).toBeTruthy();
   // no spare queen, no second one
   probe.placeTower(2, 'guard', 3);
@@ -1189,9 +1192,9 @@ test('a new thing: a European hornet tears a guard post down, it stays down, and
   // mended for half of what its last level cost
   g.enemies.length = 0;
   Object.assign(g.today, { gift: 100 });
-  expect(g.mendCost(post)).toBe(20);
+  expect(g.mendCost(post)).toBe(5);
   g.mendPost(1);
-  expect([g.towers.length, g.towers[0].lvl, !!g.towers[0].broke, g.towers[0].hp, g.today.gift]).toEqual([1, 2, false, hp, 80]);
+  expect([g.towers.length, g.towers[0].lvl, !!g.towers[0].broke, g.towers[0].hp, g.today.gift]).toEqual([1, 2, false, hp, 95]);
 }, 20000);
 
 test('bee sight in a fight: slows them down, everyone goes for the one picked out, and it has to come back', async () => {
@@ -1349,7 +1352,7 @@ test('the pollen basket fills with what the bees bring, and empties into a bee t
   expect(top).toBeGreaterThan(6);
   expect(fill()).toBeLessThan(top / 2);
   expect(probe.save.guide.filter((k: string) => k === 'basket').length).toBe(1);
-  // it's the morning's, so it's gone by the afternoon
+  // it's for the morning and midday, so it's gone by the afternoon
   probe.afternoon();
   run(0.5);
   expect($('[data-pol]').hidden).toBe(true);

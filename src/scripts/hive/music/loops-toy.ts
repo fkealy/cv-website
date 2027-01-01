@@ -61,7 +61,7 @@ export function createToy(w: number, h: number) {
     return shape === 0 ? Math.sin(a) : 0;
   };
   /** what's next for a ring: its price, or null if it can't go further */
-  const priceOf = (i: number, kind: TowerKind) => { const q = s.rings[i]; return q.kind && q.kind !== kind ? null : TOWERS[kind].cost[q.lvl] ?? null; };
+  const priceOf = (i: number, kind: TowerKind) => { const q = s.rings[i]; return q.kind && q.kind !== kind ? null : (TOWERS[kind].cost[q.lvl] ?? 0) * 6 || null; }; // here they're paid for in honey
   /** put one up, or build it up. Says whether it could */
   const build = (i: number, kind: TowerKind) => { const cost = priceOf(i, kind), q = s.rings[i]; if (s.phase !== 'midday' || cost === null || cost > s.honey) return false; s.honey -= cost; q.kind = kind; q.lvl++; return true; };
   const midday = () => { if (s.phase !== 'morning') return; s.phase = 'midday'; s.a = s.ta = 0; for (const b of s.blooms) b.sip = 0; };

@@ -196,6 +196,10 @@ import '../styles/hive/frost.css';
   .hg-stat b { font-family: var(--font-mono); font-weight: 500; letter-spacing: 0; font-size: 0.9rem; color: #f5b942; }
   .hg-hive.is-out b { color: #ff7a64; }
   .hg-hex { display: inline-block; width: 0.8rem; height: 0.92rem; background: #f0a92a; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+  /* a grain of pollen: what things cost. It takes its colour from the button when it's on one */
+  .hg-gr { flex: none; display: inline-block; width: 0.8em; height: 0.8em; min-width: 0.6rem; min-height: 0.6rem; border-radius: 50%; background: radial-gradient(circle at 34% 30%, #fffbd0 0 14%, transparent 15%), radial-gradient(circle at 66% 62%, #c79a12 0 13%, transparent 14%), radial-gradient(circle at 30% 70%, #c79a12 0 10%, transparent 11%), #ffe14a; }
+  :is(.hg-rad-go, .hg-pop-buy, .hg-job-buy, .hg-spend) .hg-gr { background: radial-gradient(circle at 34% 30%, rgba(255, 255, 255, 0.45) 0 14%, transparent 15%), #7a4a06; }
+  :is(.hg-pop-buy, .hg-job-buy):disabled .hg-gr { background: #8d8a94; }
   .hg-x { margin-left: auto; pointer-events: auto; padding: 0.55rem 0.95rem; border-radius: 999px; border: 1px solid rgba(242, 239, 232, 0.25); background: rgba(7, 7, 11, 0.78); text-transform: uppercase; letter-spacing: 0.16em; font-size: 0.75rem; }
   .hg-x:hover { border-color: #f5b942; color: #f5b942; }
   /* Hive: a comb cell and the word; it pauses the day. Only while a day's on.
@@ -1637,6 +1641,8 @@ import '../styles/hive/frost.css';
   .hg .hg-find b { font: 700 1.4rem/1 'Keeper', var(--font-body); color: inherit; text-wrap: balance; }
   @media (max-height: 500px) { .hg-finds { margin-top: 0.3rem; padding-block: 0.2rem; } .hg-find .hg-paint { width: min(100%, 13svh); } .hg .hg-find b { font-size: 1.15rem; } .hg .hg-find small { margin-top: 0; font-size: 0.75rem; } [data-step='finds'] .hg-small { display: none; } }
   .hg .hg-find small { margin-top: 0.15rem; font-size: 0.8rem; font-weight: 700; color: #a92e1b; }
+  /* 2 rows of them on a phone: smaller, so the page still fits */
+  @media (max-width: 700px) and (min-height: 501px) { .hg-finds:has(> :nth-child(4)) { margin-top: 0.5rem; padding-block: 0.3rem; } .hg-finds:has(> :nth-child(4)) .hg-paint { width: min(100%, 12svh); } .hg .hg-finds:has(> :nth-child(4)) .hg-find b { font-size: 1.2rem; } }
   /* a new queen: 3 things you could do, and nothing's done until you go on */
   /* the harvest: a jar, what's in it, and what that leaves */
   .hg-hv { display: grid; grid-template-columns: 10rem minmax(0, 1fr); align-items: center; gap: 1.2rem; margin: 1rem 0 0.4rem; }
@@ -1845,18 +1851,17 @@ import '../styles/hive/frost.css';
     @media (hover: hover) { button:hover { background: rgba(60, 40, 16, 0.85); } }
   }
   .hg.is-paused .hg-dusk { visibility: hidden; }
-  /* midday on a phone: honey, who's coming and pause along the top, two things
+  /* midday on a phone: pollen, who's coming and pause along the top, two things
      to buy and the way on along the bottom, and the rings in between */
-  .hg-who, .hg-mid, .hg-tospend { display: none; }
+  .hg-who, .hg-mid { display: none; }
   .hg.is-paused .hg-pan { visibility: hidden; }
   .hg.is-mid:not(.is-paused) {
     .hg-time, .hg-guideb, .hg-queens, .hg-foes, .hg-purse { display: none; }
-    .hg-honeyp { padding: 0.45rem 0.9rem; }
-    .hg-honeyp b { font-size: 1.15rem; }
-    @media (max-width: 340px) { .hg-honeyp { padding-inline: 0.55rem; } }
-    /* only some of it can go in a day: that's the number that matters here */
-    .hg-honeyp:has(.hg-tospend:not(:empty)) > b { display: none; }
-    .hg-tospend:not(:empty) { display: grid; font-size: 0.75rem; font-weight: 600; line-height: 1.05; letter-spacing: 0; text-transform: none; white-space: nowrap; color: #f2efe8; }
+    /* the honey's on the label, and this is what there is to spend */
+    .hg-honeyp { display: none; }
+    .hg-pol { box-sizing: border-box; height: 2.4rem; padding: 0 0.9rem 0 0.5rem; border-radius: 999px; }
+    .hg-pol b { font-size: 1.15rem; }
+    @media (max-width: 340px) { .hg-pol { padding-inline: 0.3rem 0.55rem; } }
     .hg-who:not([hidden]) { position: absolute; left: 50%; top: calc(max(0.9rem, env(safe-area-inset-top)) - 0.3rem); transform: translateX(-50%); display: grid; justify-items: center; gap: 0.15rem; min-width: 5.5rem; min-height: 2.75rem; padding: 0; border: 0; background: none; pointer-events: auto; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9); }
     .hg-who span { display: flex; align-items: center; }
     .hg-who .hg-photo { width: 2rem; height: 2rem; box-sizing: border-box; border: 2px solid #f5b942; }

@@ -2,9 +2,9 @@
 // harvest, each one can become 1 of these. It goes on stinging as it did.
 export type Form = 'heat' | 'forage' | 'queen';
 export const FORMS: Record<Form, { name: string; what: string; cost: number; reach: number }> = {
-  heat: { name: 'Heat ballers', what: 'They pile on a whole clump at once and cook the lot', cost: 260, reach: 9.6 },
-  forage: { name: 'Foragers', what: 'They fly out every morning too. The more they bring home, the faster they sting that afternoon', cost: 200, reach: 9.6 },
-  queen: { name: "Queen's outpost", what: 'A spare queen moves in, and sends her own swarm out to meet them. 1 more bee every night', cost: 320, reach: 11.5 },
+  heat: { name: 'Heat ballers', what: 'They pile on a whole clump at once and cook the lot', cost: 45, reach: 9.6 },
+  forage: { name: 'Foragers', what: 'They fly out every morning too. The more they bring home, the faster they sting that afternoon', cost: 36, reach: 9.6 },
+  queen: { name: "Queen's outpost", what: 'A spare queen moves in, and sends her own swarm out to meet them. 1 more bee every night', cost: 54, reach: 11.5 },
 };
 /** what 1 sting from a post does, by level. At level 1 a pair of them drops one of the first days' wasps in one go */
 export const STING = [1.4, 1.8, 2.3];
@@ -17,7 +17,7 @@ export const BITE: Record<string, number> = { euro: 2.5, giant: 5 };
 /** how much of a post's sting gets through to them. So the posts see to the crowd, and these are for the swarm, a heat ball or a queen's own */
 export const SHRUG: Record<string, number> = { euro: 0.5, giant: 0.5 };
 /** mending one that came down: half what its last level cost, and never more than this */
-export const mendOf = (cost: number) => Math.min(60, Math.round(cost / 2));
+export const mendOf = (cost: number) => Math.min(10, Math.round(cost / 2));
 export const FORM_KEYS = Object.keys(FORMS) as Form[];
 /** seconds between one heat ball and the next, and how long one takes to cook */
 export const BALL_EVERY = 4, BALL_COOK = 1.3;

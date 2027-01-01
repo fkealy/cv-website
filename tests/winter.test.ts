@@ -10,8 +10,8 @@ test('there is a harvest every 7th night', () => {
 });
 
 test('winter: what they need, who goes short, and nobody is wiped out', () => {
-  expect(afterWinter(500, 100, 20)).toEqual({ need: 160, eaten: 160, short: 0, lost: 0, left: 240 });
-  expect(afterWinter(200, 100, 20)).toEqual({ need: 160, eaten: 100, short: 60, lost: 6, left: 0 }); // a third at most
+  expect(afterWinter(500, 100, 20, 8)).toEqual({ need: 160, eaten: 160, short: 0, lost: 0, left: 240 });
+  expect(afterWinter(200, 100, 20, 8)).toEqual({ need: 160, eaten: 100, short: 60, lost: 6, left: 0 }); // a third at most
   expect(afterWinter(0, 0, 6).lost).toBe(1);
   expect(afterWinter(0, 0, 5).lost).toBe(0);
   // more in the jar never leaves more bees, or more to spend

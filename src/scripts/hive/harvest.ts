@@ -7,7 +7,7 @@ import { JAR } from './honey';
 import type { Jar, Season } from './saves';
 
 /** honey each bee needs to see the spring */
-export const PER_BEE = 8;
+export const PER_BEE = 16;
 /** with too little for a whole jar, it fills in steps of this much */
 export const STEP = 10;
 /** however short they are, this many always make it */

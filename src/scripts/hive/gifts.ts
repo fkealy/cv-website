@@ -9,7 +9,7 @@ export const GIFTS: readonly Gift[] = [
   { key: 'early', size: 1, name: 'Early starts', what: 'Every morning lasts 5 seconds longer.' },
   { key: 'dances', size: 1, name: 'Keen scouts', what: 'A dance ready every morning, before you find a thing.' },
   { key: 'comb', size: 1, name: 'Spare comb', what: 'Every hive you start has 4 more bees. This one gets them tonight.' },
-  { key: 'stores', size: 2, name: 'Thicker walls', what: 'Winter takes 6g a bee, not 8g.' },
+  { key: 'stores', size: 2, name: 'Thicker walls', what: 'Winter takes 12g a bee, not 16g.' },
   { key: 'door', size: 2, name: 'Narrow doors', what: 'Every hive comes with an entrance reducer fitted.' },
   { key: 'guards', size: 2, name: 'Old hands', what: 'Bees at the guard posts sting a quarter harder.' },
   { key: 'sight', size: 2, name: 'Sharper eyes', what: 'Bee sight in a fight lasts half as long again.' },

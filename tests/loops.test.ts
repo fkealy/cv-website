@@ -53,8 +53,8 @@ test('midday: building costs what it does in the game, only then, and only with 
   expect(toy.s.honey).toBe(25);
   expect(toy.build(0, 'trap')).toBe(false); // that ring's taken
   expect(toy.build(1, 'guard')).toBe(false); // can't afford it
-  expect(toy.build(1, 'trap')).toBe(true);
-  expect(toy.s.honey).toBe(0);
+  expect(toy.build(1, 'patch')).toBe(true);
+  expect(toy.s.honey).toBe(1);
 });
 test('defences are worth having', () => {
   const got = (kind: 'guard' | 'patch' | 'trap' | null) => {

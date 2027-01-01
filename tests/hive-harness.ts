@@ -58,7 +58,7 @@ export function play({ game, root, probe: g }: Open, o: { days: number; aim: boo
     }
     if (o.build) {
       for (const x of [...g.towers]) if (x.broke) g.mendPost(x.slot);
-      if (!g.reducer && g.day > 1 && g.canSpend() >= 50) g.buy('reducer');
+      if (!g.reducer && g.day > 1 && g.canSpend() >= 9) g.buy('reducer');
       for (const ring of g.RING_ORDER) if (g.canSpend() >= g.TOWERS.guard.cost[0] && !g.towers.some((x) => x.slot === ring)) g.buyTower(ring, 'guard');
     }
     g.afternoon();
@@ -79,6 +79,8 @@ export function play({ game, root, probe: g }: Open, o: { days: number; aim: boo
     // through the night the way a player goes, choosing when there's a new queen
     for (let k = 0; g.phase === 'night' && k < 12; k++) {
       if ((root.querySelector('[data-morning]') as HTMLButtonElement).disabled) click((root.querySelector('[data-step="gift"]') as HTMLElement).hidden ? `[data-queen-do="${o.queen ?? 'keep'}"]` : '[data-gift]');
+      // what pollen's left raises bees, last thing
+      if (!(root.querySelector('[data-step="spend"]') as HTMLElement).hidden) for (let i = 0; i < 60; i++) g.raise(1);
       click('[data-morning]');
     }
     // with other colonies the night ends at the apiary: stay with this one

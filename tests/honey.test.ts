@@ -19,7 +19,7 @@ test('raiders are worth less and less, and never the main income', () => {
   for (let n = 1; n < 700; n++) expect(lootOf(n)).toBeGreaterThan(lootOf(n - 1));
 });
 
-test('the jars: the winter eats first, every gram after that counts, and spending takes it back out', () => {
+test('the jars: the winter eats first, and every gram after that counts', () => {
   const j = (pot: number) => jarNow(pot, 20, 8);
   expect(j(100)).toEqual({ need: 160, fed: 100, spare: 0, jars: 0, part: 0 });
   expect(j(160 + JAR)).toMatchObject({ jars: 1, part: 0 });
@@ -41,7 +41,7 @@ test('a jar looks as full as it is', () => {
 test('the harvest never starts on jars that starve anybody', () => {
   for (const bees of [5, 20, 60]) for (const bank of [0, 100, 400, 900, 2000, 5000]) {
     const t = startAt(bank, bees);
-    expect(bank - t).toBeGreaterThanOrEqual(Math.min(bank, bees * 8));
+    expect(bank - t).toBeGreaterThanOrEqual(Math.min(bank, bees * 16));
     if (bank >= JAR) expect(t % JAR).toBe(0);
   }
 });
@@ -54,6 +54,6 @@ test('more jars get better things, nothing twice, and it runs out', () => {
   expect(giftsFor(3, GIFTS.map((g) => g.key))).toEqual([]);
 });
 
-test('a grown-up post costs 200 to 400', () => {
-  for (const k of FORM_KEYS) { expect(FORMS[k].cost).toBeGreaterThanOrEqual(200); expect(FORMS[k].cost).toBeLessThanOrEqual(400); }
+test('a grown-up post costs more pollen than a day in week 1 brings in', () => {
+  for (const k of FORM_KEYS) { expect(FORMS[k].cost).toBeGreaterThanOrEqual(30); expect(FORMS[k].cost).toBeLessThanOrEqual(60); }
 });

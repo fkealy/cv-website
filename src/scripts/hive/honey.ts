@@ -1,9 +1,9 @@
 // Where honey comes from, and what it's for. Flowers are the main income, and
 // a bigger colony carries more home. Raiders have a little on them, less and
-// less as the day goes on. All of it goes one of 3 ways: spent, eaten over the
-// winter, or in the jar. Sums only, never dice.
+// less as the day goes on. It's never spent: it's
+// eaten over the winter, or it goes in the jar. Sums only, never dice.
 /** how much more a colony this size gets out of a flower than a new one does */
-export const haul = (bees: number) => 1 + Math.max(0, Math.min(60, bees) - 8) * 0.023;
+export const haul = (bees: number) => 1 + Math.max(0, Math.min(60, bees) - 8) * 0.03;
 
 /** honey off a day's raiders, once this many drops of it have come home */
 export const lootOf = (drops: number) => 14 * Math.log(1 + drops / 14);

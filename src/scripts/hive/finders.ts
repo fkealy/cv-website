@@ -1,5 +1,5 @@
 // “Finders Keepers”: the beekeeping supplies catalogue on the shed's bench, and
-// bob, what things in it cost. Honey pays for what bees make. Bob pays for what
+// bob, what things in it cost. Pollen pays for what bees make. Bob pays for what
 // people make: hives, floors, traps and a suit. You start with 20, and get more by
 // selling jars off the shelf. What you send for comes the next morning.
 // It's set like a real company's catalogue from spring 1969: the name, plain
@@ -20,7 +20,7 @@ export const GOODS: Good[] = [
   { key: 'skep', group: 'Hives', name: 'Skep', full: 'Straw skep', price: 6, say: "Woven straw, the old way. It fills up sooner, so new queens come sooner. You can't open it to look for mites." },
   { key: 'topbar', group: 'Hives', name: 'Top bar', full: 'Top bar hive', price: 14, say: 'A long box with bars across the top. You get 1 extra bee every night, and 10% less honey from nectar.' },
   { key: 'floor', group: 'Extras', name: 'Mesh floor', full: 'Mesh floor', price: 5, say: "Mites that fall off the bees drop through it and can't climb back. They build up 30% slower in every hive you have." },
-  { key: 'trap', group: 'Extras', name: 'Hornet trap', full: 'Hornet trap', price: 4, say: 'A jar that catches the first few that come close. Put it out at midday, from day 3. It costs no honey.' },
+  { key: 'trap', group: 'Extras', name: 'Hornet trap', full: 'Hornet trap', price: 4, say: 'A jar that catches the first few that come close. Put it out at midday, from day 3. It costs no pollen.' },
   { key: 'suit', group: 'Clothing', name: 'Bee suit', full: 'Bee suit', price: 6, say: 'White cotton, with a hat and a veil. Bees go for dark colours, so it only comes in white. It hangs by the door, and makes no difference to the bees.' },
 ];
 export const goodOf = (k: string) => GOODS.find((g) => g.key === k);
