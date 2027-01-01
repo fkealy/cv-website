@@ -38,6 +38,9 @@ test("the honey's shared out: the bees eat first, and the rest is yours to take"
   // on the night of the harvest with too little, it's who won't survive, never how many grams short
   const few = sharedOut(toldOf(47, 34, { course: null, winter: { ...on(47, 0), each: 8 } }));
   expect([few.take, few.keep, few.cold]).toEqual(['0g', '7 of 10', 0.3]);
+  // with days to go nobody's in danger yet: it's who's fed so far
+  const soon = sharedOut(toldOf(47, 34));
+  expect([soon.who, soon.keep, soon.of, soon.cold]).toEqual(['Fed for winter', '5 of 10', '4 days to go', 0]);
   const many = sharedOut(toldOf(80 + 227 * 6 + 10, 10));
   expect([many.yours.length, many.take, many.and]).toEqual([3, '6 jars', 'and 10g']);
 });

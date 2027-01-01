@@ -25,6 +25,10 @@ export type Course = {
   spare: number; jars: number; part: number;
   /** grams they'd be short for the winter, how many bees there'll be, and how many of them wouldn't survive it */
   short: number; bees: number; lost: number;
+  /** how many bees there are today, and how many of them there's already winter honey for */
+  now: number; fed: number;
+  /** mornings still to come before the harvest */
+  left: number;
   /** how much more each day would feed them all (0: they're fed, or it's too late) */
   feeds: number;
   /** a usual day, and how much more than that each day would fill another jar (0: no mornings left to do it in) */
@@ -37,7 +41,7 @@ export function courseOf(o: { pot: number; bees: number; perBee: number; days: r
   const pot = Math.max(0, Math.round(o.pot + usual * o.left)), need = Math.round(bees * o.perBee), { spare, jars, part } = jarNow(pot, need, 1);
   const gap = need + (jars + 1) * JAR - pot;
   const short = Math.max(0, need - pot);
-  return { pot, need, spare, jars, part, short, bees, lost: afterWinter(pot, 0, bees, o.perBee).lost, feeds: short && o.left > 0 ? Math.ceil(short / o.left / 5) * 5 : 0, usual: Math.round(usual), more: o.left > 0 ? Math.ceil(gap / o.left / 5) * 5 : 0 };
+  return { pot, need, spare, jars, part, short, bees, now: o.bees, fed: Math.min(o.bees, Math.floor(o.pot / o.perBee)), left: o.left, lost: afterWinter(pot, 0, bees, o.perBee).lost, feeds: short && o.left > 0 ? Math.ceil(short / o.left / 5) * 5 : 0, usual: Math.round(usual), more: o.left > 0 ? Math.ceil(gap / o.left / 5) * 5 : 0 };
 }
 
 const jarsOf = (n: number) => `${n} jar${n === 1 ? '' : 's'}`;
