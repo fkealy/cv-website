@@ -1,0 +1,49 @@
+---
+// A trial of the shed as a real room that you fly round as a bee. Only the
+// bench end is real so far. Not linked from anywhere, kept out of search.
+import V2Layout from '../../layouts/V2Layout.astro';
+---
+
+<V2Layout title="The shed (Hold the hive): fkealy" description="A trial of the shed in Hold the hive as a room you can fly round." noindex nav="none" waveAmp={0}>
+  <main class="sr" aria-label="The shed, a trial">
+    <canvas class="sr-gl" role="img" aria-label="The bench in the beekeeper's shed, with a window over it"></canvas>
+    <div class="sr-tags"></div>
+    <p class="sr-say" data-say>Opening the shed</p>
+    <button type="button" class="sr-back" hidden>Step back</button>
+    <button type="button" class="sr-pace" hidden></button>
+  </main>
+</V2Layout>
+
+<script>
+  import { reduceMotion } from '../../scripts/v2';
+  import { createRoom } from '../../scripts/hive/room';
+
+  const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
+  const say = $('.sr-say'), back = $('.sr-back'), touch = matchMedia('(pointer: coarse)').matches;
+  createRoom({
+    canvas: $<HTMLCanvasElement>('.sr-gl'), tags: $('.sr-tags'), still: reduceMotion,
+    show: new URLSearchParams(location.search).has('fps') ? $('.sr-pace') : undefined,
+    near: (name) => { back.hidden = !name; if (name) say.classList.add('is-gone'); },
+  }).then((room) => {
+    say.textContent = touch ? 'Drag to look. Hold to fly.' : 'Drag to look. Hold to fly, or use the arrow keys.';
+    $('.sr').classList.add('is-ready');
+    setTimeout(() => say.classList.add('is-gone'), 9000);
+    back.addEventListener('click', () => { room.goTo(null); $('.sr-gl').focus(); });
+    (window as any).__room = room;
+  }).catch((e) => { console.error(e); say.textContent = "The shed wouldn't open. Try loading the page again."; });
+</script>
+
+<style>
+  .sr { position: fixed; inset: 0; z-index: 5; background: #1a0f08; overflow: hidden; }
+  .sr-gl { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; opacity: 0; transition: opacity 0.6s; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .is-ready .sr-gl { opacity: 1; }
+  .sr-gl:active { cursor: grabbing; }
+  .sr-tags { position: absolute; inset: 0; pointer-events: none; }
+  .sr-tags :global(button) { position: absolute; left: 0; top: 0; min-height: 40px; padding: 0 0.8rem; border: 0; border-radius: 4px; background: rgba(16, 14, 16, 0.8); color: #f6efdf; font: 600 0.82rem/1 var(--font-body, inherit); white-space: nowrap; opacity: 0; visibility: hidden; transition: opacity 0.25s; cursor: pointer; }
+  .sr-tags :global(button.is-on) { opacity: 1; visibility: visible; pointer-events: auto; }
+  .sr-say { position: absolute; left: 50%; bottom: calc(1.4rem + env(safe-area-inset-bottom)); translate: -50% 0; margin: 0; width: max-content; max-width: calc(100% - 2rem); padding: 0.7rem 1rem; border-radius: 4px; background: rgba(16, 14, 16, 0.8); color: #f6efdf; font-size: 0.95rem; pointer-events: none; transition: opacity 0.5s; }
+  .sr-say.is-gone { opacity: 0; }
+  .sr-back { position: absolute; left: 50%; bottom: calc(1.4rem + env(safe-area-inset-bottom)); translate: -50% 0; min-height: 48px; padding: 0 1.4rem; border: 0; border-radius: 999px; background: #f6b32d; color: #100e10; font: 700 1rem/1 inherit; cursor: pointer; }
+  .sr-back[hidden], .sr-pace[hidden] { display: none; }
+  .sr-pace { position: absolute; left: 0; top: env(safe-area-inset-top); max-width: 100vw; padding: 0.3rem 0.6rem; border: 0; background: rgba(0, 0, 0, 0.8); color: #fff; font: 600 0.68rem/1.6 var(--font-mono); text-align: left; white-space: pre-wrap; }
+</style>
