@@ -1,18 +1,18 @@
-# The bench end of the beekeeper's hut as a real room, light enough for a phone to draw: the shed from
+# The beekeeper's hut as a real room, light enough for a phone to draw: the shed from
 # models/shed.py, with everything you could never see thrown away, the rest made simpler, and the
 # light, the grain and the dirt of the real one painted on to it as 1 picture. (Blender's own baking is far slower.)
-#   <python with bpy> models/shed-room.py -- out=<dir> [size=3072] [spp=16] [tris=60000] [again=1]
-# Working out what can't be seen takes about 5 minutes, and is kept in <dir>/room.blend: again=1 starts from that.
+#   <python with bpy> models/shed-room.py -- out=<dir> [size=4096] [spp=16] [tris=110000] [again=1]
+# Working out what can't be seen takes a few minutes, and is kept in <dir>/room.blend: again=1 starts from that.
 # It writes room.bin and room.json (the shape, a part at a time) and room.png (the picture). Then
 # bun models/shed-room.ts <dir> puts them in public/assets/hive/room/.
 import sys, os, runpy, json, time, math, array
 A = dict(a.split('=', 1) for a in sys.argv[sys.argv.index('--') + 1:] if '=' in a)
-OUT, SIZE, SPP, TRIS = A['out'], int(A.get('size', 3072)), int(A.get('spp', 16)), int(A.get('tris', 60000)); os.makedirs(OUT, exist_ok=True)
-import bpy, bmesh
+OUT, SIZE, SPP, TRIS = A['out'], int(A.get('size', 4096)), int(A.get('spp', 16)), int(A.get('tris', 110000)); os.makedirs(OUT, exist_ok=True)
+import bpy, bmesh, multiprocessing
 from mathutils import Vector as V, Matrix
 from mathutils.bvhtree import BVHTree
 t0 = time.time(); say = lambda *a: print('room', round(time.time() - t0), *a, flush=True)
-KEEP = ['guide', 'slate', 'radio', 'post2', 'catalogue']; names = ['room', *KEEP]   # what's on the bench once you've settled in
+KEEP = ['guide', 'slate', 'radio', 'post2', 'catalogue', 'map', 'suit', 'nuc1', 'nuc2', 'nuc3', 'tank', 'smoker']; names = ['room', *KEEP]   # what's on the bench once you've settled in
 if 'again' not in A:
     sys.argv = ['shed.py', '--', f'out={OUT}', 'state=full', 'faces=']
     here = os.path.dirname(os.path.abspath(__file__)); g = runpy.run_path(here + '/shed.py')
@@ -21,7 +21,6 @@ if 'again' not in A:
     for k in KEEP:
         for o in THINGS[k]: o.hide_render = False
     bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get()
-    BACK = -2.02   # only this side of the middle of the room
     # ---- everything that shows, in the room's own measurements ----
     parts, allv, allf = [], [], []
     for o in list(coll.objects):
@@ -30,10 +29,10 @@ if 'again' not in A:
         if not m.polygons: continue
         m.calc_loop_triangles(); n = len(allv); allv += [v.co.copy() for v in m.vertices]; allf += [tuple(n + i for i in t.vertices) for t in m.loop_triangles]
         ys = [v.co.y for v in m.vertices]
-        if max(ys) > BACK and max(ys) < .05: parts.append((o, m))
+        if max(ys) < .12: parts.append((o, m))
     say('shown', len(parts), 'tris', len(allf)); tree = BVHTree.FromPolygons(allv, allf)
     # ---- everywhere you could be looking at it from ----
-    EYES = [V((x, y, z)) for x in (-1.15, -.4, .4, 1.15) for y in (-2.5, -1.6, -1) for z in (1.25, 1.55)] + [V((x, -.55, z)) for x in (-1.15, -.6, 0, .6, 1.15) for z in (1.3, 1.9)]
+    EYES = [V((x, y, z)) for x in (-1.15, -.4, .4, 1.15) for y in (-.95, -1.9, -2.8, -3.5) for z in (1.25, 1.55)] + [V((x, -.55, z)) for x in (-1.15, -.6, 0, .6, 1.15) for z in (1.3, 1.9)] + [V((x, y, z)) for x in (-1.45, 1.45) for y in (-1.1, -2, -2.9) for z in (1.15, 1.8)]
     def seen(p, n):
         for q in EYES:
             d = q - p; l = d.length
@@ -42,10 +41,10 @@ if 'again' not in A:
         return False
     low = []
     area = [sum(p.area for p in m.polygons) for _, m in parts]; full = [sum(len(p.vertices) - 2 for p in m.polygons) for _, m in parts]
-    def cull(m):
+    def hidden(ps): return [not (seen(c, n) or any(seen(c.lerp(v, .7), n) for v in vs)) for c, n, vs in ps]
+    def cull(m, gone):
         bm = bmesh.new(); bm.from_mesh(m); bm.faces.ensure_lookup_table()
-        gone = [f for f in bm.faces if f.calc_center_median().y < BACK or not (seen(f.calc_center_median(), f.normal) or any(seen(f.calc_center_median().lerp(v.co, .7), f.normal) for v in f.verts))]
-        bmesh.ops.delete(bm, geom=gone, context='FACES'); bm.to_mesh(m); bm.free(); return len(m.polygons)
+        bmesh.ops.delete(bm, geom=[bm.faces[i] for i, g_ in enumerate(gone) if g_], context='FACES'); bm.to_mesh(m); bm.free(); return len(m.polygons)
     def simpler(m, want):
         now = sum(len(p.vertices) - 2 for p in m.polygons)
         if now <= want: return m
@@ -53,9 +52,14 @@ if 'again' not in A:
         bpy.context.view_layer.update(); r = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(o); return r
     # a share each, by how big it is and how much shape there is in it; then what's hidden goes
     k = TRIS / sum(math.sqrt(a) * f ** .5 for a, f in zip(area, full)) * 2.2
-    for (o, m), a, f in zip(parts, area, full):
-        m = simpler(m, max(60 if f > 2000 else 12, round(math.sqrt(a) * f ** .5 * k * (1.6 if o.name in what else 1))))
-        if cull(m): m.materials.clear(); low.append((what.get(o.name, 'room'), m))
+    made_ = [(o, simpler(m, max(60 if f > 2000 else 12, round(math.sqrt(a) * f ** .5 * k * (1.6 if o.name in what else 1))))) for (o, m), a, f in zip(parts, area, full)]
+    faces = [(p.center.copy(), p.normal.copy(), [m.vertices[i].co.copy() for i in p.vertices]) for _, m in made_ for p in m.polygons]; say('simpler', len(faces))
+    def some(i): return hidden(faces[i:i + 800])
+    with multiprocessing.get_context('fork').Pool(4) as pool: gone = [g_ for l in pool.imap(some, range(0, len(faces), 800)) for g_ in l]
+    n = 0
+    for o, m in made_:
+        c_ = len(m.polygons); g_ = gone[n:n + c_]; n += c_
+        if cull(m, g_): m.materials.clear(); low.append((what.get(o.name, 'room'), m))
     say('kept', len(low), 'tris', sum(sum(len(p.vertices) - 2 for p in m.polygons) for _, m in low))
     # ---- 1 mesh, 1 picture ----
     bm = bmesh.new(); tag = bm.faces.layers.int.new('part')
@@ -94,6 +98,11 @@ say('verts', len(seen_), 'tris', {n: len(t) // 3 for n, t in tris.items()})
 VIEWS = [((0, -2, 1.44), (0, 0, 1.44), 92, 1300), ((-.75, -1.15, 1.62), (-.72, 0, 1.05), 75, 1100), ((.75, -1.15, 1.62), (.72, 0, 1.05), 75, 1100), ((0, -.75, 2.1), (0, -.3, .9), 80, 900),
     ((-1.3, -.9, 2.0), (-1.9, -.2, .9), 90, 700), ((1.3, -.9, 2.0), (1.9, -.2, .9), 90, 700), ((0, -1.5, .45), (0, 0, .5), 105, 700), ((.9, -1.5, 1.5), (-2, -1.1, 1.3), 90, 800), ((-.9, -1.5, 1.5), (2, -1.1, 1.3), 90, 800),
     ((0, -1.5, 1.5), (0, -1.1, 0), 105, 800), ((0, -1.5, 1.2), (0, -1.1, 2.9), 105, 800), ((-.2, -.5, 1.3), (1.6, -.15, 1.05), 75, 700), ((.3, -.5, 1.3), (-1.5, -.15, 1.05), 75, 700)]
+# the same of the other 3 walls, each turned round from the window's, then the floor, the roof and the corners
+ROUND_ = [((0, -2, 1.44), (0, 0, 1.3), 92, 1000), ((-.8, -1.2, 1.65), (-.8, 0, 1.0), 82, 800), ((.8, -1.2, 1.65), (.8, 0, 1.0), 82, 800), ((0, -1.6, .5), (0, 0, .45), 105, 500)]
+def turned(p, i): a = i * math.pi / 2; x, y = p[0], p[1] + 2; return (x * math.cos(a) - y * math.sin(a), x * math.sin(a) + y * math.cos(a) - 2, p[2])
+VIEWS += [(turned(a, i), turned(b, i), w, px) for i in (1, 2, 3) for a, b, w, px in ROUND_]
+VIEWS += [((0, -2.2, 2.3), (0, -2.25, 0), 112, 900), ((0, -2.6, .7), (0, -2.65, 2.9), 112, 800), ((.9, -1.6, 1.5), (-1.9, -3.8, 1.2), 85, 700), ((-.9, -1.6, 1.5), (1.9, -3.8, 1.2), 85, 700)]
 R = sc.render; co = bpy.data.objects['cam']; c = co.data; c.sensor_fit = 'HORIZONTAL'; c.sensor_width = 36; c.shift_x = c.shift_y = 0; room.hide_render = True; R.film_transparent = False
 def stand(at, to, wide, px):
     co.matrix_world = Matrix.Translation(V(at)) @ (V(to) - V(at)).to_track_quat('-Z', 'Y').to_matrix().to_4x4(); c.lens = 18 / math.tan(math.radians(wide / 2)); R.resolution_x = R.resolution_y = px; bpy.context.view_layer.update(); return co.matrix_world.copy()
@@ -103,7 +112,7 @@ for k_, v_ in enumerate(VIEWS):
     stand(*v_); R.image_settings.media_type = 'IMAGE'; R.image_settings.file_format = 'PNG'; R.image_settings.color_mode = 'RGB'; sc.cycles.samples = SPP; sc.cycles.use_denoising = True; R.filepath = f + '.png'; bpy.ops.render.render(write_still=True)
     say('view', k_)
 # ---- and painted on to it: every dot of the picture takes its colour from whoever saw it best ----
-import numpy as np, multiprocessing
+import numpy as np
 from PIL import Image
 from scipy import ndimage
 from scipy.spatial import cKDTree
