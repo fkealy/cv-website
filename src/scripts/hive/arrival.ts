@@ -1,6 +1,7 @@
-// The start of the game. There's a note on the door of the beekeeper's hut: it asks
-// your name, and says what the last keeper left you, which is 20 bob and a small box of
-// bees. The box is on the bench inside. You send for a hive to put them in out of the
+// The start of the game. There's a note from the last keeper on the door of the beekeeper's
+// hut, in their own writing, and a bare plank over it where your name goes: it's in pencil
+// while you write it, and then you cut it in (carve.ts). Nothing's ever on a panel in front
+// of the hut. They've left you 20 bob and a small box of bees. The box is on the bench inside. You send for a hive to put them in out of the
 // catalogue, it's knocked on the door, and then you open the box, find the queen, name
 // her and take them outside. You only ever look 1 way at a time: going from the bench to
 // the door is a cut, never a spin round the room. The pictures are made by
@@ -19,6 +20,7 @@
 // Nothing's saved, and it never reads the save: it gives back who you are and what
 // she's called. It has dice of its own, never the game's.
 import { cleanName, escHTML, type HiveKind, type Keeper, KEEPER_NAMES, KEEPER_ROWS, NAME_MAX, QUEEN_NAMES } from './catalogue';
+import { carve, type Plan, pencil, planOf } from './carve';
 import { createFinders, GOODS, ON_BENCH, type GoodKey, goodOf, isHive, POCKET } from './finders';
 import type { Foley, Rubbed } from './foley';
 import { handLong, loadHand, write } from './hand';
@@ -40,14 +42,23 @@ const img = (name: string, set: string) => `<img class="ar-pic" alt="" draggable
 /** the parcels on the step: their corner on the picture of the step, in metres. The picture of them alone has 8 mm to spare all round */
 const PARCEL = { x: START.step.parcel[0] * 2 - 0.008, y: START.step.parcel[1] * 2.8 - 0.008 };
 
+/** what the last keeper left on the door. Each of these is a line of it */
+const NOTE = ["The shed's yours", 'now. So are the', 'bees on the bench.', 'Sorry about the', 'state of it.', 'Put your name up', 'over the door.'];
+/** the note's paper on the door, in metres: how wide, and how far down from the top */
+const PAPER = { w: 0.56, y: 0.1 }, CARD_W = PAPER.w / START.card.paper[2];
+const CARD = [0.5 - ((START.card.paper[0] + START.card.paper[2] / 2) * CARD_W) / START.door.w, (PAPER.y - START.card.paper[1] * CARD_W) / START.door.h, CARD_W / START.door.w, CARD_W / START.door.h];
+/** the plank over the door, in metres from the middle of it and from the top of the wall: what you can press, which has the board above it too, then how wide a name can be, how high its letters are and where their tops go */
+const PLANK = { l: -0.54, w: 1.08, t: 0.27, h: 0.2, name: 0.96, cap: 0.102, y: 0.33 };
+
 /** the string round the parcel: done up, coming undone, and loose */
 const TWINES = ['twine', 'twine-undone', 'twine-loose'] as const;
 // The door swings in a box of its own with nothing else in it: an iPhone sorts what's in 1 by depth, so the dark behind it is outside
 export const arrivalHTML = () => `
   <i class="ar-dim" data-ar="dim"></i><i class="ar-dust" data-ar="dust"><b></b><b></b></i>
   <div class="ar-wall" data-ar="front" hidden><i class="ar-dark" data-ar="dark"></i>
-    <div class="ar-doorway" data-ar="outway"><div class="ar-door" data-ar="door">${img('door', 'front')}<i class="ar-shade" data-ar="doorshade"></i></div></div>
-    ${img('front', 'front')}<i class="ar-sun"></i>
+    <div class="ar-doorway" data-ar="outway"><div class="ar-door" data-ar="door">${img('door', 'front')}<div class="ar-card" style="${at(CARD)}">${img('card', 'front')}<p class="ar-note" data-ar="note" style="${at(START.card.write)}"><span>${NOTE.join(' ')}</span><canvas aria-hidden="true"></canvas></p></div><i class="ar-shade" data-ar="doorshade"></i></div></div>
+    ${img('front', 'front')}<div class="ar-over" data-ar="over">${img('plank', 'front')}</div><i class="ar-sun"></i>
+    <div class="ar-plank" data-ar="plank"><canvas aria-hidden="true"></canvas><input type="text" aria-label="Your name, to go over the door" maxlength="${NAME_MAX}" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" data-ar="name"></div>
   </div>
   <div class="ar-wall" data-ar="step" hidden>${img('step', 'step')}<div class="ar-floor" data-ar="floor">${img('floor-shut', 'step')}</div></div>
   <div class="ar-wall" data-ar="parcelwall" hidden>${img('parcel', 'step')}<span class="ar-for" data-ar="for" style="${at(START.parcel.tag)};transform:skewY(${START.parcel.turn}deg)"></span></div>
@@ -64,10 +75,7 @@ export const arrivalHTML = () => `
   <button type="button" class="ar-find is-book" data-ar="book" aria-label="Pick up the catalogue" hidden></button><div class="hg-page is-finders" data-ar="shop" role="dialog" aria-label="Finders Keepers, the catalogue" hidden></div>
   <i class="ar-day" data-ar="day"></i><i class="ar-cut" data-ar="cut"></i>
   <div class="ar-tag" data-ar="tag" hidden>${img('tag', 'box')}<div class="ar-write" style="${at(START.tag.write)}"><label for="ar-queen">Queen</label><input id="ar-queen" type="text" maxlength="${NAME_MAX}" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" data-ar="queen"><canvas data-ar="hand" aria-hidden="true"></canvas></div></div>
-  <div class="ar-card" data-ar="card" hidden>${img('card', 'front')}<div class="ar-lines" style="${at(START.card.write)}">
-    <h2>Welcome, beekeeper.</h2>
-    <p>This is the world your bees live in, and that's your shed. Sorry, it's not in the best condition. The last keeper left you a few bob, and a nuc, which is a small box of bees.</p>
-    <label for="ar-name">What shall we call you?</label><input id="ar-name" type="text" maxlength="${NAME_MAX}" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" data-ar="name"></div></div>
+  <canvas class="ar-chips" data-ar="chips" aria-hidden="true"></canvas>
   <p class="ar-say" data-ar="say" role="status"></p>
   <button type="button" class="ar-go" data-ar="go" hidden></button>
   <button type="button" class="ar-skip" data-arrive-skip aria-label="Skip to the first morning">Skip</button>`;
@@ -113,7 +121,7 @@ const dice = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = M
 /** a queen's name goes in a lot of places, so nothing in it can be mistaken for the page's own code */
 export const queenName = (x: string, or: string) => cleanName(x.replace(/[<>&"`]/g, '')) || or;
 
-const S0 = { door: 0, walk: 0, lamp: 0, note: 0, cut: 0, open: 0, move: 0, lift: 0, bench: 0, twine: 0, fall: 0, carton: 0, lid: 0, rise: 0, big: 0, way: 0, meet: 0, tag: 0, hand: 0, close: 0, day: 0 };
+const S0 = { door: 0, walk: 0, lamp: 0, up: 0, carve: 0, cut: 0, open: 0, move: 0, lift: 0, bench: 0, twine: 0, fall: 0, carton: 0, lid: 0, rise: 0, big: 0, way: 0, meet: 0, tag: 0, hand: 0, close: 0, day: 0 };
 
 // the bees on the frame are the game's own, as models/start-bees.ts drew them. EM is a cell of comb, in metres
 const CELL = { w: 208, h: 128, em: 48, off: -0.35 }, EM = 0.0062, LONG = EM * 2.05;
@@ -125,7 +133,7 @@ export function createArrival(root: HTMLElement, d: ArrivalDeps) {
     dim: el('dim'), dust: el('dust'), front: el('front'), dark: el('dark'), door: el('door'), doorshade: el('doorshade'), outway: el('outway'),
     step: el('step'), floor: el('floor'), parcelwall: el('parcelwall'), parcel: el<HTMLButtonElement>('parcel'), for_: el('for'), doorwall: el('doorwall'), inway: el('inway'), doorin: el<HTMLButtonElement>('doorin'), inshade: el('inshade'), day: el('day'), cut: el('cut'),
     bench: el('bench'), box: el('box'), lid: el<HTMLButtonElement>('lid'), frame: el('frame'), bees: el<HTMLCanvasElement>('bees'), pack: el('pack'), fresh: el<HTMLImageElement>('new'), carton: el('carton'), strings: el('strings'), for2: el('for2'), unwrap: el<HTMLButtonElement>('unwrap'), near: el('near'), find: el<HTMLButtonElement>('find'), tag: el('tag'), queen: el<HTMLInputElement>('queen'), hand: el<HTMLCanvasElement>('hand'),
-    card: el('card'), name: el<HTMLInputElement>('name'), say: el('say'), book: el<HTMLButtonElement>('book'), shop: el('shop'), go: el<HTMLButtonElement>('go'),
+    over: el('over'), plank: el('plank'), note: el('note'), chips: el<HTMLCanvasElement>('chips'), name: el<HTMLInputElement>('name'), say: el('say'), book: el<HTMLButtonElement>('book'), shop: el('shop'), go: el<HTMLButtonElement>('go'),
   };
   const F = d.foley;
   let order: GoodKey[] = ['national'], sent: (() => void) | null = null;
@@ -175,6 +183,7 @@ export function createArrival(root: HTMLElement, d: ArrivalDeps) {
       for (const m of moves) { m.at += dt * 1000 * quick; const p = Math.min(1, m.at / m.ms); S[m.k] = mix(m.from, m.to, m.by(p)); if (p >= 1) over.push(m); }
       draw(); over.forEach((m) => m.end());
     }
+    if (chips.length) drawChips(dt);
     if (S.rise > 0 && scene === 'box') { crowd(d.still ? 0 : dt); drawBees(); }
   };
 
@@ -194,6 +203,7 @@ export function createArrival(root: HTMLElement, d: ArrivalDeps) {
     const hit = e.target as HTMLElement;
     if (hit.closest('[data-arrive-skip]')) { finish(); return; }
     if (hit.closest('.is-finders')) return;
+    if (press?.on === E.go && scene === 'front' && !S.carve && !named() && E.go.contains(hit)) { E.name.focus(); return; } // in the click itself, or a phone won't bring its keyboard up
     if (press && (press.any || press.on.contains(hit))) { press.go(e); return; }
     if (!press && !hit.closest('input, label')) quick = 7;
   });
@@ -208,12 +218,10 @@ export function createArrival(root: HTMLElement, d: ArrivalDeps) {
   const wallW = () => (wide ? START['front-wide'].w : START.front.w), wallK = () => Math.max(H / 2.8, W / wallW());
   const wallY = (k: number) => clamp(1.4, H / 2 / k, 2.8 - H / 2 / k);
   const sideways = () => W > H * 1.05;
-  /** the note on the door and the button under it, each as big as there's room for */
-  const lay = () => {
-    const [pl, pt, pw, ph] = START.card.paper, btn = H < 500 ? 46 : 52, by = H - (H < 500 ? 12 : 22) - btn, bw = Math.min(W - 32, 420), top = H < 500 ? 8 : 48;
-    const wide_ = Math.min(W * 0.94, 460, ((by - top - 14) * pw * START.card.w) / (ph * START.card.h)), w = wide_ / pw, h = (w * START.card.h) / START.card.w; // how wide the paper is, and then all of the picture
-    return { pw: w, ph: h, em: wide_ / 20, px: W / 2 - w * (pl + pw / 2), py: Math.max(top, (top + by - 14 - h * ph) / 2) - h * pt, btn, bx: (W - bw) / 2, bw, by };
-  };
+  /** the button along the bottom */
+  const lay = () => { const btn = H < 500 ? 46 : 52, bw = Math.min(W - 32, 420); return { btn, bx: (W - bw) / 2, bw, by: H - (H < 500 ? 12 : 22) - btn }; };
+  /** close enough to read the note, with all of the plank */
+  const nearK = () => Math.max(wallK(), Math.min((W * 0.95) / 1.13, H / 1.5));
   /** the close look at the parcels on the step */
   const parcelK = () => Math.min((W * 0.8) / START.parcel.w, (H * 0.5) / START.parcel.h);
   const boxK = () => Math.min((W * 0.97) / START.box.w, (H * 0.66) / START.box.h, 1700);
@@ -236,13 +244,83 @@ export function createArrival(root: HTMLElement, d: ArrivalDeps) {
     d.shed.stand({ wall: 'bench', x: p.x, y: p.y, k: p.k, cx: p.cx, cy: p.cy, more: p.a });
     E.dim.style.setProperty('--wx', '50%');
   };
+  // ---- your name, over the door ----
+  let plan: { of: string; p: Plan | null } = { of: '', p: null }, painted = '', rubbed = 0;
+  const named = () => cleanName(E.name.value);
+  /** the plank, if anything on it's different. Gives back where the knife is, on it */
+  const drawPlank = (k: number) => {
+    const c = E.plank.firstElementChild as HTMLCanvasElement, name = named(), words = name || 'Your name', key = [words, k, S.carve, name].join('|');
+    if (key === painted) return null;
+    painted = key;
+    if (plan.of !== words) plan = { of: words, p: planOf(words, dice(words.length * 31 + words.charCodeAt(0))) };
+    const g = c.getContext('2d'), w = PLANK.w * k, h = PLANK.h * k, z = Math.min(3, (window.devicePixelRatio || 1) * 1.3);
+    if (!g) return null;
+    c.width = Math.round(w * z); c.height = Math.round(h * z); g.setTransform(z, 0, 0, z, 0, 0);
+    const p = plan.p, cap = PLANK.cap * k, ink = name ? 'rgba(34, 26, 24, 0.86)' : 'rgba(34, 26, 24, 0.5)';
+    if (!p) { // letters there are no cuts for: in type, dark, from the left
+      let size = cap * 1.35; const font = () => { g.font = `700 ${size}px sans-serif`; };
+      font(); const long = g.measureText(words).width; if (long > PLANK.name * k) { size *= (PLANK.name * k) / long; font(); }
+      const wide = Math.min(long, PLANK.name * k), x = (w - wide) / 2, y = (PLANK.y - PLANK.t) * k + cap;
+      E.plank.style.setProperty('--end', `${((x + wide + cap * 0.18) / w) * 100}%`);
+      g.fillStyle = ink; g.fillText(words, x, y);
+      if (S.carve) { g.save(); g.beginPath(); g.rect(0, 0, x + wide * S.carve, h); g.clip(); g.fillStyle = 'rgba(255, 226, 176, 0.6)'; g.fillText(words, x + 1, y + 1.4); g.fillStyle = '#2c160a'; g.fillText(words, x, y); g.restore(); }
+      return S.carve ? { x: x + wide * S.carve, y: y - cap / 2 } : null;
+    }
+    const size = Math.min(cap, (PLANK.name * k) / Math.max(0.1, p.wide)), x = (w - p.wide * size) / 2, y = (PLANK.y - PLANK.t) * k + (cap - size) / 2;
+    E.plank.style.setProperty('--end', `${((x + p.wide * size + cap * 0.18) / w) * 100}%`);
+    if (S.carve < 1) pencil(g, p, x, y, size, ink);
+    return S.carve ? carve(g, p, x, y, size, S.carve) : null;
+  };
+  /** the last keeper's note. Until their writing's here, or if it never comes, it's in type */
+  let penned = '';
+  const drawNote = (k: number) => {
+    const c = E.note.lastElementChild as HTMLCanvasElement, w = START.card.write[2] * CARD_W * k, h = START.card.write[3] * CARD_W * k, step = h / NOTE.length, long = Math.max(...NOTE.map((l) => handLong(l, 1)));
+    E.note.style.fontSize = `${step * 0.62}px`;
+    if (!long || penned === `${k}`) return;
+    const g = c.getContext('2d'), z = dots(), size = Math.min(step * 1.12, w / (long + 0.2)), R_ = dice(11);
+    if (!g) return;
+    penned = `${k}`;
+    c.width = Math.round(w * z); c.height = Math.round(h * z); g.setTransform(z, 0, 0, z, 0, 0);
+    NOTE.forEach((l, i) => write(g, l, R_() * 2, (i + 0.72) * step, size, R_));
+    g.globalCompositeOperation = 'source-in'; g.fillStyle = 'rgba(42, 27, 18, 0.95)'; g.fillRect(0, 0, w, h);
+    E.note.classList.add('is-penned');
+  };
+  // what comes off the knife
+  type Chip = { x: number; y: number; vx: number; vy: number; a: number; va: number; r: number; c: string; t: number };
+  let chips: Chip[] = [];
+  const spray = (x: number, y: number, n: number, k: number) => {
+    for (; n > 0 && chips.length < 160; n--) chips.push({ x, y, vx: (R() - 0.35) * k * 0.9, vy: -R() * k * 0.75, a: R() * 6.3, va: (R() - 0.5) * 16, r: k * (0.004 + R() * 0.009), c: ['#e9c58c', '#d8a866', '#f3d9a8', '#b98448'][Math.floor(R() * 4)], t: 0 });
+  };
+  const drawChips = (dt: number) => {
+    const c = E.chips, g = c.getContext('2d'), z = Math.min(2, window.devicePixelRatio || 1), cw = Math.round(W * z), ch = Math.round(H * z);
+    if (!g) { chips = []; return; }
+    if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
+    g.setTransform(z, 0, 0, z, 0, 0); g.clearRect(0, 0, W, H);
+    chips = chips.filter((q) => q.y < H + 20 && q.t < 3);
+    for (const q of chips) {
+      q.t += dt; q.vy += H * 1.9 * dt; q.vx *= 1 - dt * 1.4; q.x += q.vx * dt; q.y += q.vy * dt; q.a += q.va * dt;
+      // a curl of wood, seen from any side as it turns over
+      g.save(); g.translate(q.x, q.y); g.rotate(q.a); g.scale(1, 0.35 + 0.65 * Math.abs(Math.cos(q.a * 1.7)));
+      g.strokeStyle = q.c; g.lineWidth = q.r * 0.75; g.lineCap = 'round'; g.beginPath(); g.arc(0, 0, q.r, 0.4, 3.6); g.stroke(); g.restore();
+    }
+  };
   const drawFront = () => {
-    const k0 = wallK(), k1 = Math.max(W / 0.7, H / 1.6) * 1.15, k = nearer(k0, k1, S.walk), way = at((wide ? START['front-wide'] : START.front).doorway);
-    put(E.front, wallW(), 2.8, k0, wallW() / 2, mix(wallY(k0), DOOR.y, across(k0, k1, k)), k, W / 2, H / 2);
+    const k0 = wallK(), kn = nearK(), ks = nearer(k0, kn, S.up), ys = mix(wallY(k0), wallY(kn) > H / 2 / kn ? H / 2 / kn : wallY(kn), across(k0, kn, ks));
+    const k1 = Math.max(W / 0.7, H / 1.6) * 1.15, k = nearer(ks, k1, S.walk), way = at((wide ? START['front-wide'] : START.front).doorway), y = mix(ys, DOOR.y, across(ks, k1, k)), mid = wallW() / 2;
+    put(E.front, wallW(), 2.8, kn, mid, y, k, W / 2, H / 2); // laid out at the size you read it
     show(E.front, (1 - S.walk) / 0.18);
     E.outway.style.cssText = E.dark.style.cssText = way;
     E.door.style.transform = `rotateY(${S.door * 96}deg)`;
     show(E.doorshade, S.door * 0.75); show(E.dark, 1 - 0.9 * S.walk);
+    E.over.style.cssText = at([(mid - START.plank.w / 2) / wallW(), 0, START.plank.w / wallW(), START.plank.h / 2.8]);
+    const P = PLANK; for (const [n, v] of [['left', (mid + P.l) / wallW()], ['top', P.t / 2.8], ['width', P.w / wallW()], ['height', P.h / 2.8]] as const) E.plank.style[n] = `${v * 100}%`;
+    drawNote(kn);
+    const tip = drawPlank(kn), by = S.carve - rubbed;
+    if (by > 0 && tip && !d.still) {
+      F.rub('knife', S.carve);
+      spray(W / 2 + (P.l * kn + tip.x) * (k / kn), H / 2 + (P.t * kn + tip.y - y * kn) * (k / kn), Math.ceil(by * 90), k);
+    }
+    rubbed = S.carve;
   };
   const drawStep = () => {
     const w = wide ? START['step-wide'] : START.step, k0 = wallK(), k1 = parcelK(), k = nearer(k0, k1, S.move), p = across(k0, k1, k), off = wallW() / 2 - 1;
@@ -301,14 +379,14 @@ export function createArrival(root: HTMLElement, d: ArrivalDeps) {
     if (inRoom) drawRoom();
     show(E.dim, inRoom && scene !== 'wall' ? 0.96 * (1 - S.lamp) : 0);
     show(E.dust, scene === 'front' ? S.walk * 0.8 : scene === 'shop' ? 0.8 : 0);
-    show(E.day, S.day); show(E.cut, S.cut); show(E.card, 1 - S.note);
+    show(E.day, S.day); show(E.cut, S.cut);
     if (scene === 'front') drawFront();
     if (scene === 'step') drawStep();
     if (scene === 'unpack') drawPack();
     const b = scene === 'box' ? drawBench() : null, side = sideways(), low = (wd: number) => ({ bx: (W - wd) / 2, bw: wd, by: H - 14 - L.btn });
     const go = b ? (side ? { bx: b.s.tx - Math.min(W * 0.36, 380) / 2, bw: Math.min(W * 0.36, 380), by: b.s.ty + b.ph / 2 + 24 } : low(Math.min(W - 32, 420))) : scene === 'wall' ? low(Math.min(W - 32, 420)) : { bx: L.bx, bw: L.bw, by: L.by };
-    const words = { sx: W / 2, sw: Math.min(W - 24, 460), sy: H - (scene === 'wall' ? L.btn + 26 : 18) - 48, sh: 48 };
-    for (const [k, v] of Object.entries({ px: L.px, py: L.py, pw: L.pw, ph: L.ph, em: L.em, bh: L.btn, ...go, ...words })) root.style.setProperty(`--${k}`, `${v.toFixed(1)}px`);
+    const words = { sx: W / 2, sw: Math.min(W - 24, 460), sy: H - (scene === 'wall' || scene === 'front' ? L.btn + 26 : 18) - 48, sh: 48 };
+    for (const [k, v] of Object.entries({ bh: L.btn, ...go, ...words })) root.style.setProperty(`--${k}`, `${v.toFixed(1)}px`);
   };
 
   // ---- you ----
@@ -316,6 +394,9 @@ export function createArrival(root: HTMLElement, d: ArrivalDeps) {
   const again = (e: HTMLElement, cls: string) => { e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); };
   for (const f of [E.name, E.queen]) f.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); f.blur(); E.go.focus({ preventScroll: true }); } });
   const me = () => cleanName(E.name.value) || given.me, herName = () => queenName(E.queen.value, given.her);
+  /** what the button says, outside. There's nothing to cut till there's a name */
+  const wording = () => { const yes = !!named(); E.go.textContent = yes ? 'Carve it in' : 'Write your name'; if (scene === 'front') say(yes && root.classList.contains('is-writing') ? 'Drag along the plank, or press the button.' : ''); };
+  E.name.addEventListener('input', () => { wording(); if (scene === 'front') draw(); });
   const button = (words: string) => { E.go.textContent = words; return choose(E.go, false).then(() => { E.go.hidden = true; }); };
 
   // ---- a knock at the door ----
@@ -395,15 +476,15 @@ export function createArrival(root: HTMLElement, d: ArrivalDeps) {
   };
   let pull: { h: Haul; x: number; y: number; id: number; far: boolean; p: number; begun: boolean } | null = null, hauling: Haul | null = null, pulled = -1e9;
   /** 1 thing to pull, or press. It's as far along as they left it when this is done */
-  const haul = async (b: HTMLButtonElement, h: Haul) => {
+  const haul = async (b: HTMLButtonElement, h: Haul, any = true) => {
     const n = trip; let quiet = 0;
     hauling = h; root.classList.add('is-haul');
-    const hint = d.still ? 0 : setInterval(() => {
+    const hint = d.still || !h.nudge ? 0 : setInterval(() => {
       if (n !== trip || hauling !== h || !on) { clearInterval(hint); return; }
       if (pull || quiet++ % 5 !== 1) return;
       void to(h.k, h.nudge, 210, land).then(() => { if (!pull && hauling === h) void to(h.k, 0, 330); });
     }, 520);
-    await choose(b);
+    await choose(b, any);
     clearInterval(hint); hauling = null; pull = null; moves = moves.filter((m) => m.k !== h.k); root.classList.remove('is-haul');
   };
   root.addEventListener('pointerdown', (e) => {
@@ -456,7 +537,7 @@ export function createArrival(root: HTMLElement, d: ArrivalDeps) {
   const go = (s: Scene, name: string) => {
     scene = s;
     E.front.hidden = s !== 'front'; E.shop.hidden = E.book.hidden = true; E.step.hidden = E.parcelwall.hidden = E.doorwall.hidden = s !== 'step'; E.bench.hidden = s !== 'box' && s !== 'unpack'; E.pack.hidden = s !== 'unpack'; E.box.hidden = E.frame.hidden = E.bees.hidden = s !== 'box'; E.unwrap.hidden = true;
-    E.card.hidden = E.tag.hidden = E.go.hidden = E.parcel.hidden = true;
+    E.tag.hidden = E.go.hidden = E.parcel.hidden = true;
     root.dataset.at = s; root.setAttribute('aria-label', name);
     say(''); draw();
   };
@@ -467,16 +548,22 @@ export function createArrival(root: HTMLElement, d: ArrivalDeps) {
   const over = async (then: () => void) => { await to('cut', 1, 300, steady); then(); await rest(120); void to('cut', 0, 420, steady); };
   const outside = async () => {
     go('front', "Outside the beekeeper's hut");
-    await mine(load('front'));
-    draw();
+    await mine(Promise.all([load('front'), soonOr(loadHand())]));
+    E.name.readOnly = false; wording(); draw();
     root.classList.add('is-in');
-    E.card.hidden = false;
-    void load('step'); loadHand().catch(() => {});
-    await button('Go in');
-    E.name.blur(); keeper.name = me();
-    F.rustle();
-    await to('note', 1, 320, steady);
-    E.card.hidden = true;
+    void load('step');
+    await rest(650);
+    await to('up', 1, 1700);
+    root.classList.add('is-writing');
+    const ready = haul(E.go, { k: 'carve', reach: () => PLANK.name * nearK() * 0.85, by: (x) => (named() ? x : 0), goes: 0.06, sound: 'knife', nudge: 0 }, false);
+    if (!d.still && matchMedia('(hover: hover) and (pointer: fine)').matches) E.name.focus({ preventScroll: true }); // there's a keyboard already, so just type
+    await ready;
+    E.name.readOnly = true; E.name.blur(); E.go.hidden = true; say('');
+    keeper.name = me();
+    root.classList.remove('is-writing');
+    await to('carve', 1, Math.min(2800, 500 + keeper.name.length * 190) * (1 - S.carve), steady);
+    F.brush();
+    await rest(750);
     F.latch();
     await rest(150);
     F.creak(1.15);
@@ -495,7 +582,7 @@ export function createArrival(root: HTMLElement, d: ArrivalDeps) {
     shop.warm();
     go('shop', "The bench. There's a box of bees on it, and a catalogue");
     await rest(900);
-    say("The bees in that nuc need a proper hive. You've got 20 bob, and there's a catalogue.");
+    say("That small box is a nuc. The bees in it need a proper hive, and you've been left 20 bob and a catalogue.");
     const hops = setInterval(() => { if (on && scene === 'shop' && press?.on === E.book) d.hop(); }, 2600); d.hop();
     await choose(E.book).finally(() => clearInterval(hops));
     E.book.hidden = true; say('');
@@ -655,8 +742,8 @@ export function createArrival(root: HTMLElement, d: ArrivalDeps) {
     order = ['national']; sent = null; d.ordered('national');
     given = { me: KEEPER_NAMES[Math.floor(R() * KEEPER_NAMES.length)], her: QUEEN_NAMES[Math.floor(R() * QUEEN_NAMES.length)] };
     keeper = { ...from }; for (const x of KEEPER_ROWS) if (x.key !== 'suit') keeper[x.key] = Math.floor(R() * x.opts.length); // nobody can see it, but it's on the card you share
-    E.name.value = cleanName(from.name); E.name.placeholder = given.me; E.queen.value = given.her;
-    root.classList.remove('is-in', 'is-knock', 'is-written');
+    E.name.value = cleanName(from.name); painted = penned = ''; rubbed = 0; chips = []; E.queen.value = given.her;
+    root.classList.remove('is-in', 'is-knock', 'is-written', 'is-writing'); E.note.classList.remove('is-penned');
     d.room.classList.add('is-arrival'); d.room.hidden = false; d.room.inert = true;
     d.shed.load(); d.shed.draw(); wide = roomy();
     cancelAnimationFrame(raf); last = performance.now(); if (root.clientWidth) raf = requestAnimationFrame(frame);
@@ -670,7 +757,7 @@ export function createArrival(root: HTMLElement, d: ArrivalDeps) {
     d.room.classList.remove('is-arrival', 'is-gone'); d.room.querySelector('.ar-was')?.remove(); d.room.inert = false; d.room.style.translate = '';
     d.shed.stand(null); d.shed.lend('catalogue', false);
     // a phone needs the room back
-    [...pics(), E.fresh].forEach((i) => i.removeAttribute('src')); bees = null; all = []; E.bees.width = E.bees.height = 1;
+    [...pics(), E.fresh].forEach((i) => i.removeAttribute('src')); bees = null; all = []; E.bees.width = E.bees.height = E.chips.width = E.chips.height = 1; chips = [];
   };
   const finish = () => { const a = { keeper: { ...keeper, name: me() }, queen: herName(), order }; if (done(a)) { trip++; moves = []; press = null; } };
 

@@ -49,7 +49,7 @@ import { createEvening } from './hive/evening';
 import { WEATHER, type WeatherKey, weatherOf } from './hive/weather';
 import { fateOf, FULL, sayOf, tagOf, thenOf } from './hive/fate';
 import { type Gift, giftsFor, GIFTS, type GiftKey } from './hive/gifts';
-import { another, brief, courseOf, type Day, headed, usualOf, USUAL, weekHTML } from './hive/course';
+import { another, brief, courseOf, type Day, headed, usualOf, USUAL } from './hive/course';
 import { haul, inJars, JAR, jarNow, jarsIn, lootOf, sizeOf, SIZES } from './hive/honey';
 import { createMeadowJars } from './hive/meadow-jar';
 import { createPostEffects } from './hive/post-effects';
@@ -69,10 +69,11 @@ import { createWildflowers } from './hive/wildflowers';
 import { basketFill, CREDITS, type Entry, GUIDE, LEG_PIC, photo } from './hive/guide';
 import { barsOf, FLORA } from './hive/flora';
 import { mapSVG as worldSVG } from './hive/world';
-import { type Gone, LOST, listOf, type NightReport, plural, storyOf, WHO } from './hive/night';
+import { type Gone, LOST, listOf, type NightReport, plural, WHO } from './hive/night';
+import { type NightSlide, slidesOf } from './hive/wrapped';
 import { addColony, type Away, type Jar, load, loadRun, loadWorld, newId, peekSlot, type Queen, type Royal, type Ruin, type Run, SAVE_SLOTS, slot, slotEmpty, type Season, type Stats, store, storeRun, storeWorld, tally0, useSlot, wipeSlot, type Worker } from './hive/saves';
 import { addDay, deeds0, knownFor, newRecord, queenOf, recordsOf, type Reigned, reignStory } from './hive/deeds';
-import { BEATS, createNightComb } from './hive/night-comb';
+import { createNightComb } from './hive/night-comb';
 import { COVER_PICKS, createShare } from './hive/share';
 import { createShed, shedHTML } from './hive/shed';
 import { bob, createFinders, ON_BENCH, goodOf, GOODS, type GoodKey, isHive, JAR_BOB, PURE_BOB } from './hive/finders';
@@ -4615,24 +4616,32 @@ export function createHiveGame(o: Opts) {
     const m = Math.round(mites), up = m - Math.round(was);
     return `<b${m >= 25 ? ' class="is-bad"' : ''}>${m}%</b>${up > 0 ? `, up ${up}` : ''}. ${m >= 50 ? 'Bad. Bees are dying young.' : m >= 25 ? "Getting high. They shorten every bee's life." : m >= 10 ? 'Some. Keep an eye on them.' : 'Hardly any.'}`;
   };
-  // the day told back, each part as it happens in the comb
-  /** the season so far and what it's heading for, drawn. d: the day that's just been */
-  const courseHTML = (d: number) => {
-    const c = courseNow();
-    if (!c) return '';
-    const more = another(c);
-    return `${weekHTML(season.days ?? [], d, jarNowIs(), c)}<p class="hg-week-say">${headed(c)}, if nothing else is bought.${more ? ` ${more}` : ''}</p>`;
+  // the day told back in 3 printed slides (hive/wrapped.ts), the honey first
+  let told: NightSlide[] = [], page = 0;
+  const tellDay = (r: NightReport) => {
+    const notes: string[] = [];
+    if (r.cell || r.tore) notes.push(r.tore ? "There's room again, so they've torn down the queen cell." : r.cell === 1 ? "The hive's full, so they're building a queen cell." : 'A new queen is out of her cell.');
+    if (!blind() && mites >= 10) notes.push(`Mites: ${miteSay(r.mites0)}`); // only when there's something to be done about them
+    told = slidesOf(r, { was: jarNowIs(r.banked), now: jarNowIs(), course: nightsTo(r.day) ? courseNow() : null, on: r.day + nightsTo(r.day), notes, queen: escHTML(r.queen) });
+    page = 0;
   };
-  const showStory = (r: NightReport) => {
-    const t = storyOf(r, cleanName(keeper.name) ? who() : '');
-    const beats: [when: number, name: string, text: string, more?: string][] = [[1, 'Honey', t.honey], [2, 'Attack', t.attack], [3, 'Bees', t.bees]];
-    // mites only when there's something to be done about them
-    if (blind() || mites >= 10) beats.push([4, 'Mites', miteSay(r.mites0)]);
-    if (r.cell || r.tore) beats.push([4, 'Queen', r.tore ? "There's room again, so they've torn down the queen cell." : r.cell === 1 ? "The hive's full, so they're building a <em>queen cell</em>. If it stays full, a new queen's out tomorrow night." : 'A new queen is out of her cell, and a hive only keeps one.']);
-    const soon = nightsTo(r.day), when = soon === 1 ? 'Harvest tomorrow night' : `Harvest in ${soon} nights`;
-    if (soon) beats.push([4, 'Jar', r.day === 1 ? `Fill a jar by day 7. The bees keep what they need for the winter, and every full jar after that is yours. They get the family something for good.` : `${mixSoFar()}${when}.`, courseHTML(r.day)]);
-    return `<ol class="hg-story">${beats.map(([at, name, text, more]) => `<li style="--t:${BEATS[at]}s"><span class="hg-story-when">${name}</span><p>${text}</p>${more ?? ''}</li>`).join('')}</ol>${r.record ? `<p class="hg-night-record">${ICON.line}<span>${r.record}</span></p>` : `<p class="hg-nmeet">${coarse ? 'Tap' : 'Click'} a bee to meet her. Drag to look round.</p>`}`;
+  const drawPage = () => {
+    const sl = told[page], el = $('[data-night-tally]');
+    if (!sl) return;
+    for (const k of ['paper', 'ink', 'under', 'dim'] as const) elNight.style.setProperty(`--${k}`, sl[k]);
+    elNight.dataset.slide = sl.key;
+    el.innerHTML = `<div class="hg-ws nw-${sl.key}"><div class="nw-bars" aria-hidden="true">${told.map((_, i) => `<i${i <= page ? ' class="is-on"' : ''}></i>`).join('')}</div><div class="hg-ws-tag" style="--i:0">Day ${day - 1} held</div>${sl.html}</div>`;
+    const b = el.querySelector<HTMLElement>('[data-n]'), n = Number(b?.dataset.n);
+    if (!b || o.reduceMotion || n < 2 || !elNight.clientWidth) return;
+    const t0 = performance.now(), tick = () => { const k = Math.min(1, (performance.now() - t0) / 800); b.textContent = Math.round(n * (1 - (1 - k) ** 3)).toLocaleString('en-GB'); if (k < 1 && b.isConnected) requestAnimationFrame(tick); };
+    tick(); setTimeout(() => { b.textContent = n.toLocaleString('en-GB'); }, 1200); // a page that's stalled still gets there
   };
+  /** press the left of one to go back, and anywhere else to go on */
+  $('[data-night-tally]').addEventListener('click', (e) => {
+    const box = (e.currentTarget as HTMLElement).firstElementChild?.getBoundingClientRect();
+    if (!box || step !== 'tally') return;
+    if (e.clientX - box.left < box.width * 0.3) { if (page) { page--; drawPage(); } } else nightNext();
+  });
   // What honey can buy: a list with nothing hidden, each line saying what it
   // does, with its price on the button that buys it
   type Job = { key: string; name: string; what: string; cost: number; lvl: number; max: number; done: string; buy: () => void };
@@ -4899,7 +4908,7 @@ export function createHiveGame(o: Opts) {
   };
   const showNight = (r: NightReport) => {
     if (o.beatDays && r.day === o.beatDays + 1) toast(`Beaten: they held it for ${plural(o.beatDays, 'day')}`, true, true);
-    $('[data-night-tally]').innerHTML = showStory(r);
+    tellDay(r);
     hud.querySelectorAll('[data-bank]').forEach((x) => (x.textContent = String(save.bank)));
     look = null;
     queenOut = r.cell === 2;
@@ -5059,6 +5068,7 @@ export function createHiveGame(o: Opts) {
     elNight.querySelector('.hg-nsay-in')!.scrollTop = 0;
     const title: Record<string, string> = { look: `Queen ${look?.queen?.n ?? ''}'s hive`, tally: `Day ${day - 1} held`, queen: 'A new queen', scouts: 'Follow a scout', harvest: 'The harvest', winter: 'Winter', gift: 'Pick one', finds: 'Found today', spend: 'Spend honey', flight: save.places.includes(moveTo) ? 'Off they go' : 'Somewhere new' };
     $('[data-night-title]').innerHTML = `${title[name]}<span class="dot">.</span>`;
+    if (name === 'tally') drawPage();
     if (name === 'queen') drawQueenDo();
     if (name === 'scouts') drawScouts();
     if (name === 'harvest') openHarvest();
@@ -5094,6 +5104,7 @@ export function createHiveGame(o: Opts) {
   };
   const nightNext = () => {
     if (look) return;
+    if (step === 'tally' && page < told.length - 1) { page++; drawPage(); return; }
     const st = nightSteps(), i = st.indexOf(step);
     if (going || (step === 'queen' && !queenDo) || (step === 'gift' && !giftPick)) return;
     if (step === 'queen') settleQueen();
@@ -5573,10 +5584,6 @@ export function createHiveGame(o: Opts) {
     : `${j.jars ? `${inJars(j.spare)} full, ` : ''}<b>${j.part}g</b> of ${JAR}g`;
   /** what's gone into this season's honey, the most of it first */
   const mixNow = () => honeyOf(season.flowers).mix;
-  const mixSoFar = () => {
-    const [k, s] = mixNow()[0] ?? ['', 0];
-    return !s ? '' : s >= PURE ? `<b>${pct(s)}%</b> ${plain(k)}, so it's pure so far. ` : s >= NAMED ? `<b>${pct(s)}%</b> ${plain(k)} so far, and ${PURE * 100}% makes it pure. ` : `Mixed flowers so far, <b>${pct(s)}%</b> of it ${plain(k)}. `;
-  };
   /** what spending this does to the harvest, said before it's spent */
   const courseCost = (cost: number) => {
     const spent = Math.max(0, cost - today.gift), a = courseNow(), b = courseNow(spent);
@@ -7492,7 +7499,7 @@ export function createHiveGame(o: Opts) {
       if (say) {
         const mix = mixNow(), html = `<span>${jarSay(j)}</span>${course ? `<em>${headed(course)}</em>` : ''}${mix.length ? `${mixBar(mix)}<small>${pct(mix[0][1])}% ${plain(mix[0][0])}</small>` : ''}`, g = meadowJar.at, p = project(g.x, g.y + 0.2, g.z), w = o.root.clientWidth, h = o.root.clientHeight, half = elJarSay.offsetWidth / 2 + 8;
         // never down on what's along the bottom, and gone when the jar's out of view
-        const low = [...o.root.querySelectorAll<HTMLElement>('.hg-shop-tip, .hg-shop')].filter((e) => e.offsetHeight).map((e) => e.getBoundingClientRect().top - o.root.getBoundingClientRect().top - 8), floor = Math.min(h, ...low);
+        const low = [...o.root.querySelectorAll<HTMLElement>(w > 360 ? '.hg-shop-tip, .hg-shop' : '.hg-shop-tip, .hg-shop, .hg-pan')].filter((e) => e.offsetHeight).map((e) => e.getBoundingClientRect().top - o.root.getBoundingClientRect().top - 8), floor = Math.min(h, ...low);
         elJarSay.classList.toggle('is-on', p.z < 1 && Math.abs(p.x) < 1.05 && p.y < 0.6 && !elHint.textContent);
         if (elJarSay.innerHTML !== html) elJarSay.innerHTML = html;
         elJarSay.style.transform = `translate(${THREE.MathUtils.clamp(((p.x + 1) / 2) * w, half, w - half).toFixed(1)}px, ${Math.min(((1 - p.y) / 2) * h, floor).toFixed(1)}px) translate(-50%, -100%)`;

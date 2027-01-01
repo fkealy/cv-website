@@ -8,6 +8,8 @@ export const START = {
   front: { w: 2, h: 2.8, doorway: [0.2875, 0.1679, 0.425, 0.6964], lantern: [0.8425, 0.3179] },
   /** the same with more wall at the sides, only for a wide screen */
   'front-wide': { w: 5.2, h: 2.8, doorway: [0.4183, 0.1679, 0.1635, 0.6964], lantern: [0.6317, 0.3179] },
+  /** the top middle of front, closer to, for when your name goes on it. Lay it over the middle of front, or of front-wide */
+  plank: { w: 1.48, h: 0.52 },
   /** the door from outside. Its hinges are on its left */
   door: { w: 0.85, h: 1.95, latch: [0.9106, 0.5385] },
   /** looking out from inside, with the parcels on the step. The meadow shows through the doorway */
@@ -20,7 +22,7 @@ export const START = {
   'floor-shut': { w: 2, h: 0.4, over: [0, 0.8571, 1, 0.1429] },
   /** the parcels on the step, by themselves */
   parcel: { w: 0.479, h: 0.5631, tag: [0.191, 0.5427, 0.3746, 0.2062], turn: 3.8885 },
-  /** the card on the door that asks your name */
+  /** the note the last keeper left on the door, with nothing on it */
   card: { w: 0.18, h: 0.18, paper: [0.0556, 0.0444, 0.8444, 0.8444], write: [0.1278, 0.1611, 0.7, 0.6722] },
   /** the box open, from above */
   box: { w: 0.5888, h: 0.4239, lift: [0.1049, 0.2976, 0.7902, 0.0402], frame1: [0.0923, 0.4426, 0.8154, 0.0428], frame2: [0.0987, 0.3689, 0.8026, 0.0415], frame3: [0.1049, 0.2976, 0.7902, 0.0402], frame4: [0.1109, 0.2283, 0.7782, 0.039], frame5: [0.1167, 0.1612, 0.7666, 0.0378], inside: [0.0729, 0.1202, 0.8542, 0.3773] },

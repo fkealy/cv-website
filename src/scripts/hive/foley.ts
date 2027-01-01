@@ -5,7 +5,7 @@
 // silent and pulling hard is louder. Everything goes through 1 small wooden room.
 // It's silent until the browser lets it play, and when the sound's off.
 
-export type Rubbed = 'hinge' | 'tin' | 'card' | 'string' | 'page';
+export type Rubbed = 'hinge' | 'tin' | 'card' | 'string' | 'page' | 'knife';
 export type Foley = ReturnType<typeof createFoley>;
 
 /** noise, the same every time, and never from the game's dice */
@@ -17,6 +17,8 @@ const RUBS: Record<Rubbed, { step: number; tones: [hz: number, q: number, gain: 
   tin: { step: 0.02, tones: [[1240, 14, 0.3], [2650, 18, 0.18]], hiss: [2400, 0.7, 0.2], long: 0.05 },
   card: { step: 0.022, tones: [[310, 3, 0.3]], hiss: [1500, 0.6, 0.26], long: 0.07 },
   page: { step: 0.035, tones: [], hiss: [2900, 0.6, 0.15], long: 0.08 },
+  // a blade through dry pine: a dull scrape with a tick in it
+  knife: { step: 0.02, tones: [[540, 9, 0.5], [1180, 12, 0.22]], hiss: [2100, 0.8, 0.3], long: 0.075 },
   string: { step: 0.03, tones: [[620, 4, 0.2]], hiss: [3300, 0.9, 0.24], long: 0.045 },
 };
 
@@ -140,6 +142,8 @@ export function createFoley(ctx: () => AudioContext | null) {
     rustle: () => play((c, t) => { for (let i = 0; i < 3; i++) hiss(c, t + i * 0.13 + R() * 0.04, 0.2, 1500 + R() * 900, 0.55, 0.2, { swell: 0.5, to: 2900 }); crackle(c, t, 0.46, 20, 2700, 0.26); }),
     /** a pen writing a name, for so many seconds */
     write: (long: number) => play((c, t) => { for (let at = 0; at < long; at += 0.085 + R() * 0.07) hiss(c, t + at, 0.05 + R() * 0.06, 2500 + R() * 1500, 1.5, 0.1 + R() * 0.08, { swell: 0.4 }); }),
+    /** the chips blown off, and a hand over it */
+    brush: () => play((c, t) => { hiss(c, t, 0.34, 1300, 0.5, 0.24, { to: 3200, swell: 0.35 }); hiss(c, t + 0.4, 0.2, 2600, 0.7, 0.13, { to: 1500, swell: 0.4 }); }),
     /** a pin going into wood */
     pin: () => play((c, t) => { knock(c, t, 560, 0.06, 0.4, 0.75); hiss(c, t, 0.03, 1900, 1, 0.7); }),
     stop: () => { bees?.stop(); bees = null; was.clear(); },

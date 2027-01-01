@@ -790,6 +790,10 @@
         "await tap('[data-start]', 500); for (let i = 0; i < 200 && !document.querySelector('[data-ar=\"go\"].is-ready'); i++) await wait(50); await wait(500);"
       ],
       [
+        "start named",
+        "const box = document.querySelector('[data-ar=\"name\"]'); box.value = 'Bartholomew Smythe'; box.dispatchEvent(new Event('input')); await wait(300);"
+      ],
+      [
         "start bench",
         "await tap('[data-ar=\"go\"]', 300); for (let i = 0; i < 200 && !document.querySelector('[data-ar=\"book\"].is-ready'); i++) await wait(50); await wait(500);"
       ],
@@ -856,7 +860,15 @@
       ],
       [
         "course night",
-        "document.querySelector('[data-pop] .hg-dismiss').click(); __hive.night(); await wait(2500); if (!document.querySelector('.hg-week')) throw new Error('no week');"
+        "document.querySelector('[data-pop] .hg-dismiss').click(); __hive.night(); await wait(2500); if (!document.querySelector('.nw-jars')) throw new Error('no jars');"
+      ],
+      [
+        "night raid",
+        "await tap('[data-morning]', 1500); if (!document.querySelector('.nw-raid')) throw new Error('no raid');"
+      ],
+      [
+        "night bees",
+        "await tap('[data-morning]', 1500); if (!document.querySelector('.nw-bees')) throw new Error('no bees');"
       ]
     ]
   }

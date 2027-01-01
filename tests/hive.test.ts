@@ -564,8 +564,8 @@ test('the start: the beekeeper, the box and the queen you name are the first day
   const write = (k: string, x: string) => { (ar(k) as HTMLInputElement).value = x; ar(k).dispatchEvent(new Event('change')); };
   game.stop(); game.start(); // away and back again, and it all still works
   $('[data-start]').click();
-  for (let i = 0; i < 400 && ar('card').hidden; i++) await new Promise((r) => setTimeout(r, 10));
-  expect((ar('name') as HTMLInputElement).placeholder).not.toBe(''); // it can be left alone
+  await press('go'); // there's nothing to carve yet, so that only asks for a name
+  expect(ar('go').classList.contains('is-ready')).toBe(true);
   write('name', '  Sam <b> ');
   await press('go');
   await press('book');

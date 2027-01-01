@@ -44,20 +44,3 @@ export const headed = (c: Course) => (c.short ? `On course to be about <b>${c.sh
 export const brief = (c: Course) => (c.short ? `${c.short}g short` : c.jars ? `${jarsOf(c.jars)}${c.part ? ` ${c.part}g` : ''}` : `${c.spare}g`);
 /** and what would get them another one. Only said when it's a day they could have */
 export const another = (c: Course) => (c.more > 0 && c.more <= c.usual ? `About ${c.more}g more a day ${c.jars ? `makes it ${c.jars + 1}` : 'fills one'}.` : '');
-
-/** The season as a strip of comb: a cell a day, as full as the day was good,
- *  the days to come as full as a usual one, then the jars it's heading for.
- *  day: the last one that's done */
-export function weekHTML(days: readonly Day[], day: number, now: { jars: number; part: number }, c: Course) {
-  const first = day - ((day - 1) % SEASON), top = Math.max(c.usual, ...days.map((d) => d[1]), 1) * 1.12;
-  const cells = Array.from({ length: SEASON }, (_, i) => {
-    const on = first + i, made = days.find((d) => d[0] === on)?.[1], to = on > day;
-    const n = to ? c.usual : made ?? 0;
-    return `<li class="${to ? 'is-to' : on === day ? 'is-now' : ''}" style="--k:${Math.max(0, Math.min(1, n / top)).toFixed(3)};--i:${i}"><i></i><small>${to ? `~${n}` : made === undefined ? '' : n}</small></li>`;
-  }).join('');
-  const most = Math.max(1, Math.min(4, c.jars + (c.part > 0 && c.jars < 4 ? 1 : 0)));
-  const full = (jars: number, part: number, i: number) => (i < jars ? 1 : i === jars ? part / JAR : 0);
-  const jars = Array.from({ length: most }, (_, i) => `<i style="--now:${full(now.jars, now.part, i).toFixed(3)};--to:${full(c.jars, c.part, i).toFixed(3)}"></i>`).join('');
-  const past = days.filter((d) => d[0] >= first && d[0] <= day).map((d) => `day ${d[0]}, ${d[1]}g`).join('; ');
-  return `<div class="hg-week" role="img" aria-label="Honey this season: ${past || 'none yet'}. About ${c.usual}g a day to come."><ol>${cells}</ol><span class="hg-week-jars">${jars}${c.jars > 4 ? `<b>+${c.jars - 4}</b>` : ''}</span></div>`;
-}

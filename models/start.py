@@ -6,7 +6,7 @@
 #
 # k is how big the pictures are next to how the game has them: k=.3 with spp=16 is a quick look.
 # They're made for an upright phone. front-wide and step-wide are the same places with more wall at
-# the sides, for a laptop. The names for only: front front-wide door door-in (and floor-shut) step step-wide parcel card tag box lid frame
+# the sides, for a laptop. The names for only: front front-wide plank door door-in (and floor-shut) step step-wide parcel card tag box lid frame
 # carton twine twine-undone twine-loose hive-national hive-wbc hive-skep.
 # The first half (what things are made of, and shapes) is the shed's own, from models/shed.py, so
 # the timber's the same timber.
@@ -232,6 +232,8 @@ W_POST = damp(wood('post', (.20, .135, .085), (.080, .048, .028), 150, .7, .9, .
 W_DOOR = wood('door', (.36, .25, .15), (.17, .10, .052), 170, 0, .8, .56, .9, paint=(.060, .135, .112), chip=.60, grime=.5, vary=.3)
 W_DOOR = damp(W_DOOR, .42, (.50, .48, .36))
 W_IN = wood('inner', (.36, .25, .15), (.17, .10, .052), 200, 0, .8, .7, .7, paint=(.10, .22, .15), chip=.45, grime=.5); W_LEDGE = wood('ledge', (.36, .25, .15), (.17, .10, .052), 180, 0, .8, .7, .7, paint=(.055, .13, .085), chip=.5, grime=.5)   # the same greens as in models/shed.py
+W_CORAL = wood('coral', (.46, .31, .18), (.23, .13, .06), 180, 0, .75, .52, .7, paint=(.62, .22, .15), chip=.40, grime=.4, vary=.1)
+W_NAME = damp(wood('name', (.47, .33, .20), (.30, .19, .105), 120, .6, .6, .7, .35, (.62, .48, .33), .12, grime=.35, relief=.6), .4)   # the plank your name's cut in: paler, and no knots in it
 W_BOX = wood('nucbox', (.46, .31, .18), (.23, .13, .06), 180, 0, .75, .52, .7, paint=(.50, .565, .52), chip=.50, grime=.55, vary=.1)
 RUST = metal('rust', (.14, .115, .10), (.17, .062, .024), .55, .75, 1.6)
 def leafy(name, a, b, through=.35, rough=.55):   # each leaf its own green, and the light comes through it
@@ -323,7 +325,9 @@ def front_wall():
     for s in (-1, 1): box(s * 1.89, .035, 1.4, 2.93, .02, 3.6, BLACK, .001, knots=0)
     box(0, .035, 2.55, 1.2, .02, 1.12, BLACK, .001, knots=0)
     for s in (-1, 1): box(s * (DW / 2 + PW / 2), -.022, DH / 2 - .02, PW, .115, DH + .04, W_POST, .008, wob=.0026)
-    box(0, -.024, DH + .066, DW + PW * 2 + .10, .122, .130, W_POST, .009, wob=.0032); box(0, -.052, DH + .146, DW + PW * 2 + .17, .150, .024, W_POST, .005, (.10, 0, 0), wob=.002)
+    plank = box(0, -.024, DH + .0885, DW + PW * 2 + .10, .122, .175, W_NAME, .009, wob=.0032)
+    for i in (1, 2, 3): plank[f'k{i}'] = (50.0, 50.0, .0001)   # no knots, but the dice fall the same
+    box(0, -.052, DH + .191, DW + PW * 2 + .17, .150, .024, W_POST, .005, (.10, 0, 0), wob=.002)
     box(0, .02, -.012, DW, .11, .030, W_POST, .008, wob=.002, knots=0)
 def yard(blades=30000):   # the step, the ground, and what grows there
     box(0, -.235, -.075, 1.06, .34, .125, STONE, .022, wob=.006)
@@ -391,12 +395,12 @@ def can_(M):   # a watering can
         tube([(.10, 0, .05), (.155, 0, .10), (.150, 0, .20), (.075, 0, .285), (.0, 0, .295), (-.055, 0, .26), (-.08, 0, .215)], .0068, Z); tube([(-.097, 0, .20), (-.16, 0, .19), (-.215, 0, .155)], .0035, Z)
 def super_(x, y, z, turn, m, h=.150):   # an empty box off a hive, waiting for next year
     with made(T(x, y, z, turn)): [box(0, s * .222, h / 2, .46, .018, h, m, .003, wob=.0012) for s in (-1, 1)]; [box(s * .221, 0, h / 2, .018, .43, h, m, .003, grain='y', wob=.0012) for s in (-1, 1)]; box(0, -.236, h * .68, .13, .014, .022, m, .004, knots=0); box(0, 0, .02, .42, .42, .004, BLACK, .001, knots=0)
-if want('front', 'front-wide', 'door'):
+if want('front', 'front-wide', 'plank', 'door'):
     fresh(11, .30, (.42, .50, .62), .42)
     front_wall(); yard(int(30000 * float(arg.get('grass', 1)))); climber(-1.30, 3)
     LX_, LZ_ = .685, 1.40; cyl(LX_, -.075, LZ_ + .337, .006, .10, RUST, (pi / 2, 0, 0), 20); tube([(LX_, -.12, LZ_ + .337), (LX_, -.150, LZ_ + .337), (LX_, -.160, LZ_ + .350)], .006, RUST); box(LX_, -.030, LZ_ + .337, .040, .010, .085, RUST, .004, knots=0); lantern(T(LX_, -.140, LZ_ + .028, .25))
     can_(T(.715, -.27, slope(.715, -.27) + .005, pi - .35))
-    y_ = -.34; g0 = slope(1.86, y_ - .2) + .02; box(1.86, y_, g0 + .02, .62, .40, .05, W_OLD, .006, wob=.003); super_(1.86, y_, g0 + .045, .03, W_BOX); super_(1.875, y_ + .01, g0 + .196, -.05, W_OLD); super_(1.85, y_, g0 + .347, .06, W_PARCEL[2]); box(1.85, y_, g0 + .510, .49, .49, .020, W_OLD, .004, (0, 0, .02), 'x', .002)
+    y_ = -.34; g0 = slope(1.86, y_ - .2) + .02; box(1.86, y_, g0 + .02, .62, .40, .05, W_OLD, .006, wob=.003); super_(1.86, y_, g0 + .045, .03, W_BOX); super_(1.875, y_ + .01, g0 + .196, -.05, W_OLD); super_(1.85, y_, g0 + .347, .06, W_CORAL); box(1.85, y_, g0 + .510, .49, .49, .020, W_OLD, .004, (0, 0, .02), 'x', .002)
     with made(T(1.20, -.10, 0, 0, -.10, -.05)): tube([(0, 0, -.10), (.002, 0, .5), (0, 0, 1.12)], .0145, W_OLD); box(0, 0, 1.15, .125, .026, .030, W_OLD, .010, knots=0)   # a spade, left out
     # eaves over it all, out of the picture but for their feet
     box(0, -.20, 2.62, 7, .50, .03, W_POST, .004, (.36, 0, 0), wob=.002)
@@ -411,7 +415,8 @@ if want('front', 'front-wide', 'door'):
     seen(things() - DOOR - {TREE_})
     for n_, s, px in (('front', SIDE, 900), ('front-wide', WIDE, 2040)):
         if want(n_): flat(n_, -s, s, ZB, ZT, px); spot(n_, doorway=((s - DW / 2) / (2 * s), (ZT - DH) / (ZT - ZB), DW / (2 * s), DH / (ZT - ZB)), lantern=((LX_ + s) / (2 * s), (ZT - LZ_ - .13) / (ZT - ZB)))
-    seen(DOOR); flat('door', -DW / 2, DW / 2, 0, DH, 385) if want('door') else None
+    if want('plank'): flat('plank', -.74, .74, ZT - .52, ZT, 1480)   # over the door, closer to, as that's where your name goes
+    seen(DOOR); flat('door', -DW / 2, DW / 2, 0, DH, 770) if want('door') else None
     if want('door'): spot('door', latch=((DW / 2 - .076 + DW / 2) / DW, 1 - .90 / DH))
 
 # ---- from inside, looking out: you're at -y again, and outside is past the wall. The hinges are on your right now ----
