@@ -1,7 +1,7 @@
 // Hold the hive: the score card. Painted riso art of the queen and the beekeeper
 // (the app icon's inks: yellow, orange, black, a little off register) set like a
-// designer's catalogue page: words in quotation marks, thin labelled callouts,
-// catalogue numbers, hazard tape. Four covers to choose from, 1080×1350.
+// designer's catalogue page: names in quotation marks (and only names), thin labelled callouts,
+// catalogue numbers, the printer's colour bar. Four covers to choose from, 1080×1350.
 // This builds the SVG and checks a run's details; the server uses the checks
 // when it saves a run, and the browser draws the cover (hive-card-draw.ts).
 
@@ -123,13 +123,10 @@ const printHex = (cx: number, cy: number, r: number, off: number, fill = YELLOW,
   return `<polygon points="${hexPts(cx - off, cy - off * 0.7, r, rot)}" fill="${dot}"/><clipPath id="${id}"><polygon points="${hexPts(cx, cy, r, rot)}"/></clipPath><polygon points="${hexPts(cx, cy, r, rot)}" fill="${fill}"/><g clip-path="url(#${id})" fill="${dot}">${halftone}</g>`;
 };
 const img = (href: string, x: number, y: number, w: number, h: number, extra = '') => `<image href="${href}" x="${r1(x)}" y="${r1(y)}" width="${r1(w)}" height="${r1(h)}" preserveAspectRatio="xMidYMid meet"${extra}/>`;
-// hazard tape: yellow and black stripes on a slant
-const tape = (x: number, y: number, w: number, h: number, a = YELLOW, b = INK) => {
-  const id = `c${clips++}`, step = h * 0.9;
-  let o = `<clipPath id="${id}"><rect x="${x}" y="${y}" width="${w}" height="${h}"/></clipPath><g clip-path="url(#${id})"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${a}"/>`;
-  for (let i = -h; i < w + h; i += step * 2) o += `<polygon points="${r1(x + i)},${r1(y + h)} ${r1(x + i + h)},${r1(y)} ${r1(x + i + h + step)},${r1(y)} ${r1(x + i + step)},${r1(y + h)}" fill="${b}"/>`;
-  return `${o}</g>`;
-};
+// the printer's colour bar: a block of each ink, where a sheet's trimmed
+const inks = (x: number, y: number, s: number, line: string) =>
+  [YELLOW, ORANGE, INK, STOCK].map((c, i) => `<rect x="${x + i * s}" y="${y}" width="${s}" height="${s * 0.6}" fill="${c}"/>`).join('')
+  + `<rect x="${x}" y="${y}" width="${s * 4}" height="${s * 0.6}" fill="none" stroke="${line}" stroke-width="1.5"/>`;
 // a label set flush to one margin, with a thin line in to the thing it names
 // and a dot on it. W is the page's width; the margins are 64 in from each side
 // The label sits on a patch of the page's own paper, so it can lie over the art
@@ -150,7 +147,7 @@ const crown = (cx: number, cy: number, s: number, fill: string, stroke: string, 
   `<g transform="translate(${r1(cx - s / 2)} ${r1(cy - s * 0.55)}) scale(${r1(s / 20 * 100) / 100})"><rect x="1" y="3" width="18" height="13" fill="${bg}"/><path d="${CROWN}" fill="${fill}" stroke="${stroke}" stroke-width="1.5" stroke-linejoin="round"/></g>`;
 // the header every cover shares: the app, the game, the season and the number
 const header = (a: Assets, id: string, s: Shared, ink: string, dim: string, W: number) =>
-  app(a, 64, 56, 52) + caps('Hold the hive', 132, 80, 20, ink, 'start', 700) + caps('c/o fkealy, Bristol', 132, 104, 15, dim)
+  app(a, 64, 56, 52) + caps('Hold the hive', 132, 80, 20, ink, 'start', 700) + caps('Made by fkealy, Bristol', 132, 104, 15, dim)
   + caps(`Day ${pad3(s.d)}`, W - 64, 80, 20, ink, 'end', 700) + text(serial(id), W - 64, 104, { size: 15, font: MONO, weight: 400, fill: dim, anchor: 'end' });
 
 // ---- the family tree: every queen, mothers above daughters ----
@@ -204,13 +201,13 @@ const frame = (W: number, H: number, bg: string) => `<svg xmlns="http://www.w3.o
 const finish = (W: number, H: number, a: Assets, o: string, grain = 1) => `${o.replace('<defs>', `<defs><style>${a.css}</style>`).replace('href="GRAIN"', `href="${a.grain}"`)}<rect width="${W}" height="${H}" fill="url(#grain)" opacity="${grain}"/></svg>`;
 const keptBy = (s: Shared) => (s.k ? s.k : 'the beekeeper');
 const daysWord = (d: number) => (d === 1 ? 'day held' : 'days held');
-// the big number, and what it is in quotation marks beside it
+// the big number, and what it is beside it
 const score = (s: Shared, x: number, y: number, size: number, ink: string, under: string) => {
   const n = String(s.d);
   let sz = size;
   while (width(n, sz, SHOW) > 460) sz -= 10;
   return printed(n, x, y, { size: sz, font: SHOW, weight: 800, fill: ink }, sz * 0.02, under)
-    + caps(q(daysWord(s.d)), x + width(n, sz, SHOW) + 22, y - sz * 0.62, 26, ink, 'start', 800)
+    + caps(daysWord(s.d), x + width(n, sz, SHOW) + 22, y - sz * 0.62, 26, ink, 'start', 800)
     + caps(`Against ${against(s.d)}`, x + width(n, sz, SHOW) + 22, y - sz * 0.62 + 34, 15, ink === INK ? MUTE : GREY);
 };
 
@@ -228,14 +225,14 @@ export function cardSvg(id: string, s: Shared, cover: Cover, a: Assets) {
     // her picture is 1000×1250; these are points on it, as fractions
     const ix = 160, iy = 150, iw = 760, ih = 950, P = (fx: number, fy: number): [number, number] => [ix + iw * fx, iy + ih * fy];
     o += img(a.queenHero, ix, iy, iw, ih);
-    o += callout(...P(0.54, 0.09), 'R', 180, q('Crown'), INK, W, 15, STOCK);
+    o += callout(...P(0.54, 0.09), 'R', 180, 'Crown', INK, W, 15, STOCK);
     o += callout(...P(0.3, 0.035), 'L', 170, 'Antennae: smell, taste, touch', INK, W, 15, STOCK);
     o += callout(...P(0.12, 0.3), 'L', 560, 'Wings shorter than her body', INK, W, 15, STOCK);
     o += callout(...P(0.42, 0.72), 'L', 930, 'Long body for laying eggs', INK, W, 15, STOCK);
     o += callout(...P(0.78, 0.52), 'R', 700, q(`Queen ${s.q}`), INK, W, 17, STOCK);
     o += callout(...P(0.375, 0.985), 'R', 1040, 'Smooth sting: she can use it again', INK, W, 15, STOCK);
     o += score(s, 64, 1262, 230, INK, YELLOW);
-    o += tape(0, H - 40, W, 40);
+    o += inks(64, H - 52, 34, INK);
     return finish(W, H, a, o, 0.6);
   }
 
@@ -253,10 +250,10 @@ export function cardSvg(id: string, s: Shared, cover: Cover, a: Assets) {
     o += callout(...P(0.71, 0.13), 'R', 380, `${s.b} bees at the biggest`, CREAM, W, 15, PAPER);
     o += callout(...P(0.64, 0.5), 'R', 640, `Good looks: ${s.kl}/100`, CREAM, W, 15, PAPER);
     o += callout(...P(0.42, 0.34), 'L', 520, `Suit: ${SUIT[s.ks]}`, CREAM, W, 15, PAPER);
-    o += callout(...P(0.22, 0.6), 'L', 820, q('Smoker'), CREAM, W, 15, PAPER);
+    o += callout(...P(0.22, 0.6), 'L', 820, 'Smoker', CREAM, W, 15, PAPER);
     o += score(s, 64, 1262, 230, CREAM, ORANGE);
     o += caps(`Queen ${s.q} · ${place.short}`, W - 64, 1262, 15, GREY, 'end');
-    o += tape(0, H - 40, W, 40);
+    o += inks(64, H - 52, 34, CREAM);
     return finish(W, H, a, o);
   }
 
@@ -267,7 +264,7 @@ export function cardSvg(id: string, s: Shared, cover: Cover, a: Assets) {
     o += header(a, id, s, INK, INK, W);
     const ix = 120, iy = 170, iw = 840, ih = 1050, P = (fx: number, fy: number): [number, number] => [ix + iw * fx, iy + ih * fy];
     o += img(a.keeperFrame, ix, iy, iw, ih);
-    o += callout(...P(0.62, 0.4), 'R', 230, q('Honey'), INK, W, 17, YELLOW);
+    o += callout(...P(0.62, 0.4), 'R', 230, 'Honey', INK, W, 17, YELLOW);
     o += callout(...P(0.27, 0.13), 'L', 230, `Kept by ${keptBy(s)}`, INK, W, 15, YELLOW);
     o += callout(...P(0.12, 0.6), 'L', 900, `${BREEDS[s.br]} in a ${HIVES[s.h]}`, INK, W, 15, YELLOW);
     // the score on a black tag, tied on
@@ -287,7 +284,7 @@ export function cardSvg(id: string, s: Shared, cover: Cover, a: Assets) {
   o += caps(`${count} ${count === 1 ? 'queen' : 'queens'} · ${s.tree.filter((r) => r.live).length} reigning`, W / 2, 644, 16, MUTE, 'middle');
   o += familyTree(s, 50, 680, W - 100, 470, { on: INK, dim: MUTE, bg: STOCK, line: '#b9b2a6', me: ORANGE, live: INK });
   o += score(s, 64, 1262, 130, INK, YELLOW);
-  o += tape(0, H - 40, W, 40);
+  o += inks(64, H - 52, 34, INK);
   return finish(W, H, a, o, 0.6);
 }
 
