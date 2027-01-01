@@ -2082,7 +2082,7 @@ export function createHiveGame(o: Opts) {
             <p class="hg-hv-lead" data-hv-lead></p>
             <div class="hg-hv">
               <div class="hg-jar" data-hv-jar></div>
-              <dl class="hg-hv-sums"><div class="is-jar"><dt data-hv-size>In the jar</dt><dd data-hv-n></dd></div><div><dt>Winter food</dt><dd data-hv-eat></dd></div><div><dt>Left to spend</dt><dd data-hv-left></dd></div></dl>
+              <dl class="hg-hv-sums"><div class="is-jar"><dt data-hv-size>In the jar</dt><dd data-hv-n></dd></div><div><dt>For the bees</dt><dd data-hv-eat></dd></div><div><dt>Left to spend</dt><dd data-hv-left></dd></div></dl>
             </div>
             <p class="hg-hv-full" data-hv-full aria-hidden="true"></p>
             <p class="hg-hv-mix" data-hv-mix></p>
@@ -4622,7 +4622,7 @@ export function createHiveGame(o: Opts) {
     const notes: string[] = [];
     if (r.cell || r.tore) notes.push(r.tore ? "There's room again, so they've torn down the queen cell." : r.cell === 1 ? "The hive's full, so they're building a queen cell." : 'A new queen is out of her cell.');
     if (!blind() && mites >= 10) notes.push(`Mites: ${miteSay(r.mites0)}`); // only when there's something to be done about them
-    told = slidesOf(r, { was: jarNowIs(r.banked), now: jarNowIs(), course: nightsTo(r.day) ? courseNow() : null, on: r.day + nightsTo(r.day), notes, queen: escHTML(r.queen) });
+    told = slidesOf(r, { was: jarNowIs(r.banked), now: jarNowIs(), course: nightsTo(r.day) ? courseNow() : null, day: r.day, on: r.day + nightsTo(r.day), notes, queen: escHTML(r.queen) });
     page = 0;
   };
   const drawPage = () => {
@@ -5580,7 +5580,7 @@ export function createHiveGame(o: Opts) {
     return Math.max(0, Math.min(c, canSpend()) - today.gift);
   };
   /** where the jars have got to, in a few words. The winter's comes first */
-  const jarSay = (j = jarNowIs()) => j.fed < j.need ? `Winter food <b>${j.fed}g</b> of ${j.need}g`
+  const jarSay = (j = jarNowIs()) => j.fed < j.need ? `For the bees <b>${j.fed}g</b> of ${j.need}g`
     : `${j.jars ? `${inJars(j.spare)} full, ` : ''}<b>${j.part}g</b> of ${JAR}g`;
   /** what's gone into this season's honey, the most of it first */
   const mixNow = () => honeyOf(season.flowers).mix;

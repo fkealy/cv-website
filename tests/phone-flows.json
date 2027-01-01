@@ -860,7 +860,7 @@
       ],
       [
         "course night",
-        "document.querySelector('[data-pop] .hg-dismiss').click(); __hive.night(); await wait(2500); if (!document.querySelector('.nw-jars')) throw new Error('no jars');"
+        "document.querySelector('[data-pop] .hg-dismiss').click(); __hive.night(); await wait(2500); if (!document.querySelector('.nw-hive')) throw new Error('no hive');"
       ],
       [
         "night raid",

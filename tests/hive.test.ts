@@ -983,7 +983,7 @@ test('the harvest: a jar, a winter, and a new season, even if the page is closed
   // the night before says so, and has no harvest in it
   probe.day = 6;
   probe.night();
-  expect($('[data-night-tally]').textContent).toContain("Harvest tomorrow night");
+  expect($('[data-night-tally]').textContent).toContain("at harvest, tomorrow night");
   expect(probe.due).toBe(false);
   for (let i = 0; i < 8 && probe.phase === 'night'; i++) next();
   expect(probe.day).toBe(7);
