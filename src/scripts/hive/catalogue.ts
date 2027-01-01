@@ -34,13 +34,13 @@ export const pick = <T,>(a: readonly T[]) => a[Math.floor(Math.random() * a.leng
 
 // hive upgrades, bought with pollen (at night)
 export const UPGRADES = [
-  { key: 'bees', name: 'Bigger colony', what: (l: number) => `2 more bees now, and every new hive starts with ${5 + (l + 1) * 2}`, cost: (l: number) => 9 + l * 9, max: 5 },
+  { key: 'bees', name: 'Bigger colony', what: (l: number) => '2 more bees, here and in every new hive', cost: (l: number) => 9 + l * 9, max: 5 },
   { key: 'stings', name: 'Bigger venom sacs', what: (l: number) => `Venom for ${Math.round((VENOM0 + (l + 1) * VENOM_UP) * 0.4)} seconds of stinging`, cost: (l: number) => 6 + l * 6, max: 5 },
   { key: 'heat', name: 'Warmer hive', what: (l: number) => `Heat ball charges ${(l + 1) * 20}% faster`, cost: (l: number) => 9 + l * 9, max: 4 },
   // a beekeeper's fix: mites that fall off the bees drop through the mesh and can't climb back
   { key: 'floor', name: 'Mesh floor', what: (l: number) => `Mites build up ${(l + 1) * 30}% slower`, cost: (l: number) => 60 + l * 60, max: 2 },
   // what beekeepers actually do about spray: get the farmer to ring first, and shut the bees in that day
-  { key: 'farmer', name: 'Word with the farmer', what: (l: number) => (l === 0 ? 'The farmer rings before spraying. Half as much spray' : 'Bees shut in on spray days. No spray at the hive'), cost: (l: number) => 9 + l * 9, max: 2 },
+  { key: 'farmer', name: 'Word with the farmer', what: (l: number) => (l === 0 ? 'They ring before spraying. Half as much spray' : 'Bees shut in on spray days. No spray at the hive'), cost: (l: number) => 9 + l * 9, max: 2 },
 ] as const;
 
 // defences, bought with pollen at midday. 3 is a full basket, and a basket raises a bee

@@ -2116,7 +2116,7 @@ export function createHiveGame(o: Opts) {
             <ul class="hg-jobs" data-jobs></ul>
           </section>
         </div>
-        <div class="hg-actions hg-night-actions"><button type="button" class="hg-primary hg-night-go" data-morning><span data-morning-t>Next</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>${coarse ? '' : '<kbd>Enter</kbd>'}</button><button type="button" class="hg-look-buy" data-look-buy hidden>Spend honey</button><ol class="hg-stepdots" data-night-dots aria-hidden="true"></ol></div>
+        <div class="hg-actions hg-night-actions"><button type="button" class="hg-primary hg-night-go" data-morning><span data-morning-t>Next</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>${coarse ? '' : '<kbd>Enter</kbd>'}</button><button type="button" class="hg-look-buy" data-look-buy hidden>Spend pollen</button><ol class="hg-stepdots" data-night-dots aria-hidden="true"></ol></div>
       </div>
     </div>
     <div class="hg-door" data-door aria-hidden="true"></div>
@@ -2215,7 +2215,13 @@ export function createHiveGame(o: Opts) {
     const banks = Array.from(hud.querySelectorAll<HTMLElement>('[data-bank]')).filter((b) => b.offsetParent !== null);
     const goal = banks[0] ?? elPolN;
     const pill = goal === elPolN ? elPol : goal.closest<HTMLElement>('.hg-bank') ?? goal;
-    const from = lastTap ?? goal.getBoundingClientRect(), to = goal.getBoundingClientRect();
+    const from = lastTap, to = goal.getBoundingClientRect();
+    // bought with the keyboard: there's nowhere for it to fly from, and it would only sit on the count
+    if (!from) {
+      bump(pill, false);
+      if (bankFrom !== undefined && goal !== elPolN) rollNum(goal, bankFrom, bankFrom - cost);
+      return;
+    }
     const coin = document.createElement('span');
     coin.className = 'hg-spend';
     coin.innerHTML = `<i class="hg-gr"></i>−${cost}`;
@@ -4683,7 +4689,7 @@ export function createHiveGame(o: Opts) {
   };
   const raiseJob = (n: number): Job => ({
     key: `raise${n}`, name: n === 1 ? 'Raise a bee' : `Raise ${n} bees`, cost: BEE_COST * n, lvl: 0, max: 0, done: base + n > MAX_SWARM ? "The hive's full." : '', buy: () => raise(n),
-    what: n === 1 ? `1 more tomorrow, and 1 more to feed: ${perBee()}g for the winter.` : `${n} more to feed: ${perBee() * n}g.`,
+    what: n === 1 ? `1 more to feed over winter: ${perBee()}g.` : `${n} more to feed: ${perBee() * n}g.`,
   });
   const jobs = (): Job[] => [
     ...(look ? [] : [raiseJob(1), ...(save.pol >= BEE_COST * 5 && base + 5 <= MAX_SWARM ? [raiseJob(5)] : [])]),
