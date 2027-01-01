@@ -1925,7 +1925,7 @@ export function createHiveGame(o: Opts) {
   };
 
   // ---------------- HUD ----------------
-  const GUIDE_ART = '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 12c-3-2.4-7-3-12-2.6v18c5-.4 9 .2 12 2.6 3-2.4 7-3 12-2.6v-18c-5-.4-9 .2-12 2.6zM20 12v18" fill="none" stroke="#f5b942" stroke-width="2.2" stroke-linejoin="round"/></svg>';
+  const GUIDE_ART = '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 12c-3-2.4-7-3-12-2.6v18c5-.4 9 .2 12 2.6 3-2.4 7-3 12-2.6v-18c-5-.4-9 .2-12 2.6zM20 12v18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>';
   const ICON = {
     line: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18h16l1-10-5 3.5L12 5l-4 6.5L3 8z"/></svg>',
     jar: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v3.5H7zM7.5 6.5C5.5 8 5 9 5 10.5V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8.5c0-1.5-.5-2.5-2.5-4"/><path d="M5 13h14"/></svg>',
@@ -1989,6 +1989,7 @@ export function createHiveGame(o: Opts) {
     <button class="hg-call hg-see" type="button" data-see hidden aria-pressed="false"${coarse ? '' : ' aria-keyshortcuts="V"'}><span class="hg-call-hex"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 20c5-7 10-10 15-10s10 3 15 10c-5 7-10 10-15 10S10 27 5 20z"/><path d="M20 14.5l4.8 2.7v5.6L20 25.5l-4.8-2.7v-5.6z"/></svg></span>${coarse ? '' : '<kbd>V</kbd>'}<span class="hg-call-txt">Bee sight</span></button>
     <button class="hg-guideb" type="button" data-guide-open${coarse ? '' : ' aria-keyshortcuts="G"'}><span class="hg-guideb-hex">${GUIDE_ART}</span><em data-guide-n hidden></em>${coarse ? '' : '<kbd>G</kbd>'}<span class="hg-call-txt">Guide</span></button>
     <p class="hg-toast" data-toast></p>
+    <div class="hg-raid" data-raid role="status" hidden></div>
     <aside class="hg-card" data-card aria-live="polite" hidden></aside>
     <aside class="hg-foes" data-foes aria-live="polite" hidden></aside>
     <button type="button" class="hg-who" data-who hidden></button>
@@ -4587,9 +4588,26 @@ export function createHiveGame(o: Opts) {
     allow0 = canSpend();
     drawAllow();
     showFoes();
+    new Image().src = raidArt(worstToday()); // the afternoon's poster, so it's here by the time it's wanted
     nudge();
     pourHoney(today.made, before);
     toast(today.made > 0 ? `${today.made} nectar made into honey` : 'No nectar today');
+  };
+  // the raid arrives as a poster, slapped over the meadow and torn off again before the first wave's out of the trees
+  // (`nextWave`). Looks only: the clock runs on behind it, and a finger goes straight through
+  const elRaid = $('[data-raid]');
+  let raidT = 0;
+  const worstToday = () => { const ks = foesToday(); return (['euro', 'hornet', 'wasp'] as Foe[]).find((x) => ks.includes(x)) ?? 'wasp'; };
+  const raidArt = (k: Foe) => `/assets/hive/raid/${k}.webp`;
+  const raidPoster = () => {
+    const k = worstToday(), g = GUIDE.find((x) => x.key === k)!;
+    elRaid.dataset.raid = k;
+    elRaid.classList.toggle('is-still', o.reduceMotion);
+    elRaid.innerHTML = `<img alt="" src="${raidArt(k)}"><p class="hg-raid-when"><span>Day ${day}, afternoon</span><span>${plural(waves, 'wave')}</span></p><div><b>${g.name}s</b><p>${AFTER[k]}${bossToday() ? '. A giant hornet too' : ''}</p></div>`;
+    elRaid.hidden = false;
+    elToast.classList.remove('is-on'); // the day's last words are old news
+    clearTimeout(raidT);
+    raidT = window.setTimeout(() => { elRaid.hidden = true; }, o.reduceMotion ? 1400 : 1900);
   };
   const afternoon = () => {
     phase = 'defend';
@@ -4610,7 +4628,7 @@ export function createHiveGame(o: Opts) {
     nextBoss = bossToday() ? 1 : 999; // a giant with the last wave
     stageT = 0;
     tod = 0.55;
-    toast('Afternoon. Here they come', false, true);
+    raidPoster();
     startCoach('coach-pa', paSteps(), 1.2);
   };
   // ---- the night, inside the hive ----
@@ -5633,9 +5651,9 @@ export function createHiveGame(o: Opts) {
   // how far a defence reaches at a level, for the ring drawn round it
   const reachR = (k: TowerKind, l: number) => (k === 'guard' ? reachOfPost(l) : k === 'patch' ? patchR(l) : 0.9);
   const FORM_ART: Record<Form, string> = {
-    heat: '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 6c1.6 6.4 8.5 8.8 8.5 17a8.5 8.5 0 0 1-17 0c0-3.4 1.7-5.8 3.4-7.5.5 2.4 1.7 3.4 2.9 3.7C17.4 15.3 17.4 11 20 6z" fill="none" stroke="#ff8a3a" stroke-width="2" stroke-linejoin="round"/><circle cx="20" cy="25" r="3" fill="#f5b942"/></svg>',
-    forage: '<svg viewBox="0 0 40 40" aria-hidden="true"><g fill="none" stroke="#e7a3ff" stroke-width="2"><circle cx="25" cy="10" r="3.6"/><circle cx="31" cy="15" r="3.6"/><circle cx="29" cy="22" r="3.6"/><circle cx="21" cy="22" r="3.6"/><circle cx="19" cy="15" r="3.6"/></g><circle cx="25" cy="16.5" r="2.6" fill="#f5b942"/><path d="M7 33c4-1 7-4 9-8" stroke="#f5b942" stroke-width="2" stroke-dasharray="2 3" fill="none"/></svg>',
-    queen: '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M9 27l-2-14 7 6 6-10 6 10 7-6-2 14z" fill="none" stroke="#f5b942" stroke-width="2" stroke-linejoin="round"/><path d="M9 32h22" stroke="#f5b942" stroke-width="2" stroke-linecap="round"/></svg>',
+    heat: '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 6c1.6 6.4 8.5 8.8 8.5 17a8.5 8.5 0 0 1-17 0c0-3.4 1.7-5.8 3.4-7.5.5 2.4 1.7 3.4 2.9 3.7C17.4 15.3 17.4 11 20 6z" fill="none" stroke="#ff8a3a" stroke-width="2" stroke-linejoin="round"/><circle cx="20" cy="25" r="3" fill="currentColor"/></svg>',
+    forage: '<svg viewBox="0 0 40 40" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="25" cy="10" r="3.6"/><circle cx="31" cy="15" r="3.6"/><circle cx="29" cy="22" r="3.6"/><circle cx="21" cy="22" r="3.6"/><circle cx="19" cy="15" r="3.6"/></g><circle cx="25" cy="16.5" r="2.6" fill="currentColor"/><path d="M7 33c4-1 7-4 9-8" stroke="currentColor" stroke-width="2" stroke-dasharray="2 3" fill="none"/></svg>',
+    queen: '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M9 27l-2-14 7 6 6-10 6 10 7-6-2 14z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 32h22" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
   };
   /** a guard post at its best, that could be more than one */
   const canGrow = (t: Tower) => t.kind === 'guard' && t.lvl === TOWERS.guard.cost.length && !t.form && !t.broke && sighted();
@@ -5724,9 +5742,9 @@ export function createHiveGame(o: Opts) {
   type ShopKey = 'reducer' | TowerKind;
   const SHOP: { key: ShopKey; name: string; does: string; icon: string }[] = [
     { key: 'reducer', name: 'Reducer', does: 'Narrows the way in. Wasps steal far less, and anything that gets in does half the damage. It goes on straight away', icon: '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M8 30a12 12 0 0 1 24 0z" fill="#e0a24a"/><path d="M11 24h18M14 19h12" stroke="#b97a2a" stroke-width="1.6"/><rect x="12" y="27" width="16" height="4" rx="1" fill="#7a5532"/><rect x="18" y="28" width="4" height="2.4" fill="#120a05"/></svg>' },
-    { key: 'guard', name: TOWERS.guard.name, does: `${TOWERS.guard.what}. Upgrade it for more of them, further out`, icon: '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 7l11 6.4v12.8L20 32.6 9 26.2V13.4z" fill="none" stroke="#f5b942" stroke-width="2"/><g transform="translate(20 20)"><ellipse rx="5.4" ry="3.6" fill="#f5b942"/><path d="M-1-3.4v6.8M2-3.1v6.2" stroke="#0a0a0e" stroke-width="1.4"/></g></svg>' },
+    { key: 'guard', name: TOWERS.guard.name, does: `${TOWERS.guard.what}. Upgrade it for more of them, further out`, icon: '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 7l11 6.4v12.8L20 32.6 9 26.2V13.4z" fill="none" stroke="currentColor" stroke-width="2"/><g transform="translate(20 20)"><ellipse rx="5.4" ry="3.6" fill="currentColor"/><path d="M-1-3.4v6.8M2-3.1v6.2" stroke="#0a0a0e" stroke-width="1.4"/></g></svg>' },
     { key: 'patch', name: TOWERS.patch.name, does: TOWERS.patch.what, icon: '<svg viewBox="0 0 40 40" aria-hidden="true"><ellipse cx="20" cy="25" rx="14" ry="6" fill="#8a4f1c"/><ellipse cx="17" cy="23.5" rx="6" ry="2" fill="#c27a32" opacity=".8"/><path d="M14 18c0-4 3-5 3-9M24 18c0-3 2-4 2-7" stroke="#c27a32" stroke-width="2" fill="none" stroke-linecap="round"/></svg>' },
-    { key: 'trap', name: TOWERS.trap.name, does: `${TOWERS.trap.what}. Bigger jars hold more`, icon: '<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="12" y="11" width="16" height="22" rx="4" fill="rgba(242,239,232,.12)" stroke="#f2efe8" stroke-width="1.6"/><rect x="11" y="8" width="18" height="4" rx="1" fill="#c9c5cf"/><rect x="13.5" y="24" width="13" height="7.5" rx="2.5" fill="#e0a24a" opacity=".85"/></svg>' },
+    { key: 'trap', name: TOWERS.trap.name, does: `${TOWERS.trap.what}. Bigger jars hold more`, icon: '<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="12" y="11" width="16" height="22" rx="4" fill="rgba(242,239,232,.12)" stroke="currentColor" stroke-width="1.6"/><rect x="11" y="8" width="18" height="4" rx="1" fill="#c9c5cf"/><rect x="13.5" y="24" width="13" height="7.5" rx="2.5" fill="#e0a24a" opacity=".85"/></svg>' },
   ];
   const iconOf = (k: ShopKey) => SHOP.find((x) => x.key === k)!.icon;
   // the strip holds what isn't put on a ring; the defences are built from the rings themselves
