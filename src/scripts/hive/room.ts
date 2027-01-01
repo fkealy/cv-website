@@ -5,6 +5,7 @@
 // you lean in over it.
 // It's all in metres: x along the bench, y up, z out from the window wall, which is at 0. The middle's at z 2.
 import * as THREE from 'three';
+import { seeded } from './grass';
 import { createPace } from './pace';
 import { ROOM, WALLS } from './shed-where';
 
@@ -58,14 +59,30 @@ function flatWalls() {
   return g;
 }
 
-/** what's out of the window: far off, so it moves the right way as you do */
+/** what's out of the window, painted in dabs like the meadow: far off, so it moves the right way as you do */
 function outside() {
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
-  const x = c.getContext('2d')!, sky = x.createLinearGradient(0, 0, 0, 330);
-  sky.addColorStop(0, '#a9c4cf'); sky.addColorStop(0.6, '#f0dcb4'); sky.addColorStop(1, '#f8d9a0');
-  x.fillStyle = sky; x.fillRect(0, 0, 1024, 512);
-  const hills: [string, number, number, number][] = [['#a9b190', 292, 26, 0.006], ['#86986a', 318, 18, 0.011], ['#5f7d42', 346, 7, 0.05], ['#7f9a48', 366, 3, 0.02]];
-  hills.forEach(([col, y, tall, k], n) => { x.fillStyle = col; x.beginPath(); x.moveTo(0, 512); for (let i = 0; i <= 1024; i += 4) x.lineTo(i, y - tall * (Math.sin(i * k + n * 2) + 0.5 * Math.sin(i * k * 2.7 + n) + (n === 2 ? 0.8 * Math.sin(i * 0.31) : 0))); x.lineTo(1024, 512); x.fill(); });
+  const W = 1536, H = 768, c = document.createElement('canvas'), x = c.getContext('2d')!, rnd = seeded(41), r = (a: number, b: number) => a + (b - a) * rnd(); c.width = W; c.height = H;
+  const pick = (of: string[]) => of[Math.floor(rnd() * of.length)];
+  const dab = (X: number, Y: number, long: number, wide: number, turn: number, col: string, a = 1) => { x.globalAlpha = a; x.fillStyle = col; x.beginPath(); x.ellipse(X, Y, long, wide, turn, 0, 7); x.fill(); };
+  const sky = x.createLinearGradient(0, 0, 0, 470);
+  sky.addColorStop(0, '#9dbdca'); sky.addColorStop(0.55, '#e9d9b8'); sky.addColorStop(1, '#fbdca2');
+  x.fillStyle = sky; x.fillRect(0, 0, W, H);
+  for (let i = 0; i < 150; i++) dab(r(0, W), r(60, 400), r(60, 190), r(3, 11), r(-0.05, 0.03), pick(['#fff3d6', '#f7e0b4', '#c9d5cf']), 0.13);
+  // the land, far to near: each hill's a wash with strokes lying along it
+  const line = (X: number, n: number) => [398, 432, 470, 506][n] - [34, 24, 12, 5][n] * (Math.sin(X * [0.0042, 0.0071, 0.011, 0.01][n] + n * 2.1) + 0.4 * Math.sin(X * [0.011, 0.019, 0.03, 0.03][n] + n));
+  const inks = [['#9fac98', '#adb79c', '#93a392'], ['#86986b', '#98a670', '#76895f'], ['#6c8848', '#7f9a4c', '#5c7740'], ['#7c9440', '#93a848', '#667d36', '#a8b455']];
+  const oak = (X: number, Y: number, k: number) => {
+    x.globalAlpha = 1; x.strokeStyle = '#3d2c1b'; x.lineWidth = 7 * k; x.beginPath(); x.moveTo(X, Y); x.lineTo(X + 2 * k, Y - 34 * k); x.stroke();
+    for (const [cols, n, lift] of [[['#2f4220', '#384d24'], 150, 0], [['#4b6529', '#57722e'], 130, 5], [['#7c9138', '#94a445'], 60, 12]] as [string[], number, number][])
+      for (let i = 0; i < n; i++) { const a = r(0, 6.28), d = Math.sqrt(rnd()) * (1 - lift * 0.022); dab(X + (Math.cos(a) * 40 * d - lift * 0.6) * k, Y - (58 + lift + Math.sin(a) * 29 * d) * k, r(4, 7) * k, r(2, 3.6) * k, r(0, 3), pick(cols), 0.95); }
+  };
+  inks.forEach((cols, n) => {
+    x.globalAlpha = 1; x.fillStyle = cols[0]; x.beginPath(); x.moveTo(0, H); for (let i = 0; i <= W; i += 6) x.lineTo(i, line(i, n)); x.lineTo(W, H); x.fill();
+    for (let i = 0; i < 900; i++) { const X = r(0, W), Y = line(X, n) + 3 + (n === 3 ? r(0, 1) ** 1.6 * 260 : r(0, 46)), near = n === 3 ? 1 + (Y - 500) / 90 : 1; dab(X, Y, r(7, 20) * near, r(0.8, 2) * near, r(-0.16, 0.06), pick(cols), 0.5); }
+    if (n === 1) for (let i = 0; i < 9; i++) oak(r(0, W), line(0, 1) + r(4, 22), r(0.28, 0.42));
+    if (n === 2) { for (const X of [90, 330, 612, 905, 1190, 1430]) oak(X + r(-30, 30), line(X, 2) + 12, r(0.75, 1.15)); for (let i = 0; i < 2600; i++) { const X = r(0, W), up = rnd(); dab(X, line(X, 3) - 3 - up * 15, r(3, 6), r(1.8, 3.2), r(0, 3), up > 0.62 ? pick(['#7f9539', '#6d8735']) : pick(['#33481f', '#44602a', '#3c5425']), 0.95); } }
+  });
+  for (let i = 0; i < 420; i++) { const Y = 520 + rnd() ** 1.4 * 240, k = 1 + (Y - 500) / 110; dab(r(0, W), Y, 2.1 * k, 1.5 * k, 0, pick(['#d85c8c', '#f3e9d2', '#e8bb3a', '#c9486f']), 0.9); }
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
   const m = new THREE.Mesh(new THREE.PlaneGeometry(34, 17), new THREE.MeshBasicMaterial({ map }));
   m.position.set(0, 3.1, -12);
