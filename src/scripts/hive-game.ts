@@ -51,7 +51,8 @@ import { fateOf, FULL, sayOf, tagOf, thenOf } from './hive/fate';
 import { type Gift, giftsFor, GIFTS, type GiftKey } from './hive/gifts';
 import { courseOf, type Day, usualOf, USUAL } from './hive/course';
 import { painting } from './hive/paintings';
-import { costs, forJars, rowHTML, survive } from './hive/winter';
+import { createFrost } from './hive/frost';
+import { coldOf, costs, FLAKE, jarPic, outlook } from './hive/winter';
 import { haul, inJars, JAR, jarNow, jarsIn, lootOf, sizeOf, SIZES } from './hive/honey';
 import { createPostEffects } from './hive/post-effects';
 import { BALL_COOK, BALL_EVERY, BALL_GIANT, BALL_R, BITE, FED, FOCUS, FORAGE_RATE, holdsOf, mendOf, reachOfPost, SHRUG, SORTIE, type Form, FORM_KEYS, FORMS, postName, STING, WORTH } from './hive/posts';
@@ -1953,6 +1954,7 @@ export function createHiveGame(o: Opts) {
   }
   hud.innerHTML = `
     <div class="hg-hurt" data-hurt aria-hidden="true"></div>
+    <div class="hg-frost" data-frost aria-hidden="true"><canvas></canvas></div>
     <p class="hg-jarsay" data-jarsay></p>
     <div class="hg-world" aria-hidden="true">
       <div class="hg-hivebar" data-hivebar>
@@ -2166,7 +2168,7 @@ export function createHiveGame(o: Opts) {
   type Dot = { el: HTMLElement; k: 'n' | 'p'; amt: number; sx: number; sy: number; cx: number; cy: number; t: number; dur: number };
   const dots: Dot[] = [];
   let flyN = 0, flyP = 0, broodWas = 0, fedAt = { n: 0, p: 0 };
-  const elHurt = $('[data-hurt]'), elWorld = $('.hg-world'), elHiveBar = $('[data-hivebar]'), elHiveNum = $('[data-hivebar-num]'), elBadge = $('[data-badge]');
+  const elHurt = $('[data-hurt]'), elWorld = $('.hg-world'), elFrost = $('[data-frost]'), elNsay = $('.hg-nsay'), frost = createFrost(elFrost), elHiveBar = $('[data-hivebar]'), elHiveNum = $('[data-hivebar-num]'), elBadge = $('[data-badge]');
   const elHiveCells = [...elHiveBar.querySelectorAll<HTMLElement>('.hg-cells s')].map((c) => ({ c, fill: c.querySelector('em')!, lag: c.querySelector('u')! }));
   // numbers that float up from where something happened: a hit on the hive,
   // a bee lost or gained. Anchored in the world, so they ride with the camera
@@ -4702,7 +4704,7 @@ export function createHiveGame(o: Opts) {
     }]),
   ];
   const drawJobs = () => {
-    { const c = look ? null : courseNow(); $('[data-bank-jar]').innerHTML = c ? `${survive(c)}. ${forJars(c)}` : ''; }
+    { const c = look ? null : courseNow(); $('[data-bank-jar]').innerHTML = c ? outlook(c) : ''; frost(c && step === 'spend' ? coldOf(c.bees, c.lost) : 0); }
     const held = (document.activeElement as HTMLElement | null)?.dataset?.job;
     elJobs.innerHTML = jobs().map((j) => {
       const short = j.cost - save.bank, pips = j.max ? `<span class="hg-up-lvl" role="img" aria-label="Level ${j.lvl} of ${j.max}">${Array.from({ length: j.max }, (_, i) => `<i${i < j.lvl ? ' class="on"' : ''}></i>`).join('')}</span>` : '';
@@ -4956,9 +4958,9 @@ export function createHiveGame(o: Opts) {
     $('[data-hv-left]').textContent = `${w.left}g`;
     const say = $('[data-hv-say]');
     say.classList.toggle('is-bad', w.lost > 0);
-    const html = `${rowHTML(beesNow(), w.lost)}<span>${w.lost ? `${plural(w.lost, 'bee')} won't survive winter.${take && !afterWinter(save.bank, 0, beesNow(), perBee()).lost ? ' Put less in the jar and they will.' : ''}`
-      : take ? 'Every bee will survive winter.' : 'Every bee will survive winter. No jars, though.'}</span>`;
-    if (say.innerHTML !== html) say.innerHTML = html;
+    say.textContent = w.lost ? `${plural(w.lost, 'bee')} won't survive winter.${take && !afterWinter(save.bank, 0, beesNow(), perBee()).lost ? ' Put less in the jar and they will.' : ''}`
+      : take ? 'Every bee will survive winter.' : 'Every bee will survive winter. No jars, though.';
+    if (step === 'harvest') frost(coldOf(beesNow(), w.lost));
     const sz = worthOf(take, h.pure), up = SIZES[sizeOf(take)], better = sz > sizeOf(take);
     $('[data-hv-size]').textContent = jarsIn(take) ? inJars(take) : 'In the jar';
     const pick = giftsFor(sz, save.gifts).length, more = !better && up && Number(elTake.max) >= up.at ? ` ${up.jars} jars get you something better.` : '';
@@ -5074,6 +5076,8 @@ export function createHiveGame(o: Opts) {
   };
   const showStep = (name: string) => {
     step = name;
+    elNsay.prepend(elFrost); // behind the words, over the dark they're on
+    frost(0);
     elNight.querySelectorAll<HTMLElement>('[data-step]').forEach((s) => (s.hidden = s.dataset.step !== name));
     if (name !== 'tally' && name !== 'look') elNight.classList.remove('is-arriving');
     elNight.dataset.at = name;
@@ -5589,14 +5593,12 @@ export function createHiveGame(o: Opts) {
     const c = radialPeek ? priceOf(radialPeek) : !elPop.hidden ? popCost : peek && !(peek === 'reducer' && reducer) ? shopCost(peek) : 0;
     return Math.max(0, Math.min(c, canSpend()) - today.gift);
   };
-  /** what's gone into this season's honey, the most of it first */
-  const mixNow = () => honeyOf(season.flowers).mix;
   /** what spending this does to the harvest, said before it's spent: who won't survive the winter for it, or else what it takes from the jars */
   const courseCost = (cost: number) => {
     const spent = Math.max(0, cost - today.gift);
     if (!spent) return '';
     const c = costs(courseNow(), courseNow(spent));
-    return `<p class="hg-pop-jar${c.bees ? ' is-bees' : ''}">${c.bees ? '<i class="hg-wbee"></i>' : ICON.jar}<span>${c.say}</span></p>`;
+    return `<p class="hg-pop-jar${c.bees ? ' is-bees' : ''}">${c.bees ? FLAKE : ICON.jar}<span>${c.say}</span></p>`;
   };
   // what's in the pot (the bank and today's honey), and how much of it the hive will spend today
   const purse = () => save.bank + honey - today.honey0;
@@ -7500,10 +7502,12 @@ export function createHiveGame(o: Opts) {
     });
     // at midday, up over the trees, clear of the rings: who'll survive the winter and what there'll be to take. On a
     // phone what's being looked at is up there too, and says it itself
+    if (phase !== 'night') { if (elFrost.parentNode !== hud) elHurt.after(elFrost); const c = phase === 'build' && !coach && !paused ? courseNow(eyeing()) : null; frost(c ? coldOf(c.bees, c.lost) : 0); }
     { const say = phase === 'build' && !coach && !choosing() && !paused && !elHint.textContent && (!!elPop.hidden || o.root.clientWidth >= 760);
       elJarSay.classList.toggle('is-on', say);
       if (say) {
-        const c = courseNow(eyeing()), mix = mixNow(), html = `<span>${nightsTo(day) ? `At harvest, day ${day + nightsTo(day)}` : 'At harvest tonight'}</span>${rowHTML(c.bees, c.lost)}<em>${survive(c)}</em><em>${forJars(c)}</em>${mix.length ? `${mixBar(mix)}<small>${pct(mix[0][1])}% ${plain(mix[0][0])}</small>` : ''}`;
+        const c = courseNow(eyeing()), html = `${c.lost ? FLAKE : jarPic(c.jars ? 1 : c.part / JAR, honeyOf(season.flowers).col)}<span>${outlook(c)}</span>`;
+        elJarSay.classList.toggle('is-cold', c.lost > 0);
         if (elJarSay.innerHTML !== html) elJarSay.innerHTML = html;
         const over = elWho.offsetHeight ? elWho : elTime;
         elJarSay.style.transform = `translate(-50%, ${(over.getBoundingClientRect().bottom - o.root.getBoundingClientRect().top + 8).toFixed(1)}px)`;

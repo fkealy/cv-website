@@ -1,0 +1,14 @@
+/* Winter on the glass (src/scripts/hive/frost.ts). --frost is how cold, 0 to 1 */
+@property --frost { syntax: '<number>'; inherits: true; initial-value: 0; }
+.hg-frost {
+  --frost: 0; --in: calc(104% - var(--frost) * 58%);
+  position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: 0; transition: --frost 0.9s cubic-bezier(0.2, 0.7, 0.3, 1), opacity 0.5s;
+  background: linear-gradient(rgba(196, 228, 246, 0.34), rgba(150, 196, 226, 0.34)); mask-image: radial-gradient(farthest-corner at 50% 50%, transparent var(--in), rgba(0, 0, 0, 0.8) calc(var(--in) + 24%), #000 calc(var(--in) + 42%));
+}
+.hg-nsay { isolation: isolate; }
+.hg-nsay > .hg-frost { position: fixed; z-index: -1; }
+.hg-nsay > .hg-frost.is-on { opacity: 0.8; }
+.hg-nsay:has(> .hg-frost.is-on) :is(h2, p, dt, dd) { text-shadow: 0 0 3px #08090c, 0 0 9px #08090c; }
+.hg-frost.is-on { opacity: 1; }
+.hg-frost canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+@media (prefers-reduced-motion: reduce) { .hg-frost { transition: none; } }

@@ -6,7 +6,6 @@
 import { type Course, another } from './course';
 import { JAR, type JarNow } from './honey';
 import { scrap } from './paintings';
-import { marksOf } from './winter';
 import { cameTotal, listOf, type NightReport, plural, WHO } from './night';
 
 export type NightSlide = { key: 'honey' | 'raid' | 'bees'; paper: string; ink: string; under: string; dim: string; html: string };
@@ -42,7 +41,8 @@ export const sharedOut = (t: Told) => {
   const by = t.on - t.day === 1 ? 'at harvest, tomorrow night' : `at harvest, day ${t.on}`;
   return {
     yours: Array.from({ length: Math.min(3, n - skip) }, (_, x) => ({ was: full(was, x + skip), now: full(now, x + skip), to: Math.max(full(now, x + skip), full(to, x + skip)) })),
-    bees: marksOf(w.bees, w.lost),
+    /** how much of the bees' box winter takes */
+    cold: w.bees ? w.lost / w.bees : 0,
     take: now.jars ? jars_(now.jars) : `${now.part}g`, and: now.jars && now.part ? `and ${now.part}g` : '',
     soon: !c ? '' : c.short ? 'nothing' : `about ${c.jars ? jars_(c.jars) : `${Math.round(c.spare / 5) * 5}g`}`, by,
     keep: w.lost ? `${w.bees - w.lost} of ${w.bees}` : 'All of them', of: w.lost ? `Each needs ${w.each}g to get through` : `They eat first, ${w.each}g each`,
@@ -50,13 +50,12 @@ export const sharedOut = (t: Told) => {
 };
 const hivePic = (h: ReturnType<typeof sharedOut>) => {
   const each = 88 / h.yours.length, boxes = h.yours.map((b, i) => ({ ...b, y: 18 + 88 - each * (i + 1), h: each }));
-  // the bees themselves, in the bottom box, in 1 row or 2. The ones who won't survive are only an outline
-  const { n, out } = h.bees, cols = n > 5 ? Math.ceil(n / 2) : n, rows = n > 5 ? 2 : 1, w = Math.min(20, 84 / cols), tall = w * 0.66;
-  const bee = (i: number) => { const x = 55 + ((i % cols) - ((i < cols ? cols : n - cols) - 1) / 2) * w, y = 129 + (Math.floor(i / cols) - (rows - 1) / 2) * 19, a = w * 0.43, b = tall / 2, gone = i >= n - out; return `<g style="--d:${i}" class="nw-bee"><ellipse cx="${x.toFixed(1)}" cy="${y}" rx="${a.toFixed(1)}" ry="${b.toFixed(1)}" fill="${gone ? 'none' : 'var(--under)'}" stroke="var(--ink)" stroke-width="1.8"${gone ? ' stroke-dasharray="2.4 2"' : ''}/>${gone ? '' : `<path d="M${(x - a * 0.3).toFixed(1)} ${(y - b * 0.95).toFixed(1)}v${(b * 1.9).toFixed(1)}M${(x + a * 0.3).toFixed(1)} ${(y - b * 0.95).toFixed(1)}v${(b * 1.9).toFixed(1)}" stroke="var(--ink)" stroke-width="${(a * 0.3).toFixed(1)}"/>`}</g>`; };
+  // the bottom box is the bees, warm as far as they'll survive the winter and ice past that, with a ragged edge
+  const ice = 100 - 90 * h.cold, edge = [0, 5.75, 11.5, 17.25, 23, 28.75, 34.5, 40.25, 46].map((y, i) => `${(ice + (i % 2 ? -7 : 3)).toFixed(1)} ${106 + y}`).join('L');
   return `<svg viewBox="0 0 110 170" aria-hidden="true"><defs><pattern id="nw-st" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0h4v8H0z" fill="var(--under)"/></pattern></defs>
   <path d="M18 158v10M92 158v10" stroke="var(--ink)" stroke-width="7"/>
   ${boxes.map((b) => `<path d="M10 ${b.y}h90v${b.h}H10z" fill="#fbdc74"/><path class="nw-to" style="--k:${k(b.to)}" d="M10 ${b.y}h90v${b.h}H10z" fill="url(#nw-st)"/><path class="nw-now" style="--k:${k(b.now)};--was:${k(b.was)}" d="M10 ${b.y}h90v${b.h}H10z" fill="var(--under)"/><path d="M10 ${b.y}h90v${b.h}H10z" fill="none" stroke="var(--ink)" stroke-width="4.5"/>`).join('')}
-  <path d="M10 106h90v46H10z" fill="#fbdc74" stroke="var(--ink)" stroke-width="4.5"/>${Array.from({ length: n }, (_, i) => bee(i)).join('')}
+  <path d="M10 106h90v46H10z" fill="var(--under)"/>${h.cold ? `<path d="M100 106L${edge}L100 152z" fill="#d9f0fa" stroke="var(--ink)" stroke-width="2"/><path d="M86 117v24M76 123l20 12M76 135l20-12" stroke="#5b9cbd" stroke-width="2.6" stroke-linecap="round"/>` : ''}<path d="M10 106h90v46H10z" fill="none" stroke="var(--ink)" stroke-width="4.5"/>
   <path d="M4 106h102" stroke="var(--ink)" stroke-width="8"/><path d="M2 155h106" stroke="var(--ink)" stroke-width="8"/>
   <path d="M5 5h100v13H5z" fill="var(--ink)"/></svg>`;
 };

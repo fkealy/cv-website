@@ -10,6 +10,7 @@ import '../styles/hive/post.css';
 import '../styles/hive/poster.css';
 import '../styles/hive/arrival.css';
 import '../styles/hive/finders.css';
+import '../styles/hive/frost.css';
 ---
 
 <V2Layout nav="none" noZoom title="Hold the hive — fkealy" description="Wasps, then hornets, are coming for the hive. Steer the swarm and it stings for you. A game, from fkealy in Bristol." ogImage="/og-hive.png?v=1" ogImageAlt="Hold the hive: a swarm of honeybees over a honeycomb, and a hornet coming in" favicon={{ href: '/hive-app/favicon-64.png', type: 'image/png' }}>
@@ -732,23 +733,20 @@ import '../styles/hive/finders.css';
   /* what's in the season's jar, over the jar itself */
   .hg-jarsay { position: absolute; left: 50%; top: 0; z-index: 3; margin: 0; padding: 0.3rem 0.6rem; border-radius: 999px; background: rgba(9, 8, 10, 0.78); color: #f2efe8; font-size: 0.8rem; line-height: 1.2; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.25s; }
   .hg-jarsay.is-on { opacity: 1; }
-  .hg-jarsay:has(small) { display: grid; gap: 0.25rem; border-radius: 0.8rem; text-align: center; }
-  .hg-jarsay:has(em) { display: grid; gap: 0.25rem; border-radius: 0.8rem; text-align: center; }
-  .hg-jarsay em { font-style: normal; font-size: 0.75rem; line-height: 1.15; color: #ffe3a3; }
-  /* who survives the winter: a bee each, and an outline for whoever won't */
-  .hg-wrow { display: flex; justify-content: center; gap: 0.2rem; }
-  .hg-wrow i, .hg-wbee { flex: none; display: inline-block; width: 1rem; height: 0.66rem; border-radius: 50%; background: linear-gradient(90deg, transparent 28%, #141013 28% 42%, transparent 42% 58%, #141013 58% 72%, transparent 72%), #f5b942; }
-  .hg-wrow .is-out { background: none; border: 1.5px dashed #a9a2ad; box-sizing: border-box; }
-  .hg-jarsay small { font-size: 0.75rem; line-height: 1.1; color: #c9c5cf; }
-  @media (max-width: 360px) { .hg-jarsay small { display: none; } .hg-jarsay:has(em) { padding: 0.25rem 0.45rem; } .hg-jarsay .hg-wrow { gap: 0.1rem; } }
+  .hg-jarsay { display: flex; align-items: center; gap: 0.45rem; transition: opacity 0.3s, background 0.5s, color 0.5s; }
+  .hg-jarsay .hg-jarpic { flex: none; width: 1.1rem; height: 1.3rem; }
+  .hg .hg-flake { flex: none; width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .hg-jarsay.is-cold { background: #dff2fb; color: #12303f; }
+  .hg-pop-jar.is-bees, .hg-nsay .hg-hv-say.is-bad { color: #c4e8f8; }
   /* what's in the honey, in the flowers' colours. The notches are where it gets a name, and where it's pure */
   .hg-mix { position: relative; display: flex; gap: 1px; height: 0.5rem; border-radius: 999px; overflow: hidden; background: rgba(242, 239, 232, 0.18); }
   .hg-mix i { flex: 0 1 0; min-width: 2px; }
   .hg-mix::before, .hg-mix::after { content: ''; position: absolute; top: 0; bottom: 0; left: 45%; width: 2px; background: #0c0a08; box-shadow: 1px 0 rgba(242, 239, 232, 0.6); }
   .hg-mix::after { left: 75%; }
-  .hg-jarsay b, .hg-bank small b { font-family: var(--font-mono); font-weight: 500; color: #f5b942; }
+  .hg-jarsay.is-cold b { color: inherit; }
+  .hg-bank small b { font-family: var(--font-mono); font-weight: 500; color: #f5b942; }
   .hg-bank small { font-size: 0.8rem; color: #c9c5cf; text-transform: none; letter-spacing: 0; }
-  .hg-nsay .hg-bank small b { font-size: inherit; }
+  .hg .hg-bank small b { font: inherit; font-weight: 700; }
   .hg-nsay .hg-hv-gets { margin: 0; font-size: 0.9rem; line-height: 1.35; color: #f5b942; }
   .hg .hg-pop-opt {
     display: grid; grid-template-columns: 2.2rem minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 0.6rem; row-gap: 0.1rem; align-items: center; text-align: left;
@@ -1622,7 +1620,7 @@ import '../styles/hive/finders.css';
     .hg-nightin[data-at='spend'] .hg-nsay h2 { margin: 0; font-size: 2rem; }
     .hg-nightin[data-at='spend'] [data-step='spend'] { display: contents; }
     .hg-nightin[data-at='spend'] .hg-bank span { display: none; }
-    .hg-nightin[data-at='spend'] .hg-bank b { font-size: 1.3rem; }
+    .hg-nightin[data-at='spend'] .hg-bank b:not(small b) { font-size: 1.3rem; }
     .hg-nightin[data-at='spend'] .hg-stepdots { display: none; }
     .hg-nightin[data-at='spend'] .hg-nsay { max-height: 90%; padding-top: 1.1rem; }
     .hg-jobs { grid-column: 1 / -1; margin-top: 0.5rem; }
@@ -1635,7 +1633,7 @@ import '../styles/hive/finders.css';
   .hg .hg-find { display: grid; justify-items: center; align-content: start; min-width: 0; padding: 0.2rem 0.2rem 0.35rem; border: 0; border-radius: 6px; background: none; color: #2c2420; text-align: center; }
   .hg .hg-find:hover { background: rgba(232, 169, 44, 0.2); }
   .hg .hg-find:focus-visible { outline: 2.5px solid #7d4f00; outline-offset: -1px; }
-  .hg-find .hg-paint { display: block; width: min(100%, 13rem, 20svh); height: auto; }
+  .hg-find .hg-paint { display: block; width: min(100%, 13rem, 18svh); height: auto; }
   .hg .hg-find b { font: 700 1.4rem/1 'Keeper', var(--font-body); color: inherit; text-wrap: balance; }
   @media (max-height: 500px) { .hg-finds { margin-top: 0.3rem; padding-block: 0.2rem; } .hg-find .hg-paint { width: min(100%, 13svh); } .hg .hg-find b { font-size: 1.15rem; } .hg .hg-find small { margin-top: 0; font-size: 0.75rem; } [data-step='finds'] .hg-small { display: none; } }
   .hg .hg-find small { margin-top: 0.15rem; font-size: 0.8rem; font-weight: 700; color: #a92e1b; }
@@ -1670,9 +1668,7 @@ import '../styles/hive/finders.css';
   .hg-hv-take::-moz-range-thumb { width: 1.9rem; height: 2.1rem; border: 0; border-radius: 0; background: #ffd57a; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
   .hg .hg-hv-take:focus-visible { outline: 2px solid #fff2cf; outline-offset: -2px; border-radius: 10px; }
   .hg-hv-take:disabled { opacity: 0.35; }
-  .hg-hv-say .hg-wrow { justify-content: start; margin-bottom: 0.4rem; }
   .hg-nsay .hg-hv-say { min-height: 2.7em; margin-top: 0.2rem; font-size: 0.9rem; line-height: 1.35; }
-  .hg-nsay .hg-hv-say.is-bad { color: #ff8a6a; }
   /* the shelf: jars on boards */
   .hg-shelf { list-style: none; margin: 1.1rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(8.6rem, 1fr)); gap: 1.4rem 0; text-align: center; }
   .hg-shelf.is-short { grid-template-columns: repeat(3, minmax(0, 1fr)); }

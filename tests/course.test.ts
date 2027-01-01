@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { another, courseOf, type Day, usualOf } from '../src/scripts/hive/course';
-import { costs, forJars, marksOf, survive } from '../src/scripts/hive/winter';
+import { coldOf, costs, outlook } from '../src/scripts/hive/winter';
 import { JAR } from '../src/scripts/hive/honey';
 
 const days: Day[] = [[1, 50, 9], [2, 80, 12], [3, 90, 15], [4, 100, 18]];
@@ -26,19 +26,20 @@ test('spending moves it, and the winter is told in bees', () => {
   // 21 bees by then, and 168g to feed them. There's 90 to come
   expect([at(0).bees, at(0).short, at(0).lost]).toEqual([21, 78, 7]); // a third at most, as the harvest has it
   expect(at(0).feeds).toBe(80);
-  expect([survive(at(0)), forJars(at(0))]).toEqual(["About <b>7 bees</b> won't survive winter", 'No honey left for a jar']);
-  expect([survive(at(150)), at(150).lost]).toEqual(['All your bees survive winter', 0]);
-  expect(forJars(at(150))).toContain('not quite a jar');
-  expect(forJars(at(600))).toContain('2 jars');
+  expect(outlook(at(0))).toBe("About <b>7 bees</b> won't survive winter");
+  expect(at(150).lost).toBe(0);
+  expect(outlook(at(150))).not.toContain('winter'); // nobody's in trouble, so there's nothing to say about it
+  expect(outlook(at(150))).toContain('not quite a jar');
+  expect(outlook(at(600))).toContain('2 jars');
   // a price says who it costs, or else what it takes from the jars
   expect(costs(at(150), at(70))).toEqual({ bees: true, say: "About <b>1 bee</b> won't survive winter" });
   expect(costs(at(600), at(300)).bees).toBe(false);
   expect(another(courseOf({ pot: 0, bees: 50, perBee: 8, days, left: 1, nights: 1 }))).toBe(''); // never asks for a day they couldn't have
 });
 
-test('the row of bees always shows somebody missing when somebody is', () => {
-  expect(marksOf(6, 1)).toEqual({ n: 6, out: 1 });
-  expect(marksOf(60, 1)).toEqual({ n: 12, out: 1 });
-  expect(marksOf(60, 20)).toEqual({ n: 12, out: 4 });
-  expect(marksOf(30, 0).out).toBe(0);
+test('frost comes with the first bee lost, and the worst winter there is is the coldest', () => {
+  expect(coldOf(30, 0)).toBe(0);
+  expect(coldOf(30, 1)).toBeGreaterThan(0.4);
+  expect(coldOf(30, 5)).toBeLessThan(coldOf(30, 8));
+  expect(coldOf(30, 10)).toBe(1);
 });
