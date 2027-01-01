@@ -1,0 +1,27 @@
+/* The Finders Keepers poster (src/scripts/hive/poster.ts). It's set at 360 by 514 and scaled from there, on the wall and up close */
+.ps-sheet { --ink: #141013; --ground: #f7c21b; --cut: var(--ground); position: absolute; left: 0; top: 0; box-sizing: border-box; display: flex; flex-direction: column; width: 360px; height: 514px; padding: 16px 18px 14px; transform-origin: 0 0; background: var(--ground); color: var(--ink); overflow: hidden; text-align: left; font-family: var(--font-body); box-shadow: 0 2px 3px rgba(20, 8, 0, 0.45), 0 10px 22px rgba(20, 8, 0, 0.4); }
+.ps-sheet.is-paper { --ground: #efeae0; }
+.ps-sheet.is-orange { --ground: #f0612a; }
+/* it came folded in 4, and it's old paper */
+.ps-sheet::after { content: ''; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; background: linear-gradient(90deg, transparent 49.7%, rgba(66, 38, 12, 0.28) 50%, transparent 50.6%), linear-gradient(transparent 49.8%, rgba(66, 38, 12, 0.28) 50%, transparent 50.5%), linear-gradient(115deg, transparent 50%, rgba(66, 38, 12, 0.08) 50%), url('/assets/hive/shop/grain.webp'); }
+.ps-sheet .ps-name { display: block; font: 900 47px/0.9 var(--font-display); text-transform: uppercase; white-space: nowrap; color: inherit; }
+.hg .ps-sheet p { margin: 0; color: inherit; font-size: 17px; font-weight: 600; line-height: 1.25; }
+.hg .ps-sheet .ps-when { display: flex; justify-content: space-between; margin-top: 8px; padding-top: 6px; border-top: 3px solid; }
+.ps-sheet > img { flex: 1; min-height: 0; width: 100%; padding: 6px 0; object-fit: contain; }
+.ps-lead { display: flex; align-items: center; justify-content: space-between; font: 900 50px/0.9 var(--font-display); text-transform: uppercase; }
+.ps-lead b { font: inherit; }
+.ps-sheet ul { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; margin: 8px 0 0; padding: 6px 0 0; border-top: 3px solid; list-style: none; font-size: 17px; font-weight: 600; line-height: 1.5; }
+.ps-sheet li { display: flex; align-items: center; justify-content: space-between; }
+
+/* on the wall, with a pin in each top corner */
+.hg-shed-it.is-poster > .hg-shed-far { inset: 0; }
+.hg-shed-it.is-poster > .hg-shed-far > i { position: absolute; top: 0.5%; width: 9%; aspect-ratio: 1; background: url('/assets/hive/tree/pin.webp') center / contain no-repeat; }
+.hg-shed-it.is-poster > .hg-shed-far > i:last-child { right: 0; }
+.hg-shed-it.is-poster > .hg-shed-far > i:nth-last-child(2) { left: 0; }
+.hg-page.is-poster { overflow: hidden; background: #4a331f url('/assets/hive/tree/boards.webp') center; }
+
+/* out of its envelope, in the post */
+.hg-letter.is-poster { display: block; padding: 0; overflow: hidden; }
+.hg-letter .ps-pin, .hg .hg-letter .ps-pin { position: absolute; left: 50%; bottom: max(0.9rem, env(safe-area-inset-bottom)); translate: -50% 0; min-height: 3rem; min-width: 12rem; border: 0; border-radius: 999px; background: #f5b942; color: #1b1206; font: 800 1.25rem/1 var(--font-display); text-transform: uppercase; cursor: pointer; }
+.hg .hg-letter .ps-pin:focus-visible { outline: 2px solid #fff6e2; outline-offset: 3px; }
+.hg-letter.is-poster article { position: static; width: auto; margin: 0; rotate: none; background: none; box-shadow: none; }

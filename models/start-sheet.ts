@@ -1,8 +1,10 @@
 // Puts the pictures models/start.py makes where the game loads them, and writes down how big
 // each one is and where things are on it (src/scripts/hive/start-where.ts).
 //   bun models/start-sheet.ts <dir the pictures are in>
-import { mkdirSync } from 'node:fs';
+// Any that aren't there stay as they are, so 1 can be made again by itself.
+import { existsSync, mkdirSync } from 'node:fs';
 import sharp from 'sharp';
+import { START } from '../src/scripts/hive/start-where';
 
 const from = process.argv[2], to = 'public/assets/hive/start';
 if (!from) throw new Error('Say where the pictures are.');
@@ -16,27 +18,24 @@ const PICS: Record<string, { q: number; fade?: number; says: string }> = {
   'front-wide': { q: 66, says: 'the same with more wall at the sides, only for a wide screen' },
   plank: { q: 62, says: 'the top middle of front, closer to, for when your name goes on it. Lay it over the middle of front, or of front-wide' },
   door: { q: 66, says: 'the door from outside. Its hinges are on its left' },
-  step: { q: 66, says: 'looking out from inside, with the parcels on the step. The meadow shows through the doorway' },
+  step: { q: 66, says: 'looking out from inside. The meadow shows through the doorway' },
   'step-wide': { q: 66, says: 'the same with more wall at the sides, only for a wide screen' },
   'door-in': { q: 70, says: 'the door from inside. Its hinges are on its right' },
   'floor-shut': { q: 66, says: "the floor of step with no sun on it, for while the door's shut. Lay it on step at 'over', and fade it out as the door opens" },
-  parcel: { q: 74, says: 'the parcels on the step, by themselves' },
   card: { q: 78, fade: 0.05, says: 'the note the last keeper left on the door, with nothing on it' },
   box: { q: 80, fade: 0.07, says: 'the box open, from above' },
   lid: { q: 80, says: "its lid, from the same place. Lay it on box at 'over', and it's shut" },
   frame: { q: 50, says: '1 frame, face on' },
   tag: { q: 80, says: 'the luggage tag' },
-  carton: { q: 74, says: 'the big parcel on the bench, with no string on it. This and the rest are all from 1 place: lay them over each other' },
-  twine: { q: 74, says: 'the string round it, done up' },
-  'twine-undone': { q: 74, says: 'the same, with the bow coming out' },
-  'twine-loose': { q: 74, says: 'the same, with the knot gone' },
-  'hive-national': { q: 76, fade: 0.06, says: 'a National, stood on the paper it came in' },
-  'hive-wbc': { q: 76, fade: 0.06, says: 'a WBC, the same' },
-  'hive-skep': { q: 76, fade: 0.06, says: 'a skep, the same' },
 };
 
 let all = 0, open = 0;
 for (const [k, { q, fade }] of Object.entries(PICS)) {
+  if (!existsSync(`${from}/${k}.png`)) {
+    const { w, h, ...spots } = (START as unknown as Record<string, { w: number; h: number } & Record<string, number | number[]>>)[k];
+    made[k] = { size: [w, h], wide: 0, spots: Object.fromEntries(Object.entries(spots).map(([n, v]) => [n, [v].flat()])) };
+    continue;
+  }
   let pic = sharp(`${from}/${k}.png`).ensureAlpha();
   if (fade) {
     const { data, info } = await pic.raw().toBuffer({ resolveWithObject: true }), { width: w, height: h } = info, d = fade * Math.min(w, h);

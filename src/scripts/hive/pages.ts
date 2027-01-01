@@ -21,7 +21,7 @@ export type Page = {
   spot?(): DOMRect;
 };
 
-// ---- the queens' roll: the family tree, pictures and rosettes (tree.ts) ----
+// ---- the queens: the family tree on its roll (tree.ts) and the pictures on the wall by it (queens-wall.ts) ----
 /** a queen, in the order `familyOf` gives them: down a family, then its next branch, then the next family */
 export type TreeQueen = {
   id: string; n: string;
@@ -46,7 +46,7 @@ export type TreeQueen = {
   facts: string;
   days?: number;
   flower: { name: string; col: string };
-  /** a favourite: her picture's hung on the roll */
+  /** a favourite: her picture's hung on the wall for good */
   hung: boolean;
 };
 export type TreeDeps = {
@@ -131,7 +131,9 @@ export type NoteDeps = {
 export type PostDeps = {
   still: boolean;
   /** what's come, the newest last */
-  letters(): (Pick<import('./post').Letter, 'key' | 'from' | 'sign' | 'text' | 'reply'> & { fresh: boolean })[];
+  letters(): (Pick<import('./post').Letter, 'key' | 'from' | 'sign' | 'text' | 'reply'> & { fresh: boolean; /** it's not a letter but a poster to pin up, and which */ poster?: number })[];
+  /** puts the poster up on the wall, over the last */
+  pin(n: number): void;
   /** it's been opened. It's saved */
   read(key: string): void;
 };
@@ -140,8 +142,8 @@ export type PostDeps = {
 export type FindersDeps = {
   /** no moving */
   still: boolean;
-  /** the very first order: it has to have a hive in it, and only 1 */
-  first: boolean;
+  /** which it is: "Spring 1969" */
+  when(): string;
   /** what it sounds like */
   foley: import('./foley').Foley;
   bob(): number;

@@ -80,6 +80,8 @@ import { bob, createFinders, ON_BENCH, goodOf, GOODS, type GoodKey, isHive, JAR_
 import { createNotebook } from './hive/notebook';
 import type { NoteDeps, NotePage, Page, FindersDeps, PostDeps, ShelfDeps, TreeDeps, TreeQueen } from './hive/pages';
 import { createPost, postFor } from './hive/post';
+import { createQueensWall } from './hive/queens-wall';
+import { createPoster, editionAt, editionOf } from './hive/poster';
 import { createShelf } from './hive/shelf';
 import { createTree } from './hive/tree';
 import { arrivalHTML, createArrival } from './hive/arrival';
@@ -2047,6 +2049,8 @@ export function createHiveGame(o: Opts) {
       <div class="hg-page is-shelf" data-page="jars" hidden></div>
       <div class="hg-page is-notebook" data-page="guide" hidden></div>
       <div class="hg-page is-post" data-page="post" hidden></div>
+      <div class="hg-page is-tree is-hang" data-page="pics" hidden></div>
+      <div class="hg-page is-poster" data-page="poster" hidden></div>
       <div class="hg-page is-finders" data-page="shop" hidden></div>
       <button type="button" class="hg-page-back" data-colony-back><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span></span></button>
     </div>
@@ -2311,7 +2315,7 @@ export function createHiveGame(o: Opts) {
     for (const el of new Set(Object.values(SHEETS))) el.hidden = !now.sheet || el !== SHEETS[now.sheet];
     elAp3.hidden = now.height !== 'apiary';
     if (was.sheet === 'arrive' && now.sheet !== 'arrive') { arrival.stop(); newcomer = null; }
-    hive.visible = meadowJar.group.visible = now.sheet !== 'arrive'; // it's still in its box
+    meadowJar.group.visible = now.sheet !== 'arrive'; // the hive's out there already, but there's nothing to fill yet
     if (now.sheet === 'pause') shedDraw();
     if (apWas && !apOn()) ap3.clear();
     apWas = apOn();
@@ -2960,7 +2964,7 @@ export function createHiveGame(o: Opts) {
     const spares = w.cols.reduce((n, c) => n + (!up && c.id === w.active ? queens : c.queens ?? 0), 0);
     const today = up ? r?.day ?? 1 : today1();
     shed.draw({
-      jars: save.jars.reduce((n, j) => n + (j.n ? leftOf(j) : 0), 0), spares, near: out, first: arrival.on, dusty: save.stats.days < 2, covered: !save.radio, suit: save.suit, order: orderIn(),
+      jars: save.jars.reduce((n, j) => n + (j.n ? leftOf(j) : 0), 0), spares, near: out, first: arrival.on, dusty: save.stats.days < 2, covered: !save.radio, suit: save.suit, order: orderIn(), poster: save.poster > 0 || (arrival.on && arrival.pinned),
       post: ((all) => [all.length, all.filter((l) => l.fresh).length] as [number, number])(postDeps.letters()),
       far: (what, box) => pages[what].far?.(box),
       chalk: r ? [`Day ${today}`, up ? `${r.queen?.n ?? 'Your hive'}: ${seasonSay(r).toLowerCase()}` : nightsTo(today) ? `Harvest in ${plural(nightsTo(today), 'night')}` : 'Harvest tonight'] : ['', ''],
@@ -3323,17 +3327,28 @@ export function createHiveGame(o: Opts) {
     pureSay: () => ({ count: `${pureSoFar(save.jars)} of ${HONEYS.length}`, how: `Get ${PURE * 100}% of a season's honey from one flower and fill a jar. It's worth more at the harvest.` }),
   };
   // ---- the post ----
+  /** the newest from Finders Keepers: 1 for every 7 days played */
+  const edition = () => editionAt(save.stats.days, SEASON);
   const postDeps: PostDeps = {
     still: o.reduceMotion,
-    letters: () => postFor({ jars: save.jars.length, ruins: save.ruins.length }).map((l) => ({ ...l, fresh: !save.post.includes(l.key) })),
-    read: (key) => { if (!save.post.includes(key)) { save.post.push(key); store(save); } },
+    letters: () => [
+      ...postFor({ jars: save.jars.length, ruins: save.ruins.length }).map((l) => ({ ...l, fresh: !save.post.includes(l.key) })),
+      ...(edition() > save.poster ? [{ key: 'poster', from: 'Finders Keepers', sign: '', text: [], fresh: true, poster: edition() }] : []),
+    ],
+    pin: (n) => {
+      save.poster = n; store(save);
+      closeBook(); shedDraw();
+      // once you're back from the bench, round to where it's gone up
+      setTimeout(() => { if (views.at.sheet === 'pause') void shed.see('[data-shed-poster]').then(() => foley.pin()); }, o.reduceMotion ? 0 : 520);
+    },
+    read: (key) => { if (key !== 'poster' && !save.post.includes(key)) { save.post.push(key); store(save); } },
   };
   // Up close to 1 of them. From the shed you move in to it, and back out again (`near` in shed.ts)
   const pageEl = (tab: string) => $(`[data-page="${tab}"]`);
   // ---- “Finders Keepers” ----
   const foley = createFoley(() => (music.on ? song.ctx : null));
   const shopDeps: FindersDeps = {
-    first: false, still: o.reduceMotion, foley, bob: () => save.bob,
+    when: () => editionOf(save.poster || 1).when, still: o.reduceMotion, foley, bob: () => save.bob,
     goods: () => Object.fromEntries(GOODS.map((g) => {
       const sent = save.sent?.keys.includes(g.key) ? (orderIn() ? 'It\'s at the door' : 'On its way') : '', f = save.up.floor;
       return [g.key, { has: sent || (isHive(g.key) ? (hiveLocked(g.key) ? '' : "You've got one") : g.key === 'floor' && f > 1 ? "You've got the best" : g.key === 'suit' && save.suit ? "You've got one" : ''),
@@ -3350,13 +3365,13 @@ export function createHiveGame(o: Opts) {
     },
   };
   const finders = createFinders(pageEl('shop'), shopDeps);
-  const pages: Record<string, Page> = { shop: finders, line: createTree(pageEl('line'), treeDeps), jars: createShelf(pageEl('jars'), shelfDeps), guide: createNotebook(pageEl('guide'), noteDeps), post: createPost(pageEl('post'), postDeps) };
-  const SHED_ITS: Record<string, string> = { line: '[data-far="line"]', jars: '[data-far="jars"]', guide: '[data-pause-guide]', post: '[data-shed-post]', shop: '[data-shed-shop]' };
+  const pages: Record<string, Page> = { shop: finders, pics: createQueensWall(pageEl('pics'), treeDeps), line: createTree(pageEl('line'), treeDeps), jars: createShelf(pageEl('jars'), shelfDeps), guide: createNotebook(pageEl('guide'), noteDeps), post: createPost(pageEl('post'), postDeps), poster: createPoster(pageEl('poster'), { up: () => save.poster || (arrival.on && arrival.pinned ? 1 : 0) }) };
+  const SHED_ITS: Record<string, string> = { pics: '[data-far="pics"]', line: '[data-far="line"]', jars: '[data-far="jars"]', guide: '[data-pause-guide]', post: '[data-shed-post]', poster: '[data-shed-poster]', shop: '[data-shed-shop]' };
   // ---- the start of the game (hive/arrival.ts) ----
   let meadowN = 0;
   const arrival = createArrival(SHEETS.arrive, {
-    still: o.reduceMotion, room: elPause, shed: { ...shed, draw: shedDraw }, ordered: setHiveLook, foley, hop: () => shed.hop('catalogue'), drawn: () => meadowN,
-    hang: (n) => { newcomer = { id: 'new', n, mum: null, at: 0, day: 1, col: '', br: 'buckfast' }; pages.line.far?.($('[data-far="line"]')); },
+    still: o.reduceMotion, room: elPause, shed: { ...shed, draw: shedDraw }, hive: setHiveLook, foley, drawn: () => meadowN,
+    hang: (n) => { newcomer = { id: 'new', n, mum: null, at: 0, day: 1, col: '', br: 'buckfast' }; for (const k of ['pics', 'line']) pages[k].far?.($(`[data-far="${k}"]`)); },
   });
   let nearing = false; // on the way up to something, or back from it
   /** the catalogue's in your hands, with the shed behind it */
@@ -5275,17 +5290,16 @@ export function createHiveGame(o: Opts) {
     $('[data-leave-stay]').focus({ preventScroll: true });
   };
   const leaveNow = () => { if (views.at.sheet !== 'leave') return; unpause(); gameOver(true); };
-  // a first game starts at the hut (hive/arrival.ts): there's a box of Buckfasts on the
-  // bench from the last keeper, and you send for what to put them in. After that they're yours to pick
+  // a first game starts at the hut (hive/arrival.ts): there's a box of Buckfasts on the bench from
+  // the last keeper, and an empty National out in the meadow for them. After that they're yours to pick
   const firstDay = () => {
     views.open({ height: 'meadow', sheet: 'arrive' });
-    arrival.start(KEEPER0, ({ keeper: k, queen: q, order }) => {
+    arrival.start(KEEPER0, ({ keeper: k, queen: q }) => {
       if (going) return false;
-      const mine = order.find(isHive) ?? 'national';
-      save.bob -= order.reduce((n, x) => n + goodOf(x)!.price, 0); unpack(order); store(save);
+      unpack(['national']); save.poster = 1; store(save);
       elDoor.classList.add('is-day'); // out into the daylight
       setTimeout(() => elDoor.classList.remove('is-day'), 2600);
-      seam(SHEETS.arrive, 'is-out', 700, () => views.at.sheet === 'arrive', () => beginDays(true, false, { breed: 'buckfast', hive: mine, keeper: k, queen: q }));
+      seam(SHEETS.arrive, 'is-out', 700, () => views.at.sheet === 'arrive', () => beginDays(true, false, { breed: 'buckfast', hive: 'national', keeper: k, queen: q }));
       return true;
     });
   };
@@ -6243,8 +6257,10 @@ export function createHiveGame(o: Opts) {
   on('[data-resume]', outShed);
   on('[data-shed-out]', outMap);
   on('[data-shed-line]', () => openBook('line'));
+  on('[data-shed-pics]', () => openBook('pics'));
   on('[data-shed-jars]', () => openBook('jars'));
   on('[data-shed-post]', () => openBook('post'));
+  on('[data-shed-poster]', () => { if (arrival.on) arrival.read(); else openBook('poster'); });
   on('[data-shed-shop]', () => openBook('shop'));
   on('[data-shed-order]', openOrder);
   on('[data-shed-sheet]', () => { save.radio = true; store(save); shedDraw(); shedSpeak('A radio. It still works.'); });

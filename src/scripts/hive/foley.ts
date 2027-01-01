@@ -1,11 +1,11 @@
-// What things sound like when you handle them: paper, wood, tin, string, a pencil, a
+// What things sound like when you handle them: paper, wood, tin, a pencil, a
 // rubber stamp and bob. They're all made in code, like the instruments, so there's
 // nothing to load. A sound that goes with your finger (a hinge, a lid, a page) is given
 // how far it's got, `rub`, and makes as much noise as you've moved it, so holding still is
 // silent and pulling hard is louder. Everything goes through 1 small wooden room.
 // It's silent until the browser lets it play, and when the sound's off.
 
-export type Rubbed = 'hinge' | 'tin' | 'card' | 'string' | 'page' | 'knife';
+export type Rubbed = 'hinge' | 'tin' | 'card' | 'page' | 'knife';
 export type Foley = ReturnType<typeof createFoley>;
 
 /** noise, the same every time, and never from the game's dice */
@@ -19,7 +19,6 @@ const RUBS: Record<Rubbed, { step: number; tones: [hz: number, q: number, gain: 
   page: { step: 0.035, tones: [], hiss: [2900, 0.6, 0.15], long: 0.08 },
   // a blade through dry pine: a dull scrape with a tick in it
   knife: { step: 0.02, tones: [[540, 9, 0.5], [1180, 12, 0.22]], hiss: [2100, 0.8, 0.3], long: 0.075 },
-  string: { step: 0.03, tones: [[620, 4, 0.2]], hiss: [3300, 0.9, 0.24], long: 0.045 },
 };
 
 export function createFoley(ctx: () => AudioContext | null) {
@@ -111,8 +110,6 @@ export function createFoley(ctx: () => AudioContext | null) {
 
   return {
     rub, hum,
-    /** three on the door, from the other side of it */
-    knock: (loud = 1) => play((c, t) => { for (let i = 0; i < 3; i++) { const at = t + i * 0.21; knock(c, at, 188 - i * 7, 0.17, 0.5 * loud, 0.45); hiss(c, at, 0.045, 900, 0.7, 0.4 * loud); } }),
     /** the iron latch: up, and back down */
     latch: () => play((c, t) => { for (const [at, k] of [[0, 0.8], [0.085, 1]]) { knock(c, t + at, 1480 * k, 0.07, 0.1, 0.92, 'triangle'); knock(c, t + at, 2710 * k, 0.05, 0.05, 0.95); hiss(c, t + at, 0.018, 3000, 1.2, 0.4); knock(c, t + at, 230, 0.06, 0.2); } }),
     /** wood coming to a stop on wood */
@@ -136,8 +133,6 @@ export function createFoley(ctx: () => AudioContext | null) {
     stamp: () => play((c, t) => { knock(c, t, 112, 0.17, 0.85, 0.5); hiss(c, t, 0.05, 760, 0.7, 0.75); knock(c, t, 330, 0.07, 0.36, 0.75); hiss(c, t + 0.13, 0.05, 2100, 1.4, 0.13, { swell: 0.5 }); }),
     /** 1 bob put down on the last one. n: which it is, as each is a touch higher */
     bob: (n = 0) => play((c, t) => { const up = 1 + (n % 12) * 0.022; for (const [hz, g, l] of [[2190, 0.2, 0.17], [3420, 0.13, 0.12], [5230, 0.06, 0.08]]) knock(c, t, hz * up, l, g, 0.995); hiss(c, t, 0.014, 4800, 1, 0.45); }),
-    /** the knot goes, and the string runs off */
-    twang: () => play((c, t) => { knock(c, t, 390, 0.13, 0.2, 0.45, 'triangle'); hiss(c, t, 0.24, 3900, 0.8, 0.26, { to: 1500, swell: 0.2 }); hiss(c, t + 0.22, 0.06, 1300, 0.7, 0.16); }),
     /** brown paper, pulled about */
     rustle: () => play((c, t) => { for (let i = 0; i < 3; i++) hiss(c, t + i * 0.13 + R() * 0.04, 0.2, 1500 + R() * 900, 0.55, 0.2, { swell: 0.5, to: 2900 }); crackle(c, t, 0.46, 20, 2700, 0.26); }),
     /** a pen writing a name, for so many seconds */

@@ -133,7 +133,11 @@ test('the shed: post comes for what has happened, and stays opened', async () =>
   const { root, probe } = await openGame(), $ = (s: string) => root.querySelector(s) as HTMLElement;
   $('[data-title-look]').click();
   $('.hg-ap3-tag.is-shed').click();
-  expect($('[data-shed-n="post"]').textContent).toBe('1'); // the maker's is there from the start
+  expect($('[data-shed-n="post"]').textContent).toBe('2'); // the maker's is there from the start, and a poster, as there isn't one up
+  $('[data-shed-post]').click();
+  $('[data-letter="poster"]').click();
+  $('[data-pin]').click();
+  expect($('[data-shed-n="post"]').textContent).toBe('1');
   $('[data-shed-post]').click();
   $('[data-letter="maker"]').click();
   expect($('.hg-letter').textContent).toContain('Freddie');
@@ -559,8 +563,8 @@ test('the start: the beekeeper, the box and the queen you name are the first day
   const { root, probe, game } = await openGame();
   const $ = (sel: string) => root.querySelector(sel) as HTMLElement, ar = (k: string) => $(`[data-ar="${k}"]`);
   const world = () => JSON.parse(localStorage.getItem('fk-hive-world') || '{}');
-  // each thing to press, once it's there to be pressed
-  const press = async (k: string) => { for (let i = 0; i < 400 && !ar(k).classList.contains('is-ready'); i++) await new Promise((r) => setTimeout(r, 10)); expect([k, ar(k).classList.contains('is-ready')]).toEqual([k, true]); ar(k).click(); };
+  // each thing to press, once it's there to be pressed. A touch anywhere till then hurries it along
+  const press = async (k: string) => { for (let i = 0; i < 900 && !ar(k).classList.contains('is-ready'); i++) { if (i % 20 === 19 && !$('[data-arrive] .is-ready')) $('[data-arrive]').click(); await new Promise((r) => setTimeout(r, 10)); } expect([k, ar(k).classList.contains('is-ready')]).toEqual([k, true]); ar(k).click(); };
   const write = (k: string, x: string) => { (ar(k) as HTMLInputElement).value = x; ar(k).dispatchEvent(new Event('change')); };
   game.stop(); game.start(); // away and back again, and it all still works
   $('[data-start]').click();
@@ -568,23 +572,19 @@ test('the start: the beekeeper, the box and the queen you name are the first day
   expect(ar('go').classList.contains('is-ready')).toBe(true);
   write('name', '  Sam <b> ');
   await press('go');
-  await press('book');
-  await new Promise((r) => setTimeout(r, 20));
-  // 20 bob, and it has to have a hive in it
-  $('[data-fk-open]').click();
-  expect(($('[data-fk-post]') as HTMLButtonElement).disabled).toBe(true);
-  $('[data-fk-tick="trap"]').click();
-  expect(($('[data-fk-post]') as HTMLButtonElement).disabled).toBe(true);
-  $('[data-fk-tick="national"]').click();
-  $('[data-fk-tick="wbc"]').click(); // 1 box of bees, so it's this one in place of that
-  expect($('[data-fk-tick="national"]').getAttribute('aria-checked')).toBe('false');
-  $('[data-fk-post]').click();
-  await press('doorin');
-  expect(ar('parcel').getAttribute('aria-label')).toContain('For Sam');
-  await press('parcel');
-  await press('unwrap'); // the string
-  await new Promise((r) => setTimeout(r, 20));
-  await press('unwrap'); // the paper
+  // the post: the first poster, which goes up on the wall. There's nothing to buy
+  await press('mail');
+  await press('go');
+  expect($('[data-shed-poster]').hidden).toBe(true);
+  for (let i = 0; i < 400 && !$('[data-arrive]').classList.contains('is-looking'); i++) await new Promise((r) => setTimeout(r, 10));
+  expect($('[data-shed-poster]').hidden).toBe(false);
+  // the shed's theirs to look round, and the poster comes off the wall to be read and goes back
+  $('[data-shed-go="1"]').click();
+  $('[data-shed-poster]').click();
+  await press('go');
+  for (let i = 0; i < 400 && !$('[data-arrive]').classList.contains('is-looking'); i++) await new Promise((r) => setTimeout(r, 10));
+  expect(probe.views.at.sheet).toBe('arrive');
+  await press('go');
   await press('lid');
   await press('find');
   for (let i = 0; i < 400 && ar('tag').hidden; i++) await new Promise((r) => setTimeout(r, 10));
@@ -593,11 +593,12 @@ test('the start: the beekeeper, the box and the queen you name are the first day
   expect(world().cols ?? []).toEqual([]); // nothing's kept till they're outside
   await new Promise((r) => setTimeout(r, 900));
   await press('go');
-  await new Promise((r) => setTimeout(r, 50));
+  await press('doorin');
+  for (let i = 0; i < 400 && probe.phase !== 'forage'; i++) await new Promise((r) => setTimeout(r, 10));
   const c = world().cols[0];
   expect(probe.phase).toBe('forage');
-  expect(c).toMatchObject({ day: 1, breed: 'buckfast', hiveKind: 'wbc' });
-  expect([probe.save.bob, probe.save.hives, probe.save.traps, probe.save.suit]).toEqual([0, ['wbc'], 1, false]);
+  expect(c).toMatchObject({ day: 1, breed: 'buckfast', hiveKind: 'national' });
+  expect([probe.save.bob, probe.save.hives, probe.save.traps, probe.save.suit, probe.save.poster]).toEqual([20, ['national'], 0, false, 1]);
   expect(c.keeper.name).toStartWith('Sam');
   expect(c.queen.n).toBe(probe.save.line[0].n);
   expect(c.queen.n).not.toMatch(/[<>"&]/);
@@ -675,7 +676,7 @@ test('a first game goes straight to its first morning; a fallen hive is gone, an
   const $ = (sel: string) => root.querySelector(sel) as HTMLElement, click = (sel: string) => $(sel).click();
   const world = () => JSON.parse(localStorage.getItem('fk-hive-world')!);
   click('[data-start]');
-  expect(probe.views.at.sheet).toBe('arrive'); // the hut, and the box on the step: straight past them
+  expect(probe.views.at.sheet).toBe('arrive'); // the hut, and everything in it: straight past them
   click('[data-arrive-skip]');
   expect(probe.phase).toBe('forage');
   expect(world().cols[0]).toMatchObject({ day: 1, breed: 'buckfast', hiveKind: 'national' });
@@ -784,27 +785,66 @@ test('the family tree: every queen is on it, and a favourite stays hung up', asy
   const all = [...root.querySelectorAll<HTMLElement>('[data-queen]')].map((b) => b.dataset.queen!);
   expect(all.length).toBeGreaterThan(1);
   expect(new Set(all).size).toBe(all.length);
-  // the first of them's at the top and her daughters are below her, with each breed's name up on the bough once
-  const down = [...root.querySelectorAll<HTMLElement>('[data-queen]')].map((b) => Number(b.getAttribute('style')!.match(/top:([\d.]+)/)![1]));
-  expect(Math.max(...down)).toBeGreaterThan(down[0] + 40);
+  // a daughter's further along than her mother, and nobody's picture is on it: those are on the wall
+  expect(root.querySelector('[data-page="line"] [data-pic]')).toBeNull();
   const kinds = [...root.querySelectorAll<HTMLElement>('[data-kind]')].map((b) => b.dataset.kind);
   expect(kinds.length).toBeGreaterThan(0);
   expect(new Set(kinds).size).toBe(kinds.length);
-  expect(root.querySelector('.is-line [data-jar-open], .is-line [data-shed-jars]')).toBeNull(); // the jars are only on their shelf
+  expect(root.querySelector('[data-page="line"] [data-jar-open], [data-page="line"] [data-shed-jars]')).toBeNull(); // the jars are only on their shelf
   $(`[data-queen="${all[0]}"]`).click();
   expect($('.tr-card').hidden).toBe(false);
   $('.tr-on.is-next').click(); // on to the next of them and back, without shutting it
   $('.tr-on.is-back').click();
-  $('[data-hang]').click();
-  expect(probe.save.hung).toEqual([all[0]]);
-  expect(JSON.parse(localStorage.getItem('fk-hive-game')!).hung).toEqual([all[0]]);
-  // it goes up while you watch: her card's out of the way, and you're still at the roll
-  expect($('.tr-card').hidden).toBe(true);
+  $('[data-colony-back]').click();
+  $('[data-colony-back]').click();
+  expect(probe.views.at.sheet).toBe('pause');
+  // the pictures: whoever reigns or holds a record is up already, and the rest you hang from their cards
+  $('[data-shed-pics]').click();
+  const up = () => [...root.querySelectorAll<HTMLElement>('[data-page="pics"] [data-pic]')].map((b) => b.dataset.pic!), first = up();
+  expect(first.length).toBeGreaterThan(0);
+  expect(first.length).toBeLessThan(all.length);
+  const who = all.find((id) => !first.includes(id))!;
+  $('[data-colony-back]').click();
+  $('[data-shed-line]').click();
+  $(`[data-queen="${who}"]`).click();
+  $('[data-page="line"] [data-hang]').click();
+  expect(probe.save.hung).toEqual([who]);
+  expect(JSON.parse(localStorage.getItem('fk-hive-game')!).hung).toEqual([who]);
+  $('[data-colony-back]').click();
+  $('[data-colony-back]').click();
+  $('[data-shed-pics]').click();
+  expect(up()).toContain(who);
+  $(`[data-page="pics"] [data-pic="${who}"]`).click();
+  $('[data-page="pics"] [data-hang]').click(); // and down it comes
+  expect(probe.save.hung).toEqual([]);
+  expect(up()).toEqual(first);
   expect(probe.views.at.sheet).toBe('book');
-  expect(root.querySelectorAll('[data-pic]').length).toBe(1);
   $('[data-colony-back]').click(); // and then the shed
   expect(probe.views.at.sheet).toBe('pause');
 });
+
+test('the poster: a new one comes each season, and it stays in the post till you pin it up', async () => {
+  seed(5);
+  const save: Record<string, string> = await Bun.file(`${import.meta.dir}/phone-save.json`).json();
+  for (const k in save) localStorage.setItem(k, save[k]);
+  const { root, probe } = await openGame(), $ = (sel: string) => root.querySelector(sel) as HTMLElement;
+  probe.save.poster = 1; probe.save.stats.days = 6;
+  $('[data-title-look]').click();
+  $('.hg-ap3-tag.is-shed').click();
+  $('[data-shed-post]').click();
+  expect($('[data-letter="poster"]')).toBeNull(); // the first season's still on
+  $('[data-colony-back]').click();
+  probe.save.stats.days = 7;
+  $('[data-shed-post]').click();
+  $('[data-letter="poster"]').click();
+  expect(probe.save.poster).toBe(1); // reading it isn't pinning it up
+  $('[data-pin]').click();
+  expect(probe.save.poster).toBe(2);
+  expect(JSON.parse(localStorage.getItem('fk-hive-game')!).poster).toBe(2);
+  expect(probe.views.at.sheet).toBe('pause');
+  $('[data-shed-poster]').click();
+  expect($('[data-page="poster"]').textContent).toContain('Summer 1969');
+}, 20000);
 
 test('the queen cell: a full hive builds one, and the night after, what happens is up to you', async () => {
   seed(5);

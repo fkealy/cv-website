@@ -185,32 +185,32 @@
         "await tap('[data-title-look]', 900); await tap('[data-ap3-saves]', 700);"
       ],
       [
+        "queens pictures",
+        "await tap('[data-saves-back]', 700); await tap('.hg-ap3-tag.is-shed', 2400); await tap('[data-shed-pics]', 1500); if (!document.querySelector('[data-pic]')) throw new Error('no pictures');"
+      ],
+      [
+        "queens picture",
+        "await tap('[data-pic]', 1200); if (document.querySelector('[data-page=\"pics\"] .tr-card').hidden) throw new Error('no card');"
+      ],
+      [
         "queens",
-        "await tap('[data-saves-back]', 700); await tap('.hg-ap3-tag.is-shed', 2400); await tap('[data-shed-line]', 1500); if (!document.querySelector('[data-queen]')) throw new Error('no queens');"
+        "await tap('[data-colony-back]', 500); await tap('[data-colony-back]', 900); await tap('[data-shed-line]', 1500); if (!document.querySelector('[data-queen]')) throw new Error('no queens');"
       ],
       [
         "queens card",
-        "document.querySelector('.is-tree .tr-q.is-now').click(); await wait(1200); if (document.querySelector('.tr-card').hidden) throw new Error('no card');"
+        "document.querySelector('[data-page=\"line\"] .tr-q.is-now').click(); await wait(1200); if (document.querySelector('[data-page=\"line\"] .tr-card').hidden) throw new Error('no card');"
       ],
       [
         "queens next",
-        "const at = (s) => { const r = document.querySelector('.is-tree ' + s).getBoundingClientRect(), m = (r.left + r.right) / 2; return m > 0 && m < innerWidth; }; const h = () => document.querySelector('.tr-card h3').textContent, was = h(); await tap('.tr-on.is-next', 900); if (h() === was) throw new Error('still on her'); if (!at('.tr-q.is-on')) throw new Error('she is off the screen');"
-      ],
-      [
-        "queens hung",
-        "const at = (s) => { const r = document.querySelector('.is-tree ' + s).getBoundingClientRect(), m = (r.left + r.right) / 2; return m > 0 && m < innerWidth; }; await tap('[data-hang]', 3200); if (!document.querySelector('.tr-card').hidden) throw new Error('her card is in the way'); if (!at('[data-pic]')) throw new Error('not hung in sight');"
-      ],
-      [
-        "queens records",
-        "const at = (s) => { const r = document.querySelector('.is-tree ' + s).getBoundingClientRect(), m = (r.left + r.right) / 2; return m > 0 && m < innerWidth; }; await tap('button[data-stop=\"wins\"]', 2000); if (!at('[data-win]')) throw new Error('the ribbon did not get there');"
+        "const h = () => document.querySelector('[data-page=\"line\"] .tr-card h3').textContent, was = h(); await tap('[data-page=\"line\"] .tr-on.is-next', 900); if (h() === was) throw new Error('still on her');"
       ],
       [
         "queens wound",
-        "const w = document.querySelector('[data-wall]'); w.scrollLeft = 260; await wait(700); if (w.scrollHeight > w.clientHeight + 1) throw new Error('it goes up and down'); if (!document.querySelector('[data-paper] > canvas')) throw new Error('nothing painted');"
+        "await tap('[data-colony-back]', 500); const w = document.querySelector('[data-wall]'); w.scrollLeft = 260; await wait(700); if (w.scrollHeight > w.clientHeight + 1) throw new Error('it goes up and down'); if (!document.querySelector('[data-paper] > canvas')) throw new Error('nothing painted');"
       ],
       [
         "queens back",
-        "const at = (s) => { const r = document.querySelector('.is-tree ' + s).getBoundingClientRect(), m = (r.left + r.right) / 2; return m > 0 && m < innerWidth; }; await tap('button[data-stop=\"now\"]', 1500); if (!at('.tr-q.is-now')) throw new Error('not back at who reigns'); await tap('[data-colony-back]', 1400); if (!document.querySelector('[data-far=\"line\"] .tr-board')) throw new Error('not on the wall');"
+        "await tap('[data-colony-back]', 900); await wait(300);"
       ]
     ]
   },
@@ -783,6 +783,27 @@
     ]
   },
   {
+    "save": "two",
+    "steps": [
+      [
+        "poster post",
+        "await tap('[data-title-look]', 900); await tap('.hg-ap3-tag.is-shed', 2400); await tap('[data-shed-post]', 900); if (!document.querySelector('[data-letter=\"poster\"]')) throw new Error('no poster came');"
+      ],
+      [
+        "poster open",
+        "await tap('[data-letter=\"poster\"]', 900);"
+      ],
+      [
+        "poster up",
+        "await tap('[data-pin]', 2600); if (document.querySelector('[data-shed-poster]').hidden) throw new Error('not on the wall');"
+      ],
+      [
+        "poster close",
+        "await tap('[data-shed-poster]', 1200);"
+      ]
+    ]
+  },
+  {
     "save": "none",
     "steps": [
       [
@@ -794,40 +815,24 @@
         "const box = document.querySelector('[data-ar=\"name\"]'); box.value = 'Bartholomew Smythe'; box.dispatchEvent(new Event('input')); await wait(300);"
       ],
       [
-        "start bench",
-        "await tap('[data-ar=\"go\"]', 300); for (let i = 0; i < 200 && !document.querySelector('[data-ar=\"book\"].is-ready'); i++) await wait(50); await wait(500);"
+        "start post",
+        "await tap('[data-ar=\"go\"]', 300); for (let i = 0; i < 200 && !document.querySelector('[data-ar=\"mail\"].is-ready'); i++) await wait(50); await wait(500);"
       ],
       [
-        "start shop",
-        "await tap('[data-ar=\"book\"]', 700);"
+        "start poster",
+        "await tap('[data-ar=\"mail\"]', 300); for (let i = 0; i < 200 && !document.querySelector('[data-ar=\"go\"].is-ready'); i++) await wait(50); await wait(500);"
       ],
       [
-        "start order",
-        "await tap('[data-fk-open]', 400);"
+        "start look",
+        "await tap('[data-ar=\"go\"]', 300); for (let i = 0; i < 200 && !document.querySelector('.hg-arrive.is-looking'); i++) await wait(50); await wait(500); if (document.querySelector('[data-shed-poster]').hidden) throw new Error('not on the wall');"
       ],
       [
-        "start posted",
-        "await tap('[data-fk-tick]', 200); await tap('[data-fk-tick=\"trap\"]', 300);"
-      ],
-      [
-        "start knock",
-        "await tap('[data-fk-post]', 300); for (let i = 0; i < 200 && !document.querySelector('[data-ar=\"doorin\"].is-ready'); i++) await wait(50); await wait(500);"
-      ],
-      [
-        "start step",
-        "await tap('[data-ar=\"doorin\"]', 300); for (let i = 0; i < 200 && !document.querySelector('[data-ar=\"parcel\"].is-ready'); i++) await wait(50); await wait(500);"
-      ],
-      [
-        "start box",
-        "await tap('[data-ar=\"parcel\"]', 300); for (let i = 0; i < 200 && !document.querySelector('[data-ar=\"unwrap\"].is-ready'); i++) await wait(50); await wait(500);"
-      ],
-      [
-        "start paper",
-        "await tap('[data-ar=\"unwrap\"]', 100); for (let i = 0; i < 200 && !document.querySelector('[data-ar=\"unwrap\"].is-ready'); i++) await wait(50); await wait(500);"
+        "start round",
+        "await tap('[data-shed-go=\"-1\"]', 1500);"
       ],
       [
         "start nuc",
-        "await tap('[data-ar=\"unwrap\"]', 100); for (let i = 0; i < 200 && !document.querySelector('[data-ar=\"lid\"].is-ready'); i++) await wait(50); await wait(500);"
+        "await tap('[data-ar=\"go\"]', 300); for (let i = 0; i < 200 && !document.querySelector('[data-ar=\"lid\"].is-ready'); i++) await wait(50); await wait(500);"
       ],
       [
         "start bees",
@@ -842,8 +847,12 @@
         "await tap('[data-ar=\"go\"]', 1500); for (let i = 0; i < 200 && !document.querySelector('[data-ar=\"go\"].is-ready'); i++) await wait(50); await wait(500);"
       ],
       [
+        "start door",
+        "await tap('[data-ar=\"go\"]', 300); for (let i = 0; i < 200 && !document.querySelector('[data-ar=\"doorin\"].is-ready'); i++) await wait(50); await wait(500);"
+      ],
+      [
         "start done",
-        "await tap('[data-ar=\"go\"]', 4400); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click());"
+        "await tap('[data-ar=\"doorin\"]', 300); for (let i = 0; i < 200 && !document.querySelector('.hg-arrive').hidden; i++) await wait(50); await wait(3000); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click());"
       ]
     ]
   },

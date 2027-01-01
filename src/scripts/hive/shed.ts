@@ -11,6 +11,7 @@
 // roll and the shelves of jars are the very things you go up close to (`far` in
 // pages.ts), so moving in (`near`) is only getting nearer.
 // This only draws it and turns it: what a touch does is the game's.
+import { ON_WALL } from './poster';
 import { PICS, ROOM, THINGS, type WallName, WALLS } from './shed-where';
 
 const DIR = '/assets/hive/shed/';
@@ -27,8 +28,10 @@ type Pic = keyof typeof PICS;
 type Box = readonly [l: number, r: number, b: number, t: number];
 /** the hole in the wall, and the front of the case the jars are in */
 const WINDOW: Box = [-0.53, 0.53, -0.15, 0.59], CASE: Box = [-0.611, 0.611, -0.8, 1.2];
-/** the queens' roll. On a tall screen it's a tall one, so all of it's there when you face it. They match WALL in roll-board.ts */
-const ROLL: Record<'tall' | 'wide', Box> = { tall: [-0.65, 0.65, -0.43, 1.07], wide: [-1, 1, -0.4, 1.02] };
+/** the queens' pictures, and the roll beside them with the family tree on it. On a tall screen the pictures are what you face, and the roll's
+ *  just enough in sight that you look along to it. HANG matches the size in queens-wall.ts, and ROLL matches WALL in roll-board.ts */
+const ROLL: Record<'tall' | 'wide', Box> = { tall: [0.46, 1.76, -0.43, 1.07], wide: [-0.45, 1.55, -0.4, 1.02] };
+export const HANG: Record<'tall' | 'wide', Box> = { tall: [-0.68, 0.38, -0.33, 1.07], wide: [-1.66, -0.56, -0.4, 1.02] };
 
 const m = (n: number) => `calc(var(--shed-u) * ${+n.toFixed(4)})`;
 /** where something goes on its wall. 0, 0 is straight ahead of you */
@@ -43,8 +46,10 @@ const TOUCH: Record<WallName, () => string> = {
   bench: () => `${thing('radio', boxOf('radio'), 'data-music data-radio', tag(''))}${thing('sheet', boxOf('sheet'), 'data-shed-sheet', tag('What\'s under here?'))}
     ${thing('guide', boxOf('guide'), 'data-pause-guide', tag('Field guide<em data-pause-n hidden></em>'))}${thing('catalogue', boxOf('catalogue'), 'data-shed-shop', tag('Catalogue'))}
     ${thing('post', boxOf('post2'), 'data-shed-post', tag('Post<em data-shed-n="post" hidden></em>'))}
+    ${thing('poster', ON_WALL, 'data-shed-poster', `<div class="hg-shed-far" aria-hidden="true" data-far="poster"></div>${tag('Poster')}`)}
     ${thing('slate', boxOf('slate'), 'data-shed-slate', '<span class="hg-shed-chalk" data-shed-chalk></span><canvas data-shed-small hidden></canvas><span class="hg-shed-tag" data-shed-near>What you\'ve found</span>')}`,
-  queens: () => `<div class="hg-shed-far" aria-hidden="true" data-far="line" data-roll></div><button type="button" class="hg-shed-it is-family" data-roll data-shed-line aria-label="Your queens">${tag('Your queens')}</button>
+  queens: () => `<div class="hg-shed-far" aria-hidden="true" data-far="pics" data-hang-at></div><button type="button" class="hg-shed-it is-pics" data-hang-at data-shed-pics>${tag('Your queens')}</button>
+    <div class="hg-shed-far" aria-hidden="true" data-far="line" data-roll></div><button type="button" class="hg-shed-it is-family" data-roll data-shed-line>${tag('Family tree')}</button>
     ${thing('nucs', join(boxOf('nuc1'), boxOf('nuc2'), boxOf('nuc3')), 'data-shed-spares', tag('', ' data-shed-n="spares"'))}`,
   door: () => `${thing('map', boxOf('map'), 'data-shed-out', tag('The map'))}${thing('order', boxOf('order'), 'data-shed-order', tag('Your order'))}`,
   shelves: () => `<div class="hg-shed-far" aria-hidden="true" data-far="jars" style="${put(CASE)}"></div>${thing('jars', CASE, 'data-shed-jars', tag('', ' data-shed-n="jars"'))}`,
@@ -72,8 +77,10 @@ export type ShedLook = {
   suit: boolean;
   /** all there is so far is the catalogue, and the last keeper's box of bees */
   first: boolean;
-  /** draws the queens' roll or the jars, as they look from here */
-  far: (what: 'line' | 'jars', box: HTMLElement) => void;
+  /** there's a poster up */
+  poster: boolean;
+  /** draws the queens' pictures, their family tree, the jars or the poster, as they look from here */
+  far: (what: 'pics' | 'line' | 'jars' | 'poster', box: HTMLElement) => void;
   /** what's chalked on the slate: a big line and a small one */
   chalk: [string, string];
   /** the map of the meadow's on the slate in place of the words */
@@ -132,7 +139,7 @@ export function createShed(root: HTMLElement, still: boolean) {
     const was = u; u = metre(W, H);
     if (was !== u || !view.style.getPropertyValue('--shed-u')) {
       view.style.setProperty('--shed-u', `${u}px`);
-      root.querySelectorAll<HTMLElement>('[data-roll]').forEach((e) => { const b = ROLL[tall() ? 'tall' : 'wide']; e.style.cssText = put(b); });
+      for (const [s, b] of [['roll', ROLL], ['hang-at', HANG]] as const) root.querySelectorAll<HTMLElement>(`[data-${s}]`).forEach((e) => { e.style.cssText = put(b[tall() ? 'tall' : 'wide']); });
     }
     return true;
   };
@@ -246,6 +253,14 @@ export function createShed(root: HTMLElement, still: boolean) {
     return i * 90 - Math.atan((e.offsetLeft + e.offsetWidth / 2) / (u * ROOM.half)) / RAD;
   };
 
+  /** where points on something on a wall are on the screen now, however you're turned. They're 0 to 1 across and down it */
+  const placeOn = ([w, x0, x1, y0, y1]: readonly [WallName, number, number, number, number], at: readonly (readonly [number, number])[]) => {
+    if (!W && !measure()) return null;
+    const l_ = lens(), off = wrap(a - ROUND.indexOf(w) * 90) * RAD, P = ROOM.half;
+    return at.map(([fx, fy]) => { const x = x0 + (x1 - x0) * fx, y = y1 - (y1 - y0) * fy, z = P * Math.cos(off) - x * Math.sin(off), s = (P / z) * u * l_.k; return [W / 2 + l_.x + (x * Math.cos(off) + P * Math.sin(off)) * s, H / 2 + l_.y - y * s] as const; });
+  };
+  const toSee = (s: string) => { if (!W && !measure()) return 0; const e = $(s), was = e.hidden; e.hidden = false; const c = angleOf(e), [lo, hi] = within(Math.round(c / 90)); e.hidden = was; return Math.max(lo, Math.min(hi, c)); };
+
   // what's on the wall is drawn to fit, so a new size draws it again
   let size = 0, later = 0;
   const far = () => { if (!measure() || !look) return; size = u; root.querySelectorAll<HTMLElement>('[data-far]').forEach((b) => look!.far(b.dataset.far as 'line', b)); };
@@ -256,22 +271,25 @@ export function createShed(root: HTMLElement, still: boolean) {
     load,
     /** which way you're facing (radians, to the left of the window), how much you can see up and down (degrees), and whether that takes in the window */
     look: () => ({ yaw: a * RAD, fov: (2 * Math.atan(H / 2 / (u * ROOM.half) / lens().k)) / RAD, window: Math.abs(wrap(a)) < 18 + Math.atan(W / 2 / (u * ROOM.half) / lens().k) / RAD }),
-    stand: (to: Stood | null) => {
+    /** null: as it was, by the window. stay: still facing this way, but free to turn from it */
+    stand: (to: Stood | null, stay = false) => {
       if (!to && !stood) return;
       stop();
       stood = to;
       measure();
-      a = to ? ROUND.indexOf(to.wall) * 90 + (to.more ?? 0) : 0;
+      if (to) a = ROUND.indexOf(to.wall) * 90 + (to.more ?? 0); else if (!stay) a = 0;
       move();
     },
     /** where x, y on the wall you're facing is on the screen just now, and how many pixels a metre is */
     where: (x: number, y: number) => { if (!W && !measure()) return null; const l = lens(); return { x: W / 2 + l.x + x * u * l.k, y: H / 2 + l.y - y * u * l.k, u: u * l.k }; },
     /** where points on the picture of something are on the screen now, however you're turned. They're 0 to 1 across and down it */
-    corners: (k: Pic, at: readonly (readonly [number, number])[]) => {
-      if (!W && !measure()) return null;
-      const [w, x0, x1, y0, y1] = PICS[k], l_ = lens(), off = wrap(a - ROUND.indexOf(w) * 90) * RAD, P = ROOM.half;
-      return at.map(([fx, fy]) => { const x = x0 + (x1 - x0) * fx, y = y1 - (y1 - y0) * fy, z = P * Math.cos(off) - x * Math.sin(off), s = (P / z) * u * l_.k; return [W / 2 + l_.x + (x * Math.cos(off) + P * Math.sin(off)) * s, H / 2 + l_.y - y * s] as const; });
-    },
+    corners: (k: Pic, at: readonly (readonly [number, number])[]) => placeOn(PICS[k], at),
+    /** the corners of the poster */
+    posterAt: () => placeOn(['bench', ...ON_WALL], [[0, 0], [1, 0], [1, 1], [0, 1]]),
+    /** which way to face to see this, without looking further along its wall than you can */
+    toSee,
+    /** round to it */
+    see: (s: string, ms = 620) => turnTo(toSee(s), ms),
     /** it's in your hands, so it isn't there */
     lend: (k: Pic, gone: boolean) => { root.querySelectorAll<HTMLElement>(`[data-its="${k.split('_')[0]}"]`).forEach((i) => { i.style.visibility = gone ? 'hidden' : ''; }); },
     /** it gives a little hop, to be noticed */
@@ -296,7 +314,7 @@ export function createShed(root: HTMLElement, still: boolean) {
       const its = (s: string, on: boolean) => { $(s).hidden = !on; };
       its('[data-shed-sheet]', l.covered && !l.first); its('[data-radio]', !l.covered);
       for (const s of ['[data-pause-guide]', '[data-shed-post]', '[data-shed-slate]', '[data-shed-out]']) its(s, !l.first);
-      its('[data-shed-order]', l.order);
+      its('[data-shed-order]', l.order); its('[data-shed-poster]', l.poster);
       $('[data-shed-n="post"]').hidden = !l.post[1];
       $('[data-shed-n="post"]').textContent = String(l.post[1]);
       $('[data-shed-n="jars"]').textContent = l.jars ? `${l.jars} jar${l.jars > 1 ? 's' : ''}` : 'No jars yet';

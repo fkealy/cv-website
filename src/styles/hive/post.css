@@ -2,6 +2,9 @@
 .hg-page.is-post { background: #3a200c url('/assets/hive/shed/desk.webp') center / cover; overflow: hidden; }
 .hg-post { position: absolute; inset: 0; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 1.4rem 3rem; margin: 0; padding: 5.5rem 1.2rem 1.5rem; list-style: none; overflow-y: auto; }
 @media (max-height: 760px) and (max-width: 700px) { .hg-post { align-content: safe center; } }
+/* 3 or more of them go 2 to a row on a phone */
+@media (max-width: 700px) { .hg-post:has(li:nth-child(3)) { padding-inline: 0.8rem; gap: 1.4rem 1rem; } .hg .hg-post:has(li:nth-child(3)) li { width: calc(50% - 0.5rem); } .hg-post:has(li:nth-child(3)) span { padding-inline: 0.4rem; } }
+@media (max-height: 500px) and (max-width: 700px) { .hg-post { padding-block: 4.8rem 1rem; gap: 1rem; } }
 .hg-post li { width: min(15.5rem, 64vw, 36vh); rotate: var(--turn); }
 .hg .hg-post button { display: grid; justify-items: center; gap: 0.7rem; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .hg-post svg { display: block; width: 100%; overflow: visible; filter: drop-shadow(0 3px 2px rgba(20, 8, 0, 0.55)) drop-shadow(0 12px 14px rgba(20, 8, 0, 0.4)); }

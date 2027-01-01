@@ -41,7 +41,7 @@ export type Pt = readonly [x: number, y: number];
 /** the corners of its cover on the picture of it on the bench, 0 to 1 across and down: top left, top right, bottom right, bottom left */
 export const ON_BENCH: Pt[] = [[0.3013, 0.4004], [0.619, 0.3803], [0.6973, 0.5713], [0.3189, 0.5943]];
 /** the transform that puts a w by h box's corners at these 4 points. Its origin has to be its top left */
-const onto = (w: number, h: number, [a, b, c, e]: Pt[]) => {
+export const onto = (w: number, h: number, [a, b, c, e]: Pt[]) => {
   const dx1 = b[0] - c[0], dx2 = e[0] - c[0], dx3 = a[0] - b[0] + c[0] - e[0], dy1 = b[1] - c[1], dy2 = e[1] - c[1], dy3 = a[1] - b[1] + c[1] - e[1], by = dx1 * dy2 - dx2 * dy1 || 1e-9;
   const g = (dx3 * dy2 - dx2 * dy3) / by, k = (dx1 * dy3 - dx3 * dy1) / by;
   return `matrix3d(${[(b[0] - a[0] + g * b[0]) / w, (b[1] - a[1] + g * b[1]) / w, 0, g / w, (e[0] - a[0] + k * e[0]) / h, (e[1] - a[1] + k * e[1]) / h, 0, k / h, 0, 0, 1, 0, a[0], a[1], 0, 1].map((x) => +x.toFixed(8)).join(',')})`;
@@ -69,7 +69,7 @@ export function createFinders(root: HTMLElement, d: FindersDeps): Finders {
   /** what's stopping it being posted, if anything */
   const why = () => {
     const short = cost() - d.bob();
-    return short > 0 ? `You're ${short} bob short` : !order.size ? (d.first ? 'Pick a hive' : 'Nothing ordered yet') : d.first && ![...order].some(isHive) ? 'You need a hive too' : '';
+    return short > 0 ? `You're ${short} bob short` : !order.size ? 'Nothing ordered yet' : '';
   };
   const cell = (g: Shown) => {
     const on = order.has(g.key), name = `${g.name}, ${g.price} bob`;
@@ -93,16 +93,16 @@ export function createFinders(root: HTMLElement, d: FindersDeps): Finders {
     return `<footer class="fk-foot">${purse()}<p><span>${things(order.size)}</span><span data-fk-left>${left >= 0 ? `${left} bob left over` : ''}</span></p><button type="button" class="fk-go" data-fk-post ${stop ? 'disabled' : ''}><span>${stop || 'Post the order'}</span>${cost() ? bob(cost(), 'var(--ink)') : ''}</button></footer>`;
   };
   /** its pages, front to back */
-  const all = (): At[] => ['cover', 'order', ...(d.first ? ['Hives', 'Clothing', 'Extras'] : ['Extras', 'Clothing', 'Hives']).flatMap((w) => goods().filter((g) => g.group === w).map((g) => g.key))];
+  const all = (): At[] => ['cover', 'order', ...['Extras', 'Clothing', 'Hives'].flatMap((w) => goods().filter((g) => g.group === w).map((g) => g.key))];
   const CHEV = (way: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${way}"/></svg>`;
   const draw = (keep = false) => {
     const top = keep ? sheet.querySelector('.fk-body')?.scrollTop ?? 0 : 0, active = (document.activeElement as HTMLElement | null)?.closest?.('[data-fk-see], [data-fk-tick]')?.getAttributeNames().filter((x) => x.startsWith('data-fk')).map((x) => `[${x}="${(document.activeElement as HTMLElement).getAttribute(x)}"]`)[0];
     const kind = at === 'cover' || at === 'order' ? at : 'good';
     sheet.dataset.at = left.dataset.at = kind; hand.classList.toggle('is-shut', at === 'cover');
-    if (at === 'cover') { sheet.innerHTML = `<button type="button" class="fk-cover" data-fk-open aria-label="Finders Keepers. Beekeeping supplies, spring 1969. Open the catalogue">${NAME}<span class="fk-when"><span>Beekeeping supplies</span><span>Spring 1969</span></span><img alt="" draggable="false" decoding="sync" src="${art('cover')}"><span class="fk-open">Open it</span></button>`; left.innerHTML = ''; }
+    if (at === 'cover') { sheet.innerHTML = `<button type="button" class="fk-cover" data-fk-open aria-label="Finders Keepers. Beekeeping supplies, ${d.when().toLowerCase()}. Open the catalogue">${NAME}<span class="fk-when"><span>Beekeeping supplies</span><span>${d.when()}</span></span><img alt="" draggable="false" decoding="sync" src="${art('cover')}"><span class="fk-open">Open it</span></button>`; left.innerHTML = ''; }
     else if (at === 'order') {
       const its = goods(), wait = d.waiting();
-      sheet.innerHTML = `${head(`You have ${bob(d.bob())}`)}<div class="fk-body" data-long>${wait ? `<p class="fk-wait">${wait}</p>` : ''}${(d.first ? (['Hives', 'Everything else'] as const) : (['Everything else', 'Hives'] as const)).map((w) => `<h3>${w}</h3><ul class="fk-list">${its.filter((g) => (g.group === 'Hives') === (w === 'Hives')).map(cell).join('')}</ul>`).join('')}${d.first ? '' : `<p class="fk-how">Sell jars from your shelf to get more bob.</p>`}</div>${foot()}`;
+      sheet.innerHTML = `${head(`You have ${bob(d.bob())}`)}<div class="fk-body" data-long>${wait ? `<p class="fk-wait">${wait}</p>` : ''}${(['Everything else', 'Hives'] as const).map((w) => `<h3>${w}</h3><ul class="fk-list">${its.filter((g) => (g.group === 'Hives') === (w === 'Hives')).map(cell).join('')}</ul>`).join('')}<p class="fk-how">Sell jars from your shelf to get more bob.</p></div>${foot()}`;
       left.innerHTML = `<h3>How to order</h3><p>Tick what you want.</p><p>Post the order.</p><p>It comes to the door.</p><span class="fk-mark">${bob('', 'var(--sun)')}</span>`;
       sheet.querySelector('.fk-body')!.scrollTop = top;
     } else {
@@ -254,7 +254,7 @@ export function createFinders(root: HTMLElement, d: FindersDeps): Finders {
   };
   /** stamped, and off it goes */
   const post = () => {
-    const its = [...order], gone = () => { posting = false; order.clear(); d.send(its); if (!d.first) draw(); };
+    const its = [...order], gone = () => { posting = false; order.clear(); d.send(its); draw(); };
     if (!moves()) { gone(); return; }
     posting = true;
     sheet.insertAdjacentHTML('beforeend', `<div class="fk-stamp" aria-hidden="true"><b>Posted</b></div>`);
@@ -269,7 +269,7 @@ export function createFinders(root: HTMLElement, d: FindersDeps): Finders {
   };
   const put = (k: GoodKey) => {
     if (order.has(k)) order.delete(k);
-    else { if (d.first && isHive(k)) [...order].filter(isHive).forEach((x) => order.delete(x)); order.add(k); } // 1 box of bees, so 1 hive
+    else order.add(k);
   };
   const focus = (s: string) => sheet.querySelector<HTMLElement>(s)?.focus({ preventScroll: true });
   root.addEventListener('click', (e) => {

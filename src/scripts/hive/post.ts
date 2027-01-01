@@ -1,8 +1,9 @@
-// The post: letters that turn up on the shed's window sill, opened on the bench.
+// The post: letters, and each season's poster from Finders Keepers (poster.ts), that turn up on the shed's window sill, opened on the bench.
 // Which have come is worked out from what's happened (`postFor`), so only what's
 // been opened is saved. Letters are only ever about things that are true: of the
 // game, of bees, or of what this player's done.
 import type { Page, PostDeps } from './pages';
+import { posterFit, posterHTML, posterSay, SHEET } from './poster';
 
 export type Letter = {
   key: string;
@@ -55,10 +56,18 @@ const flap = (open: boolean) => `<svg viewBox="0 0 300 200" aria-hidden="true"><
 
 export function createPost(root: HTMLElement, d: PostDeps): Page {
   let on = '', from = '';
+  /** a poster's as big as there's room for over its button */
+  const fit = () => {
+    const e = root.querySelector<HTMLElement>('.hg-letter .ps-sheet'), w = root.clientWidth, h = root.clientHeight, top = w > h ? 16 : 68, foot = 80;
+    if (!e || !w) return;
+    const z = posterFit(w - 24, h - top - foot); e.style.transform = `translate(${(w - SHEET.w * z) / 2}px, ${top + (h - top - foot - SHEET.h * z) / 2}px) scale(${z})`;
+  };
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(fit).observe(root);
   const draw = () => {
     const all = d.letters(), l = all.find((x) => x.key === on);
-    root.innerHTML = `<ul class="hg-post${l ? ' is-under' : ''}"${l ? ' inert' : ''}>${[...all].reverse().map((x, i) => `<li style="--turn:${[-2.5, 3, -1.5, 2][i % 4]}deg"><button type="button" data-letter="${x.key}" class="${x.fresh ? 'is-fresh' : 'is-read'}">${flap(!x.fresh)}<span>${x.fresh ? '' : 'Opened. '}From: <b>${x.from}</b></span></button></li>`).join('')}</ul>${l ? `<div class="hg-letter" data-long><article><div>${l.text.map((t) => `<p>${t}</p>`).join('')}<p class="is-sign">${l.sign}</p>${l.reply ? `<p class="is-reply"><a href="mailto:${l.reply}">Write back</a></p>` : ''}</div></article></div>` : ''}`;
+    root.innerHTML = `<ul class="hg-post${l ? ' is-under' : ''}"${l ? ' inert' : ''}>${[...all].reverse().map((x, i) => `<li style="--turn:${[-2.5, 3, -1.5, 2][i % 4]}deg"><button type="button" data-letter="${x.key}" class="${x.fresh ? 'is-fresh' : 'is-read'}">${flap(!x.fresh)}<span>${x.fresh ? '' : 'Opened. '}From: <b>${x.from}</b></span></button></li>`).join('')}</ul>${l ? (l.poster ? `<div class="hg-letter is-poster"><article aria-label="${posterSay(l.poster)}">${posterHTML(l.poster)}</article><button type="button" class="ps-pin" data-pin>Pin it up</button></div>` : `<div class="hg-letter" data-long><article><div>${l.text.map((t) => `<p>${t}</p>`).join('')}<p class="is-sign">${l.sign}</p>${l.reply ? `<p class="is-reply"><a href="mailto:${l.reply}">Write back</a></p>` : ''}</div></article></div>`) : ''}`;
     root.querySelectorAll<HTMLElement>('[data-letter]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); read(b.dataset.letter!); }));
+    if (l?.poster) { fit(); root.querySelector('[data-pin]')!.addEventListener('click', (e) => { e.stopPropagation(); on = ''; d.pin(l.poster!); }); }
     // a touch on the bench puts it down
     root.querySelector('.hg-letter')?.addEventListener('click', (e) => { e.stopPropagation(); if (!(e.target as Element).closest('article')) down(); });
     if (l) { const a = root.querySelector<HTMLElement>('article')!; a.tabIndex = -1; a.focus({ preventScroll: true }); }

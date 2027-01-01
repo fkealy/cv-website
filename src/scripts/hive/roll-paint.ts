@@ -1,11 +1,11 @@
-// What's on the queens' roll, in ink and watercolour: the tree, the pictures and
-// the rosettes, laid out by roll-plan.ts. It's painted a stretch at a time
-// (`paintRoll`), and a stretch always comes out the same whatever's round it:
-// each thing has dice of its own, so it can be cut anywhere and still join up.
-// The frames, rosettes, cards, slips and paper are renders (models/tree.py).
+// What's on the queens' roll, in ink and watercolour, laid out by roll-plan.ts, and
+// the pictures that hang on the wall beside it (queens-wall.ts). The roll's painted
+// a stretch at a time (`paintRoll`), and a stretch always comes out the same whatever's
+// round it: each thing has dice of its own, so it can be cut anywhere and still join up.
+// The frames, rosettes, slips and paper are renders (models/tree.py).
 import { handLong, write } from './hand';
 import type { TreeQueen } from './pages';
-import { FRAMES, clamp, dice, mix, shown, type Limb, type P, type Pic, type Roll, type Rosette, type Spot } from './roll-plan';
+import { FRAMES, U, clamp, dice, mix, type P, type Pic, type Roll, type Spot, type Vine } from './roll-plan';
 
 const DIR = '/assets/hive/tree/', INK = '#2c2420', PAPER = '#f4e9cf', TAU = Math.PI * 2;
 const GREEN = ['#7f9a3f', '#93a94c', '#66883c', '#a7b45c', '#74903a'], FADED = ['#b3a878', '#a59f72', '#bfa671', '#9a9a74', '#b8aa86'];
@@ -75,27 +75,6 @@ const brush = (g: G, R: () => number) => {
   return { J, path, ring, wash, pen, leaf, bloom, twig };
 };
 
-/** a bough's 2 sides. f: how far out, in half widths */
-const sides = (l: Limb, f0 = -1, f1 = 1, more = 0): P[] => {
-  const n = l.pts.length - 1, a: P[] = [], b: P[] = [];
-  l.pts.forEach(([x, y], i) => {
-    const t = i / n, [px, py] = l.pts[Math.max(0, i - 1)], [qx, qy] = l.pts[Math.min(n, i + 1)], d = Math.hypot(qx - px, qy - py) || 1, nx = -(qy - py) / d, ny = (qx - px) / d;
-    // it's thicker where it comes off the bough
-    const w = (mix(l.w0, l.w1, t ** 0.8) * (l.root ? 1 + 0.8 * Math.max(0, 1 - t / 0.26) ** 2 : 1)) / 2 + more + Math.sin(i * 1.7 + l.w0 * 3) * l.w0 * 0.025;
-    a.push([x + nx * w * f0, y + ny * w * f0]); b.push([x + nx * w * f1, y + ny * w * f1]);
-  });
-  return [...a, ...b.reverse()];
-};
-/** the twigs round her: which way, and how long */
-const twigsOf = (s: Spot) => {
-  const R = dice(`${s.q.id}*`), n = s.hang.length ? (s.q.now ? 6 : 4) : s.q.now ? 9 : 7, out: { a: number; l: number; bend: number }[] = [];
-  for (let i = 0; i < n; i++) {
-    const a = s.hang.length ? (n === 6 ? [-186, -164, -140, -42, -18, 6] : [-174, -148, -32, -6])[i] : mix(-192, 12, i / (n - 1));
-    // they hang
-    out.push({ a: ((-a + (R() - 0.5) * 16) * Math.PI) / 180, l: (s.q.now ? 1 : 0.86) * (0.86 + R() * 0.3), bend: (R() - 0.5) * 0.7 });
-  }
-  return out;
-};
 export const daysOf = (q: TreeQueen) => clamp(Math.round(q.days ?? 0), 0, 40);
 
 /** her picture as if it had been drawn: thinner paint in a few tones, ink where the edges are, and hatching in the dark. The dot keeps its colour */
@@ -139,7 +118,7 @@ function ink(im: HTMLImageElement, W: number): HTMLCanvasElement {
 }
 
 
-/** her in an oval, as she is on the tree. x, y: the middle of it. pic: her picture, or null until it's drawn */
+/** her in an oval, as she is on her daughters' cards. x, y: the middle of it. pic: her picture, or null until it's drawn */
 const medal = (g: G, q: TreeQueen, x: number, y: number, pic: HTMLCanvasElement | null) => {
   const b = brush(g, dice(`${q.id}o`)), a = 39, z = 30, edge = b.ring(x, y, a, z, 0.018, 60);
   g.fillStyle = '#f8f0dc'; b.path(edge, true); g.fill();
@@ -213,142 +192,90 @@ function hand(g: G, text: string, x: number, y: number, size: number, o: Hand = 
 
 // ---- everything there is on it, each knowing how much of the paper it takes up ----
 type Env = { g: G; pic: (face: string, size: number) => HTMLCanvasElement | null; img: (name: string) => HTMLImageElement | null };
-export type Item = { a: number; b: number; pass: number; draw: (e: Env) => void; /** whose picture it is (`pic-` and her id) or whose oval (`her-`), so it can be left out while that's moving by itself */ who?: string };
+export type Item = { a: number; b: number; pass: number; draw: (e: Env) => void };
 
-const wood = (l: Limb, alive: boolean, pass: number): Item[] => {
-  const xs = l.pts.map((p) => p[0]), a = Math.min(...xs) - l.w0, b = Math.max(...xs) + l.w0, it = (n: number, draw: Item['draw']): Item => ({ a, b, pass: pass + n / 10, draw });
+/** a length of the vine, from a mother to her daughter. In leaf if it still goes somewhere */
+const grown = (v: Vine): Item[] => {
+  const xs = v.pts.map((p) => p[0]), ys = v.pts.map((p) => p[1]), box = { a: Math.min(...xs) - 30, b: Math.max(...xs) + 30 }, live = v.to.live, far = Math.hypot(xs[xs.length - 1] - xs[0], ys[ys.length - 1] - ys[0]);
   return [
-    // ink first, then the paint over the middle, so where 2 boughs meet there's no line across
-    it(0, ({ g }) => { g.fillStyle = INK; brush(g, dice('')).path(sides(l, -1, 1, 1 + l.w0 * 0.012), true); g.fill(); }),
-    it(1, ({ g }) => { g.fillStyle = alive ? '#b98f5d' : '#b5a081'; brush(g, dice('')).path(sides(l), true); g.fill(); }),
-    it(2, ({ g }) => { g.globalCompositeOperation = 'multiply'; const p = brush(g, dice('')); for (const [f0, f1, al] of [[-0.35, 1, 0.3], [0.2, 1, 0.34], [0.62, 1, 0.34]] as const) { g.globalAlpha = al; g.fillStyle = alive ? '#8a5a34' : '#83705a'; p.path(sides(l, f0, f1), true); g.fill(); } g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; }),
-  ];
-};
-/** bark: short lines the way it grew, and a knot on the old wood */
-const bark = (g: G, l: Limb, name: string, n: number, knot: number) => {
-  const R = dice(name), b = brush(g, R), long = l.pts.length - 9;
-  for (let i = 0; i < n * 2; i++) { const f = mix(-0.75, 0.92, R() ** 0.7), from = (R() * long) | 0, len = 4 + ((R() * 7) | 0), side = sides(l, f, f).slice(0, l.pts.length).slice(from, from + len); if (side.length > 2) b.pen(side, 0.8, 0.3 + 0.35 * (f > 0 ? 1 : 0.4)); }
-  if (knot) { const [x, y] = l.pts[knot]; b.pen(b.ring(x - l.w0 * 0.08, y, l.w0 * 0.15, l.w0 * 0.2, 0.14, 16), 1.1, 0.75); b.pen(b.ring(x - l.w0 * 0.08, y, l.w0 * 0.07, l.w0 * 0.1, 0.2, 10), 0.9, 0.7); }
-};
-
-function branch(r: Roll): Item[] {
-  // the bough they all hang off: in from the left, thinning out to the right. A length at a time, so only what's near is painted
-  const out: Item[] = [], n = r.spots.length, live = !n || r.spots.some((s) => s.live), bw = 26 + Math.min(16, n * 1.4), [x0, x1] = r.bough, long = x1 - x0, count = Math.max(20, Math.round(long / 22)), cols = live ? GREEN : FADED;
-  const at = (i: number): P => { const x = mix(x0, x1, i / count); return [x, r.floor + Math.sin(x * 0.0068 + 1.2) * 8 * Math.min(1, (count - i) / 6) + Math.sin(x * 0.023) * 1.6]; }, thick = (i: number) => bw * mix(1.15, 0.22, (i / count) ** 1.3);
-  for (let i = 0, k = 0; i < count; i += 16, k++) {
-    // each length runs on a little under the next
-    const to = Math.min(count, i + 17), part = { to: { live, q: { id: '' } }, w0: thick(i), w1: thick(to), root: false, shoot: false, pts: Array.from({ length: to - i + 1 }, (_, j) => at(i + j)) } as unknown as Limb, a = part.pts[0][0] - 40, b = part.pts[part.pts.length - 1][0] + 40;
-    // but its shading doesn't, or it'd be twice as dark there
-    const [ink, fill] = wood(part, live, 2), shade = wood({ ...part, w1: thick(Math.min(count, i + 16)), pts: part.pts.slice(0, Math.min(count, i + 16) - i + 1) }, live, 2)[2];
-    out.push(ink, fill, shade, { a, b, pass: 3, draw: ({ g }) => bark(g, part, `bough${k}`, Math.round(part.w0 / 2.6 + 3), part.w0 > 17 && k % 2 === 0 && part.pts.length > 12 ? 9 : 0) });
-    out.push({ a, b, pass: 1, draw: ({ g }) => brush(g, dice(`w${k}`)).wash((a + b) / 2, r.floor, (b - a) * 0.52, 30, '#b9c07c', 0.3, 0.09) });
-  }
-  const leaves = Math.max(3, Math.round(long / 62));
-  for (let i = 0; i < leaves; i++) { const Q = dice(`leaves${i}`), t = ((i + 0.3 + Q() * 0.5) / leaves) * (count - 1), [x, y] = at(Math.round(t)), up = Q() < 0.62, w = thick(t) / 2; out.push({ a: x - 70, b: x + 70, pass: 4, draw: ({ g }) => { const R = dice(`leaf${i}`); brush(g, R).twig(x, y + (up ? -1 : 1) * w * 0.9, (up ? -1 : 1) * (0.5 + R() * 1.1), 26 + R() * 18, (up ? 1 : -1) * 0.5, { from: 0.3, leaves: 5, size: 13, cols, al: 0.92 }); } }); }
-  const end = at(count); out.push({ a: end[0] - 10, b: end[0] + 60, pass: 4, draw: ({ g }) => { brush(g, dice('end')).twig(end[0], end[1], -0.1, 34, 0.3, { from: 0.2, leaves: 5, size: 13, cols, al: 0.92 }); } });
-  // nobody yet: a bud where the first of them will be
-  if (!n) { const x = r.stretches[0].w / 2, y = r.floor + 10; out.push({ a: x - 40, b: x + 40, pass: 4, draw: ({ g }) => { const b = brush(g, dice('bud')); b.pen([[x, y], [x - 1, y + 10], [x + 2, y + 24]], 1.8, 0.9, '#5a6a28'); b.leaf(x + 2, y + 23, 0.7, 17, GREEN[0]); b.leaf(x + 2, y + 23, Math.PI - 0.6, 15, GREEN[1]); } }); }
-  return out;
-}
-
-function hers(s: Spot, l: Limb): Item[] {
-  const { q } = s, now = q.now, box = { a: s.x - 130, b: s.x + 130 }, xs = l.pts.map((p) => p[0]), span = { a: Math.min(...xs) - 60, b: Math.max(...xs) + 60 };
-  return [
-    { ...box, pass: 1, draw: ({ g }) => {
-      const Q = dice(`${q.id}~`), b = brush(g, Q), c = now ? ['#b9cb79', '#9db95f', '#cdd28a'] : s.live ? ['#d3d3a0', '#cbc894'] : ['#ddd0a8', '#d8cba6'];
-      c.forEach((col) => b.wash(s.x + (Q() - 0.5) * 46, s.y + 14 + (Q() - 0.5) * 40, 62 + Q() * 26, 50 + Q() * 22, col, now ? 0.5 : 0.36));
-      for (let i = 0; i < 4; i++) { g.globalAlpha = 0.35; g.fillStyle = now ? '#8ea64d' : '#b8a878'; g.beginPath(); g.arc(s.x + b.J(105), s.y + 16 + b.J(86), 0.7 + Q() * 1.7, 0, TAU); g.fill(); } g.globalAlpha = 1;
-    } },
-    // a shoot's wound over the bough, so it's painted after it
-    ...wood(l, s.live, l.shoot ? 3.4 : 2),
-    { ...span, pass: l.shoot ? 3.8 : 3, draw: ({ g }) => bark(g, l, `${q.id}b`, Math.round((l.w0 + l.w1) / 2.6 + 2), l.w0 > 17 && !l.shoot ? (l.root ? 11 : 9) : 0) },
-    { ...span, pass: 4, draw: ({ g }) => {
-      const Q = dice(`${q.id}-`), b = brush(g, Q), n = l.shoot ? Math.round(l.pts.length / 7) : l.root ? 1 : 2;
-      for (let i = 0; i < n; i++) { const k = l.shoot ? 5 + i * 7 : 9 + ((Q() * 8) | 0), [x, y] = l.pts[Math.min(k, l.pts.length - 1)], side = (i + (Q() < 0.5 ? 1 : 0)) % 2 ? 1 : -1; b.twig(x + (side * l.w1) / 2.4, y, side > 0 ? 0.5 + Q() * 0.4 : Math.PI - 0.5 - Q() * 0.4, 24 + Q() * 14, side * 0.5, { from: 0.35, leaves: s.live ? 4 : 2, size: s.live ? 11 : 9, cols: s.live ? GREEN : FADED, al: s.live ? 0.92 : 0.75 }); }
-    } },
-    // in full leaf if she reigns, thin if she's gone, and a blossom for every day
-    { ...box, pass: 5, draw: ({ g }) => {
-      const Q = dice(`${q.id}^`), c = brush(g, Q), tw = twigsOf(s), lines = tw.map((t) => c.twig(s.x, s.y + 2, t.a, (now ? 86 : 74) * t.l, t.bend, { from: 0.5, leaves: now ? 6 : 3, size: now ? 16 : 12, cols: now ? GREEN : FADED, al: now ? 0.95 : 0.7 }));
-      if (now) lines.forEach((p, i) => { const [x, y] = p[8]; c.twig(x, y, tw[i].a + (i % 2 ? 0.7 : -0.7), 26, 0.3, { from: 0.3, leaves: 3, size: 13, cols: GREEN, al: 0.95 }); });
-      const at: P[] = [];
-      for (let i = 0; i < daysOf(q); i++) {
-        let best: P = lines[0][12], far = -1;
-        // the spot on a twig with the most room round it
-        for (let k = 0; k < 9; k++) { const p = lines[(Q() * lines.length) | 0], [x, y] = p[6 + ((Q() * 7) | 0)], c2: P = [x + (Q() - 0.5) * 12, y + (Q() - 0.5) * 12], d = Math.min(30, ...at.map((o) => Math.hypot(o[0] - c2[0], o[1] - c2[1]))); if (Math.hypot((c2[0] - s.x) / 48, (c2[1] - s.y) / 40) > 1 && d > far) { far = d; best = c2; } }
-        at.push(best);
+    { ...box, pass: 2, draw: ({ g }) => { const b = brush(g, dice(`${v.to.q.id}v`)); b.pen(v.pts, live ? 4.6 : 2.6, 0.95, INK); b.pen(v.pts, live ? 2.9 : 1.3, 1, live ? '#9a7443' : '#b5a081'); } },
+    { ...box, pass: 3, draw: ({ g }) => {
+      const Q = dice(`${v.to.q.id}-`), b = brush(g, Q), n = Math.round(far / (live ? 24 : 44)), last = v.pts.length - 1;
+      for (let i = 0; i < n; i++) {
+        const k = clamp(Math.round(mix(0.2, 0.84, (i + 0.5) / n) * last), 1, last - 1), [x, y] = v.pts[k], [x1, y1] = v.pts[k + 1];
+        b.leaf(x, y, Math.atan2(y1 - y, x1 - x) + (i % 2 ? 1 : -1) * (0.7 + Q() * 0.5), (live ? 13 : 9) * (0.85 + Q() * 0.35), (live ? GREEN : FADED)[(Q() * 5) | 0], live ? 0.95 : 0.75);
       }
-      at.sort((a, z) => a[1] - z[1]).forEach(([x, y]) => c.bloom(x, y, (now ? 7.4 : 6.2) * (0.86 + Q() * 0.3), q.flower.col, now ? 1 : 0.82));
-    } },
-    { ...box, pass: 6, who: `her-${q.id}`, draw: (e) => {
-      medal(e.g, q, s.x, s.y, q.face ? e.pic(q.face, 256) : null);
-      const y = hand(e.g, q.n, s.x, s.y + 24, 23, { mid: true, slip: now ? '#efbf57' : '#f8f0dc' });
-      // she's a way from her mother, so it says whose she is
-      if (l.shoot && s.mum) hand(e.g, `${s.mum.q.n}'s`, s.x, y - 1, 17, { mid: true, slip: '#eadbb6' });
     } },
   ];
-}
-const plate = (r: Roll, name: string, x: number): Item => ({ a: x - 170, b: x + 170, pass: 7, draw: ({ g, img }) => {
-  const size = 23, w = measure(name, size).w + 44, h = 36, im = img('plate');
-  g.save(); g.translate(x, r.floor); g.rotate(-0.024); if (im) g.drawImage(im, -w / 2, -h / 2, w, h * 1.12); else { g.fillStyle = '#e2c791'; g.fillRect(-w / 2, -h / 2, w, h); } hand(g, name, 0, -h / 2 + 5, size, { mid: true }); g.restore();
+};
+/** her on the vine: her own flower, bigger the longer she reigned, and her name. What she looked like is on her card */
+const hers = (s: Spot): Item[] => {
+  const { q } = s, now = q.now, box = { a: s.x - 90, b: s.x + 90 }, r = (now ? 19 : 12) + Math.min(6, Math.sqrt(daysOf(q)) * 1.5);
+  return [
+    { ...box, pass: 1, draw: ({ g }) => brush(g, dice(`${q.id}~`)).wash(s.x, s.y + 6, now ? 62 : 46, now ? 42 : 30, now ? '#f0c860' : s.live ? '#cdd28a' : '#d8cba6', now ? 0.6 : 0.34) },
+    { ...box, pass: 4, draw: ({ g }) => {
+      const b = brush(g, dice(`${q.id}^`));
+      for (const a of now ? [-2.5, -0.6, 0.55, 2.6] : [-2.6, -0.5]) b.leaf(s.x + Math.cos(a) * r * 0.6, s.y + Math.sin(a) * r * 0.5, a, r * 1.15, (s.live ? GREEN : FADED)[1], 0.95);
+      b.bloom(s.x, s.y, r, q.flower.col, s.live ? 1 : 0.8);
+    } },
+    { ...box, pass: 6, draw: ({ g }) => {
+      const most = 24, size = Math.min(most, (most * (U - 30)) / Math.max(1, measure(q.n, most).w));
+      hand(g, q.n, s.x, s.y + r + 1, size, { mid: true, slip: now ? '#efbf57' : undefined });
+      // there wasn't room for her next to her mother, so it says whose she is
+      if (s.apart && s.mum) hand(g, `${s.mum.q.n}'s`, s.x, s.y - r - 24, 17, { mid: true, slip: '#eadbb6' });
+    } },
+  ];
+};
+const plate = (name: string, x: number, y: number): Item => ({ a: x - 170, b: x + 170, pass: 7, draw: ({ g, img }) => {
+  const size = 19, w = measure(name, size).w + 36, h = 29, im = img('plate');
+  g.save(); g.translate(x, y); g.rotate(-0.024); if (im) g.drawImage(im, -w / 2, -h / 2, w, h * 1.12); else { g.fillStyle = '#e2c791'; g.fillRect(-w / 2, -h / 2, w, h); } hand(g, name, 0, -h / 2 + 4, size, { mid: true }); g.restore();
 } });
-/** a frame on its nail, with her in it. bare: what's written there if nobody is */
-export const drawPic = (e: Env, p: Pic, bare = '') => {
+/** a frame on its nail, with her in it */
+export const drawPic = (e: Env, p: Pic) => {
   const { g } = e, F = FRAMES[p.frame], im = e.img(F.f), [l, t, w, h] = F.hole, X = (l / 100) * p.w, Y = (t / 100) * p.h, W = (w / 100) * p.w, H = (h / 100) * p.h, k = p.w / 160;
   g.save(); g.translate(p.x + p.w / 2, p.y + p.h * 0.06); g.rotate((p.tip * Math.PI) / 180); g.translate(-p.w / 2, -p.h * 0.06);
   g.save(); g.beginPath(); if (F.f === 'oval') g.ellipse(X + W / 2, Y + H / 2, W / 2 + 1, H / 2 + 1, 0, 0, TAU); else g.rect(X - 1, Y - 1, W + 2, H + 2); g.clip(); g.fillStyle = '#f3e8cd'; g.fillRect(X - 1, Y - 1, W + 2, H + 2);
   const back = e.img('paper'); if (back) g.drawImage(back, 200, 200, 500, 500 * (H / W), X - 1, Y - 1, W + 2, H + 2);
-  if (bare) hand(g, bare, X + W / 2, Y + H * 0.1, 17 * k * 0.8, { mid: true, turn: W * 0.9 }); else { const s = W / 132; g.translate(X + W / 2, Y + H / 2); g.scale(s, s); portrait(g, p.q, 0, 0, 132, H / s, 100, false, p.q.face ? e.pic(p.q.face, 512) : null); }
+  { const s = W / 132; g.translate(X + W / 2, Y + H / 2); g.scale(s, s); portrait(g, p.q, 0, 0, 132, H / s, 100, false, p.q.face ? e.pic(p.q.face, 512) : null); }
   g.restore();
   if (im) g.drawImage(im, 0, 0, p.w, p.h);
-  if (!bare) { const size = clamp(17 * k, 15 * (p.w / Math.max(p.w, 100)), 34), m = measure(p.q.n, size), sw = Math.max(m.w + size * 1.6, p.w * 0.36), sh = size * 1.75, sl = e.img('slip'); g.translate(p.w / 2, p.h * 0.86); g.rotate(-0.014); if (sl) g.drawImage(sl, -sw / 2, 0, sw, sh); hand(g, p.q.n, 0, sh * 0.2, size, { mid: true }); }
+  { g.save(); const size = clamp(17 * k, 15 * (p.w / Math.max(p.w, 100)), 34), m = measure(p.q.n, size), sw = Math.max(m.w + size * 1.6, p.w * 0.36), sh = size * 1.75, sl = e.img('slip'); g.translate(p.w / 2, p.h * 0.86); g.rotate(-0.014); if (sl) g.drawImage(sl, -sw / 2, 0, sw, sh); hand(g, p.q.n, 0, sh * 0.2, size, { mid: true }); g.restore(); }
+  // won, and pinned to the corner of the frame
+  if (p.rose !== undefined) { const rose = e.img(ROSETTES[p.rose % 4]), rw = p.w * 0.3; if (rose) { g.translate(p.w * 0.84, p.h * 0.6); g.rotate(([3, -4, -2, 5][p.rose % 4] * Math.PI) / 180); g.drawImage(rose, -rw / 2, -rw * 0.5, rw, rw * 1.39); } }
   g.restore();
 };
-const rosette = (e: Env, r: Rosette) => {
-  const { g } = e, i = r.n % 4, card = e.img(`card${(i % 2) + 1}`), rose = e.img(ROSETTES[i]);
-  g.save(); g.translate(r.x, r.y); g.scale(r.k, r.k);
-  g.save(); g.translate(84, 100); g.rotate(([-1.6, 1.3, 0.9, -1.1][i] * Math.PI) / 180); g.translate(-84, -100);
-  if (card) g.drawImage(card, 2, 48, 164, 126);
-  // set in the middle of what's left of the card, clear of the ribbon's tails
-  const big = r.win.say.length > 6 ? 25 : 28, name = measure(r.win.name, 16.5, 84).h, who = r.q ? `Queen ${r.q.n}` : '', high = name + big * 1.06 + (who ? measure(who, 16.5, 84).h : 0);
-  let y = 112 - high / 2; y = hand(g, r.win.name, 70, y, 16.5, { turn: 84 }) + 1; y = hand(g, r.win.say, 70, y, big) - 2; if (who) hand(g, who, 70, y, 16.5, { turn: 84 });
-  g.restore();
-  if (rose) { g.translate(38, 38); g.rotate(([3, -4, -2, 5][i] * Math.PI) / 180); g.drawImage(rose, -38, -40, 82, 114); }
-  g.restore();
-};
-/** the next sheet's been pasted on over the last, with its name at the top */
-const sheet = (r: Roll, x: number, name: string, w: number): Item[] => [
-  { a: x - 30, b: x + 30, pass: 0.5, draw: ({ g }) => {
-    const R = dice(name), edge: P[] = Array.from({ length: 25 }, (_, i) => [x + (R() - 0.5) * 1.6, (r.H * i) / 24]);
-    const s = g.createLinearGradient(x - 16, 0, x, 0); s.addColorStop(0, 'rgba(60,34,10,0)'); s.addColorStop(0.6, 'rgba(60,34,10,.14)'); s.addColorStop(1, 'rgba(60,34,10,.5)'); g.fillStyle = s; g.beginPath(); g.moveTo(x - 16, 0); edge.forEach((p) => g.lineTo(...p)); g.lineTo(x - 16, r.H); g.fill();
-    const t = g.createLinearGradient(x, 0, x + 24, 0); t.addColorStop(0, 'rgba(255,250,232,.75)'); t.addColorStop(0.12, 'rgba(255,250,232,.28)'); t.addColorStop(1, 'rgba(255,250,232,0)'); g.fillStyle = t; g.beginPath(); edge.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.lineTo(x + 24, r.H); g.lineTo(x + 24, 0); g.fill();
-  } },
-  { a: x, b: x + w, pass: 1.5, draw: ({ g }) => { const size = 30 * r.e, X = x + w / 2, W = measure(name, size).w, y = 13 * r.e, b = brush(g, dice(`${name}u`)); hand(g, name, X, y, size, { mid: true }); const u = y + size * 1.02; b.pen(Array.from({ length: 15 }, (_, i) => [X - W * 0.6 + (W * 1.2 * i) / 14, u + Math.sin(i * 0.7) * 0.9 * r.e] as P), 1.7 * r.e, 0.8); } },
-];
+/** its name, at the top */
+const title = (r: Roll, name: string): Item => ({ a: 0, b: r.see, pass: 1.5, draw: ({ g }) => { const size = 30 * r.e, X = Math.min(r.W, r.see) / 2, W = measure(name, size).w, y = 13 * r.e, b = brush(g, dice(`${name}u`)); hand(g, name, X, y, size, { mid: true }); const u = y + size * 1.02; b.pen(Array.from({ length: 15 }, (_, i) => [X - W * 0.6 + (W * 1.2 * i) / 14, u + Math.sin(i * 0.7) * 0.9 * r.e] as P), 1.7 * r.e, 0.8); } });
 export function itemsOf(r: Roll, words = true): Item[] {
-  const out = branch(r);
-  r.spots.forEach((s, i) => out.push(...hers(s, r.limbs[i])));
-  r.kinds.forEach((k) => out.push(plate(r, k.name, k.x)));
+  const out = [...r.vines.flatMap(grown), ...r.spots.flatMap(hers), ...r.kinds.map((k) => plate(k.name, k.x, k.y))];
   if (!r.spots.length && words) out.push({ a: 0, b: r.W, pass: 5, draw: ({ g }) => hand(g, 'No queens yet. Start day 1.', r.W / 2, r.H * 0.42, 27 * r.e, { mid: true, turn: r.W - 40 * r.e }) });
-  for (const s of r.stretches) if (s.key !== 'tree') out.push(...sheet(r, s.x, s.key === 'pics' ? 'Pictures' : 'Rosettes', shown(r, s)));
-  for (const p of r.pics) out.push({ a: p.x - 20, b: p.x + p.w + 20, pass: 5, who: `pic-${p.q.id}`, draw: (e) => drawPic(e, p) });
-  if (r.bare) { const p = r.bare; out.push({ a: p.x - 20, b: p.x + p.w + 20, pass: 5, draw: (e) => drawPic(e, p, 'Tap a queen to hang her picture here.') }); }
-  for (const w of r.wins) out.push({ a: w.x - 20, b: w.x + 190 * w.k, pass: 5, draw: (e) => rosette(e, w) });
-  const last = r.stretches[r.stretches.length - 1];
-  if (r.totals) out.push({ a: last.x, b: last.x + last.w, pass: 5, draw: ({ g }) => hand(g, r.totals, last.x + shown(r, last) / 2, r.H - 50 * r.e, 16 * r.e, { mid: true, turn: Math.min(last.w, r.see) - 44 * r.e }) });
+  if (r.spots.length) out.push(title(r, 'The family'));
   return out.sort((a, b) => a.pass - b.pass);
 }
-export const PICTURES = ['paper', 'plate', 'slip', 'card1', 'card2', ...ROSETTES, ...FRAMES.map((f) => f.f)];
+/** what the roll's made from, and what the wall is */
+export const PICTURES = ['paper', 'plate'], FRAMED = ['paper', 'slip', ...ROSETTES, ...FRAMES.map((f) => f.f)];
 
-/** The paper from x0 to x1, and everything on it. g's units are the roll's, with x0 at its left. Gives back what it's still waiting for, if
- *  anything: once that's come it wants painting again. but: what to leave out */
-export function paintRoll(g: G, r: Roll, items: Item[], x0: number, x1: number, but?: Set<string>): Promise<unknown>[] {
+/** pictures as they're wanted, and a list of what's not here yet */
+const asking = () => {
   const wait: Promise<unknown>[] = [], img = (n: string) => { const im = picture(n); if (!im && !got.has(n)) wait.push(fetchPicture(n)); return im; };
-  const pic = (face: string, size: number) => { const k = `${size}${face}`; if (!done1.has(k)) wait.push(sketch(face, size)); return done1.get(k) ?? null; };
+  return { wait, img, pic: (face: string, size: number) => { const k = `${size}${face}`; if (!done1.has(k)) wait.push(sketch(face, size)); return done1.get(k) ?? null; } };
+};
+/** What's on the wall: the pictures, and a slip of paper under them with what the family's done altogether. Gives back what it's waiting for, as
+ *  paintRoll does. but: whose picture to leave out */
+export function paintWall(g: G, pics: Pic[], note: { say: string; x: number; y: number; w: number } | null, but?: Set<string>): Promise<unknown>[] {
+  const e = asking(); for (const p of pics) if (!but?.has(p.q.id)) { g.save(); drawPic({ g, ...e }, p); g.restore(); }
+  if (note) hand(g, note.say, note.x, note.y, 15, { mid: true, turn: note.w, slip: '#f1e6ca' });
+  return e.wait;
+}
+/** The paper from x0 to x1, and everything on it. g's units are the roll's, with x0 at its left. Gives back what it's still waiting for, if
+ *  anything: once that's come it wants painting again. */
+export function paintRoll(g: G, r: Roll, items: Item[], x0: number, x1: number): Promise<unknown>[] {
+  const { wait, img, pic } = asking();
   // the same bit of paper over and over, every other one turned round so they join
   const im = img('paper'), w = r.H * 0.6; g.fillStyle = '#ecdcb8'; g.fillRect(0, 0, x1 - x0, r.H);
   if (im) for (let i = Math.floor(x0 / w); i * w < x1; i++) { g.save(); g.translate(i * w - x0, 0); if (i & 1) { g.translate(w, 0); g.scale(-1, 1); } g.drawImage(im, 140, 0, 720, 1200, -0.4, 0, w + 0.8, r.H); g.restore(); }
   g.save(); g.translate(-x0, 0);
-  for (const it of items) if (it.b > x0 && it.a < x1 && !(it.who && but?.has(it.who))) { g.save(); it.draw({ g, pic, img }); g.restore(); }
+  for (const it of items) if (it.b > x0 && it.a < x1) { g.save(); it.draw({ g, pic, img }); g.restore(); }
   // it's a sheet with a top and a bottom: a little darker where it's been handled
   const s = g.createLinearGradient(0, 0, 0, r.H); s.addColorStop(0, 'rgba(110,70,25,.26)'); s.addColorStop(0.025, 'rgba(110,70,25,0)'); s.addColorStop(0.96, 'rgba(110,70,25,0)'); s.addColorStop(1, 'rgba(110,70,25,.3)'); g.fillStyle = s; g.fillRect(x0, 0, x1 - x0, r.H);
   g.restore();

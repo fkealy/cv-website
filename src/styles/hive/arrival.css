@@ -13,9 +13,15 @@
 .ar-wall { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
 .ar-wall.is-doorwall { pointer-events: none; }
 
-/* the shed behind it: nothing in it can be pressed yet, and it's as a new keeper has it */
+/* the shed behind it: it's as a new keeper has it */
 .hg .hg-shed.is-arrival { display: block; }
-.hg-shed.is-arrival > :not(.hg-shed-view), .hg-shed.is-arrival .hg-shed-it { display: none !important; }
+.hg-shed.is-arrival > :not(.hg-shed-view), .hg-shed.is-arrival .hg-shed-it:not(.is-poster) { display: none !important; }
+.hg-shed.is-arrival .hg-shed-tag { display: none; }
+/* let go of, to look round: the only things are the signs to the other walls, the poster, and what's along the bottom */
+.hg .hg-shed.is-arrival.is-looking > .hg-shed-sign { display: inline-flex !important; z-index: 31; }
+.hg .hg-arrive.is-looking { pointer-events: none; }
+.hg-arrive.is-looking > :is(.ar-go, .ar-skip) { pointer-events: auto; }
+.hg .is-looking > .ar-go { padding: 0; font-size: min(1.1rem, 4.6vw); white-space: nowrap; }
 .hg-shed.is-arrival .hg-shed-view { transform-origin: 0 0; overflow: hidden; }
 .hg-shed.is-arrival .sh-far :is(.sh-card, .sh-note) { display: none; }
 .hg-shed.is-gone { visibility: hidden; }
@@ -66,10 +72,18 @@
 .hg .ar-skip { position: absolute; z-index: 10; right: max(0.35rem, env(safe-area-inset-right)); top: max(0.3rem, env(safe-area-inset-top)); min-width: 3.4rem; min-height: 2.75rem; padding: 0 0.7rem; border: 0; background: none; color: #f6ecd6; font: 500 0.9rem/1 var(--font-body); text-shadow: 0 1px 3px rgba(8, 4, 1, 0.95), 0 0 10px rgba(8, 4, 1, 0.8); opacity: 0.85; }
 .hg .ar-skip:is(:hover, :focus-visible) { opacity: 1; }
 
-/* the box on the step */
+/* the post, and the box of bees on the way out */
 .ar-floor { position: absolute; }
-.ar-for { position: absolute; display: grid; align-content: center; justify-items: center; }
+.hg .ar-mail { position: absolute; z-index: 3; display: grid; grid-template-rows: auto 1fr; justify-items: start; padding: 0.7rem 0.9rem; border: 0; border-radius: 2px; background: linear-gradient(168deg, transparent 52%, rgba(90, 60, 20, 0.16) 52.4%, transparent 54%), #efeae0; color: #141013; box-shadow: 0 2px 3px rgba(12, 5, 0, 0.5), 0 14px 26px rgba(12, 5, 0, 0.55); cursor: pointer; }
+.hg .ar-mail b { font: 900 1.25rem/0.9 var(--font-display); text-transform: uppercase; color: inherit; }
+.ar-mail::after { content: ''; position: absolute; right: 0.8rem; top: 0.7rem; width: 2.1rem; height: 2.5rem; background: #f0612a; outline: 3px dotted #efeae0; outline-offset: -2px; }
+.ar-for { place-self: stretch; margin: 0.6rem 12% 0.3rem; display: grid; align-content: center; justify-items: center; min-height: 0; overflow: visible; }
 .ar-for > * { display: block; color: #35271b; line-height: 1.05; white-space: nowrap; }
+.ar-poster { position: absolute; left: 0; top: 0; z-index: 3; width: 360px; height: 514px; transform-origin: 0 0; pointer-events: none; }
+.ar-carry { position: absolute; z-index: 3; pointer-events: none; }
+.ar-carry img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ar-carry > img { clip-path: polygon(5% 9%, 92% 9%, 96.5% 57%, 92.5% 91%, 7.5% 91%, 3% 57%); } /* none of the shadow it throws on the bench */
+.ar-carry span { position: absolute; }
 .ar-cut { z-index: 6; inset: 0; background: #0b0705; opacity: 0; }
 .ar-day { inset: 0; background: radial-gradient(ellipse at 50% 45%, #fff3d2, #ffd998); opacity: 0; }
 
@@ -80,8 +94,6 @@
 .hg-arrive.is-haul, .hg-arrive.is-haul * { touch-action: none; }
 .hg-arrive.is-haul button:not(.ar-skip) { cursor: grab; }
 .hg-arrive.is-haul:active button:not(.ar-skip) { cursor: grabbing; }
-.ar-off { position: absolute; inset: 0; pointer-events: none; transform-origin: 50% 60%; }
-.ar-pack .ar-for { pointer-events: none; }
 .ar-bees { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .ar-near { inset: 0; background: radial-gradient(ellipse 75vmax 62vmax at var(--hx, 50%) var(--hy, 50%), rgba(12, 6, 2, 0) 35%, rgba(12, 6, 2, 0.88)); }
 .hg .ar-find { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 0; background: none; cursor: pointer; }
@@ -96,8 +108,6 @@
 .ar-write canvas { position: absolute; left: 0; top: 17%; }
 .hg .is-written .ar-write :is(input, label) { visibility: hidden; }
 
-.is-knock .ar-door.is-in { animation: ar-shake 0.21s linear 3; }
-@keyframes ar-shake { 0%, 60%, 100% { translate: 0 0; } 12% { translate: 1.6px -0.6px; } 28% { translate: -1.2px 0.5px; } 44% { translate: 0.6px 0; } }
 /* the daylight you go out into, in place of the dark between scenes */
 .hg .hg-door.is-day { background: #ffe9bd; }
 @media (prefers-reduced-motion: reduce) { .ar-dust b, .ar-sun, .is-writing .ar-plank::after { animation: none; } .hg-arrive::before { transition: none; } }
@@ -121,7 +131,3 @@
 .hg-setup .hg-pick-lock.is-can { color: #7d4f00; }
 .hg .hg-setup > .hg-actions [data-setup-next] { background: #f5b942; border-color: #f5b942; color: #1b1206; }
 .hg .hg-setup > .hg-actions [data-setup-back] { border: 0; background: none; color: #f6ecd6; }
-
-/* the catalogue, picked up */
-.hg-arrive .is-finders { z-index: 8; pointer-events: auto; }
-.hg-arrive[data-at='shop'] .ar-skip { z-index: 10; }

@@ -7,6 +7,7 @@ import '../styles/hive/tree.css';
 import '../styles/hive/shelf.css';
 import '../styles/hive/notebook.css';
 import '../styles/hive/post.css';
+import '../styles/hive/poster.css';
 import '../styles/hive/arrival.css';
 import '../styles/hive/finders.css';
 ---
@@ -423,6 +424,7 @@ import '../styles/hive/finders.css';
   .hg-shed-it.is-nucs .hg-shed-tag { bottom: -0.8rem; }
   .hg-shed-it.is-map .hg-shed-tag { bottom: -0.6rem; }
   .hg-shed-it.is-family .hg-shed-tag { bottom: -1.9rem; }
+  .hg-shed-it.is-pics .hg-shed-tag { bottom: -1.9rem; }
   /* the walls either side, and the way to them: down beside Carry on, over nothing */
   .hg .hg-shed-sign { position: absolute; right: 0; bottom: max(0.75rem, env(safe-area-inset-bottom)); z-index: 1; display: inline-flex; align-items: center; gap: 0.3rem; min-height: 3rem; padding: 0 0.6rem 0 0.9rem; border: 1px solid #cdbb8f; border-right: 0; border-radius: 6px 0 0 6px; background: #f1e6ca; color: #2a211a; font: inherit; font-size: 0.85rem; font-weight: 700; box-shadow: 0 3px 10px rgba(16, 8, 2, 0.5); cursor: pointer; animation: hg-in 0.3s ease; }
   .hg .hg-shed-sign.is-l { left: 0; right: auto; padding: 0 0.9rem 0 0.6rem; border: 1px solid #cdbb8f; border-left: 0; border-radius: 0 6px 6px 0; }
@@ -460,6 +462,7 @@ import '../styles/hive/finders.css';
   .hg-shed-foot { position: absolute; inset: auto 0 0; display: grid; justify-items: center; gap: 0.35rem; padding: 0 1rem max(0.75rem, env(safe-area-inset-bottom)); pointer-events: none; }
   .hg-shed-foot > * { pointer-events: auto; }
   .hg .hg-shed-foot .hg-resume { width: min(100% - 12.4rem, 22rem); padding-inline: 0.5rem; white-space: nowrap; min-height: 3rem; justify-self: center; box-shadow: 0 4px 18px rgba(16, 8, 2, 0.5); }
+  @media (max-width: 359px) { .hg .hg-shed-foot .hg-resume { padding: 0.3rem 0; font-size: 1.05rem; line-height: 1; white-space: normal; text-wrap: balance; } }
   .hg .hg-resume kbd { margin-left: 0.5rem; font-size: 0.75rem; opacity: 0.7; border-color: currentColor; }
   .hg .hg-shed-top .hg-menu-more { position: absolute; top: 0.8rem; right: clamp(0.9rem, 3vw, 1.6rem); margin: 0; gap: 0.4rem; pointer-events: auto; }
   .hg .hg-shed-top .hg-menu-more button { min-height: 2.6rem; padding: 0 0.8rem; border-color: rgba(245, 185, 66, 0.35); background: rgba(16, 9, 5, 0.75); }
