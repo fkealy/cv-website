@@ -1,13 +1,13 @@
 # The bench end of the beekeeper's hut as a real room, light enough for a phone to draw: the shed from
 # models/shed.py, with everything you could never see thrown away, the rest made simpler, and the
 # light, the grain and the dirt of the real one painted on to it as 1 picture. (Blender's own baking is far slower.)
-#   <python with bpy> models/shed-room.py -- out=<dir> [size=2048] [spp=32] [tris=60000] [again=1]
+#   <python with bpy> models/shed-room.py -- out=<dir> [size=3072] [spp=16] [tris=60000] [again=1]
 # Working out what can't be seen takes about 5 minutes, and is kept in <dir>/room.blend: again=1 starts from that.
 # It writes room.bin and room.json (the shape, a part at a time) and room.png (the picture). Then
 # bun models/shed-room.ts <dir> puts them in public/assets/hive/room/.
 import sys, os, runpy, json, time, math, array
 A = dict(a.split('=', 1) for a in sys.argv[sys.argv.index('--') + 1:] if '=' in a)
-OUT, SIZE, SPP, TRIS = A['out'], int(A.get('size', 2048)), int(A.get('spp', 32)), int(A.get('tris', 60000)); os.makedirs(OUT, exist_ok=True)
+OUT, SIZE, SPP, TRIS = A['out'], int(A.get('size', 3072)), int(A.get('spp', 16)), int(A.get('tris', 60000)); os.makedirs(OUT, exist_ok=True)
 import bpy, bmesh
 from mathutils import Vector as V, Matrix
 from mathutils.bvhtree import BVHTree
@@ -32,13 +32,13 @@ if 'again' not in A:
         ys = [v.co.y for v in m.vertices]
         if max(ys) > BACK and max(ys) < .05: parts.append((o, m))
     say('shown', len(parts), 'tris', len(allf)); tree = BVHTree.FromPolygons(allv, allf)
-    # ---- where a bee could be, looking at it ----
-    EYES = [V((x, y, z)) for x in (-1.5, -.5, .5, 1.5) for y in (-2.9, -1.7, -.95) for z in (.5, 1.15, 1.7, 2.35)] + [V((x, -.45, z)) for x in (-1.4, -.7, 0, .7, 1.4) for z in (1.25, 1.9)]
+    # ---- everywhere you could be looking at it from ----
+    EYES = [V((x, y, z)) for x in (-1.15, -.4, .4, 1.15) for y in (-2.5, -1.6, -1) for z in (1.25, 1.55)] + [V((x, -.55, z)) for x in (-1.15, -.6, 0, .6, 1.15) for z in (1.3, 1.9)]
     def seen(p, n):
         for q in EYES:
             d = q - p; l = d.length
-            if d.dot(n) < .02 * l: continue
-            if tree.ray_cast(p + n * .004 + d / l * .004, d / l, l - .01)[0] is None: return True
+            if abs(d.dot(n)) < .02 * l: continue   # from either side: a lampshade's only 1 sheet
+            if tree.ray_cast(p + n * math.copysign(.004, d.dot(n)) + d / l * .004, d / l, l - .01)[0] is None: return True
         return False
     low = []
     area = [sum(p.area for p in m.polygons) for _, m in parts]; full = [sum(len(p.vertices) - 2 for p in m.polygons) for _, m in parts]
@@ -54,7 +54,7 @@ if 'again' not in A:
     # a share each, by how big it is and how much shape there is in it; then what's hidden goes
     k = TRIS / sum(math.sqrt(a) * f ** .5 for a, f in zip(area, full)) * 2.2
     for (o, m), a, f in zip(parts, area, full):
-        m = simpler(m, max(12, round(math.sqrt(a) * f ** .5 * k * (1.6 if o.name in what else 1))))
+        m = simpler(m, max(60 if f > 2000 else 12, round(math.sqrt(a) * f ** .5 * k * (1.6 if o.name in what else 1))))
         if cull(m): m.materials.clear(); low.append((what.get(o.name, 'room'), m))
     say('kept', len(low), 'tris', sum(sum(len(p.vertices) - 2 for p in m.polygons) for _, m in low))
     # ---- 1 mesh, 1 picture ----
@@ -78,7 +78,7 @@ say(len(me.polygons), len(me.loops), len(me.uv_layers[0].data), len(me.attribute
 for p in me.polygons:   # finer on the things you'd go up to, coarser on the floor and the roof
     c = p.center; s = 1.9 if part[p.index] else 1.5 if .9 < c.z < 1.35 and c.y > -.7 else .62 if c.z < .8 or c.z > 2.6 else 1
     for i in p.loop_indices: uv[i].uv *= s
-bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(rotate=True, margin_method='FRACTION', margin=1.5 / SIZE, shape_method='AABB'); bpy.ops.object.mode_set(mode='OBJECT')
+bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(rotate=True, margin_method='FRACTION', margin=2.5 / SIZE, shape_method='AABB'); bpy.ops.object.mode_set(mode='OBJECT')
 say('unwrapped'); uv = me.uv_layers[0].data
 # ---- written down ----
 vs, seen_, tris = [], {}, {n: [] for n in names}
@@ -94,18 +94,19 @@ say('verts', len(seen_), 'tris', {n: len(t) // 3 for n, t in tris.items()})
 VIEWS = [((0, -2, 1.44), (0, 0, 1.44), 92, 1300), ((-.75, -1.15, 1.62), (-.72, 0, 1.05), 75, 1100), ((.75, -1.15, 1.62), (.72, 0, 1.05), 75, 1100), ((0, -.75, 2.1), (0, -.3, .9), 80, 900),
     ((-1.3, -.9, 2.0), (-1.9, -.2, .9), 90, 700), ((1.3, -.9, 2.0), (1.9, -.2, .9), 90, 700), ((0, -1.5, .45), (0, 0, .5), 105, 700), ((.9, -1.5, 1.5), (-2, -1.1, 1.3), 90, 800), ((-.9, -1.5, 1.5), (2, -1.1, 1.3), 90, 800),
     ((0, -1.5, 1.5), (0, -1.1, 0), 105, 800), ((0, -1.5, 1.2), (0, -1.1, 2.9), 105, 800), ((-.2, -.5, 1.3), (1.6, -.15, 1.05), 75, 700), ((.3, -.5, 1.3), (-1.5, -.15, 1.05), 75, 700)]
-R = sc.render; co = bpy.data.objects['cam']; c = co.data; c.sensor_fit = 'HORIZONTAL'; c.sensor_width = 36; c.shift_x = c.shift_y = 0; room.hide_render = True; R.film_transparent = False; vl = sc.view_layers[0]; vl.use_pass_z = True
+R = sc.render; co = bpy.data.objects['cam']; c = co.data; c.sensor_fit = 'HORIZONTAL'; c.sensor_width = 36; c.shift_x = c.shift_y = 0; room.hide_render = True; R.film_transparent = False
 def stand(at, to, wide, px):
     co.matrix_world = Matrix.Translation(V(at)) @ (V(to) - V(at)).to_track_quat('-Z', 'Y').to_matrix().to_4x4(); c.lens = 18 / math.tan(math.radians(wide / 2)); R.resolution_x = R.resolution_y = px; bpy.context.view_layer.update(); return co.matrix_world.copy()
 for k_, v_ in enumerate(VIEWS):
     f = f'{OUT}/v{k_}'
-    if os.path.exists(f + '.png') and os.path.exists(f + '.exr'): continue
+    if os.path.exists(f + '.png'): continue
     stand(*v_); R.image_settings.media_type = 'IMAGE'; R.image_settings.file_format = 'PNG'; R.image_settings.color_mode = 'RGB'; sc.cycles.samples = SPP; sc.cycles.use_denoising = True; R.filepath = f + '.png'; bpy.ops.render.render(write_still=True)
-    R.image_settings.media_type = 'MULTI_LAYER_IMAGE'; R.image_settings.file_format = 'OPEN_EXR_MULTILAYER'; R.image_settings.color_depth = '32'; sc.cycles.samples = 1; sc.cycles.use_denoising = False; R.filepath = f + '.exr'; bpy.ops.render.render(write_still=True); say('view', k_)
+    say('view', k_)
 # ---- and painted on to it: every dot of the picture takes its colour from whoever saw it best ----
-import numpy as np, OpenEXR
+import numpy as np, multiprocessing
 from PIL import Image
 from scipy import ndimage
+from scipy.spatial import cKDTree
 P, N = np.zeros((SIZE, SIZE, 3), np.float32), np.zeros((SIZE, SIZE, 3), np.float32); on = np.zeros((SIZE, SIZE), bool)
 for p in me.polygons:
     q = np.array([uv[i].uv for i in p.loop_indices]) * SIZE; w3 = np.array([me.vertices[me.loops[i].vertex_index].co for i in p.loop_indices]); x0, y0 = np.floor(q.min(0) - 1).astype(int).clip(0, SIZE - 1); x1, y1 = np.ceil(q.max(0) + 1).astype(int).clip(0, SIZE - 1)
@@ -113,14 +114,23 @@ for p in me.polygons:
     if abs(d) < 1e-9: continue
     a = ((q[1, 1] - q[2, 1]) * (X + .5 - q[2, 0]) + (q[2, 0] - q[1, 0]) * (Y + .5 - q[2, 1])) / d; b = ((q[2, 1] - q[0, 1]) * (X + .5 - q[2, 0]) + (q[0, 0] - q[2, 0]) * (Y + .5 - q[2, 1])) / d; e = -.02; ok = (a >= e) & (b >= e) & (1 - a - b >= e)
     P[Y[ok], X[ok]] = a[ok][:, None] * w3[0] + b[ok][:, None] * w3[1] + (1 - a - b)[ok][:, None] * w3[2]; N[Y[ok], X[ok]] = p.normal; on[Y[ok], X[ok]] = True
-say('laid out', round(on.mean(), 2)); pts, nor = P[on], N[on]; col, tot, near, best = np.zeros((len(pts), 3)), np.zeros(len(pts)), np.zeros((len(pts), 3)), np.zeros(len(pts))
+say('laid out', round(on.mean(), 2)); pts, nor = P[on], N[on]; col, tot = np.zeros((len(pts), 3)), np.zeros(len(pts))
+solid = BVHTree.FromPolygons([v.co.copy() for v in me.vertices], [tuple(p.vertices) for p in me.polygons])
+def clear(job):   # can each of these be seen from there?
+    eye, which = job; eye = V(eye); o = np.zeros(len(which), bool)
+    for n_, i in enumerate(which):
+        a = V(pts[i].tolist()); n = V(nor[i].tolist()); a += n * math.copysign(.004, (eye - a).dot(n)); d = eye - a; o[n_] = solid.ray_cast(a, d.normalized(), d.length)[0] is None
+    return o
+pool = multiprocessing.get_context('fork').Pool(4)
 for k_, v_ in enumerate(VIEWS):
     M = np.array(stand(*v_).inverted()); px, fo = v_[3], .5 / math.tan(math.radians(v_[2] / 2)); pic = np.asarray(Image.open(f'{OUT}/v{k_}.png').convert('RGB'), np.float32)
-    ch = OpenEXR.File(f'{OUT}/v{k_}.exr', separate_channels=True).channels(); Z = next(ch[n].pixels for n in ch if n.endswith('Depth.Z') or n.endswith('.Z') or n.endswith('Depth.V')).astype(np.float32)
     l = pts @ M[:3, :3].T + M[:3, 3]; z = -l[:, 2]; zz = np.maximum(z, .01); u_, w_ = (l[:, 0] / zz * fo + .5) * px, (.5 - l[:, 1] / zz * fo) * px; inn = (z > .03) & (u_ > 1) & (u_ < px - 2) & (w_ > 1) & (w_ < px - 2)
-    to = np.array(v_[0]) - pts; far = np.linalg.norm(to, axis=1); cos = (to * nor).sum(1) / far; iu, iw = u_.clip(0, px - 1).astype(int), w_.clip(0, px - 1).astype(int); deep = ndimage.maximum_filter(Z, 3)[iw, iu]
-    sees = inn & (cos > .03) & (z < deep + .008 + .01 / np.maximum(cos, .1)); c3 = np.stack([ndimage.map_coordinates(pic[..., j], [w_ - .5, u_ - .5], order=1, mode='nearest') for j in range(3)], 1)
-    w = np.where(sees, cos * (fo * px / zz) ** 2, 0); w = (w / 1e5) ** 3; col += c3 * w[:, None]; tot += w; g2 = np.where(inn & ~sees & (cos > 0), 1 / (1e-3 + np.abs(z - deep)), 0); bt = g2 > best; near[bt] = c3[bt]; best[bt] = g2[bt]
-say('seen', round((tot > 0).mean(), 3)); out = np.where((tot > 0)[:, None], col / np.maximum(tot, 1e-30)[:, None], 0); im = np.zeros((SIZE, SIZE, 3), np.float32); im[on] = out; good = np.zeros_like(on); good[on] = tot > 0
-ix = ndimage.distance_transform_edt(~good, return_distances=False, return_indices=True); im = im[ix[0], ix[1]]   # anything nobody saw, and the gaps, from what's beside it
+    to = np.array(v_[0]) - pts; far = np.linalg.norm(to, axis=1); cos = np.abs((to * nor).sum(1)) / far
+    sees = inn & (cos > .03); which = np.flatnonzero(sees); sees[which] = np.concatenate(pool.map(clear, [(v_[0], w_) for w_ in np.array_split(which, 16)])); c3 = np.stack([ndimage.map_coordinates(pic[..., j], [w_ - .5, u_ - .5], order=1, mode='nearest') for j in range(3)], 1)
+    w = np.where(sees, cos * (fo * px / zz) ** 2, 0); w = (w / 1e5) ** 3; col += c3 * w[:, None]; tot += w; say('view', k_, 'saw', round(sees.mean(), 2))
+say('seen', round((tot > 0).mean(), 3)); out = np.where((tot > 0)[:, None], col / np.maximum(tot, 1e-30)[:, None], 0); yes = tot > 0
+# what nobody saw looks like the nearest thing to it in the room that somebody did, facing the same way
+out[~yes] = out[yes][cKDTree(np.hstack([pts[yes], nor[yes] * .05])).query(np.hstack([pts[~yes], nor[~yes] * .05]), workers=4)[1]]
+im = np.zeros((SIZE, SIZE, 3), np.float32); im[on] = out; good = on
+ix = ndimage.distance_transform_edt(~good, return_distances=False, return_indices=True); im = im[ix[0], ix[1]]   # and the gaps between, so nothing leaks in at the edges
 Image.fromarray(im[::-1].round().clip(0, 255).astype(np.uint8)).save(OUT + '/room.png'); say('done')
