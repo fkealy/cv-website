@@ -1,6 +1,6 @@
 # The bench end of the beekeeper's hut as a real room, light enough for a phone to draw: the shed from
 # models/shed.py, with everything you could never see thrown away, the rest made simpler, and the
-# light, the grain and the dirt of the real one baked on to it as 1 picture.
+# light, the grain and the dirt of the real one painted on to it as 1 picture. (Blender's own baking is far slower.)
 #   <python with bpy> models/shed-room.py -- out=<dir> [size=2048] [spp=32] [tris=60000] [again=1]
 # Working out what can't be seen takes about 5 minutes, and is kept in <dir>/room.blend: again=1 starts from that.
 # It writes room.bin and room.json (the shape, a part at a time) and room.png (the picture). Then
@@ -84,18 +84,43 @@ say('unwrapped'); uv = me.uv_layers[0].data
 vs, seen_, tris = [], {}, {n: [] for n in names}
 for p in me.polygons:
     for i in p.loop_indices:
-        co, q = me.vertices[me.loops[i].vertex_index].co, uv[i].uv; key = (round(co.x * 8000), round(co.y * 8000), round(co.z * 8000), round(q.x * 65535), round(q.y * 65535)); tris[names[part[p.index]]].append(seen_.setdefault(key, len(seen_)))
+        co, q = me.vertices[me.loops[i].vertex_index].co, uv[i].uv; key = (round(co.x * 5000), round(co.y * 5000), round(co.z * 5000), round(q.x * 65535), round(q.y * 65535)); tris[names[part[p.index]]].append(seen_.setdefault(key, len(seen_)))
 with open(OUT + '/room.bin', 'wb') as f:
     array.array('h', [c for k_ in seen_ for c in (*k_[:3], 0)]).tofile(f); array.array('H', [max(0, min(65535, c)) for k_ in seen_ for c in k_[3:]]).tofile(f); array.array('I', [i for n in names for i in tris[n]]).tofile(f)
-json.dump({'verts': len(seen_), 'scale': 8000, 'parts': {n: len(tris[n]) for n in names}, 'box': json.loads(sc['box'])}, open(OUT + '/room.json', 'w'))
+json.dump({'verts': len(seen_), 'scale': 5000, 'parts': {n: len(tris[n]) for n in names}, 'box': json.loads(sc['box'])}, open(OUT + '/room.json', 'w'))
 say('verts', len(seen_), 'tris', {n: len(t) // 3 for n, t in tris.items()})
-# ---- baked ----
-im = bpy.data.images.new('bake', SIZE, SIZE, float_buffer=True, alpha=True); mt = bpy.data.materials.new('bake'); mt.use_nodes = True; n = mt.node_tree.nodes.new('ShaderNodeTexImage'); n.image = im; mt.node_tree.nodes.active = n; me.materials.append(mt)
-for p in me.polygons: p.material_index = 0
-bpy.data.objects['cam'].matrix_world = Matrix.Translation(V((0, -2, 1.44))) @ Matrix.Rotation(math.pi / 2, 4, 'X')
-room.hide_render = False
-for o in parts: o.select_set(True)
-room.select_set(True); bpy.context.view_layer.objects.active = room
-sc.cycles.samples = SPP; sc.cycles.use_adaptive_sampling = True; sc.render.bake.view_from = 'ACTIVE_CAMERA'; sc.render.bake.margin = 6; sc.render.bake.margin_type = 'EXTEND'
-say('baking'); bpy.ops.object.bake(type='COMBINED', use_selected_to_active=True, cage_extrusion=.012, max_ray_distance=.05, use_clear=True); say('baked')
-im.file_format = 'OPEN_EXR'; im.filepath_raw = OUT + '/room.exr'; im.save(); sc.render.image_settings.file_format = 'PNG'; sc.render.image_settings.color_mode = 'RGB'; im.save_render(OUT + '/room.png', scene=sc); say('done')
+# ---- pictures of the real one, from all over it ----
+# where from, where at, how wide (degrees) and how many pixels across
+VIEWS = [((0, -2, 1.44), (0, 0, 1.44), 92, 1300), ((-.75, -1.15, 1.62), (-.72, 0, 1.05), 75, 1100), ((.75, -1.15, 1.62), (.72, 0, 1.05), 75, 1100), ((0, -.75, 2.1), (0, -.3, .9), 80, 900),
+    ((-1.3, -.9, 2.0), (-1.9, -.2, .9), 90, 700), ((1.3, -.9, 2.0), (1.9, -.2, .9), 90, 700), ((0, -1.5, .45), (0, 0, .5), 105, 700), ((.9, -1.5, 1.5), (-2, -1.1, 1.3), 90, 800), ((-.9, -1.5, 1.5), (2, -1.1, 1.3), 90, 800),
+    ((0, -1.5, 1.5), (0, -1.1, 0), 105, 800), ((0, -1.5, 1.2), (0, -1.1, 2.9), 105, 800), ((-.2, -.5, 1.3), (1.6, -.15, 1.05), 75, 700), ((.3, -.5, 1.3), (-1.5, -.15, 1.05), 75, 700)]
+R = sc.render; co = bpy.data.objects['cam']; c = co.data; c.sensor_fit = 'HORIZONTAL'; c.sensor_width = 36; c.shift_x = c.shift_y = 0; room.hide_render = True; R.film_transparent = False; vl = sc.view_layers[0]; vl.use_pass_z = True
+def stand(at, to, wide, px):
+    co.matrix_world = Matrix.Translation(V(at)) @ (V(to) - V(at)).to_track_quat('-Z', 'Y').to_matrix().to_4x4(); c.lens = 18 / math.tan(math.radians(wide / 2)); R.resolution_x = R.resolution_y = px; bpy.context.view_layer.update(); return co.matrix_world.copy()
+for k_, v_ in enumerate(VIEWS):
+    f = f'{OUT}/v{k_}'
+    if os.path.exists(f + '.png') and os.path.exists(f + '.exr'): continue
+    stand(*v_); R.image_settings.media_type = 'IMAGE'; R.image_settings.file_format = 'PNG'; R.image_settings.color_mode = 'RGB'; sc.cycles.samples = SPP; sc.cycles.use_denoising = True; R.filepath = f + '.png'; bpy.ops.render.render(write_still=True)
+    R.image_settings.media_type = 'MULTI_LAYER_IMAGE'; R.image_settings.file_format = 'OPEN_EXR_MULTILAYER'; R.image_settings.color_depth = '32'; sc.cycles.samples = 1; sc.cycles.use_denoising = False; R.filepath = f + '.exr'; bpy.ops.render.render(write_still=True); say('view', k_)
+# ---- and painted on to it: every dot of the picture takes its colour from whoever saw it best ----
+import numpy as np, OpenEXR
+from PIL import Image
+from scipy import ndimage
+P, N = np.zeros((SIZE, SIZE, 3), np.float32), np.zeros((SIZE, SIZE, 3), np.float32); on = np.zeros((SIZE, SIZE), bool)
+for p in me.polygons:
+    q = np.array([uv[i].uv for i in p.loop_indices]) * SIZE; w3 = np.array([me.vertices[me.loops[i].vertex_index].co for i in p.loop_indices]); x0, y0 = np.floor(q.min(0) - 1).astype(int).clip(0, SIZE - 1); x1, y1 = np.ceil(q.max(0) + 1).astype(int).clip(0, SIZE - 1)
+    X, Y = np.meshgrid(np.arange(x0, x1 + 1), np.arange(y0, y1 + 1)); d = (q[1, 1] - q[2, 1]) * (q[0, 0] - q[2, 0]) + (q[2, 0] - q[1, 0]) * (q[0, 1] - q[2, 1])
+    if abs(d) < 1e-9: continue
+    a = ((q[1, 1] - q[2, 1]) * (X + .5 - q[2, 0]) + (q[2, 0] - q[1, 0]) * (Y + .5 - q[2, 1])) / d; b = ((q[2, 1] - q[0, 1]) * (X + .5 - q[2, 0]) + (q[0, 0] - q[2, 0]) * (Y + .5 - q[2, 1])) / d; e = -.02; ok = (a >= e) & (b >= e) & (1 - a - b >= e)
+    P[Y[ok], X[ok]] = a[ok][:, None] * w3[0] + b[ok][:, None] * w3[1] + (1 - a - b)[ok][:, None] * w3[2]; N[Y[ok], X[ok]] = p.normal; on[Y[ok], X[ok]] = True
+say('laid out', round(on.mean(), 2)); pts, nor = P[on], N[on]; col, tot, near, best = np.zeros((len(pts), 3)), np.zeros(len(pts)), np.zeros((len(pts), 3)), np.zeros(len(pts))
+for k_, v_ in enumerate(VIEWS):
+    M = np.array(stand(*v_).inverted()); px, fo = v_[3], .5 / math.tan(math.radians(v_[2] / 2)); pic = np.asarray(Image.open(f'{OUT}/v{k_}.png').convert('RGB'), np.float32)
+    ch = OpenEXR.File(f'{OUT}/v{k_}.exr', separate_channels=True).channels(); Z = next(ch[n].pixels for n in ch if n.endswith('Depth.Z') or n.endswith('.Z') or n.endswith('Depth.V')).astype(np.float32)
+    l = pts @ M[:3, :3].T + M[:3, 3]; z = -l[:, 2]; zz = np.maximum(z, .01); u_, w_ = (l[:, 0] / zz * fo + .5) * px, (.5 - l[:, 1] / zz * fo) * px; inn = (z > .03) & (u_ > 1) & (u_ < px - 2) & (w_ > 1) & (w_ < px - 2)
+    to = np.array(v_[0]) - pts; far = np.linalg.norm(to, axis=1); cos = (to * nor).sum(1) / far; iu, iw = u_.clip(0, px - 1).astype(int), w_.clip(0, px - 1).astype(int); deep = ndimage.maximum_filter(Z, 3)[iw, iu]
+    sees = inn & (cos > .03) & (z < deep + .008 + .01 / np.maximum(cos, .1)); c3 = np.stack([ndimage.map_coordinates(pic[..., j], [w_ - .5, u_ - .5], order=1, mode='nearest') for j in range(3)], 1)
+    w = np.where(sees, cos * (fo * px / zz) ** 2, 0); w = (w / 1e5) ** 3; col += c3 * w[:, None]; tot += w; g2 = np.where(inn & ~sees & (cos > 0), 1 / (1e-3 + np.abs(z - deep)), 0); bt = g2 > best; near[bt] = c3[bt]; best[bt] = g2[bt]
+say('seen', round((tot > 0).mean(), 3)); out = np.where((tot > 0)[:, None], col / np.maximum(tot, 1e-30)[:, None], 0); im = np.zeros((SIZE, SIZE, 3), np.float32); im[on] = out; good = np.zeros_like(on); good[on] = tot > 0
+ix = ndimage.distance_transform_edt(~good, return_distances=False, return_indices=True); im = im[ix[0], ix[1]]   # anything nobody saw, and the gaps, from what's beside it
+Image.fromarray(im[::-1].round().clip(0, 255).astype(np.uint8)).save(OUT + '/room.png'); say('done')
