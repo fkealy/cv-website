@@ -3,3 +3,7 @@
 /lab/journey/ /  301
 /lab/journey/:slug /projects/:slug/ 301
 /lab/journey/:slug/ /projects/:slug/ 301
+
+# So was the real shed, at /lab/shed
+/lab/shed /hive/ 301
+/lab/shed/ /hive/ 301

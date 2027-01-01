@@ -416,6 +416,14 @@ import '../styles/hive/print.css';
   .hg-shed-view.is-held .hg-shed-it { pointer-events: none; }
   .hg-shed-eye { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
   .hg-shed-wall { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  /* the real room: drawn on a canvas, with everything you press hung in front of it */
+  .hg-shed-room { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .hg-shed-view:not(.is-real) .hg-shed-room { display: none; }
+  .hg-shed-view.is-real .hg-shed-wall { transform-style: preserve-3d; }
+  .hg-shed-view.is-real .hg-shed-it { transform-style: preserve-3d; }
+  .hg-shed-view.is-real .hg-shed-tag { transform: translateZ(1px) var(--face); } /* the signs always face you */
+  .hg:has(.hg-shed:not([hidden])) .hg-bar, .hg:has(.hg-colony:not([hidden])) .hg-bar { visibility: hidden; } /* or it's seen through the window, and behind a page */
+  .hg-shed-view.is-real .hg-shed-wall > img:not([data-its='order'], [data-its='sheet']) { display: none; }
   .hg-shed-wall > img { position: absolute; max-width: none; pointer-events: none; }
   .hg-shed-wall > img:not([src]) { visibility: hidden; }
   .hg-shed-wall > img.is-going { opacity: 0; transition: opacity 1.6s; }
@@ -474,7 +482,7 @@ import '../styles/hive/print.css';
   @media (max-width: 359px) { .hg .hg-shed-foot .hg-resume { padding: 0.3rem 0; font-size: 1.05rem; line-height: 1; white-space: normal; text-wrap: balance; } }
   .hg .hg-resume kbd { margin-left: 0.5rem; font-size: 0.75rem; opacity: 0.7; border-color: currentColor; }
   .hg .hg-shed-top .hg-menu-more { position: absolute; top: 0.8rem; right: clamp(0.9rem, 3vw, 1.6rem); margin: 0; gap: 0.4rem; pointer-events: auto; }
-  .hg .hg-shed-top .hg-menu-more button { min-height: 2.6rem; padding: 0 0.8rem; border-color: rgba(245, 185, 66, 0.35); background: rgba(16, 9, 5, 0.75); }
+  .hg .hg-shed-top .hg-menu-more button { min-height: 2.6rem; padding: 0 0.8rem; border-color: #cdbb8f; background: #f1e6ca; }
   @media (max-width: 350px) { .hg .hg-shed-top .hg-menu-more button { padding: 0 0.55rem; letter-spacing: 0.02em; } }
   .hg .hg-shed-foot > p { max-width: 24rem; margin: 0 0 0.2rem; padding: 0.55rem 0.8rem; border-radius: 8px; background: #f1e6ca; color: #2a211a; font-size: 0.85rem; line-height: 1.35; text-align: center; }
   /* out through the drawing on the wall, or just out */

@@ -38,6 +38,7 @@ const AUDIT = `(() => {
         if (q.content === 'none' && q !== undefined && p !== e && q.display === 'none') continue;
         if (q.backgroundImage !== 'none') return '';
         const b = rgba(q.backgroundColor); if (b[3] > 0) over.push(b);
+        if (b[3] > 0.5 && b[3] <= 0.95 && ink < 0.3 && light(b) < 0.1) return 'dark on dark';
         if (b[3] > 0.95) { const on = light(over.reduceRight((u, t) => t.slice(0, 3).map((x, i) => x * t[3] + u[i] * (1 - t[3])), b)), k = (Math.max(ink, on) + 0.05) / (Math.min(ink, on) + 0.05); return k < 3 ? k.toFixed(1) + ' to 1' : ''; }
       }
       if (p.parentElement !== root && p.parentElement?.querySelector(':scope > img, :scope > canvas, :scope > svg')) return '';

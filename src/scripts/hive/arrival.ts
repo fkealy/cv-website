@@ -721,7 +721,7 @@ export function createArrival(root: HTMLElement, d: ArrivalDeps) {
     E.name.value = cleanName(from.name); painted = penned = ''; rubbed = 0; chips = []; E.queen.value = given.her;
     root.classList.remove('is-in', 'is-written', 'is-writing', 'is-looking'); E.note.classList.remove('is-penned');
     d.room.classList.add('is-arrival'); d.room.hidden = false; d.room.inert = true;
-    d.shed.load(); d.shed.draw(); wide = roomy();
+    d.shed.draw(); d.shed.load(); wide = roomy();
     cancelAnimationFrame(raf); last = performance.now(); if (root.clientWidth) raf = requestAnimationFrame(frame);
     void (async () => { await outside(); await settlingIn(); await box(); await naming(); await upOnTheWall(); await takeThem(); finish(); })();
   };

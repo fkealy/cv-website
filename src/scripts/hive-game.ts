@@ -2994,7 +2994,7 @@ export function createHiveGame(o: Opts) {
   };
   const goShed = () => {
     if (going) return;
-    shed.load();
+    shedDraw(); shed.load();
     if (!o.reduceMotion) ap3.drop('shed', 0.9);
     seam(elAp3, 'is-diving', 850, apOn, () => {
       apSel = '';
@@ -6455,7 +6455,9 @@ export function createHiveGame(o: Opts) {
     camera.fov = at.fov; camera.updateProjectionMatrix();
     camera.position.set(-3.4, 1.9, 7.6);
     camera.lookAt(-0.5, 1.9, -2);
+    camera.translateX(at.eye.x); camera.translateZ(at.eye.z); camera.position.y += at.eye.y; // and it moves the right way as you walk about
     camera.rotateY(at.yaw);
+    camera.rotateX(at.pitch);
     camera.updateMatrixWorld();
   };
   // Out of the shed's door at the start: from where you're stood, so eye level out there is eye level on the
@@ -8032,7 +8034,7 @@ export function createHiveGame(o: Opts) {
   });
   const start = () => {
     active = true;
-    setTimeout(() => shed.load(), 6000); // once everything the day needs has come
+    setTimeout(() => { if (views.at.sheet !== 'pause' && views.at.sheet !== 'book') shedDraw(); shed.load(); }, 6000); // once everything the day needs has come
     hud.classList.add('is-on');
     scene.add(bee.bee);
     bee.setReal(1);

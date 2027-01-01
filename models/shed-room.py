@@ -111,31 +111,41 @@ for k_, v_ in enumerate(VIEWS):
     if os.path.exists(f + '.png'): continue
     stand(*v_); R.image_settings.media_type = 'IMAGE'; R.image_settings.file_format = 'PNG'; R.image_settings.color_mode = 'RGB'; sc.cycles.samples = SPP; sc.cycles.use_denoising = True; R.filepath = f + '.png'; bpy.ops.render.render(write_still=True)
     say('view', k_)
+# the 3 walls again, without what comes and goes, or its outline's left on the wall when it isn't there
+GOES = ['suit', 'nuc1', 'nuc2', 'nuc3', 'tank']; BARE_ = [k_ for k_ in range(13, 25) if (k_ - 13) % 4 < 3]; B_ = json.loads(sc['box'])
+def its(o): c_ = sum((o.matrix_world @ V(q_) for q_ in o.bound_box), V()) / 8; return any(all(B_[n][j] - .01 <= c_[j] <= B_[n][j + 3] + .01 for j in range(3)) for n in GOES)
+away = [o for o in parts if its(o) and max(o.dimensions) < 1.3]; say('comes and goes', len(away)); [o.__setattr__('hide_render', True) for o in away]
+for k_ in BARE_:
+    f = f'{OUT}/b{k_}'
+    if os.path.exists(f + '.png'): continue
+    stand(*VIEWS[k_]); R.image_settings.media_type = 'IMAGE'; R.image_settings.file_format = 'PNG'; R.image_settings.color_mode = 'RGB'; sc.cycles.samples = SPP; sc.cycles.use_denoising = True; R.filepath = f + '.png'; bpy.ops.render.render(write_still=True)
+    say('without', k_)
 # ---- and painted on to it: every dot of the picture takes its colour from whoever saw it best ----
 import numpy as np
 from PIL import Image
 from scipy import ndimage
 from scipy.spatial import cKDTree
-P, N = np.zeros((SIZE, SIZE, 3), np.float32), np.zeros((SIZE, SIZE, 3), np.float32); on = np.zeros((SIZE, SIZE), bool)
+P, N = np.zeros((SIZE, SIZE, 3), np.float32), np.zeros((SIZE, SIZE, 3), np.float32); W_ = np.zeros((SIZE, SIZE), np.int8); on = np.zeros((SIZE, SIZE), bool)
 for p in me.polygons:
     q = np.array([uv[i].uv for i in p.loop_indices]) * SIZE; w3 = np.array([me.vertices[me.loops[i].vertex_index].co for i in p.loop_indices]); x0, y0 = np.floor(q.min(0) - 1).astype(int).clip(0, SIZE - 1); x1, y1 = np.ceil(q.max(0) + 1).astype(int).clip(0, SIZE - 1)
     X, Y = np.meshgrid(np.arange(x0, x1 + 1), np.arange(y0, y1 + 1)); d = (q[1, 1] - q[2, 1]) * (q[0, 0] - q[2, 0]) + (q[2, 0] - q[1, 0]) * (q[0, 1] - q[2, 1])
     if abs(d) < 1e-9: continue
     a = ((q[1, 1] - q[2, 1]) * (X + .5 - q[2, 0]) + (q[2, 0] - q[1, 0]) * (Y + .5 - q[2, 1])) / d; b = ((q[2, 1] - q[0, 1]) * (X + .5 - q[2, 0]) + (q[0, 0] - q[2, 0]) * (Y + .5 - q[2, 1])) / d; e = -.02; ok = (a >= e) & (b >= e) & (1 - a - b >= e)
-    P[Y[ok], X[ok]] = a[ok][:, None] * w3[0] + b[ok][:, None] * w3[1] + (1 - a - b)[ok][:, None] * w3[2]; N[Y[ok], X[ok]] = p.normal; on[Y[ok], X[ok]] = True
-say('laid out', round(on.mean(), 2)); pts, nor = P[on], N[on]; col, tot = np.zeros((len(pts), 3)), np.zeros(len(pts))
-solid = BVHTree.FromPolygons([v.co.copy() for v in me.vertices], [tuple(p.vertices) for p in me.polygons])
+    P[Y[ok], X[ok]] = a[ok][:, None] * w3[0] + b[ok][:, None] * w3[1] + (1 - a - b)[ok][:, None] * w3[2]; N[Y[ok], X[ok]] = p.normal; W_[Y[ok], X[ok]] = part[p.index]; on[Y[ok], X[ok]] = True
+say('laid out', round(on.mean(), 2)); pts, nor, mine = P[on], N[on], np.isin(W_[on], [names.index(n) for n in GOES]); col, tot = np.zeros((len(pts), 3)), np.zeros(len(pts))
+solid_ = BVHTree.FromPolygons([v.co.copy() for v in me.vertices], [tuple(p.vertices) for p in me.polygons])
+still_ = BVHTree.FromPolygons([v.co.copy() for v in me.vertices], [tuple(p.vertices) for p in me.polygons if names[part[p.index]] not in GOES])
 def clear(job):   # can each of these be seen from there?
-    eye, which = job; eye = V(eye); o = np.zeros(len(which), bool)
+    eye, which, solid = job; eye = V(eye); o = np.zeros(len(which), bool)
     for n_, i in enumerate(which):
-        a = V(pts[i].tolist()); n = V(nor[i].tolist()); a += n * math.copysign(.004, (eye - a).dot(n)); d = eye - a; o[n_] = solid.ray_cast(a, d.normalized(), d.length)[0] is None
+        a = V(pts[i].tolist()); n = V(nor[i].tolist()); a += n * math.copysign(.004, (eye - a).dot(n)); d = eye - a; o[n_] = (still_ if solid else solid_).ray_cast(a, d.normalized(), d.length)[0] is None
     return o
 pool = multiprocessing.get_context('fork').Pool(4)
-for k_, v_ in enumerate(VIEWS):
-    M = np.array(stand(*v_).inverted()); px, fo = v_[3], .5 / math.tan(math.radians(v_[2] / 2)); pic = np.asarray(Image.open(f'{OUT}/v{k_}.png').convert('RGB'), np.float32)
+for k_, v_, gone_ in [(k_, v_, False) for k_, v_ in enumerate(VIEWS)] + [(k_, VIEWS[k_], True) for k_ in BARE_]:
+    M = np.array(stand(*v_).inverted()); px, fo = v_[3], .5 / math.tan(math.radians(v_[2] / 2)); pic = np.asarray(Image.open(f'{OUT}/{"b" if gone_ else "v"}{k_}.png').convert('RGB'), np.float32)
     l = pts @ M[:3, :3].T + M[:3, 3]; z = -l[:, 2]; zz = np.maximum(z, .01); u_, w_ = (l[:, 0] / zz * fo + .5) * px, (.5 - l[:, 1] / zz * fo) * px; inn = (z > .03) & (u_ > 1) & (u_ < px - 2) & (w_ > 1) & (w_ < px - 2)
     to = np.array(v_[0]) - pts; far = np.linalg.norm(to, axis=1); cos = np.abs((to * nor).sum(1)) / far
-    sees = inn & (cos > .03); which = np.flatnonzero(sees); sees[which] = np.concatenate(pool.map(clear, [(v_[0], w_) for w_ in np.array_split(which, 16)])); c3 = np.stack([ndimage.map_coordinates(pic[..., j], [w_ - .5, u_ - .5], order=1, mode='nearest') for j in range(3)], 1)
+    sees = inn & (cos > .03) & (~mine if gone_ else mine if k_ in BARE_ else True); which = np.flatnonzero(sees); sees[which] = np.concatenate(pool.map(clear, [(v_[0], w_, gone_) for w_ in np.array_split(which, 16)])); c3 = np.stack([ndimage.map_coordinates(pic[..., j], [w_ - .5, u_ - .5], order=1, mode='nearest') for j in range(3)], 1)
     w = np.where(sees, cos * (fo * px / zz) ** 2, 0); w = (w / 1e5) ** 3; col += c3 * w[:, None]; tot += w; say('view', k_, 'saw', round(sees.mean(), 2))
 say('seen', round((tot > 0).mean(), 3)); out = np.where((tot > 0)[:, None], col / np.maximum(tot, 1e-30)[:, None], 0); yes = tot > 0
 # what nobody saw looks like the nearest thing to it in the room that somebody did, facing the same way
