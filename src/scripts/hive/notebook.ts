@@ -3,8 +3,11 @@
 // wide screen it lies open at 2 (.nb-l and .nb-r), and on a phone it's the same
 // 2 halves on 1 page, one above the other. The handwriting, paper, bench and
 // little drawings are pictures (public/assets/hive/notebook, made by models/notebook/make.ts). The bars, the
-// months and the wash under a name are drawn here, the same way every time.
+// months and the dabs of colour are drawn here, the same way every time, and what it is
+// is painted (paintings.ts). A flower's page is always in the same order: what it is, how to
+// work it, what it's worth, when, where, and then what else there is to know.
 import type { NoteDeps, NoteEntry, NotePage, Page } from './pages';
+import { painting, scrap } from './paintings';
 
 // what's written in names.webp, a line each, and how wide it is in ems
 const HAND: [string, number][] = [['Lavender', 3.78], ['Knapweed', 4.14], ['Ox-eye daisies', 5.68], ['Poppies', 3.06], ['White clover', 5.11], ['Foxgloves', 3.77], ['Heather', 3.49], ['Gorse', 2.41], ['Rosebay willowherb', 7.88], ['Apple blossom', 5.58], ['Dandelions', 4.55], ['Borage', 2.98], ['Oilseed rape', 4.93], ['Bramble', 3.51], ['Ivy', 1.44], ['Asian hornet', 5.45], ['European hornet', 6.95], ['Common wasp', 5.76], ['Varroa mite', 5.02], ['Waggle dance', 5.59], ['Heat ball', 3.87], ['Venom', 2.74], ['Swarming', 4.16], ['Pollen basket', 5.43], ['The queen', 4.14], ['Nuc', 1.77], ['Elephant hawk-moth', 8.68], ['Hedgehog', 3.92], ['Barn owl', 3.76], ['Garden snail', 5.27], ['The beekeeper', 5.73], ['Field guide', 4.28], ['Flowers', 3.21], ['Enemies', 3.45], ['The colony', 4.37], ['Evening visitors', 6.48], ['Credits', 3]];
@@ -43,7 +46,7 @@ const year = (months: string, col: string, key: string) => {
     if (!h) out += `<path class="nb-ink" d="M${x} ${y0 - 2.5}v5"/>`;
     else {
       out += `<path class="nb-ink" d="${path(line(R, [x, y0], [x + (R() - 0.5) * 3, y + 3], 0.6))}"/><path d="M${x} ${y0 - h * 0.35}q5 -5 8 -4q-1 5 -8 5" fill="#7f9a44" class="nb-wash"/>`;
-      const n = m === '2' ? 6 : 3, r = m === '2' ? 5.4 : 2.6, t0 = R() * 3;
+      const n = m === '2' ? 6 : 3, r = m === '2' ? 7.4 : 3.4, t0 = R() * 3;
       for (let k = 0; k < n; k++) { const t = t0 + (k / n) * 6.283; out += `<ellipse cx="${(x + Math.cos(t) * r).toFixed(1)}" cy="${(y + Math.sin(t) * r).toFixed(1)}" rx="${(r * 0.72).toFixed(1)}" ry="${(r * 0.55).toFixed(1)}" transform="rotate(${Math.round((t * 180) / Math.PI)} ${(x + Math.cos(t) * r).toFixed(1)} ${(y + Math.sin(t) * r).toFixed(1)})" fill="${col}" class="nb-petal"/>`; }
       if (m === '2') out += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.2" fill="#d99a1e" class="nb-ink-thin"/>`;
     }
@@ -51,11 +54,13 @@ const year = (months: string, col: string, key: string) => {
   });
   return `<svg class="nb-year" viewBox="0 0 ${W} 70" aria-hidden="true">${out}</svg>`;
 };
-/** the wash a name's written over, in its own colour */
-const under = (col: string, key: string) => {
-  const R = rng(seedOf(key) + 9), top = line(R, [4, 9], [196, 6], 2.2), foot = line(R, [198, 22], [2, 25], 2.6);
-  return `<svg class="nb-under" viewBox="0 0 200 30" preserveAspectRatio="none" aria-hidden="true"><path d="${path([...top, ...foot])}Z" fill="${col}"/></svg>`;
+/** a dab of 1 colour, tried out on the page */
+const dab = (col: string, key: string) => {
+  const R = rng(seedOf(key) + 9), q = (k: number) => Array.from({ length: 30 }, (_, i): P => { const t = (i / 30) * 6.283, f = 1 + 0.1 * Math.sin(t * 2 + k) + 0.07 * Math.sin(t * 5 + k * 3) + (R() - 0.5) * 0.04; return [26 + Math.cos(t) * 21 * f, 17 + Math.sin(t) * 12 * f]; });
+  return `<svg class="nb-dab" viewBox="0 0 52 34" aria-hidden="true"><path d="${path(q(1))}Z" fill="${col}"/><path d="${path(q(2))}Z" fill="${col}" opacity="0.45"/></svg>`;
 };
+// what each bar's washed in. Never the flower's own colour: half of them are white or yellow, and that's nothing on cream
+const BARS: Record<string, string> = { Nectar: '#dd8f12', Pollen: '#7d9638', Drinking: '#5682a6' };
 
 export function createNotebook(root: HTMLElement, d: NoteDeps): Page {
   /** what's open ('' is the contents), and the page it was opened at, which Back leaves from */
@@ -83,8 +88,8 @@ export function createNotebook(root: HTMLElement, d: NoteDeps): Page {
     const row = (e: NoteEntry) => {
       const n = `<i class="nb-dots"></i><b>${pageNo(es, e.key)}</b>`;
       return e.found
-        ? `<li><button type="button" data-g="${e.key}"${e.fresh ? ' class="is-fresh"' : ''}>${hand(e.name)}${e.fresh ? '<em>New</em>' : ''}${e.level ? `<small>Level ${e.level}</small>` : ''}${n}</button></li>`
-        : `<li class="nb-blank"><span>${e.hint}</span>${n}</li>`;
+        ? `<li><button type="button" data-g="${e.key}"${e.fresh ? ' class="is-fresh"' : ''}>${scrap(e.key)}${hand(e.name)}${e.fresh ? '<em>New</em>' : ''}${e.level ? `<small>Level ${e.level}</small>` : ''}${n}</button></li>`
+        : `<li class="nb-blank"><i class="nb-gap"></i><span>${e.hint}</span>${n}</li>`;
     };
     const sect = ([kind, name]: (typeof PARTS)[number]) => {
       const its = es.filter((e) => e.kind === kind);
@@ -102,19 +107,18 @@ export function createNotebook(root: HTMLElement, d: NoteDeps): Page {
     return got ? `<p class="nb-gift is-got"><small>For reading it</small><b>${say.slice(16).replace(/\.$/, '')}</b></p>` : `<p class="nb-gift">${say}</p>`;
   };
   const thing = (p: NotePage) => {
-    const lv = p.level;
-    return `<div class="nb-l"><div class="nb-top">
-        <figure class="nb-photo${seedOf(p.key) % 2 ? ' is-corners' : ''}">${p.photo}</figure>
-        <div class="nb-side"><p class="nb-kick${p.kick.startsWith('New') ? ' is-new' : ''}">${p.kick}</p>${p.latin ? `<p class="nb-latin">${p.latin}</p>` : ''}
-        ${lv ? `<div class="nb-level"><b>Level ${lv.at} of 3</b>${bar(lv.k, p.col, `${p.key}lv`)}<span>${lv.say}</span></div>` : ''}</div></div>
-      <h4>${under(p.col, p.key)}${hand(p.name)}</h4>
-      ${p.tip ? `<p class="nb-tip">${p.tip}</p>` : ''}${gift(p.gift)}
-      ${p.next ? `<p class="nb-next">${p.next}</p>` : ''}
-      ${p.months ? `<div class="nb-when"><p><b>In flower</b> ${p.when}</p>${year(p.months, p.col, p.key)}</div>` : ''}</div>
-      <div class="nb-r">${p.facts.length ? `<div class="nb-facts">${p.facts.map((f) => `<p>${f}</p>`).join('')}</div>` : ''}
-      ${p.bars.length ? `<dl class="nb-bars">${p.bars.map((b) => `<div><dt>${b.name}</dt><dd>${bar(b.k, p.col, p.key + b.name)}<span>${b.say}</span></dd></div>`).join('')}</dl>` : ''}
-      ${p.where ? `<p class="nb-where"><b>Where</b> ${p.where}</p>` : ''}
-      ${p.map ? `<figure class="nb-map">${p.map.svg}<figcaption>${p.map.from}<span class="nb-key">${p.map.native ? '<i class="is-native"></i>Native' : ''}${p.map.taken ? '<i class="is-taken"></i>Taken by people' : ''}</span></figcaption></figure>` : ''}</div>`;
+    const lv = p.level, head = `<header class="nb-head"><h4>${hand(p.name)}</h4><p class="nb-kick${p.kick.startsWith('New') ? ' is-new' : ''}">${p.kick}</p>${p.latin ? `<p class="nb-latin">${p.latin}</p>` : ''}</header>`;
+    const notes = `<section class="nb-notes"><h5>Notes</h5><div class="nb-facts">${p.facts.map((f) => `<p>${f}</p>`).join('')}</div></section>`, tip = `${p.tip ? `<p class="nb-tip">${p.tip}</p>` : ''}${gift(p.gift)}`;
+    if (!lv) return `<div class="nb-l">${head}<figure class="nb-plate is-big">${painting(p.key, p.name)}</figure></div><div class="nb-r">${tip}${notes}</div>`;
+    return `<div class="nb-l">${head}
+      <div class="nb-top"><figure class="nb-plate">${painting(p.key, p.name)}</figure>
+        <div class="nb-side"><div class="nb-level"><b>Level ${lv.at} of 3</b>${bar(lv.k, '#dd8f12', `${p.key}lv`)}<span>${lv.say}</span></div>
+        <p class="nb-dabs">${dab(p.pollen, `${p.key}p`)}<span>Its pollen</span></p><p class="nb-dabs">${dab(p.honey, `${p.key}h`)}<span>Its honey</span></p></div></div>
+      ${tip}
+      <section><h5>For the bees</h5><dl class="nb-bars">${p.bars.map((b) => `<div><dt>${b.name}</dt><dd>${bar(b.k, BARS[b.name] ?? '#dd8f12', p.key + b.name)}<span>${b.say}</span></dd></div>`).join('')}</dl></section>
+      <section class="nb-when"><h5>In flower</h5><p>${p.when}</p>${year(p.months, p.col, p.key)}</section></div>
+      <div class="nb-r"><section><h5>Where</h5><p>${p.where}</p>${p.map ? `<figure class="nb-map">${p.map.svg}<figcaption>${p.map.from}<span class="nb-key">${p.map.native ? '<i class="is-native"></i>Native' : ''}${p.map.taken ? '<i class="is-taken"></i>Taken by people' : ''}</span></figcaption></figure>` : ''}</section>
+      ${notes}${p.next ? `<p class="nb-next">${p.next}</p>` : ''}</div>`;
   };
 
   /** put a page down. dir: which way it's turned to, 0 for none */

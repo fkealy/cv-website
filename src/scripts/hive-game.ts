@@ -49,23 +49,25 @@ import { createEvening } from './hive/evening';
 import { WEATHER, type WeatherKey, weatherOf } from './hive/weather';
 import { fateOf, FULL, sayOf, tagOf, thenOf } from './hive/fate';
 import { type Gift, giftsFor, GIFTS, type GiftKey } from './hive/gifts';
-import { another, brief, courseOf, type Day, headed, usualOf, USUAL } from './hive/course';
+import { courseOf, type Day, usualOf, USUAL } from './hive/course';
+import { painting } from './hive/paintings';
+import { costs, forJars, rowHTML, survive } from './hive/winter';
 import { haul, inJars, JAR, jarNow, jarsIn, lootOf, sizeOf, SIZES } from './hive/honey';
 import { createPostEffects } from './hive/post-effects';
 import { BALL_COOK, BALL_EVERY, BALL_GIANT, BALL_R, BITE, FED, FOCUS, FORAGE_RATE, holdsOf, mendOf, reachOfPost, SHRUG, SORTIE, type Form, FORM_KEYS, FORMS, postName, STING, WORTH } from './hive/posts';
 import { afterWinter, biggest, harvestDay, isHarvest, mostOf, nightsTo, PER_BEE, season0, seasonOf, startAt, STEP, stepOf } from './hive/harvest';
 import { giantOn, raidOf } from './hive/raids';
 import { createSight } from './hive/sight';
-import { createLoads } from './hive/loads';
+import { createLoads, POLLEN } from './hive/loads';
 import { createFlock, hum, steerSwarm, type Steer } from './hive/flight';
-import { collection, honeyOf, HONEYS, mixBar, mixSay, NAMED, pct, plain, PURE, pureJars, pureSoFar, worthOf } from './hive/mix';
+import { collection, honeyCol, honeyOf, HONEYS, mixBar, mixSay, NAMED, pct, plain, PURE, pureJars, pureSoFar, worthOf } from './hive/mix';
 import { fillingJar, jarHTML, jarsOf, loadJars, paintJars } from './hive/jars';
 import { createMusic } from './hive/music/player';
 import type { PartKey } from './hive/music/score';
 import { LANDS } from './hive/music/loops';
 import { createSong } from './hive/music/song';
 import { createWildflowers } from './hive/wildflowers';
-import { basketFill, CREDITS, type Entry, GUIDE, LEG_PIC, photo } from './hive/guide';
+import { basketFill, type Entry, GUIDE, LEG_PIC, photo } from './hive/guide';
 import { barsOf, FLORA } from './hive/flora';
 import { mapSVG as worldSVG } from './hive/world';
 import { type Gone, LOST, listOf, type NightReport, plural, WHO } from './hive/night';
@@ -2082,7 +2084,7 @@ export function createHiveGame(o: Opts) {
             <p class="hg-hv-lead" data-hv-lead></p>
             <div class="hg-hv">
               <div class="hg-jar" data-hv-jar></div>
-              <dl class="hg-hv-sums"><div class="is-jar"><dt data-hv-size>In the jar</dt><dd data-hv-n></dd></div><div><dt>For the bees</dt><dd data-hv-eat></dd></div><div><dt>Left to spend</dt><dd data-hv-left></dd></div></dl>
+              <dl class="hg-hv-sums"><div class="is-jar"><dt data-hv-size>In the jar</dt><dd data-hv-n></dd></div><div><dt>Survive winter</dt><dd data-hv-eat></dd></div><div><dt>Left to spend</dt><dd data-hv-left></dd></div></dl>
             </div>
             <p class="hg-hv-full" data-hv-full aria-hidden="true"></p>
             <p class="hg-hv-mix" data-hv-mix></p>
@@ -2100,7 +2102,7 @@ export function createHiveGame(o: Opts) {
             <div class="hg-qdo" data-gifts role="group" aria-label="What the jar gets you"></div>
           </section>
           <section data-step="finds" hidden>
-            <p class="hg-small">New in the field guide. ${coarse ? 'Tap' : 'Click'} one to read it.</p>
+            <p class="hg-small">It's gone in the field guide. ${coarse ? 'Tap' : 'Click'} one to read its page.</p>
             <div class="hg-finds" data-night-finds></div>
           </section>
           <section data-step="flight" hidden>
@@ -2508,7 +2510,9 @@ export function createHiveGame(o: Opts) {
   const renderNew = () => {
     const el = hud.querySelector<HTMLElement>('[data-night-finds]');
     if (!el) return;
-    el.innerHTML = todayNew.map((k) => { const g = GUIDE.find((e) => e.key === k)!; const t = tierOf(k); return `<button type="button" class="hg-find" data-find="${k}">${photo(g)}<span><b>${g.name}</b><small>${g.more && t > 1 ? `Level ${t} of 3` : ({ flower: 'New flower', foe: 'New enemy', bee: 'New in the hive', dusk: 'Out tonight' } as const)[g.kind]}</small></span></button>`; }).join('');
+    el.innerHTML = todayNew.map((k) => { const g = GUIDE.find((e) => e.key === k)!, t = tierOf(k); return `<button type="button" class="hg-find" data-find="${k}">${painting(k)}<b>${g.name}</b><small>${g.more && t > 1 ? `Level ${t} of 3` : ({ flower: 'New flower', foe: 'New enemy', bee: 'New in the hive', dusk: 'Out tonight' } as const)[g.kind]}</small></button>`; }).join('');
+    const n = todayNew.length;
+    el.style.setProperty('--n', String(n === 4 ? 2 : Math.min(3, n))); // how many across
     el.querySelectorAll<HTMLElement>('[data-find]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); openBook('guide', b.dataset.find!); }));
     if (phase === 'night') drawDots();
   };
@@ -2540,7 +2544,7 @@ export function createHiveGame(o: Opts) {
     count: guideCount,
     entries: () => NOTES.flatMap((k) => GUIDE.filter((g) => g.kind === k)).map((g) => {
       const got = save.guide.includes(g.key);
-      return { key: g.key, name: g.name, kind: g.kind, found: got, fresh: got && !save.opened.includes(g.key), level: g.more ? tierOf(g.key) : 0, photo: photo(g), hint: where(g).replace('Found in: ', '') };
+      return { key: g.key, name: g.name, kind: g.kind, found: got, fresh: got && !save.opened.includes(g.key), level: g.more ? tierOf(g.key) : 0, hint: where(g).replace('Found in: ', '') };
     }),
     read: (key) => {
       const g = GUIDE.find((e) => e.key === key)!, t = tierOf(key), f = FLORA[key];
@@ -2554,7 +2558,7 @@ export function createHiveGame(o: Opts) {
       store(save);
       drawUnread();
       const page: NotePage = {
-        key, name: g.name, kick: todayNew.includes(key) ? 'New today' : KIND[g.kind], latin: f?.latin ?? '', photo: photo(g), col: g.col, facts, tip: f?.tip ?? g.does ?? '',
+        key, name: g.name, kick: todayNew.includes(key) ? 'New today' : KIND[g.kind], latin: f?.latin ?? '', col: g.col, pollen: f ? POLLEN[key] : '', honey: f ? honeyCol(key) : '', facts, tip: f?.tip ?? g.does ?? '',
         gift: gf ? `For reading it: ${gf.label}.` : due ? `Read it out in the meadow for ${due.label}.` : '', bars: [], next: '', where: '', when: '', months: '',
       };
       if (!f) return page;
@@ -2570,10 +2574,7 @@ export function createHiveGame(o: Opts) {
         ...(t >= 2 ? { map: { svg: worldSVG(key, `Map of the world. ${f.from}`), from: f.from, native: key !== 'rape', taken: key !== 'willowherb' } } : {}),
       };
     },
-    credits: () => {
-      const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-      return `<p>The music: you make it as you fly. The night and the apiary are Flight of the Bumblebee by Nikolai Rimsky-Korsakov, arranged for the game. The viola, violins and clarinet: <a href="https://github.com/sgossner/VSCO-2-CE" target="_blank" rel="noopener">VSCO 2 Community Edition</a> by Versilian Studios and Ivy Audio. The cello: <a href="https://github.com/sfzinstruments/karoryfer-bigcat.cello" target="_blank" rel="noopener">Karoryfer and bigcat</a>, played by Kamila Borowiak. Both <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a>. The piano: <a href="https://github.com/sfzinstruments/SalamanderGrandPiano" target="_blank" rel="noopener">Salamander Grand Piano</a> by Alexander Holm, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>, trimmed and compressed.</p><p>Where flowers grow: World Checklist of Vascular Plants, Royal Botanic Gardens, Kew, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, through <a href="https://doi.org/10.15468/6h8ucr" target="_blank" rel="noopener">GBIF</a>.</p><p>Photos from Wikimedia Commons.</p><ul>${GUIDE.filter((g) => CREDITS[g.key]).map((g) => { const c = CREDITS[g.key]; return `<li>${g.name}: <a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.by || 'Unknown')}</a>, ${esc(c.licence)}</li>`; }).join('')}</ul>`;
-    },
+    credits: () => `<p>The music: you make it as you fly. The night and the apiary are Flight of the Bumblebee by Nikolai Rimsky-Korsakov, arranged for the game. The viola, violins and clarinet: <a href="https://github.com/sgossner/VSCO-2-CE" target="_blank" rel="noopener">VSCO 2 Community Edition</a> by Versilian Studios and Ivy Audio. The cello: <a href="https://github.com/sfzinstruments/karoryfer-bigcat.cello" target="_blank" rel="noopener">Karoryfer and bigcat</a>, played by Kamila Borowiak. Both <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a>. The piano: <a href="https://github.com/sfzinstruments/SalamanderGrandPiano" target="_blank" rel="noopener">Salamander Grand Piano</a> by Alexander Holm, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>, trimmed and compressed.</p><p>Where flowers grow: World Checklist of Vascular Plants, Royal Botanic Gardens, Kew, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, through <a href="https://doi.org/10.15468/6h8ucr" target="_blank" rel="noopener">GBIF</a>.</p><p>The handwriting: <a href="https://github.com/googlefonts/caveat" target="_blank" rel="noopener">Caveat</a> by Impallari Type, SIL Open Font Licence.</p>`,
   };
   // ---- a new queen: a full hive starts a queen cell, and the night after she's
   // out of it and it's up to you. Nothing's settled until you go on from the step
@@ -3297,7 +3298,7 @@ export function createHiveGame(o: Opts) {
         left: leftOf(j), worth: jarsIn(j.n) > (j.sold ?? 0) ? (j.pure ? PURE_BOB : JAR_BOB) : 0,
         look: lookOf(j), name: j.name, say: j.say, pure: !!j.pure, bar: j.mix ? mixBar(j.mix) : '', flowers: j.mix ? mixSay(j.mix, 4) : '',
         honey: j.n ? `${jarsIn(j.n) ? `${inJars(j.n)}, ` : ''}${j.n}g${save.jars.length > 1 && biggest(save.jars) === j ? ', your biggest harvest' : ''}${j.sold ? `. ${j.sold} sold` : ''}` : 'None',
-        by: `Queen ${j.q}'s bees, ${inPlace(j.at)}`, taken: `Day ${j.day}`, winter: saw === of ? `All ${of} bees saw the spring` : `${saw} of ${of} bees saw the spring`,
+        by: `Queen ${j.q}'s bees, ${inPlace(j.at)}`, taken: `Day ${j.day}`, winter: saw === of ? `All ${of} bees survived winter` : `${saw} of ${of} bees survived winter`,
       };
     }),
     // whose harvest is next, so there's always something to look forward to
@@ -4632,7 +4633,7 @@ export function createHiveGame(o: Opts) {
     const notes: string[] = [];
     if (r.cell || r.tore) notes.push(r.tore ? "There's room again, so they've torn down the queen cell." : r.cell === 1 ? "The hive's full, so they're building a queen cell." : 'A new queen is out of her cell.');
     if (!blind() && mites >= 10) notes.push(`Mites: ${miteSay(r.mites0)}`); // only when there's something to be done about them
-    told = slidesOf(r, { was: jarNowIs(r.banked), now: jarNowIs(), course: nightsTo(r.day) ? courseNow() : null, day: r.day, on: r.day + nightsTo(r.day), notes, queen: escHTML(r.queen) });
+    told = slidesOf(r, { was: jarNowIs(r.banked), now: jarNowIs(), course: nightsTo(r.day) ? courseNow() : null, winter: { ...courseNow(), each: perBee() }, day: r.day, on: r.day + nightsTo(r.day), notes, queen: escHTML(r.queen) });
     page = 0;
   };
   const drawPage = () => {
@@ -4701,7 +4702,7 @@ export function createHiveGame(o: Opts) {
     }]),
   ];
   const drawJobs = () => {
-    $('[data-bank-jar]').innerHTML = look ? '' : jarSay();
+    { const c = look ? null : courseNow(); $('[data-bank-jar]').innerHTML = c ? `${survive(c)}. ${forJars(c)}` : ''; }
     const held = (document.activeElement as HTMLElement | null)?.dataset?.job;
     elJobs.innerHTML = jobs().map((j) => {
       const short = j.cost - save.bank, pips = j.max ? `<span class="hg-up-lvl" role="img" aria-label="Level ${j.lvl} of ${j.max}">${Array.from({ length: j.max }, (_, i) => `<i${i < j.lvl ? ' class="on"' : ''}></i>`).join('')}</span>` : '';
@@ -4951,12 +4952,13 @@ export function createHiveGame(o: Opts) {
     elTake.style.setProperty('--k', `${Number(elTake.max) ? (take / Number(elTake.max)) * 100 : 0}%`);
     $('[data-hv-n]').textContent = `${take}g`;
     { const full = Math.max(0, jarsIn(take) - 1), el = $('[data-hv-full]'), html = full ? `${'<i></i>'.repeat(Math.min(full, 8))}<span>${full > 8 ? `and ${full - 8} more ` : ''}already full</span>` : ''; if (el.innerHTML !== html) el.innerHTML = html; }
-    $('[data-hv-eat]').textContent = w.short ? `${w.eaten}g of ${w.need}g` : `${w.eaten}g`;
+    $('[data-hv-eat]').textContent = `${beesNow() - w.lost} of ${beesNow()}`;
     $('[data-hv-left]').textContent = `${w.left}g`;
     const say = $('[data-hv-say]');
     say.classList.toggle('is-bad', w.lost > 0);
-    say.textContent = w.lost ? `${w.short} honey short. ${plural(w.lost, 'bee')} won't see the spring.`
-      : w.short ? "Not quite enough, but they'll all get through." : take ? 'Every bee will see the spring.' : "Every bee will see the spring. No jars, though.";
+    const html = `${rowHTML(beesNow(), w.lost)}<span>${w.lost ? `${plural(w.lost, 'bee')} won't survive winter.${take && !afterWinter(save.bank, 0, beesNow(), perBee()).lost ? ' Put less in the jar and they will.' : ''}`
+      : take ? 'Every bee will survive winter.' : 'Every bee will survive winter. No jars, though.'}</span>`;
+    if (say.innerHTML !== html) say.innerHTML = html;
     const sz = worthOf(take, h.pure), up = SIZES[sizeOf(take)], better = sz > sizeOf(take);
     $('[data-hv-size]').textContent = jarsIn(take) ? inJars(take) : 'In the jar';
     const pick = giftsFor(sz, save.gifts).length, more = !better && up && Number(elTake.max) >= up.at ? ` ${up.jars} jars get you something better.` : '';
@@ -4974,7 +4976,7 @@ export function createHiveGame(o: Opts) {
     filling.open({ n: take, col: h.col, name: h.name, by: `Queen ${queen.n}, day ${harvestDay(day)}` });
     // written down since the first day of it, or it says where from
     const all = season.from <= day - 7;
-    $('[data-hv-lead]').innerHTML = most ? `They made <b>${season.honey}g</b> ${all ? 'this season' : `since day ${season.from}`}. Fill what jars you like, and leave the ${plural(n, 'bee')} enough for the winter.`
+    $('[data-hv-lead]').innerHTML = most ? `They made <b>${season.honey}g</b> ${all ? 'this season' : `since day ${season.from}`}. Each of the ${n} bees eats ${perBee()}g over winter, and the rest can go in jars.`
       : 'Nothing to spare for a jar this time. The bees need what there is.';
     drawTake();
   };
@@ -4984,7 +4986,7 @@ export function createHiveGame(o: Opts) {
     const n = beesNow(), w = afterWinter(save.bank, take, n, perBee()), h = honeyOf(season.flowers, season.honey, take);
     // the oldest go first
     const old = [...swarm].sort((a, b) => a.w.born - b.w.born).slice(0, w.lost);
-    old.forEach((b) => remember(b.w, "Didn't see the spring"));
+    old.forEach((b) => remember(b.w, "Didn't survive the winter"));
     gone = old.map((b) => b.w.n);
     if (old.length) { swarm = swarm.filter((b) => !old.includes(b)); reslot(); }
     base = Math.max(4, n - w.lost);
@@ -5010,8 +5012,8 @@ export function createHiveGame(o: Opts) {
   const drawWinter = () => {
     if (!jar) return;
     const [saw, of] = jar.home, rest = gone.length - 2, best = biggest(save.jars);
-    $('[data-winter-say]').innerHTML = gone.length ? `They ran short. <em>${gone.length <= 3 ? listOf(gone) : `${gone.slice(0, 2).join(', ')} and ${rest} more`}</em> didn't see the spring. <b>${saw}</b> of ${of} did.`
-      : `They kept warm round Queen ${queen.n} and ate what you left. All <b>${of}</b> saw the spring.`;
+    $('[data-winter-say]').innerHTML = gone.length ? `They ran short. <em>${gone.length <= 3 ? listOf(gone) : `${gone.slice(0, 2).join(', ')} and ${rest} more`}</em> didn't survive. <b>${saw}</b> of ${of} did.`
+      : `They kept warm round Queen ${queen.n} and ate what you left. All <b>${of}</b> survived.`;
     // the new one goes on the shelf beside the last few. More than 1, and they have it to themselves
     $('[data-winter-shelf]').innerHTML = (jarsIn(jar.n) > 1 ? [jar] : save.jars.slice(-3)).map((j) => jarLi(j, j === jar ? 'is-new' : '')).join('');
     void paintJars($('[data-winter-shelf]'), o.reduceMotion, $('[data-winter-shelf]').querySelector('.is-new'));
@@ -5577,9 +5579,8 @@ export function createHiveGame(o: Opts) {
   const daysSoFar = (): Day[] => { const d = season.days ?? []; return (phase === 'build' || phase === 'defend') && today.made ? [...d, [day, today.made, beesNow()]] : d; };
   /** what the harvest's heading for. less: with this much spent first */
   const courseNow = (less = 0) => {
-    if (due) return null; // it's here
-    const nights = nightsTo(day) + 1;
-    return courseOf({ pot: Math.max(0, purse() - less), bees: beesNow(), perBee: perBee(), days: daysSoFar(), nights, left: phase === 'build' || phase === 'defend' ? nights - 1 : nights, before: wasUsual() });
+    const nights = due ? 0 : nightsTo(day) + 1; // it's here, if it's due
+    return courseOf({ pot: Math.max(0, purse() - less), bees: beesNow(), perBee: perBee(), days: daysSoFar(), nights, left: Math.max(0, phase === 'build' || phase === 'defend' ? nights - 1 : nights), before: wasUsual() });
   };
   /** the price of whatever's being looked at, so the forecast can dip before it's spent */
   let popCost = 0;
@@ -5588,20 +5589,14 @@ export function createHiveGame(o: Opts) {
     const c = radialPeek ? priceOf(radialPeek) : !elPop.hidden ? popCost : peek && !(peek === 'reducer' && reducer) ? shopCost(peek) : 0;
     return Math.max(0, Math.min(c, canSpend()) - today.gift);
   };
-  /** where the jars have got to, in a few words. The winter's comes first */
-  const jarSay = (j = jarNowIs()) => j.fed < j.need ? `For the bees <b>${j.fed}g</b> of ${j.need}g`
-    : `${j.jars ? `${inJars(j.spare)} full, ` : ''}<b>${j.part}g</b> of ${JAR}g`;
   /** what's gone into this season's honey, the most of it first */
   const mixNow = () => honeyOf(season.flowers).mix;
-  /** what spending this does to the harvest, said before it's spent */
+  /** what spending this does to the harvest, said before it's spent: who won't survive the winter for it, or else what it takes from the jars */
   const courseCost = (cost: number) => {
-    const spent = Math.max(0, cost - today.gift), a = courseNow(), b = courseNow(spent);
-    return a && b && spent ? `<p class="hg-pop-jar">${ICON.jar}<span>Harvest: about ${brief(a)} <i aria-label="to">→</i> <b>${brief(b)}</b></span></p>` : '';
-  };
-  /** what spending this does to them, said before it's spent */
-  const jarCost = (cost: number) => {
-    const a = jarNowIs(), b = jarNowIs(cost);
-    return `<p class="hg-pop-jar">${ICON.jar}<span>${b.fed < b.need && a.fed >= a.need ? "They won't have enough for the winter" : b.jars < a.jars ? `Takes you from ${inJars(a.spare)} to ${b.jars || 'none'}` : a.spare > b.spare ? `Takes ${a.spare - b.spare}g out of the jar` : 'Leaves the jars as they are'}.</span></p>`;
+    const spent = Math.max(0, cost - today.gift);
+    if (!spent) return '';
+    const c = costs(courseNow(), courseNow(spent));
+    return `<p class="hg-pop-jar${c.bees ? ' is-bees' : ''}">${c.bees ? '<i class="hg-wbee"></i>' : ICON.jar}<span>${c.say}</span></p>`;
   };
   // what's in the pot (the bank and today's honey), and how much of it the hive will spend today
   const purse = () => save.bank + honey - today.honey0;
@@ -5672,7 +5667,7 @@ export function createHiveGame(o: Opts) {
         ${t.form ? `<p class="hg-pop-say">${FORMS[t.form].what}.</p>` : grown ? `<p class="hg-pop-say"><b>${last!.name}.</b> ${last!.what}.</p>` : ''}
         ${canGrow(t) ? '' : `<dl class="hg-pop-stats">${now.map(([label, v, unit], i) => `<div><dt>${label}</dt><dd>${then ? `<span>${v}${unit}</span><i aria-label="to">→</i><b>${then[i][1]}${unit}</b>` : `<b>${v}${unit}</b>`}</dd></div>`).join('')}</dl>`}
         ${then
-          ? `<button type="button" class="hg-pop-buy" data-i="0" ${short > 0 ? 'disabled' : ''}><span>${short > 0 ? `${needs(cost)}` : `Upgrade to level ${next}`}</span><span class="hg-up-cost"><i class="hg-hex"></i>${cost}</span></button>${cost > 100 ? jarCost(cost) : short > 0 ? '' : courseCost(cost)}`
+          ? `<button type="button" class="hg-pop-buy" data-i="0" ${short > 0 ? 'disabled' : ''}><span>${short > 0 ? `${needs(cost)}` : `Upgrade to level ${next}`}</span><span class="hg-up-cost"><i class="hg-hex"></i>${cost}</span></button>${short > 0 ? '' : courseCost(cost)}`
           : canGrow(t) ? `<p class="hg-pop-say">It can grow into 1 of these.</p><div class="hg-pop-opts">${FORM_KEYS.map((f, i) => {
             const F = FORMS[f], lone = f === 'queen' && queens < 1, dear = F.cost > n;
             opts.push({ kind: t.kind, cost: F.cost, no: lone, say: F.name, act: () => { placeTower(slot, t.kind, t.lvl, f, f === 'queen' ? moveIn() : undefined); } });
@@ -7507,7 +7502,7 @@ export function createHiveGame(o: Opts) {
     { const say = phase === 'build' && !coach && !choosing() && !paused;
       elJarSay.classList.toggle('is-on', say);
       if (say) {
-        const j = jarNowIs(), course = courseNow(eyeing()), mix = mixNow(), html = `<span>${jarSay(j)}</span>${course ? `<em>${headed(course)}</em>` : ''}${mix.length ? `${mixBar(mix)}<small>${pct(mix[0][1])}% ${plain(mix[0][0])}</small>` : ''}`, p = project(0, 2.1, 0), w = o.root.clientWidth, h = o.root.clientHeight, half = elJarSay.offsetWidth / 2 + 8;
+        const c = courseNow(eyeing()), mix = mixNow(), html = `<span>${nightsTo(day) ? `At harvest, day ${day + nightsTo(day)}` : 'At harvest tonight'}</span>${rowHTML(c.bees, c.lost)}<em>${survive(c)}</em><em>${forJars(c)}</em>${mix.length ? `${mixBar(mix)}<small>${pct(mix[0][1])}% ${plain(mix[0][0])}</small>` : ''}`, p = project(0, 2.1, 0), w = o.root.clientWidth, h = o.root.clientHeight, half = elJarSay.offsetWidth / 2 + 8;
         // never down on what's along the bottom, and gone when the hive's out of view
         const low = [...o.root.querySelectorAll<HTMLElement>(w > 360 ? '.hg-shop-tip, .hg-shop' : '.hg-shop-tip, .hg-shop, .hg-pan')].filter((e) => e.offsetHeight).map((e) => e.getBoundingClientRect().top - o.root.getBoundingClientRect().top - 8), floor = Math.min(h, ...low);
         elJarSay.classList.toggle('is-on', p.z < 1 && Math.abs(p.x) < 1.05 && p.y < 0.6 && !elHint.textContent);

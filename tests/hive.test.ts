@@ -1036,7 +1036,7 @@ test('the harvest: a jar, a winter, and a new season, even if the page is closed
   to('harvest');
   const bees = Math.max(probe.bees, probe.base);
   take(227);
-  expect($('[data-hv-say]').textContent).toBe('Every bee will see the spring.');
+  expect($('[data-hv-say]').textContent).toBe('Every bee will survive winter.');
   next();
   expect(probe.save.bank).toBe(400 - 227 - bees * 8);
   expect(probe.save.jars.length).toBe(1);

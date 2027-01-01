@@ -1,6 +1,7 @@
 // The field guide: what you've come across so far. Each card is one real
 // fact and what it means in the game, and you only get it by running into
 // the thing itself. Kept between visits.
+import { scrap } from './paintings';
 export type Entry = { key: string; kind: 'flower' | 'foe' | 'bee' | 'dusk'; name: string; fact: string; does?: string; col: string; more?: [string, string] };
 export const GUIDE: Entry[] = [
   { key: 'lavender', kind: 'flower', name: 'Lavender', col: '#8a70d6', fact: 'Flowers for weeks through the summer, and bees work it from morning to evening.', more: ['', 'Lavender honey is a speciality of Provence, in the south of France.'] },
@@ -36,38 +37,7 @@ export const GUIDE: Entry[] = [
   { key: 'snail', kind: 'dusk', name: 'Garden snail', col: '#c98f4e', fact: 'Its tongue is a ribbon with thousands of tiny teeth on it. Move one down the garden and it may well make its way back.', does: 'On a leaf, some evenings.' },
   { key: 'keeper', kind: 'dusk', name: 'The beekeeper', col: '#e9dfc9', fact: "There's an old custom called telling the bees. When there was a death in the family, somebody went out to the hives, knocked, and let them know.", does: 'On the step with a mug of tea, some evenings.' },
 ];
-// a real photo of it, from Wikimedia Commons (credits in the guide)
-// CREDITS:START
-export const CREDITS: Record<string, { by: string; licence: string; url: string }> = {
-  lavender: { by: "Andrey Butko", licence: "CC BY-SA 3.0", url: "https://commons.wikimedia.org/wiki/File:Lavandula_angustifolia_in_Sedovo_1.jpg" },
-  knapweed: { by: "Robert Flogaus-Faust", licence: "CC BY 4.0", url: "https://commons.wikimedia.org/wiki/File:Centaurea_nigra_RF.jpg" },
-  daisies: { by: "The Cosmonaut", licence: "CC BY-SA 2.5", url: "https://commons.wikimedia.org/wiki/File:Leucanthemum_vulgare.jpeg" },
-  poppies: { by: "Robert Flogaus-Faust", licence: "CC BY 4.0", url: "https://commons.wikimedia.org/wiki/File:Papaver_rhoeas_RF.jpg" },
-  clover: { by: "Hans Hillewaert", licence: "CC BY-SA 3.0", url: "https://commons.wikimedia.org/wiki/File:Trifolium_repens_(inflorescense)_Edit.jpg" },
-  foxgloves: { by: "H. Zell", licence: "CC BY-SA 3.0", url: "https://commons.wikimedia.org/wiki/File:Digitalis_purpurea_-_Panoramic_trail_-_Northern_Black_Forest_01.jpg" },
-  heather: { by: "Dietmar Rabich", licence: "CC BY-SA 4.0", url: "https://commons.wikimedia.org/wiki/File:Haltern_am_See,_Westruper_Heide,_Besenheide_--_2025_--_8735.jpg" },
-  gorse: { by: "Fernando Losada Rodríguez", licence: "CC BY-SA 4.0", url: "https://commons.wikimedia.org/wiki/File:Ulex_europaeus.003_-_Zapateira.JPG" },
-  willowherb: { by: "kallerna", licence: "CC BY-SA 3.0", url: "https://commons.wikimedia.org/wiki/File:Maitohorsma_(Epilobium_angustifolium).JPG" },
-  apple: { by: "George Chernilevsky", licence: "Public domain", url: "https://commons.wikimedia.org/wiki/File:Apple-tree_blossoms_2017_G3.jpg" },
-  dandelions: { by: "Ivar Leidus", licence: "CC BY-SA 4.0", url: "https://commons.wikimedia.org/wiki/File:Bombus_ruderarius_-_Taraxacum_officinale_-_Keila.jpg" },
-  borage: { by: "PROPOLI87", licence: "CC BY-SA 4.0", url: "https://commons.wikimedia.org/wiki/File:Borago_officinalis_-_Fior_di_Borraggine.jpg" },
-  rape: { by: "Didier Descouens", licence: "CC BY-SA 4.0", url: "https://commons.wikimedia.org/wiki/File:(MHNT)_Brassica_napus_-_Flower.jpg" },
-  bramble: { by: "Evelyn Simak", licence: "CC BY-SA 2.0", url: "https://commons.wikimedia.org/wiki/File:Blackberry_(Rubus_fruticosus)_-_flowers_-_geograph.org.uk_-_5798992.jpg" },
-  ivy: { by: "Krzysztof Ziarnek (Kenraiz)", licence: "CC BY-SA 4.0", url: "https://commons.wikimedia.org/wiki/File:Hedera_helix_kz16.jpg" },
-  hornet: { by: "Vespa-Watch", licence: "CC0", url: "https://commons.wikimedia.org/wiki/File:Vespa_velutina_165382529.jpg" },
-  euro: { by: "Aconcagua", licence: "CC BY-SA 3.0", url: "https://commons.wikimedia.org/wiki/File:European_hornet_090621.jpg" },
-  wasp: { by: "Magne Flåten", licence: "CC BY-SA 3.0", url: "https://commons.wikimedia.org/wiki/File:Vespula_vulgaris-m.jpg" },
-  dance: { by: "J. Tautz and M. Kleinhenz, Beegroup Würzburg", licence: "CC BY 2.5", url: "https://commons.wikimedia.org/wiki/File:Waggle_dance_photo.png" },
-  heat: { by: "Takahashi", licence: "CC BY-SA 3.0", url: "https://commons.wikimedia.org/wiki/File:Honeybee_thermal_defence01_cropped.jpg" },
-  swarm: { by: "Bob Embleton", licence: "CC BY-SA 2.0", url: "https://commons.wikimedia.org/wiki/File:Swarm_of_Bees,_Watery_Lane_-_geograph.org.uk_-_442465.jpg" },
-  nuc: { by: "CityBeeSavers", licence: "CC BY-SA 4.0", url: "https://commons.wikimedia.org/wiki/File:Nucleus_hives_CityBeeSavers.jpg" },
-  varroa: { by: "Eric Erbe, Christopher Pooley: USDA, ARS, EMU", licence: "Public domain", url: "https://commons.wikimedia.org/wiki/File:Varroa_destructor_on_honeybee_host.jpg" },
-  queen: { by: "Scott Bauer, USDA Agricultural Research Service", licence: "Public domain", url: "https://commons.wikimedia.org/wiki/File:Apis_mellifera_scutellata_1355021.jpg" },
-};
-// CREDITS:END
-export const STING_PIC = '<svg class="hg-photo" viewBox="0 0 40 40" aria-hidden="true"><path d="M8 20h18l8-0.6v1.2L26 20" fill="none" stroke="#f5b942" stroke-width="2.2" stroke-linecap="round"/><path d="M14 20l-2.4-2.2M18 20l-2.4-2.2M22 20l-2.4-2.2M14 20l-2.4 2.2M18 20l-2.4 2.2M22 20l-2.4 2.2" stroke="#f5b942" stroke-width="1.3" stroke-linecap="round"/></svg>';
 // A honeybee's back leg for the top bar, with a basket that fills from the bottom (basketFill).
-// The guide's picture of one is a render (models/basket.py)
 const LOAD = 'cx="13.4" cy="8.6" rx="3.9" ry="5.6" transform="rotate(-35 13.4 8.6)"';
 export const LEG_PIC = `<svg class="hg-leg" data-pol-leg viewBox="0 0 24 24" fill="none" aria-hidden="true"><clipPath id="hg-load"><rect data-pol-fill x="6" width="15" y="14.2" height="0"/></clipPath><g stroke="#c4935f" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12.5L8.2 3.6" stroke-width="2.7"/><path d="M8.6 3.4L10.2 3.2L17 12.2L13.6 14.8z" fill="#c4935f" stroke-width="1.6"/><path d="M15.8 14.6l1.3 3.7" stroke-width="2.9"/><path d="M17.6 19.6l1.6 1.7l2.6 0.5" stroke-width="1.3"/></g><ellipse ${LOAD} fill="#2a1b10" stroke="#e8c21d" stroke-width="1.1"/><ellipse ${LOAD} fill="#ffe94a" clip-path="url(#hg-load)"/></svg>`;
 /** how full the basket is, 0 to 1 */
@@ -76,8 +46,7 @@ export const basketFill = (el: Element, k: number) => {
   el.setAttribute('height', h.toFixed(1));
   el.setAttribute('y', (14.2 - h).toFixed(1));
 };
-// the evening's visitors are pictures out of the game
-export const photo = (g: Entry) => g.key === 'venom' ? STING_PIC : `<img class="hg-photo" src="/assets/hive/guide/${g.key}.webp" alt="${g.name}" width="240" height="240" loading="lazy" decoding="async">`;
+export const photo = (g: Entry) => scrap(g.key, g.name);
 export const glyph = (g: Entry | null) => {
   if (!g) return '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="14" fill="none" stroke="#6b6672" stroke-dasharray="2 3"/><text x="20" y="25" text-anchor="middle" fill="#8b8692" font-size="14">?</text></svg>';
   if (g.kind === 'flower') return `<svg viewBox="0 0 40 40" aria-hidden="true">${[0, 1, 2, 3, 4].map((i) => `<circle cx="${20 + Math.sin(i * 1.2566) * 8}" cy="${20 - Math.cos(i * 1.2566) * 8}" r="7" fill="${g.col}"/>`).join('')}<circle cx="20" cy="20" r="4.5" fill="#f5b942"/></svg>`;

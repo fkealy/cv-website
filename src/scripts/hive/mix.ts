@@ -25,6 +25,8 @@ const HONEY: Record<string, [name: string, col: string, say: string]> = {
   ivy: ['Ivy honey', '#d8bf80', 'The last of the year, and a bit bitter.'],
 };
 export const HONEYS = Object.keys(HONEY);
+/** the colour a flower's honey is */
+export const honeyCol = (key: string) => HONEY[key]?.[1] ?? '';
 /** as it's said in a sentence: "gorse", "apple blossom" */
 export const plain = (key: string) => (key === OLD ? 'older honey' : HONEY[key]?.[0].replace(/ honey$/, '').toLowerCase() ?? key);
 /** as a real one: nearly half from one flower gets it a name */

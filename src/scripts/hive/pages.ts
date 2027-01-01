@@ -95,13 +95,13 @@ export type NoteEntry = {
   fresh: boolean;
   /** 1 to 3 for a flower, 0 for things without levels */
   level: number;
-  /** its photo, as html (`.hg-photo`) */
-  photo: string;
   /** not found yet: where to look */
   hint: string;
 };
 export type NotePage = {
-  key: string; name: string; kick: string; latin: string; photo: string; col: string;
+  key: string; name: string; kick: string; latin: string; col: string;
+  /** the colour of its pollen and its honey, for a flower */
+  pollen: string; honey: string;
   /** what it does, or how to work it */
   tip: string;
   facts: string[];

@@ -735,6 +735,10 @@ import '../styles/hive/finders.css';
   .hg-jarsay:has(small) { display: grid; gap: 0.25rem; border-radius: 0.8rem; text-align: center; }
   .hg-jarsay:has(em) { display: grid; gap: 0.25rem; border-radius: 0.8rem; text-align: center; }
   .hg-jarsay em { font-style: normal; font-size: 0.75rem; line-height: 1.15; color: #ffe3a3; }
+  /* who survives the winter: a bee each, and an outline for whoever won't */
+  .hg-wrow { display: flex; justify-content: center; gap: 0.2rem; }
+  .hg-wrow i, .hg-wbee { flex: none; display: inline-block; width: 1rem; height: 0.66rem; border-radius: 50%; background: linear-gradient(90deg, transparent 28%, #141013 28% 42%, transparent 42% 58%, #141013 58% 72%, transparent 72%), #f5b942; }
+  .hg-wrow .is-out { background: none; border: 1.5px dashed #a9a2ad; box-sizing: border-box; }
   .hg-jarsay small { font-size: 0.75rem; line-height: 1.1; color: #c9c5cf; }
   @media (max-width: 360px) { .hg-jarsay small { display: none; } .hg-jarsay:has(em) { max-width: 9.5rem; padding: 0.25rem 0.45rem; white-space: normal; text-wrap: balance; } }
   /* what's in the honey, in the flowers' colours. The notches are where it gets a name, and where it's pure */
@@ -1013,7 +1017,7 @@ import '../styles/hive/finders.css';
   .hg-card.is-on { pointer-events: auto; }
   .hg-card > div { min-width: 0; }
   .hg-card .hg-photo, .hg-card > svg { width: 2.6rem; height: 2.6rem; }
-  .hg-photo { display: block; object-fit: cover; border-radius: 50%; background: rgba(242, 239, 232, 0.08); }
+  .hg-photo { display: block; object-fit: cover; border-radius: 50%; background: #f3e9d0; }
   .hg-card-kick { font-size: 0.75rem; line-height: 1.3; text-transform: uppercase; letter-spacing: 0.08em; color: #f5b942; }
   .hg-card h3 { margin: 0.1rem 0 0; font-weight: 600; font-size: 0.9rem; line-height: 1.2; overflow-wrap: anywhere; }
   .hg .hg-card-more { grid-column: 1 / -1; justify-self: stretch; padding: 0.45rem 0.6rem; border-radius: 8px; border: 1px solid rgba(245, 185, 66, 0.45); background: rgba(245, 185, 66, 0.08); color: #f5b942; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; text-align: center; }
@@ -1530,7 +1534,7 @@ import '../styles/hive/finders.css';
   .nw-hive path[class] { transform-box: fill-box; transform-origin: 50% 100%; transform: scaleY(var(--k)); }
   .nw-who { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; margin-top: 0.8rem; font-size: 0.95rem; font-weight: 600; }
   .nw-who span { display: inline-flex; align-items: center; gap: 0.5rem; }
-  .nw-who img { width: 2.75rem; height: 2.75rem; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px var(--under); }
+  .nw-who svg { width: 2.75rem; height: 2.75rem; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px var(--under); }
   .nw-cells { display: flex; flex-wrap: wrap; gap: 3px; max-width: 19rem; margin-top: 0.8rem; }
   .nw-cells i { width: 1.15rem; height: 1.3rem; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); background: var(--ink); opacity: 0.3; }
   .nw-cells i.is-in { background: var(--under); opacity: 1; }
@@ -1550,7 +1554,7 @@ import '../styles/hive/finders.css';
     .nw-keep b { font-size: 1.3rem; }
     .nw-who { gap: 0.25rem 0.8rem; font-size: 0.85rem; }
     .nw-who span { gap: 0.35rem; }
-    .nw-who img { width: 1.8rem; height: 1.8rem; }
+    .nw-who svg { width: 1.8rem; height: 1.8rem; }
     .nw-cells { max-width: none; }
     .nw-cells i { width: 0.8rem; height: 0.9rem; }
     .nw-say { margin-top: 0.4rem; font-size: 1.5rem; }
@@ -1626,12 +1630,15 @@ import '../styles/hive/finders.css';
     .hg-job > svg { width: 1.4rem; height: 1.4rem; }
     .hg-job { grid-template-columns: 1.4rem minmax(0, 1fr) auto; }
   }
-  .hg-finds { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.5rem; margin: 1rem 0 0.2rem; pointer-events: auto; }
-  .hg .hg-find { display: grid; grid-template-columns: 3rem 1fr; gap: 0.6rem; align-items: center; padding: 0.55rem; border-radius: 12px; border: 1px solid rgba(245, 185, 66, 0.35); background: rgba(245, 185, 66, 0.06); text-align: left; }
-  .hg .hg-find:hover { border-color: #f5b942; }
-  .hg-find .hg-photo { width: 3rem; height: 3rem; border-radius: 8px; }
-  .hg-find b { display: block; font-size: 0.9rem; font-weight: 600; line-height: 1.2; }
-  .hg-find small { font-size: 0.75rem; color: #a9a5b0; }
+/* what you found, painted on a page out of the field guide: the same paper, pictures and hand (styles/hive/notebook.css) */
+  .hg-finds { display: grid; grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); gap: 0.2rem; margin: 0.8rem 0 0.2rem; padding: 0.5rem 0.6rem 0.7rem 1.2rem; border-radius: 0 6px 5px 0; background: linear-gradient(90deg, rgba(70, 42, 16, 0.42), rgba(90, 58, 24, 0.13) 12px, transparent 32px), #f3e9d0 url(/assets/hive/notebook/paper.webp) center / cover; box-shadow: 1px 0 0 #cdbb93, 2px 1px 0 #f1e6ca, 3px 2px 0 #c6b48b, 0 6px 22px rgba(12, 6, 2, 0.65); pointer-events: auto; }
+  .hg .hg-find { display: grid; justify-items: center; align-content: start; min-width: 0; padding: 0.2rem 0.2rem 0.35rem; border: 0; border-radius: 6px; background: none; color: #2c2420; text-align: center; }
+  .hg .hg-find:hover { background: rgba(232, 169, 44, 0.2); }
+  .hg .hg-find:focus-visible { outline: 2.5px solid #7d4f00; outline-offset: -1px; }
+  .hg-find .hg-paint { display: block; width: min(100%, 13rem, 20svh); height: auto; }
+  .hg .hg-find b { font: 700 1.4rem/1 'Keeper', var(--font-body); color: inherit; text-wrap: balance; }
+  @media (max-height: 500px) { .hg-finds { margin-top: 0.3rem; padding-block: 0.2rem; } .hg-find .hg-paint { width: min(100%, 13svh); } .hg .hg-find b { font-size: 1.15rem; } .hg .hg-find small { margin-top: 0; font-size: 0.75rem; } [data-step='finds'] .hg-small { display: none; } }
+  .hg .hg-find small { margin-top: 0.15rem; font-size: 0.8rem; font-weight: 700; color: #a92e1b; }
   /* a new queen: 3 things you could do, and nothing's done until you go on */
   /* the harvest: a jar, what's in it, and what that leaves */
   .hg-hv { display: grid; grid-template-columns: 10rem minmax(0, 1fr); align-items: center; gap: 1.2rem; margin: 1rem 0 0.4rem; }
@@ -1663,6 +1670,7 @@ import '../styles/hive/finders.css';
   .hg-hv-take::-moz-range-thumb { width: 1.9rem; height: 2.1rem; border: 0; border-radius: 0; background: #ffd57a; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
   .hg .hg-hv-take:focus-visible { outline: 2px solid #fff2cf; outline-offset: -2px; border-radius: 10px; }
   .hg-hv-take:disabled { opacity: 0.35; }
+  .hg-hv-say .hg-wrow { justify-content: start; margin-bottom: 0.4rem; }
   .hg-nsay .hg-hv-say { min-height: 2.7em; margin-top: 0.2rem; font-size: 0.9rem; line-height: 1.35; }
   .hg-nsay .hg-hv-say.is-bad { color: #ff8a6a; }
   /* the shelf: jars on boards */

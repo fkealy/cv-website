@@ -400,7 +400,7 @@
       ],
       [
         "harvest too much",
-        "const e = document.querySelector('[data-hv-take]'); e.value = e.max; e.dispatchEvent(new Event('input', { bubbles: true })); await wait(600);"
+        "__hive.probe.save.bank = 260; const e = document.querySelector('[data-hv-take]'); e.value = '227'; e.dispatchEvent(new Event('input', { bubbles: true })); await wait(600); if (!/won't survive/.test(document.querySelector('[data-hv-say]').textContent)) throw new Error('nobody goes short');"
       ],
       [
         "harvest winter",
@@ -878,6 +878,37 @@
       [
         "night bees",
         "await tap('[data-morning]', 1500); if (!document.querySelector('.nw-bees')) throw new Error('no bees');"
+      ]
+    ]
+  },
+  {
+    "save": "two",
+    "steps": [
+      [
+        "found three",
+        "await tap('[data-title-look]', 900); await tap('.hg-ap3-tag', 700); await tap('[data-play]', 1500); const q = __hive.probe; q.firstFlight.end(); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click()); for (const k of ['daisies', 'bramble', 'hornet']) { q.save.guide.push(k); q.levelUp(k); } q.day = 4; q.night(); await wait(900); for (let i = 0; i < 8 && document.querySelector('[data-step=\"finds\"]').hidden; i++) await tap('[data-morning]', 500); if (document.querySelectorAll('.hg-find .hg-paint').length !== 3) throw new Error('not what they found'); await wait(900);"
+      ],
+      [
+        "found page",
+        "await tap('.hg-find', 900); if (!document.querySelector('.is-reading .nb-plate img')?.complete) throw new Error('no page for it');"
+      ]
+    ]
+  },
+  {
+    "save": "two",
+    "steps": [
+      [
+        "found one",
+        "await tap('[data-title-look]', 900); await tap('.hg-ap3-tag', 700); await tap('[data-play]', 1500); const q = __hive.probe; q.firstFlight.end(); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click()); for (const k of ['foxgloves']) { q.save.guide.push(k); q.levelUp(k); } q.day = 4; q.night(); await wait(900); for (let i = 0; i < 8 && document.querySelector('[data-step=\"finds\"]').hidden; i++) await tap('[data-morning]', 500); if (document.querySelectorAll('.hg-find .hg-paint').length !== 1) throw new Error('not what they found'); await wait(900);"
+      ]
+    ]
+  },
+  {
+    "save": "two",
+    "steps": [
+      [
+        "found six",
+        "await tap('[data-title-look]', 900); await tap('.hg-ap3-tag', 700); await tap('[data-play]', 1500); const q = __hive.probe; q.firstFlight.end(); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click()); for (const k of ['daisies', 'bramble', 'hornet', 'ivy', 'clover', 'wasp']) { q.save.guide.push(k); q.levelUp(k); } q.day = 4; q.night(); await wait(900); for (let i = 0; i < 8 && document.querySelector('[data-step=\"finds\"]').hidden; i++) await tap('[data-morning]', 500); if (document.querySelectorAll('.hg-find .hg-paint').length !== 6) throw new Error('not what they found'); await wait(900);"
       ]
     ]
   }

@@ -1,5 +1,7 @@
 /* The field guide, as an open notebook (src/scripts/hive/notebook.ts). Everything's under .hg-page.is-notebook.
    1 page at a time up to 1000px, then a spread of 2. The turn is .is-turning on the book, with .is-on or .is-back for which way */
+/* the beekeeper's writing, as letters. The big names are pictures of the same hand (names.webp) */
+@font-face { font-family: 'Keeper'; src: url(/assets/hive/notebook/caveat.woff2) format('woff2'); font-weight: 400 700; font-display: swap; }
 .hg-page.is-notebook {
   --pencil: #6b5f51; --red: #a92e1b; --rule: rgba(88, 108, 138, 0.26); --art: url(/assets/hive/notebook/names.webp);
   --sheet: url(/assets/hive/notebook/paper.webp);
@@ -63,12 +65,14 @@
   & .nb-mark.is-foe { background-position-x: 33.333%; } & .nb-mark.is-bee { background-position-x: 66.667%; } & .nb-mark.is-dusk { background-position-x: 100%; }
   & section.is-here h3 { background: linear-gradient(90deg, rgba(232, 169, 44, 0.42), rgba(232, 169, 44, 0.16) 70%, transparent); }
   & li button, & .nb-blank { box-sizing: border-box; display: flex; align-items: center; gap: 0.4rem; width: 100%; min-height: 2.6rem; padding: 0; }
-  & li .nb-hand { font-size: min(1.4rem, calc((100cqi - 8.6rem) / var(--w))); }
+  & li .nb-hand { font-size: min(1.4rem, calc((100cqi - 11rem) / var(--w))); }
   & li b { min-width: 1.35rem; text-align: right; font-family: var(--font-mono); font-size: 14px; font-weight: 500; }
   & li small { order: 1; font-size: 12.5px; color: var(--pencil); white-space: nowrap; }
   & li b { order: 2; }
   & .nb-dots { flex: 1 1 0.6rem; min-width: 0.6rem; height: 0; margin-top: 0.75em; border-bottom: 2px dotted rgba(42, 33, 26, 0.5); }
   & li em { font-style: normal; font-size: 13px; font-weight: 800; color: var(--red); transform: rotate(-4deg); border-bottom: 1.8px solid; line-height: 1.1; }
+  & li .hg-photo, & .nb-gap { flex: none; width: 2.5rem; height: 2.5rem; margin: 0 -0.1rem 0 -0.35rem; border-radius: 0; background: none; }
+  & .nb-gap { box-sizing: border-box; width: 1.9rem; height: 1.9rem; margin: 0 0.2rem 0 -0.05rem; border: 1.5px dashed rgba(107, 95, 81, 0.5); border-radius: 48% 52% 46% 54%; }
   & .nb-blank { color: var(--pencil); font-size: 14px; }
   & .nb-blank .nb-dots { border-color: rgba(107, 95, 81, 0.38); }
   & .nb-blank b { color: var(--pencil); }
@@ -78,28 +82,33 @@
   & .nb-slip { position: relative; display: block; width: calc(100% - 0.4rem); margin: 0.75rem 0 0.1rem; padding: 0.6rem 0.9rem 0.55rem; min-height: 2.9rem; background: #fdf8ea; box-shadow: 0 2px 5px rgba(60, 36, 10, 0.32); transform: rotate(-0.7deg); clip-path: none; }
   & .nb-slip b { display: block; font-size: 15px; color: var(--red); }
   & .nb-slip span { font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
-  & .nb-slip::after, & .nb-photo::after { content: ''; position: absolute; left: 50%; top: -9px; width: 62px; height: 19px; margin-left: -31px; background: linear-gradient(90deg, rgba(222, 200, 140, 0.7), rgba(238, 220, 168, 0.78) 40%, rgba(216, 192, 130, 0.7)); box-shadow: 0 1px 1px rgba(60, 36, 10, 0.16); transform: rotate(-2.5deg); clip-path: polygon(0 0, 3% 20%, 0 40%, 3% 60%, 0 80%, 3% 100%, 97% 100%, 100% 80%, 97% 60%, 100% 40%, 97% 20%, 100% 0); }
+  & .nb-slip::after { content: ''; position: absolute; left: 50%; top: -9px; width: 62px; height: 19px; margin-left: -31px; background: linear-gradient(90deg, rgba(222, 200, 140, 0.7), rgba(238, 220, 168, 0.78) 40%, rgba(216, 192, 130, 0.7)); box-shadow: 0 1px 1px rgba(60, 36, 10, 0.16); transform: rotate(-2.5deg); clip-path: polygon(0 0, 3% 20%, 0 40%, 3% 60%, 0 80%, 3% 100%, 97% 100%, 100% 80%, 97% 60%, 100% 40%, 97% 20%, 100% 0); }
   & .nb-slip::after { left: auto; right: 14px; }
 
   /* ---- a page ---- */
-  & .nb-top { display: flex; gap: 1.1rem; align-items: center; padding-top: 0.3rem; }
-  & .nb-photo { position: relative; flex: none; width: clamp(6.6rem, min(47cqi, 24.5svh), 11.5rem); padding: 6px 6px 7px; background: #fffaf0; box-shadow: 0 2px 6px rgba(60, 36, 10, 0.4); transform: rotate(-1.4deg); }
-  & .nb-photo .hg-photo { display: block; width: 100%; height: auto; aspect-ratio: 1; border-radius: 0; background: #e2d3ae; }
-  & .nb-photo svg.hg-photo path { stroke: var(--ink); }
-  /* or held by 4 paper corners */
-  & .nb-photo.is-corners { transform: rotate(1deg); padding: 0; background: none; box-shadow: 0 1px 4px rgba(60, 36, 10, 0.4); }
-  & .nb-photo.is-corners::after { left: -5px; top: -5px; width: auto; height: auto; right: -5px; bottom: -5px; margin: 0; transform: none; clip-path: none; box-shadow: none; --c: #3b2f27 50%, transparent 51%; background: linear-gradient(135deg, var(--c)) 0 0, linear-gradient(225deg, var(--c)) 100% 0, linear-gradient(45deg, var(--c)) 0 100%, linear-gradient(315deg, var(--c)) 100% 100%; background-size: 24px 24px; background-repeat: no-repeat; }
-  & .nb-side { flex: 1; min-width: 0; display: grid; gap: 0.35rem; }
-  & .nb-kick { font-size: 14px; font-weight: 700; }
+  & .nb-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 0.6rem; }
+  & h4 { grid-column: 1 / -1; line-height: 1; font-size: 1rem; font-weight: 400; }
+  & h4 .nb-hand { margin-left: -0.05em; font-size: min(2.7rem, calc(100cqi / var(--w))); }
+  & h4 .nb-type { font-size: 2.4rem; }
+  & .nb-latin { grid-area: 2 / 1; font-style: italic; font-size: 14.5px; line-height: 1.25; }
+  & .nb-kick { grid-area: 2 / 1; font-size: 14px; font-weight: 700; }
+  & .nb-latin ~ .nb-kick, & .nb-kick:has(~ .nb-latin) { grid-column: 2; }
   & .nb-kick.is-new { color: var(--red); }
-  & .nb-latin { font-style: italic; font-size: 14.5px; line-height: 1.25; overflow-wrap: anywhere; }
-  & .nb-level { margin-top: 0.3rem; display: grid; gap: 0.2rem; font-size: 14px; line-height: 1.3; }
-  & h4 { position: relative; width: fit-content; max-width: 100%; margin-top: 0.55rem; line-height: 1; font-size: 1rem; font-weight: 400; }
-  & h4 .nb-hand { position: relative; margin-left: -0.05em; font-size: min(2.9rem, calc(100cqi / var(--w))); }
-  & h4 .nb-type { position: relative; font-size: 2.4rem; }
-  & .nb-under { position: absolute; left: -3%; bottom: 0.1rem; width: 108%; height: 52%; opacity: 0.34; mix-blend-mode: multiply; }
-  & .nb-tip { margin-top: 0.35rem; font-size: 16px; line-height: 1.4; }
-  & .nb-next { margin-top: 0.7rem; font-size: 14px; color: var(--pencil); }
+  & .nb-top { display: flex; gap: 0.7rem; align-items: center; margin-top: 0.2rem; }
+  /* painted straight on the page, so the paper's what's behind it */
+  & .nb-plate { flex: none; width: min(59cqi, 31svh); margin-left: -0.4rem; }
+  & .nb-plate .hg-paint { display: block; width: 100%; height: auto; }
+  & .nb-plate.is-big { width: min(88cqi, 42svh); margin: 0.2rem auto 0; }
+  & .nb-side { flex: 1; min-width: 0; display: grid; gap: 0.55rem; }
+  & .nb-level { display: grid; gap: 0.25rem; font-size: 14px; line-height: 1.3; }
+  & .nb-dabs { display: flex; align-items: center; gap: 0.5rem; font-size: 14px; line-height: 1.2; }
+  & .nb-dab { flex: none; width: 2.5rem; height: auto; mix-blend-mode: multiply; }
+  & .nb-dab path { stroke: rgba(60, 36, 10, 0.5); stroke-width: 1; }
+  & .nb-tip, & .nb-facts, & .nb-next { font-family: 'Keeper', var(--font-body); font-weight: 600; font-size: 1.35rem; line-height: 1.6rem; letter-spacing: 0.005em; }
+  & .nb-tip { margin-top: 0.4rem; color: #7a2a1a; text-wrap: pretty; }
+  & .is-reading section, & .nb-sheet section { margin-top: 1rem; }
+  & h5 { margin: 0 0 0.35rem; padding: 0; color: inherit; font: 700 1.55rem/1.1 'Keeper', var(--font-body); letter-spacing: 0; text-transform: none; border-bottom: 1.6px solid var(--ink); border-radius: 0 0 60% 2px / 0 0 3px 1px; }
+  & .nb-next { margin-top: 0.9rem; color: var(--pencil); }
 
   & .nb-bar { display: block; width: 100%; height: 15px; overflow: visible; }
   & .nb-ink { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
@@ -117,17 +126,17 @@
   & .nb-gift b::first-letter { text-transform: uppercase; }
 
   /* written on the ruled lines */
-  & .nb-facts { font-size: 15px; line-height: 1.7rem; background: repeating-linear-gradient(transparent 0 calc(1.7rem - 1px), var(--rule) calc(1.7rem - 1px) 1.7rem); border-bottom: 1px solid transparent; }
-  & .nb-facts p + p { padding-top: 1.7rem; }
-  & .nb-bars { margin-top: 1.1rem; display: grid; gap: 0.55rem; }
+  & .nb-facts { line-height: 1.7rem; background: repeating-linear-gradient(transparent 0 calc(1.7rem - 1px), var(--rule) calc(1.7rem - 1px) 1.7rem); }
+  & .nb-facts p { padding-left: 1.1rem; text-indent: -1.1rem; text-wrap: pretty; }
+  & .nb-facts p::before { content: '-'; display: inline-block; width: 1.1rem; text-indent: 0; }
+  & .nb-when { position: relative; } & .nb-when p { position: absolute; right: 0; top: 0.5rem; font-size: 14px; } /* beside its heading */
+  & .nb-bars { margin-top: 0.6rem; display: grid; gap: 0.55rem; }
   & .nb-bars > div { display: grid; grid-template-columns: 4.6rem 1fr; align-items: center; }
   & .nb-bars dt { font-weight: 700; font-size: 14px; }
   & .nb-bars dd { display: grid; grid-template-columns: 1fr 3.6rem; align-items: center; gap: 0.7rem; font-size: 14px; }
-  & .nb-when { margin-top: 1.1rem; }
   & .nb-year { display: block; width: 100%; max-width: 25rem; height: auto; margin-top: 0.2rem; overflow: visible; }
   & .nb-year text { font: 600 12px var(--font-body); fill: var(--ink); text-anchor: middle; }
-  & .nb-where { margin-top: 0.9rem; }
-  & .nb-map { margin-top: 1rem; }
+  & .nb-map { margin-top: 0.6rem; }
   & .hg-atlas { display: block; width: 100%; height: auto; padding: 0.4rem; box-sizing: border-box; background: radial-gradient(ellipse at 40% 45%, rgba(122, 164, 176, 0.3), rgba(122, 164, 176, 0.16) 70%, rgba(122, 164, 176, 0.05)); border-radius: 46% 54% 50% 50% / 8% 6% 9% 7%; filter: url(#nb-paint); }
   & .hg-atlas path { stroke-width: 3; stroke-linejoin: round; }
   & .hg-atlas .is-land { fill: #dccb9f; stroke: #dccb9f; }
@@ -184,15 +193,17 @@
     & .nb-last { margin-top: 0.3rem; }
     & .nb-l .nb-slip { width: 100%; margin-top: 0.4rem; display: flex; gap: 0.7rem; align-items: baseline; }
 
-    & .nb-top { gap: 1.8rem; padding-top: 0.8rem; }
-    & .nb-photo { width: clamp(9rem, min(56cqi, 38svh), 17rem); }
-    & .nb-side { gap: 0.6rem; font-size: 16px; }
+    & li .hg-photo { width: 2rem; height: 2rem; margin-left: -0.15rem; } & .nb-gap { width: 1.5rem; height: 1.5rem; margin-left: 0.1rem; }
+    & .nb-top { gap: 1.4rem; }
+    & .nb-plate { width: min(56cqi, 33svh); }
+    & .nb-plate.is-big { width: min(100cqi, 62svh); }
+    & .nb-side { gap: 0.9rem; }
     & .nb-latin, & .nb-kick { font-size: 16px; }
-    & h4 { margin-top: 1.4rem; }
-    & h4 .nb-hand { font-size: min(4rem, calc(100cqi / var(--w))); }
-    & .nb-tip { font-size: 18px; margin-top: 0.8rem; }
-    & .nb-facts { font-size: 16px; }
-    & .nb-facts:only-child { min-height: calc(100% - 1.7rem); } /* the rest of the page is still to be written */
+    & h4 .nb-hand { font-size: min(3.5rem, calc(100cqi / var(--w))); }
+    & .nb-tip, & .nb-facts, & .nb-next { font-size: 1.5rem; }
+    & .nb-tip { line-height: 1.75rem; }
+    & .nb-r > section:first-child { margin-top: 0; }
+    & .nb-r .nb-tip:first-child { margin-top: 2.2rem; }
     & .is-end .nb-r { padding-top: 2.2rem; }
 
     /* the leaf comes up off one side, and goes down on the other */
