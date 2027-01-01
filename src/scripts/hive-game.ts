@@ -31,6 +31,7 @@ import { beePages } from './hive/comb';
 import { beeArt as flyingBee, drawBands, furry } from './hive/bee-art';
 import { bedsAt, familyOf, FLOWERS as OWN, flowerOf } from './hive/family';
 import { bell, bloom, eye, leaf, place as placeParts, type Petal } from './hive/flower-art';
+import { type Card, cardGeo, cardMat } from './hive/cards';
 import { nationalFrom, thinned, type Models } from './hive/models';
 import { createGrass, pathAt, seeded } from './hive/grass';
 import { createFirstFlight } from './hive/first-flight';
@@ -387,7 +388,7 @@ export function createHiveGame(o: Opts) {
   tuftMesh.frustumCulled = false;
   const light = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   tuftMesh.receiveShadow = true;
-  tuftMesh.count = light ? TUFTS * 0.35 : TUFTS * 0.6;
+  tuftMesh.count = light ? TUFTS * 0.08 : TUFTS * 0.6; // too fine to see on a phone, but for the odd one close by
   scene.add(tuftMesh);
   const grass = createGrass({ wind, gust, cloud, clouds: CLOUDS, rings: SLOTS, pond: POND, light });
   scene.add(grass.group);
@@ -485,11 +486,14 @@ export function createHiveGame(o: Opts) {
   const made = o.models, few = light ? 0.6 : 1;
   const hedgeGeo = made ? thinned(made.hedge, few) : bushGeo, oakGeo = made ? thinned(made.oak, few) : treeGeo, limeGeo = made ? thinned(made.lime, few) : treeGeo, appleGeo = made ? thinned(made.apple, few) : paleGeo;
   const HEDGE = 200, TREES = 120, PALE = 90, SCRUB = 260;
-  const hedgeMesh = new THREE.InstancedMesh(hedgeGeo, leafMat, HEDGE);
-  const treeMesh = new THREE.InstancedMesh(oakGeo, leafMat, TREES);
+  // and out here they're cards: the same trees painted, 2 triangles each (the models are still what you see from above, in the apiary)
+  const cards = made?.cards, cardsMat = cards && cardMat(cards, CLOUDS, cloud, wind);
+  const grown = (name: Card, geo: THREE.BufferGeometry, n: number) => (cardsMat ? new THREE.InstancedMesh(cardGeo(name), cardsMat, n) : new THREE.InstancedMesh(geo, leafMat, n));
+  const hedgeMesh = grown('hedge', hedgeGeo, HEDGE);
+  const treeMesh = grown('oak', oakGeo, TREES);
   // only made if it's wanted: making anything in three.js uses up dice
-  const limeMesh = made && new THREE.InstancedMesh(limeGeo, leafMat, TREES);
-  const paleMesh = new THREE.InstancedMesh(appleGeo, leafMat, PALE);
+  const limeMesh = made && grown('lime', limeGeo, TREES);
+  const paleMesh = grown('apple', appleGeo, PALE);
   const scrubMesh = new THREE.InstancedMesh(scrubGeo, leafMat, SCRUB);
   scrubMesh.name = 'scrub';
   const growing = () => [hedgeMesh, treeMesh, ...(limeMesh ? [limeMesh] : []), paleMesh, scrubMesh];
@@ -608,7 +612,7 @@ export function createHiveGame(o: Opts) {
   })();
   const homestead = createHomestead({ windy, puff: puffTex, bush: hedgeGeo }); // the meadow's
   scene.add(solidly(homestead.group));
-  const farm = createFarm({ windy, bush: hedgeGeo });
+  const farm = createFarm({ windy, bush: cardsMat ? cardGeo('hedge') : hedgeGeo, bushMat: cardsMat });
   farm.grow(1);
   scene.add(solidly(farm.group, false, false)); // too far off for a shadow
   const pond = createPond({ windy, wind, cloud, clouds: CLOUDS, light }); // the meadow's too
@@ -1003,7 +1007,7 @@ export function createHiveGame(o: Opts) {
   const dressPlace = () => {
     const pl = PLACES[place];
     (ground.material as THREE.MeshStandardMaterial).color.set(pl.ground);
-    leafMat.color.set(pl.leaf);
+    leafMat.color.set(pl.leaf); cardsMat?.color.set(pl.leaf);
     for (let i = 0; i < TUFTS; i++) tuftMesh.setColorAt(i, col.setHSL(rand(pl.grass[0], pl.grass[1]), rand(pl.grass[2], pl.grass[3]), rand(pl.grass[4], pl.grass[5])));
     tuftMesh.instanceColor!.needsUpdate = true;
     grass.dress(pl.grass);
@@ -1960,7 +1964,6 @@ export function createHiveGame(o: Opts) {
       <div class="hg-hivebar" data-hivebar>
         <div class="hg-hp"><span>Hive <b data-hivebar-num>${HIVE_HP}</b>/${HIVE_HP}</span><i class="hg-cells">${'<s><u></u><em></em></s>'.repeat(HIVE_CELLS)}</i></div>
       </div>
-      <div class="hg-badge" data-badge><b>1</b><small>bees</small></div>
       <div class="hg-patchtag" data-patchtag><b data-pt-name></b><span data-pt-note></span><em data-pt-risk></em><i class="hg-pt-bar"><s data-pt-bar></s></i></div>
     </div>
     <div class="hg-bar">
@@ -2168,7 +2171,7 @@ export function createHiveGame(o: Opts) {
   type Dot = { el: HTMLElement; k: 'n' | 'p'; amt: number; sx: number; sy: number; cx: number; cy: number; t: number; dur: number };
   const dots: Dot[] = [];
   let flyN = 0, flyP = 0, broodWas = 0, fedAt = { n: 0, p: 0 };
-  const elHurt = $('[data-hurt]'), elWorld = $('.hg-world'), elFrost = $('[data-frost]'), elNsay = $('.hg-nsay'), frost = createFrost(elFrost), elHiveBar = $('[data-hivebar]'), elHiveNum = $('[data-hivebar-num]'), elBadge = $('[data-badge]');
+  const elHurt = $('[data-hurt]'), elWorld = $('.hg-world'), elFrost = $('[data-frost]'), elNsay = $('.hg-nsay'), frost = createFrost(elFrost), elHiveBar = $('[data-hivebar]'), elHiveNum = $('[data-hivebar-num]');
   const elHiveCells = [...elHiveBar.querySelectorAll<HTMLElement>('.hg-cells s')].map((c) => ({ c, fill: c.querySelector('em')!, lag: c.querySelector('u')! }));
   // numbers that float up from where something happened: a hit on the hive,
   // a bee lost or gained. Anchored in the world, so they ride with the camera
@@ -6448,12 +6451,18 @@ export function createHiveGame(o: Opts) {
     camera.rotateX(Math.atan((way.y - viewH / 2) / eye));
     camera.updateMatrixWorld();
   };
+  // Setting the same words again still makes the browser lay the page out again, so don't
+  const write = (el: Element, s: string) => { if (el.textContent !== s) el.textContent = s; };
   const update = (dtRaw: number, t: number) => {
     if (active) playMusic(dtRaw);
     if (views.at.height === 'inside') nightComb.update(Math.min(0.1, dtRaw), t);
     if (winAt) { camera.position.copy(winWas); camera.quaternion.copy(winQ); camera.updateMatrixWorld(); winAt = false; }
     if (apSeen()) { wind.value = o.reduceMotion ? 0 : t; ap3.offer(views.at.sheet === 'menu' ? '' : apOffer); ap3.update(Math.min(0.1, dtRaw), t); return; }
     if (!active) return;
+    // Everything that's measured is measured here, before anything's changed. Asked for
+    // after, each one makes the browser lay the whole page out again there and then: it was half the work in a frame
+    const rr = o.root.getBoundingClientRect(), nr = elNecStat.getBoundingClientRect(), cr = elPolLeg.getBoundingClientRect();
+    const tagW = elTag.offsetWidth, tagH = elTag.offsetHeight, nameW = elArrowName.offsetWidth;
     const dt = paused ? 0 : Math.min(0.05, dtRaw) * slow;
     if (phase === 'over') { slow += (1 - slow) * 0.02; ending?.tick(Math.min(0.05, dtRaw)); eve.tick(dt * 4); tod = eve.hour; lean(hive, ending?.down ?? 0); }
     const fighting = phase === 'defend' || phase === 'forage';
@@ -7584,7 +7593,7 @@ export function createHiveGame(o: Opts) {
     firstFlight.view(camera);
     ending?.view(camera, aspect);
     if (arrival.out()) fromDoor(); else if (inShed()) fromShed();
-    grass.update(camera, dtRaw);
+    grass.update(camera);
     const slowly = light || grass.amount < 0.7; // frames are precious: shadows and the reflection every other one
     castFrom(camOff.x * 0.9 + (inShed() ? 0 : -Math.sin(-camYaw) * 6), camOff.z - 7, slowly);
     pond.slow = slowly;
@@ -7628,17 +7637,16 @@ export function createHiveGame(o: Opts) {
       // holds while the first drops are in the air, then counts up as they land
       const k = THREE.MathUtils.clamp((1 - honeyRollT / HONEY_ROLL - 0.35) / 0.65, 0, 1);
       honeyShown = Math.round(honeyFrom + (honeyNow - honeyFrom) * k);
-      if (necPour) elNec.textContent = String(Math.round(necPour * (1 - k)));
+      if (necPour) write(elNec, String(Math.round(necPour * (1 - k))));
       if (honeyRollT === 0) { bump(elHoney.parentElement!, honeyNow >= honeyFrom); necPour = 0; }
     } else necPour = 0;
-    elHoney.textContent = String(honeyShown);
-    elHive.textContent = String(Math.ceil(hiveHp));
+    write(elHoney, String(honeyShown));
+    write(elHive, String(Math.ceil(hiveHp)));
     elHive.parentElement!.classList.toggle('is-out', hiveHp <= 5);
-    elBees.textContent = String(swarm.length + 1);
+    write(elBees, String(swarm.length + 1));
 
     // what's happening, shown where it happens
     const onStage = hud.classList.contains('is-playing') && phase !== 'over';
-    const rr = o.root.getBoundingClientRect();
     const at = (x: number, y: number, z: number) => { const p = project(x, y, z); return { x: ((p.x + 1) / 2) * rr.width, y: ((1 - p.y) / 2) * rr.height, on: p.z < 1 }; };
     const bees = swarm.length + 1;
     // the label over the patch you're on: what it is, what's left, what you've had, and how close the next bee is
@@ -7649,12 +7657,12 @@ export function createHiveGame(o: Opts) {
     if (showTag && tagPatch) {
       const pt = tagPatch, spc = SPECIES[pt.sp], g = GUIDE.find((x) => x.key === spc.key);
       const q = at(pt.x, 2.2, pt.z);
-      const tw = elTag.offsetWidth / 2 + 8, tx = THREE.MathUtils.clamp(q.x, tw, rr.width - tw);
-      const ty = Math.max(q.y, elTag.offsetHeight + 112); // under the clock, however close the flowers are
+      const tw = tagW / 2 + 8, tx = THREE.MathUtils.clamp(q.x, tw, rr.width - tw);
+      const ty = Math.max(q.y, tagH + 112); // under the clock, however close the flowers are
       elTag.style.transform = slot ? '' : `translate(${tx}px, ${ty}px) translate(-50%, -100%)`;
       elTag.style.setProperty('--nub', `${THREE.MathUtils.clamp(q.x - tx, -tw + 18, tw - 18).toFixed(0)}px`);
       const dry = pt.at.every((f) => f.n <= 0.01);
-      elTagName.textContent = g?.name ?? spc.name;
+      write(elTagName, g?.name ?? spc.name);
       const left = pt.max > 0 ? THREE.MathUtils.clamp(pt.n / pt.max, 0, 1) : 0;
       const on = drinkK > 0.5 && pt.at.some((f) => f.on > 0);
       const worth = pt.max >= 30 ? 'Very rich' : pt.max >= 20 ? 'Rich' : pt.max >= 12 ? 'Good' : 'A little';
@@ -7708,7 +7716,6 @@ export function createHiveGame(o: Opts) {
       fightT += dtRaw;
     } else { sunAt = 0; fightT = 0; }
     if (!gathering || o.reduceMotion) { dotN = 0; dotP = 0; }
-    const nr = elNecStat.getBoundingClientRect(), cr = elPolLeg.getBoundingClientRect();
     const goal = { n: { x: nr.left - rr.left + 16, y: nr.top - rr.top + nr.height / 2 }, p: { x: cr.left - rr.left + cr.width / 2, y: cr.top - rr.top + cr.height / 2 } };
     const flyHome = (k: 'n' | 'p', amt: number) => {
       if (!tagPatch || dots.length >= 80) return false;
@@ -7744,13 +7751,13 @@ export function createHiveGame(o: Opts) {
     const shop = phase === 'build', shownP = shop ? canSpend() : Math.max(0, pollen - flyP - dotP), brood = Math.floor(shownP / 3 + 1e-6);
     if (!necPour) {
       const n = Math.max(0, nectar - flyN - dotN), k = Math.min(1, n / Math.max(1, usualOf(season.days ?? [], wasUsual())));
-      elNec.textContent = String(Math.floor(n + 1e-6));
+      write(elNec, String(Math.floor(n + 1e-6)));
       // it fills up like a jar would, to what a day usually brings in
       elNecStat.style.setProperty('--k', k.toFixed(3));
       elNecStat.classList.toggle('is-usual', k >= 1);
       if (k >= 1 && phase === 'forage' && !usualSaid) { usualSaid = true; if (season.days?.length) toast("That's a usual day's honey. The rest is extra"); }
     }
-    elPolN.textContent = String(grains(shownP)); elPolPlus.hidden = shop;
+    write(elPolN, String(grains(shownP))); elPolPlus.hidden = shop;
     basketFill(elPolFill, shop ? 1 : Math.max(0, shownP / 3 - brood));
     if (brood > broodWas && gathering) {
       bump(elPol, true);
@@ -7771,7 +7778,6 @@ export function createHiveGame(o: Opts) {
       const d = bees - lastBees;
       float(d > 0 ? `+${d}` : `${d}`, P.x, FLY + 0.5, P.z, d > 0 ? 'is-good' : 'is-bad');
       bump(elBees.parentElement!, d > 0);
-      bump(elBadge, d > 0);
     }
     lastHp = hiveHp; lastBees = bees;
     // the hive's health over the hive, with a pale trail that catches up so a hit reads as a chunk gone
@@ -7794,7 +7800,7 @@ export function createHiveGame(o: Opts) {
       x.lag.style.transform = `scaleY(${l.toFixed(3)})`;
       x.c.classList.toggle('is-empty', v <= 0);
     });
-    elHiveNum.textContent = String(Math.ceil(hiveHp));
+    write(elHiveNum, String(Math.ceil(hiveHp)));
     // the venom left, as a ring on the grass under the swarm: there all afternoon,
     // and in the morning only while it's filling again
     const vf = venom / venomCap();
@@ -7835,12 +7841,6 @@ export function createHiveGame(o: Opts) {
       lockMesh.scale.setScalar(far * (o.reduceMotion ? 1 : 1 + Math.sin(t * 8) * 0.08));
       lockMat.opacity = lockShow * 0.85;
     }
-    // the swarm's size over the swarm
-    const sb = at(P.x, FLY + 0.75, P.z);
-    elBadge.classList.remove('is-on'); // the count's in the top bar now
-    elBadge.querySelector('b')!.textContent = String(bees);
-    const bw = elBadge.offsetWidth / 2 + 8;
-    elBadge.style.transform = `translate(${THREE.MathUtils.clamp(sb.x, bw, rr.width - bw)}px, ${Math.max(70, sb.y)}px) translate(-50%, -100%)`;
     for (let i = floats.length - 1; i >= 0; i--) {
       const fl = floats[i];
       fl.t += dtRaw;
@@ -7861,15 +7861,15 @@ export function createHiveGame(o: Opts) {
     if (bookT > 0 && !paused && ((bookT -= dtRaw) <= 0 || phase !== 'forage')) { bookT = 0; elGuideB.classList.remove('is-here'); }
     if (foesT > 0 && (foesT -= dtRaw) <= 0) hideFoes();
     elQueens.hidden = queens === 0;
-    elQueens.querySelector('b')!.textContent = String(queens);
+    write(elQueens.querySelector('b')!, String(queens));
     if (cardT > 0 && (cardT -= dtRaw) <= 0) { elCard.classList.remove('is-on'); cardGap = 2.5; }
     // new guide finds wait for the coach to finish, and never turn up in a fight
     if (cardT <= 0 && (cardGap -= dtRaw) <= 0 && cardQ.length && phase === 'forage' && !coach && !paused && hud.classList.contains('is-playing')) showCard(cardQ.shift()!);
-    elClock.textContent = phase === 'forage' ? (coachHold() ? `Day ${day}, morning · waiting for you` : stageT > 10 ? clock(`Day ${day}, morning`, stageT) : stageT > 0 ? `Home in ${Math.ceil(stageT)}` : `Day ${day}, midday`)
+    write(elClock, phase === 'forage' ? (coachHold() ? `Day ${day}, morning · waiting for you` : stageT > 10 ? clock(`Day ${day}, morning`, stageT) : stageT > 0 ? `Home in ${Math.ceil(stageT)}` : `Day ${day}, midday`)
         : phase === 'home' ? `Day ${day}, midday`
           : phase === 'build' ? `Day ${day}, midday`
             : phase === 'defend' ? `Day ${day}, afternoon · ${waves - wavesDone ? `${waves - wavesDone} ${waves - wavesDone === 1 ? 'wave' : 'waves'} to sundown` : 'last of them'}`
-              : phase === 'evening' ? `Day ${day - 1}, evening` : '';
+              : phase === 'evening' ? `Day ${day - 1}, evening` : '');
     // the time left, as a bar that drains: red for the last 10 seconds, and
     // the last 5 of midday counted down big in the middle
     const timed = phase === 'forage' || phase === 'defend';
@@ -7927,7 +7927,7 @@ export function createHiveGame(o: Opts) {
               : aimAt ? (learned('fly') ? '' : `Fly over the flowers and stay there. ${coarse ? 'Hold and push to fly' : 'They follow the mouse'}`)
                   : learned('dance') ? '' : 'Look about. A forager will be along';
     const news = msgT > 0;
-    elHint.textContent = news ? msgText : hint;
+    write(elHint, news ? msgText : hint);
     elHint.classList.toggle('is-news', news);
     if (oneSlot.matches && elHint.textContent) elTag.classList.remove('is-on'); // in the same frame, so they're never both there
     camera.updateMatrixWorld();
@@ -7938,7 +7938,7 @@ export function createHiveGame(o: Opts) {
       const sx = v3.copy(project(P.x, FLY, P.z)).x, sy = v3.y;
       const pp = project(aimAt.x, 0.6, aimAt.z), behind = pp.z > 1;
       if (behind || Math.abs(pp.x) > 0.86 || Math.abs(pp.y) > 0.72) {
-        const W = o.root.clientWidth, H = o.root.clientHeight;
+        const W = rr.width, H = rr.height;
         let dx = (behind ? -pp.x : pp.x) - sx, dy = (behind ? -pp.y : pp.y) - sy;
         const m = Math.max(Math.abs(dx) / 0.82, Math.abs(dy) / 0.62) || 1;
         dx /= m; dy /= m;
@@ -7949,9 +7949,9 @@ export function createHiveGame(o: Opts) {
         const ay = Math.max(oneSlot.matches && ax > W - 150 ? Math.min(py, H - 220) : py, coach && !elCoach.hidden && coachFoot ? coachFoot + 26 : 0);
         elArrow.style.transform = `translate(${ax.toFixed(0)}px, ${ay.toFixed(0)}px)`;
         (elArrow.firstElementChild as HTMLElement).style.transform = `rotate(${Math.atan2(-dy * H, dx * W).toFixed(3)}rad)`;
-        elArrowName.textContent = SPECIES[aimAt.sp].name;
+        write(elArrowName, SPECIES[aimAt.sp].name);
         // the arrow goes right to the edge; its name stops short of it
-        const half = elArrowName.offsetWidth / 2 + 8;
+        const half = nameW / 2 + 8;
         elArrowName.style.transform = `translateX(${(THREE.MathUtils.clamp(ax, half, W - half) - ax).toFixed(0)}px)`;
         arrowOn = true;
       }
@@ -7964,7 +7964,7 @@ export function createHiveGame(o: Opts) {
       if (meet && !inc.e.alive) inc.e = meet.filter((m) => m.alive).sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0] ?? inc.e;
       const e = inc.e;
       if (!e.alive || phase !== 'defend' || (!meet && Math.hypot(e.x, e.z) < ARC + 6)) { dropIncoming(i); continue; }
-      const p = project(e.x, FLY + 1.1, e.z), W = o.root.clientWidth, H = o.root.clientHeight;
+      const p = project(e.x, FLY + 1.1, e.z), W = rr.width, H = rr.height;
       const behind = p.z > 1, sx = ((behind ? -p.x : p.x) + 1) / 2 * W, sy = (1 - (behind ? -p.y : p.y)) / 2 * H;
       // the box the tag keeps to: below the clock and the wave's line, clear of the bottom bar
       const pad = el.classList.contains('is-brief') ? 24 : 12, x0 = pad + w / 2, x1 = W - pad - w / 2, y0 = bare ? 118 + h : 170, y1 = H - 140;
@@ -8059,5 +8059,9 @@ export function createHiveGame(o: Opts) {
   if (import.meta.env.DEV) Object.assign(window, { __hive: { probe, midday, night, evening, music, song } });
   return { mist, scene, camera, /** in the shed, with the meadow out of the window */ indoors: inShed, /** none of what's drawn can be seen: the start of the game's over it */ unseen: () => arrival.unseen() || (views.at.sheet === 'pause' && !elPause.classList.contains('is-map') && !shed.look().window), /** a frame's been drawn */ drew: () => { meadowN++; }, /** how far into bee sight it is, 0 to 1 */ see: () => (nightComb.on() || apSeen() ? 0 : sight.k), start, stop, update, resize, covered: () => closeUp > 0 && performance.now() - closeUp > 500, view: () => (nightComb.on() ? nightComb : apSeen() ? ap3 : { scene, camera }), focus: () => (nightComb.on() ? nightComb.focusY() : apSeen() ? ap3.focus() : focusY), blur: () => (nightComb.on() ? 0.32 : arrival.out() ? 0.1 : 1 - firstFlight.glow * 0.6),
     /** how quickly it goes soft towards the foot of the screen: hardly at all when that's where the hive is */
-    foot: () => (nightComb.on() || apSeen() ? 1.6 : 0.4 + 1.2 * roamK), probe };
+    foot: () => (nightComb.on() || apSeen() ? 1.6 : 0.4 + 1.2 * roamK),
+    /** how much grass there is, 0 to 1 */
+    thin: grass.thin,
+    /** what's on the screen, for timing it */
+    part: () => (inShed() ? 'shed' : apSeen() ? 'apiary' : nightComb.on() ? 'hive' : ({ forage: 'morning', home: 'morning', build: 'midday', defend: 'fight' } as Record<string, string>)[phase] ?? phase), probe };
 }

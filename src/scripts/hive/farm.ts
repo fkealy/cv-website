@@ -11,6 +11,8 @@ type Opts = {
   windy: <M extends THREE.Material>(mat: M, k?: number, glow?: number, soft?: boolean) => M;
   /** lumpy leaves, for the hedges between the fields */
   bush: THREE.BufferGeometry;
+  /** what it's made of, if it's one of a phone's cards */
+  bushMat?: THREE.Material;
 };
 
 /** how many days a season is */
@@ -81,7 +83,7 @@ export function createFarm(o: Opts) {
   ];
 
   // ---- hedges between them ----
-  const HEDGE = 150, hedge = new THREE.InstancedMesh(o.bush, o.windy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }), 0, 0, true), HEDGE);
+  const HEDGE = 150, hedge = new THREE.InstancedMesh(o.bush, o.bushMat ?? o.windy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }), 0, 0, true), HEDGE);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
   const lines: [number, number, number, number][] = [[0.03, 56, 0.03, 107], [0.385, 56, 0.33, 107], [0.04, 81.5, 0.8, 80.5], [0.8, 56, 0.74, 107], [0.03, 108, 0.74, 108.5]];
   for (let i = 0; i < HEDGE; i++) {

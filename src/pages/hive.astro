@@ -36,6 +36,8 @@ import '../styles/hive/frost.css';
   </Fragment>
   <section class="hv" aria-label="Hold the hive, a game">
     <canvas class="hv-gl" aria-hidden="true"></canvas>
+    <!-- how well it's running, with ?fps on the address -->
+    <button type="button" class="hv-pace" data-pace hidden></button>
     <p class="hv-nogl" hidden>This game needs WebGL, and this browser hasn't got it switched on. <a href="/" data-classic-href="/classic">Back to fkealy</a>.</p>
     <div class="hv-fade" aria-hidden="true"></div>
     <!-- up from the first paint, and again on the way into the meadow if it isn't ready. Each cell is a picture of its own so only its opacity moves, which goes on while the page is busy -->
@@ -883,7 +885,7 @@ import '../styles/hive/frost.css';
   /* in the world: the hive's health, the swarm's size, numbers floating up */
   .hg-world, .hg-hurt { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
   .hg-hurt { opacity: 0; background: radial-gradient(ellipse at center, transparent 55%, rgba(220, 40, 30, 0.55) 100%); box-shadow: inset 0 0 0 3px rgba(255, 80, 60, 0.5); }
-  .hg-badge, .hg-float { position: absolute; left: 0; top: 0; will-change: transform; }
+  .hg-float { position: absolute; left: 0; top: 0; will-change: transform; }
   .hg-hivebar { position: absolute; left: 50%; bottom: calc(max(1.2rem, env(safe-area-inset-bottom)) + 3.6rem); transform: translateX(-50%); }
   .hg-hivebar { display: grid; justify-items: center; gap: 0.3rem; padding: 0.4rem 0.7rem 0.55rem; border-radius: 12px; background: rgba(7, 7, 11, 0.74); opacity: 0; transition: opacity 0.3s ease; }
   .hg-hivebar.is-on { opacity: 1; }
@@ -900,11 +902,7 @@ import '../styles/hive/frost.css';
   .hg-hivebar.is-low .hg-cells em { background: linear-gradient(#ff8a6e, #e0442f); }
   .hg-hivebar.is-low .hg-cells { animation: hg-pulse 0.8s ease-in-out infinite alternate; }
   .hg-hivebar.is-low span b { color: #ff7a64; }
-  .hg-badge { display: flex; align-items: baseline; gap: 0.25rem; padding: 0.2rem 0.55rem; border-radius: 999px; background: rgba(7, 7, 11, 0.72); opacity: 0; transition: opacity 0.3s ease; }
-  .hg-badge.is-on { opacity: 1; }
   .hg-beeic { width: 0.95rem; height: 0.62rem; border-radius: 50%; background: repeating-linear-gradient(90deg, #f5b942 0 0.18rem, #0a0a0e 0.18rem 0.3rem); box-shadow: 0 0 0 1px #f5b942; }
-  .hg-badge b { font-family: var(--font-mono); font-size: 1rem; font-weight: 600; color: #f5b942; }
-  .hg-badge small { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: #a9a5b0; }
   .hg-float { font-family: var(--font-mono); font-weight: 700; font-size: 1.15rem; white-space: nowrap; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.55), 0 0 8px rgba(0, 0, 0, 0.5); }
   .hg-float.is-big { font-size: 2.2rem; }
   .hg-float.is-good { color: #8fe07a; }
@@ -965,11 +963,10 @@ import '../styles/hive/frost.css';
   .hg-stat.is-up b { color: #8fe07a; }
   .hg-stat.is-down b { color: #ff5a48; }
   .hg-stat.is-down { background: rgba(120, 20, 15, 0.85); }
-  .hg-badge.is-up b, .hg-badge.is-down b { display: inline-block; animation: hg-bump 0.45s ease; }
   .hg-hivebar.is-down .hg-cells { animation: hg-shake 0.35s ease; }
   @keyframes hg-bump { 30% { transform: scale(1.25); } }
   @keyframes hg-shake { 20% { transform: translateX(-4px); } 40% { transform: translateX(4px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
-  @media (prefers-reduced-motion: reduce) { .hg-stat.is-up, .hg-stat.is-down, .hg-badge b, .hg-hivebar.is-down .hg-cells, .hg-hivebar.is-low .hg-cells { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .hg-stat.is-up, .hg-stat.is-down, .hg-hivebar.is-down .hg-cells, .hg-hivebar.is-low .hg-cells { animation: none; } }
   .hg-toast {
     position: absolute; left: 50%; top: 22%; transform: translate(-50%, 0.6rem);
     font-family: var(--font-display); font-weight: 800; font-size: clamp(1.6rem, 4vw, 2.8rem); text-transform: uppercase; line-height: 1.05; text-align: center; text-wrap: balance;
@@ -1985,6 +1982,7 @@ import '../styles/hive/frost.css';
     .hv-load svg:nth-child(7) { animation-delay: 1.08s; }
     @keyframes hv-fill { 0%, 100% { opacity: 0.16; } 35%, 60% { opacity: 1; } }
     @media (prefers-reduced-motion: reduce) { .hv-load svg { animation: none; opacity: 0.7; } }
+  .hv-pace { position: absolute; z-index: 60; left: 50%; bottom: env(safe-area-inset-bottom); translate: -50% 0; width: max-content; max-width: 100vw; padding: 0.3rem 0.6rem; border: 0; border-radius: 6px 6px 0 0; background: rgba(0, 0, 0, 0.8); color: #fff; font: 600 0.68rem/1.6 var(--font-mono); text-align: left; white-space: pre-wrap; }
     .hv-nogl { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(26rem, 88vw); text-align: center; color: #f2efe8; z-index: 30; }
     .hv-nogl a { color: #f5b942; }
   </style>
@@ -2002,6 +2000,7 @@ import '../styles/hive/frost.css';
     import { createHiveGame } from '../scripts/hive-game';
     import { dots } from '../scripts/hive/low-sun';
     import { loadModels } from '../scripts/hive/models';
+    import { createPace } from '../scripts/hive/pace';
     import { createWarm } from '../scripts/hive/warm';
 
     // Belt and braces for iOS, which can still pinch or double-tap zoom and
@@ -2120,13 +2119,17 @@ import '../styles/hive/frost.css';
             gl_FragColor = vec4(c, 1.0);
           }`,
       });
-      if (!reduceMotion) { composer.addPass(tiltH); composer.addPass(tiltV); }
+      // not on a phone: at that size it only looks out of focus, and it's 26 looks at every dot on the screen
+      const phone = matchMedia('(pointer: coarse)').matches;
+      if (!reduceMotion && !phone) { composer.addPass(tiltH); composer.addPass(tiltV); }
       composer.addPass(grade);
 
+      let sharp = 1;
+      const pace = createPace({ set: (s, grass) => { if (s !== sharp) { sharp = s; sized = true; } game.thin(grass); }, show: new URLSearchParams(location.search).has('fps') ? section.querySelector<HTMLElement>('[data-pace]')! : undefined });
       const resize = () => {
         const w = section.clientWidth, h = section.clientHeight;
         // a big sharp screen has more dots than it's worth lighting, with most of them blurred after: about 3 million will do
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2, Math.max(1, Math.sqrt(3e6 / Math.max(1, w * h)))));
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2, Math.max(1, Math.sqrt(3e6 / Math.max(1, w * h)))) * sharp);
         dots.ratio = renderer.getPixelRatio();
         renderer.setSize(w, h, false);
         composer.setPixelRatio(renderer.getPixelRatio());
@@ -2146,14 +2149,14 @@ import '../styles/hive/frost.css';
       // get what's drawn first ready, then the meadow while they look at the title
       const warm = createWarm(renderer, composer);
       let looks = false; // the effects over the top are ready
-      const passes = [...bloom.separableBlurMaterials, pick, bloom.compositeMaterial, bloom.blendMaterial, output.material, tiltH.material, tiltV.material, ...game.mist.mats];
+      const passes = [...bloom.separableBlurMaterials, pick, bloom.compositeMaterial, bloom.blendMaterial, output.material, ...(phone ? [] : [tiltH.material, tiltV.material]), ...game.mist.mats];
       warm.effects(passes, grade.material).then(() => { looks = true; });
 
       const clock = new THREE.Clock();
       let held: { ready: boolean } | null = null;
       const frame = () => {
         requestAnimationFrame(frame);
-        const dt = Math.min(0.1, clock.getDelta());
+        const took = clock.getDelta(), dt = Math.min(0.1, took), from = performance.now();
         if (sized) { sized = false; resize(); }
         if (held && !(looks && held.ready)) return; // the day waits too
         game.update(dt, clock.elapsedTime);
@@ -2173,6 +2176,7 @@ import '../styles/hive/frost.css';
         tiltH.uniforms.uFoot.value = tiltV.uniforms.uFoot.value = game.foot();
         composer.render();
         game.drew();
+        if (!first && !held) pace.frame(took, game.part(), performance.now() - from);
         if (held) { held = null; section.classList.remove('is-held'); } // after, since the first picture of anywhere is a slow one
         if (first) { first = false; requestAnimationFrame(() => section.classList.add('is-in')); setTimeout(() => warm.scene(game.scene, game.camera), 300); }
       };

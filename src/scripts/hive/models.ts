@@ -6,9 +6,10 @@
 // If they don't arrive, the game has a plainer one of each made in code.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { type Cards, loadCards } from './cards';
 import { surfaced } from './surface';
 
-export type Models = { hive: Record<string, THREE.BufferGeometry>; bramble: THREE.BufferGeometry; oak: THREE.BufferGeometry; lime: THREE.BufferGeometry; apple: THREE.BufferGeometry; hedge: THREE.BufferGeometry };
+export type Models = { hive: Record<string, THREE.BufferGeometry>; bramble: THREE.BufferGeometry; oak: THREE.BufferGeometry; lime: THREE.BufferGeometry; apple: THREE.BufferGeometry; hedge: THREE.BufferGeometry; /** a phone's trees, as pictures */ cards?: Cards };
 
 const WAIT = 6000; // ms. Nobody should sit looking at the dark for a nicer hive
 
@@ -19,7 +20,8 @@ export async function loadModels(): Promise<Models | undefined> {
     (await loader.loadAsync(`/assets/hive/models/${name}.glb`)).scene.traverse((m: THREE.Object3D) => { if (m instanceof THREE.Mesh) out[m.name] = m.geometry; });
     return out;
   };
-  const all = Promise.all(['hive', 'bramble', 'trees', 'hedge'].map(parts)).then(([hive, b, t, h]) => (hive.wood && hive.metal && hive.door && b.bramble && t.oak && t.lime && t.apple && h.hedge ? { hive, bramble: b.bramble, oak: t.oak, lime: t.lime, apple: t.apple, hedge: h.hedge } : undefined));
+  const cards = matchMedia('(pointer: coarse)').matches ? loadCards().catch(() => undefined) : undefined;
+  const all = Promise.all(['hive', 'bramble', 'trees', 'hedge'].map(parts)).then(async ([hive, b, t, h]) => (hive.wood && hive.metal && hive.door && b.bramble && t.oak && t.lime && t.apple && h.hedge ? { hive, bramble: b.bramble, oak: t.oak, lime: t.lime, apple: t.apple, hedge: h.hedge, cards: await cards } : undefined));
   return Promise.race([all, new Promise<undefined>((r) => setTimeout(r, WAIT))]).catch(() => undefined);
 }
 

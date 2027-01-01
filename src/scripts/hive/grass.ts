@@ -198,16 +198,10 @@ export function createGrass(o: Opts) {
     return { size, full: tufts, g, at: uAt.value };
   };
 
-  const k = o.light ? 0.6 : 1;
-  const layers = [
-    layer(22, Math.round(9500 * k), 0.8, 0.62, 11),
-    layer(58, Math.round(12000 * k), 1.35, 0.66, 29),
-  ];
+  // fine strands are lost on a phone, so there they're fewer, broader and shorter, like the strokes of a bigger brush
+  const layers = o.light ? [layer(22, 3400, 1.25, 0.5, 11), layer(58, 4200, 2.1, 0.55, 29)] : [layer(22, 9500, 0.8, 0.62, 11), layer(58, 12000, 1.35, 0.66, 29)];
 
-  // thinner if the frames are slow, a step at a time. A phone saving its battery
-  // holds everything to 30 a second whatever's drawn: if thinning didn't help,
-  // the grass goes back, and only frames slower than that count from then on
-  let slow = 0, seen = 0, amount = 1, limit = 0.025, was = 0;
+  let amount = 1;
   const thin = (k: number) => { amount = k; for (const l of layers) l.g.instanceCount = Math.round(l.full * amount); };
   const dir = new THREE.Vector3();
   return {
@@ -240,18 +234,15 @@ export function createGrass(o: Opts) {
       deep.value.setHSL(h + 0.06, s * 0.7, l - 0.13);
       root.value.setHSL(h + 0.04, s * 0.85, l * 0.25);
     },
-    update(camera: THREE.Camera, dt: number) {
+    /** how much of it there is, 0 to 1: pace.ts says, if the frames are slow */
+    thin,
+    update(camera: THREE.Camera) {
       camera.getWorldDirection(dir);
       const f = 1 / (Math.hypot(dir.x, dir.z) || 1);
       for (const l of layers) {
         const ahead = l.size * 0.5 - (l.size < 30 ? 4 : 9);
         l.at.set(camera.position.x + dir.x * f * ahead, camera.position.z + dir.z * f * ahead);
       }
-      if (++seen < 90 || dt > 0.09) return; // still loading, or back from another tab
-      slow += (dt - slow) * 0.03;
-      if (seen <= 240) return;
-      if (was && slow > was * 0.92 && slow < 0.036) { limit = 0.036; was = 0; thin(1); }
-      else if (slow > limit && amount > 0.35) { was = slow; thin(amount * 0.75); seen = 90; }
     },
     get amount() { return amount; },
   };

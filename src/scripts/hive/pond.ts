@@ -119,8 +119,8 @@ export function createPond(o: Opts) {
         under += vec3(0.012, 0.045, 0.034) * uSky * deep * 2.0;
 
         // and off the top of it: more the lower you look across it (fresnel)
-        vec2 uv = vMirror.xy / vMirror.w + slope * 0.22;
-        vec3 mirror = clamp(texture2D(tDiffuse, clamp(uv, 0.002, 0.998)).rgb, 0.0, 3.0);
+        ${o.light ? 'vec3 mirror = uSky * mix(vec3(0.5, 0.56, 0.5), vec3(1.0, 1.02, 1.05), smoothstep(0.1, 0.5, clamp(dot(up, eye), 0.0, 1.0) + slope.x));' : `vec2 uv = vMirror.xy / vMirror.w + slope * 0.22;
+        vec3 mirror = clamp(texture2D(tDiffuse, clamp(uv, 0.002, 0.998)).rgb, 0.0, 3.0);`}
         // cooler than what's over it, and some of it always sky, or at sundown it looks like clay
         mirror = mix(mirror, dot(mirror, vec3(0.3, 0.6, 0.1)) * vec3(0.72, 0.98, 1.2), 0.55);
         mirror = mix(mirror, uSky * vec3(0.5, 0.68, 0.84), 0.25);
@@ -134,8 +134,8 @@ export function createPond(o: Opts) {
         gl_FragColor = vec4(clamp(col, 0.0, 3.0), 1.0);
       }`,
   };
-  const size = o.light ? 256 : 640;
-  const water = new Reflector(disc(0), { textureWidth: size, textureHeight: size, clipBias: 0.002, multisample: o.light ? 0 : 4, shader });
+  // on a phone it's only the sky in it: a mirror means drawing the meadow twice, for a puddle the size of a stamp
+  const water = o.light ? new THREE.Mesh(disc(0), new THREE.ShaderMaterial(shader)) : new Reflector(disc(0), { textureWidth: 640, textureHeight: 640, clipBias: 0.002, multisample: 4, shader });
   water.rotation.x = -Math.PI / 2;
   water.position.y = 0.03;
   group.add(water);
@@ -144,7 +144,7 @@ export function createPond(o: Opts) {
   // the mirror only draws what it's been told to, and can miss a frame if they're slow
   const draw = water.onBeforeRender;
   let skip = 1, seen = 0, told: THREE.Camera | null = null;
-  water.onBeforeRender = function (gl: any, scene: any, camera: any, ...rest: any[]) {
+  if (!o.light) water.onBeforeRender = function (gl: any, scene: any, camera: any, ...rest: any[]) {
     if (camera !== told) { (water as any)._getReflectionCamera(camera).layers.set(MIRROR); told = camera; }
     if (seen++ % skip === 0) (draw as any).call(water, gl, scene, camera, ...rest);
   } as any;
