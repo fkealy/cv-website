@@ -76,7 +76,7 @@ export function createPond(o: Opts) {
   const shader = {
     name: 'Pond',
     uniforms: {
-      color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null },
+      color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: new THREE.Matrix4() }, // the mirror fills these in, and a phone's pond has no mirror
       uWaves: { value: null }, uBed: { value: null }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uSky: { value: new THREE.Color() },
       uFog: { value: new THREE.Color() }, uNear: { value: 30 }, uFar: { value: 330 }, uWind: { value: 0 }, uCloud: { value: 1 },
     },
