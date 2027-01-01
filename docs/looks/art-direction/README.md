@@ -23,6 +23,15 @@ Places are painted. Anything with words on is printed, or in the keeper's hand. 
 
 Black glass, glowing amber, gradients, blur, pills, and the amber full stop after headings (the title keeps it: that's the game's name). On the share cards, the striped tape and "c/o", which were too near Off-White for something that might be sold. A printer's colour bar took the tape's place.
 
+## Two volumes of the same print
+
+Freddie asked for Kazumasa Nagai in the mix (1 January 2027), then for things people would be proud to hang at home or wear: tasteful, and able to last. Take the principles, not his pictures: face on, symmetrical, and modelled only by fine parallel lines.
+
+- **Loud** is for the game and for sharing. A raider's face fills the screen for 2 seconds (`public/assets/hive/raid/`). `7-loud-keeper.jpg` is the same idea for a campaign picture, and isn't used in the game.
+- **Quiet** is for walls and clothes: 1 idea that's true about bees, black and 1 touch of yellow, and mostly empty paper (`3-print-cell.jpg`, `4-print-hills.jpg`). No name or logo on the front of it.
+
+Everything's made with Higgsfield, `gpt_image_2_6`, high quality, 2k, 3:4 (2 credits each). The loud ones have the app icon as a reference, and the wasp and European hornet had the Asian hornet's picture, so they match. Don't put an artist's name in a prompt. The quiet ones are sketches: their lines have small smudges and breaks up close, so redraw them as vectors before printing.
+
 ## Where it is
 
 `src/styles/hive/print.css` has the inks and says what stock each thing's on. The styles in `hive.astro` ask for them by name (`--stock`, `--tx`, `--tx2`, `--hot`, `--bad`, `--good`, `--sun`, `--orange`), so a new panel only needs adding to the list there.

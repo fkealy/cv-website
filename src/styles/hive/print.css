@@ -25,17 +25,17 @@
 .hg .hg-toast { padding: 0.35rem 0.7rem 0.4rem; border-radius: var(--r); background: var(--sun); color: var(--black); text-shadow: none; box-shadow: 0 2px 7px rgba(16, 8, 2, 0.4); }
 .hg .hg-hint.is-news { background: var(--sun); box-shadow: 0 2px 7px rgba(16, 8, 2, 0.4); }
 
-/* the raid's poster (`raidPoster`): the worst of what's coming, staring (hive/raider-print.ts), named on a strip along the foot */
+/* the raid's poster (`raidPoster`): the worst of what's coming, staring (made by Higgsfield, docs/looks/art-direction), named on a strip along the foot */
 .hg-raid { --on: #f0612a; position: absolute; inset: 0; z-index: 25; background: var(--on); color: var(--black); pointer-events: none; overflow: hidden; transform-origin: 20% 0; animation: hg-raid 1.85s both; }
 .hg-raid[data-raid='wasp'] { --on: #f7c21b; }
 .hg-raid[data-raid='euro'] { --on: #141013; }
 .hg-raid[hidden], .hg.is-paused .hg-raid { display: none; }
 .hg-raid p { margin: 0; }
-.hg-raider { position: absolute; left: 0; top: 0; width: 100%; height: calc(100% - 8.5rem); }
+.hg-raid img { position: absolute; left: 0; top: 0; width: 100%; height: calc(100% - 8.5rem); object-fit: cover; object-position: 50% 40%; }
 .hg-raid .hg-raid-when { position: absolute; top: max(0.8rem, env(safe-area-inset-top)); left: 0.8rem; right: 0.8rem; display: flex; justify-content: space-between; }
 .hg-raid-when span { padding: 0.35rem 0.6rem; background: var(--paper-stock); font-size: 0.95rem; font-weight: 700; }
 .hg-raid > div { position: absolute; inset: auto 0 0; min-height: 9rem; box-sizing: border-box; display: grid; align-content: center; gap: 0.5rem; padding: 0.9rem 1.1rem max(1rem, env(safe-area-inset-bottom)); background: var(--paper-stock); }
-.hg-raid b { font-family: var(--font-display); font-weight: 800; font-size: clamp(3rem, 14.5vw, 7rem); line-height: 0.85; text-transform: uppercase; white-space: nowrap; }
+.hg-raid b { font-family: var(--font-display); font-weight: 800; font-size: clamp(2.2rem, 13vw, 7rem); line-height: 0.85; text-transform: uppercase; white-space: nowrap; }
 .hg-raid > div p { font-size: 1.1rem; font-weight: 600; }
 @keyframes hg-raid {
   0% { transform: translateY(-4%) rotate(-2.5deg) scale(1.1); opacity: 0; }
@@ -44,8 +44,8 @@
   100% { transform: translateY(-112%) rotate(7deg); }
 }
 .hg-raid.is-still { animation: none; }
-/* a wide screen: the whole of it, with the rings out to the sides */
-@media (min-width: 760px) { .hg-raider { height: 100%; } .hg-raid > div { inset: auto auto 3rem 3rem; padding: 1.2rem 1.6rem; } }
+/* a wide screen: the whole face to the right, and the words beside it */
+@media (min-width: 760px) { .hg-raid img { left: auto; right: 0; width: auto; height: 100%; max-width: 70%; } .hg-raid > div { inset: auto auto 3rem 3rem; padding: 1.2rem 1.6rem; } }
 
 /* in the fight on a phone there's still no box round the hive's health or the sun: only the count, the news and Pause are labels */
 .hg .hg-shed-top .hg-menu-more button { background: #f1e6ca; border-color: #cdbb8f; }

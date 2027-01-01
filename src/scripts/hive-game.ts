@@ -58,7 +58,6 @@ import { createPostEffects } from './hive/post-effects';
 import { BALL_COOK, BALL_EVERY, BALL_GIANT, BALL_R, BITE, FED, FOCUS, FORAGE_RATE, holdsOf, mendOf, reachOfPost, SHRUG, SORTIE, type Form, FORM_KEYS, FORMS, postName, STING, WORTH } from './hive/posts';
 import { afterWinter, biggest, harvestDay, isHarvest, mostOf, nightsTo, PER_BEE, season0, seasonOf, startAt, STEP, stepOf } from './hive/harvest';
 import { giantOn, raidOf } from './hive/raids';
-import { raiderPrint } from './hive/raider-print';
 import { createSight } from './hive/sight';
 import { createLoads, POLLEN } from './hive/loads';
 import { createFlock, hum, steerSwarm, type Steer } from './hive/flight';
@@ -4589,6 +4588,7 @@ export function createHiveGame(o: Opts) {
     allow0 = canSpend();
     drawAllow();
     showFoes();
+    new Image().src = raidArt(worstToday()); // the afternoon's poster, so it's here by the time it's wanted
     nudge();
     pourHoney(today.made, before);
     toast(today.made > 0 ? `${today.made} nectar made into honey` : 'No nectar today');
@@ -4597,11 +4597,13 @@ export function createHiveGame(o: Opts) {
   // (`nextWave`). Looks only: the clock runs on behind it, and a finger goes straight through
   const elRaid = $('[data-raid]');
   let raidT = 0;
+  const worstToday = () => { const ks = foesToday(); return (['euro', 'hornet', 'wasp'] as Foe[]).find((x) => ks.includes(x)) ?? 'wasp'; };
+  const raidArt = (k: Foe) => `/assets/hive/raid/${k}.webp`;
   const raidPoster = () => {
-    const ks = foesToday(), k = (['euro', 'hornet', 'wasp'] as Foe[]).find((x) => ks.includes(x)) ?? 'wasp', g = GUIDE.find((x) => x.key === k)!;
+    const k = worstToday(), g = GUIDE.find((x) => x.key === k)!;
     elRaid.dataset.raid = k;
     elRaid.classList.toggle('is-still', o.reduceMotion);
-    elRaid.innerHTML = `${raiderPrint(k)}<p class="hg-raid-when"><span>Day ${day}, afternoon</span><span>${plural(waves, 'wave')}</span></p><div><b>${g.name}s</b><p>${AFTER[k]}${bossToday() ? '. A giant hornet too' : ''}</p></div>`;
+    elRaid.innerHTML = `<img alt="" src="${raidArt(k)}"><p class="hg-raid-when"><span>Day ${day}, afternoon</span><span>${plural(waves, 'wave')}</span></p><div><b>${g.name}s</b><p>${AFTER[k]}${bossToday() ? '. A giant hornet too' : ''}</p></div>`;
     elRaid.hidden = false;
     elToast.classList.remove('is-on'); // the day's last words are old news
     clearTimeout(raidT);
