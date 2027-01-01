@@ -6,6 +6,8 @@ export const FORMS: Record<Form, { name: string; what: string; cost: number; rea
   forage: { name: 'Foragers', what: 'They fly out every morning too. The more they bring home, the faster they sting that afternoon', cost: 200, reach: 8.6 },
   queen: { name: "Queen's outpost", what: 'A spare queen moves in, and sends her own swarm out to meet them. 1 more bee every night', cost: 320, reach: 10.5 },
 };
+/** what 1 sting from a post does, by level. At level 1 a pair of them drops one of the first days' wasps in one go */
+export const STING = [1, 1.1, 1.3];
 export const FORM_KEYS = Object.keys(FORMS) as Form[];
 /** seconds between one heat ball and the next, and how long one takes to cook */
 export const BALL_EVERY = 4, BALL_COOK = 1.3;

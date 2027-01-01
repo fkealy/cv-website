@@ -1112,6 +1112,21 @@ test('a harvest at a hive you were not at waits until you are', async () => {
   expect(it().due).toBeUndefined();
 });
 
+test('a new thing: 1 guard post drops a wasp with its first volley, even one flying across it', async () => {
+  seed(4);
+  const { game, probe: g } = await openGame();
+  g.beginDays(true, false, BEES);
+  g.placeTower(1, 'guard', 1);
+  g.afternoon();
+  let t = 0;
+  const post = g.towers[0], at = post.obj.position;
+  // on its own, so nothing else can have done it
+  g.enemies.length = 0;
+  g.enemies.push({ kind: 'wasp', x: at.x - 4, z: at.z - 3, t: 0, weave: 0, hit: 0, alive: true, hp: 2, hpMax: 2, hx: 1, hz: 0, r: 0.32, scale: 0.6, v: 4 });
+  for (let i = 0; i < 60 && !post.kills; i++) { g.mouseAt.on = false; g.P.ta = 1.4; game.update(1 / 60, (t += 1 / 60)); }
+  expect(post.kills).toBe(1);
+}, 20000);
+
 test('bee sight in a fight: slows them down, everyone goes for the one picked out, and it has to come back', async () => {
   seed(9);
   const { game, root, probe: g } = await openGame();

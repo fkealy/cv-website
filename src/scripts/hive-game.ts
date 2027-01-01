@@ -52,7 +52,7 @@ import { type Gift, giftsFor, GIFTS, type GiftKey } from './hive/gifts';
 import { haul, inJars, JAR, jarNow, jarsIn, lootOf, sizeOf, SIZES } from './hive/honey';
 import { createMeadowJars } from './hive/meadow-jar';
 import { createPostEffects } from './hive/post-effects';
-import { BALL_COOK, BALL_EVERY, BALL_GIANT, BALL_R, FED, FOCUS, FORAGE_RATE, SORTIE, type Form, FORM_KEYS, FORMS, postName, WORTH } from './hive/posts';
+import { BALL_COOK, BALL_EVERY, BALL_GIANT, BALL_R, FED, FOCUS, FORAGE_RATE, SORTIE, type Form, FORM_KEYS, FORMS, postName, STING, WORTH } from './hive/posts';
 import { afterWinter, biggest, harvestDay, isHarvest, mostOf, nightsTo, PER_BEE, season0, seasonOf, startAt, STEP, stepOf } from './hive/harvest';
 import { giantOn, raidOf } from './hive/raids';
 import { createSight } from './hive/sight';
@@ -107,6 +107,7 @@ type Enemy = {
   hp: number; hpMax: number; r: number; scale: number; hit: number; alive: boolean;
   hx: number; hz: number; // heading, for drawing
   sick?: number; // seconds of looking sprayed left
+  vx?: number; vz?: number; // how fast it's really going, slowed down or not, for the posts to aim ahead of it
   held?: number; // seconds of being sat on by the heat ballers left
   balled?: boolean; // in the swarm's own heat ball: stopped where it is till the chord lands
   prize?: Prize; tag?: THREE.Sprite; glow?: THREE.Sprite;
@@ -116,7 +117,7 @@ type Shot = { x: number; z: number; vx: number; vz: number; dmg: number; life: n
 type Drop = { x: number; z: number; y: number; vx: number; vz: number; spin: number };
 type Cloud = { x: number; z: number; tx: number; tz: number; r: number; hold: number; sprites: THREE.Sprite[]; tick: number; fade: number; mark: THREE.Mesh; tag: HTMLElement; warned: boolean; wall: boolean; ang: number; half: number; side: number };
 type Spark = { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; max: number; col: THREE.Color; g?: number };
-type Tower = { slot: number; kind: TowerKind; lvl: number; cd: number; caught: number; obj: THREE.Object3D; fill?: THREE.Mesh; form?: Form; q?: string; /** who they're cooking, and for how long */ ball?: { e: Enemy; t: number }; /** a queen's own swarm: where it is, and how long it's been out (or home, under 0) */ out?: { x: number; z: number; t: number; hit: number }; /** nectar its foragers brought home today */ load?: number; /** stopped today, and before today */ kills?: number; k?: number; /** the patch its foragers are on */ on?: number; look?: number };
+type Tower = { slot: number; kind: TowerKind; lvl: number; cd: number; caught: number; obj: THREE.Object3D; fill?: THREE.Mesh; form?: Form; q?: string; /** who they're cooking, and for how long */ ball?: { e: Enemy; t: number }; /** a queen's own swarm: where it is, and how long it's been out (or home, under 0) */ out?: { x: number; z: number; t: number; hit: number }; /** nectar its foragers brought home today */ load?: number; /** stopped today, and before today */ kills?: number; k?: number; /** the patch its foragers are on */ on?: number; look?: number; /** what its guards are flying at, and how long since they set off */ dart?: { x: number; z: number; t: number } };
 
 const MAX_SWARM = 60;
 const MAX_GUARDS = 110; // guard bees round the posts, drawn with the swarm
@@ -6949,24 +6950,38 @@ export function createHiveGame(o: Opts) {
           if (!tgt) for (const e of enemies) { if (!e.alive || e.balled) continue; const d = Math.hypot(e.x - s.x, e.z - s.z); if (d < bd) { bd = d; tgt = e; } }
           if (tgt) {
             tw.cd = 0.7 / (1 + 0.35 * (tw.lvl - 1)) / (tw.form === 'forage' ? 1 + Math.min(1, (tw.load ?? 0) / FED) : 1);
+            tw.dart = { x: tgt.x, z: tgt.z, t: 0 };
             const n = 1 + tw.lvl;
             for (let i = 0; i < n && shots.length < MAX_SHOT; i++) {
-              const sx = tgt.x - s.x, sz = tgt.z - s.z, d = Math.hypot(sx, sz) || 1, sp = (Math.random() - 0.5) * 0.1;
-              shots.push({ x: s.x, z: s.z, vx: (sx / d - (sz / d) * sp) * 24, vz: (sz / d + (sx / d) * sp) * 24, dmg: (0.8 + 0.4 * (tw.lvl - 1)) * sharp * (all ? FOCUS.hit : 1) * (tw.form === 'heat' ? 0.5 : 1), life: 0, by: tw });
+              // at where it'll be by the time they get there, not where it is
+              const lead = Math.hypot(tgt.x - s.x, tgt.z - s.z) / 24;
+              const sx = tgt.x + (tgt.vx ?? 0) * lead - s.x, sz = tgt.z + (tgt.vz ?? 0) * lead - s.z, d = Math.hypot(sx, sz) || 1, sp = (Math.random() - 0.5) * 0.1;
+              shots.push({ x: s.x, z: s.z, vx: (sx / d - (sz / d) * sp) * 24, vz: (sz / d + (sx / d) * sp) * 24, dmg: STING[tw.lvl - 1] * sharp * (all ? FOCUS.hit : 1) * (tw.form === 'heat' ? 0.5 : 1), life: 0, by: tw });
             }
           }
         }
         // the guards, circling their post
-        const n = phase === 'over' ? 0 : tw.form === 'queen' ? 14 : tw.form === 'heat' ? 9 : 1 + tw.lvl; // gone with the rest
+        const n = phase === 'over' ? 0 : tw.form === 'queen' ? 14 : tw.form === 'heat' ? 9 : 2 + tw.lvl * 2; // gone with the rest
         const out = tw.form === 'forage' && phase === 'forage' ? patches[tw.on ?? -1] : null;
         if (out) gi = commute(tw, s, out, gi, t);
         const b = tw.ball, near = b ? Math.min(1, b.t / 0.35) : 0;
+        // each volley they fly out at whoever it's for, and the skep gives a kick. Looks only
+        const dart = tw.dart;
+        if (dart && (dart.t += dt) > 0.45) tw.dart = undefined;
+        const go = dart && tw.dart && !b && !o.reduceMotion ? Math.sin((dart.t / 0.45) * Math.PI) : 0;
+        const dx = dart ? dart.x - s.x : 0, dz = dart ? dart.z - s.z : 0, dd = Math.hypot(dx, dz) || 1, reach = Math.min(dd * 0.7, 2.6) * go;
+        tw.obj.scale.set(1 + go * 0.08, 1 - go * 0.1, 1 + go * 0.08);
         for (let i = 0; i < n && gi < MAX_SWARM + MAX_GUARDS; i++, gi++) {
           const a = t * 1.6 + (i / n) * Math.PI * 2 + tw.slot;
           // off to sit on somebody, packed in tight
           if (tw.form === 'queen' && tw.out && i > 2) { // her swarm, wherever it's got to
             const q = tw.out, far = Math.min(1, Math.hypot(q.x - s.x, q.z - s.z)), aa = a * (1 + far) + i * 1.3, rr = 0.9 - 0.25 * far * Math.sin(i * 3.1 + t * 4);
             putInsect(swarmMesh, gi, q.x + Math.cos(aa) * rr, FLY + 0.2 + Math.sin(t * 5 + i * 2) * 0.16, q.z + Math.sin(aa) * rr, 0.5, yawOf(-Math.sin(aa), Math.cos(aa)), 0.3, Math.sin(t * 50 + i));
+            continue;
+          }
+          if (go) { // spread out a bit, so they're a handful of bees and not one
+            const far = reach * (0.7 + 0.3 * Math.sin(i * 2.4)), r = 0.9 - go * 0.5;
+            putInsect(swarmMesh, gi, s.x + (dx / dd) * far + Math.cos(a) * r, FLY + 0.2 + Math.sin(t * 3 + i) * 0.08, s.z + (dz / dd) * far + Math.sin(a) * r, 0.5, yawOf(dx, dz), 0, Math.sin(t * 50 + i));
             continue;
           }
           const r = 0.9 - near * 0.62, up = near * Math.sin(i * 2.4) * 0.28;
@@ -7011,10 +7026,11 @@ export function createHiveGame(o: Opts) {
       if (landT <= (chord === null ? 0 : chord <= 0 ? SLACK : -SLACK)) heatLands();
     }
     // ---- hornets: for the hive in the afternoon, for the swarm in the morning ----
-    const slower = phase === 'defend' && focusT > 0 ? dt * FOCUS.slow : dt;
+    const slower = phase === 'defend' && focusT > 0 ? dt * FOCUS.slow : dt, frame = dt;
     for (const e of enemies) {
       if (!e.alive || e.balled) continue;
       const dt = slower; // to a bee, we're all in slow motion
+      const ox = e.x, oz = e.z;
       e.t += dt;
       e.hit = Math.max(0, e.hit - dt);
       if (e.sick) e.sick = Math.max(0, e.sick - dt);
@@ -7064,6 +7080,7 @@ export function createHiveGame(o: Opts) {
         e.z += (iz * v + tz * w) * dt;
         ix = ix * v + tx * w; iz = iz * v + tz * w;
       }
+      if (frame > 0) { e.vx = (e.x - ox) / frame; e.vz = (e.z - oz) / frame; }
       const hl = Math.hypot(ix, iz) || 1;
       e.hx += (ix / hl - e.hx) * Math.min(1, dt * 6);
       e.hz += (iz / hl - e.hz) * Math.min(1, dt * 6);
@@ -7290,7 +7307,7 @@ export function createHiveGame(o: Opts) {
     }
     shots.forEach((s, i) => {
       q.setFromAxisAngle(UP, yawOf(s.vx, s.vz));
-      m4.compose(v3.set(s.x, FLY, s.z), q, s3.setScalar(1));
+      m4.compose(v3.set(s.x, FLY, s.z), q, s3.setScalar(s.by ? 1.6 : 1)); // a post's are bigger, so you can tell them from the swarm's
       shotMesh.setMatrixAt(i, m4);
     });
     shotMesh.count = shots.length;
