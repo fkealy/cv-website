@@ -51,7 +51,6 @@ import { fateOf, FULL, sayOf, tagOf, thenOf } from './hive/fate';
 import { type Gift, giftsFor, GIFTS, type GiftKey } from './hive/gifts';
 import { another, brief, courseOf, type Day, headed, usualOf, USUAL } from './hive/course';
 import { haul, inJars, JAR, jarNow, jarsIn, lootOf, sizeOf, SIZES } from './hive/honey';
-import { createMeadowJars } from './hive/meadow-jar';
 import { createPostEffects } from './hive/post-effects';
 import { BALL_COOK, BALL_EVERY, BALL_GIANT, BALL_R, BITE, FED, FOCUS, FORAGE_RATE, holdsOf, mendOf, reachOfPost, SHRUG, SORTIE, type Form, FORM_KEYS, FORMS, postName, STING, WORTH } from './hive/posts';
 import { afterWinter, biggest, harvestDay, isHarvest, mostOf, nightsTo, PER_BEE, season0, seasonOf, startAt, STEP, stepOf } from './hive/harvest';
@@ -1240,11 +1239,8 @@ export function createHiveGame(o: Opts) {
   reducerMesh.position.set(0, 0.12, -0.95);
   reducerMesh.visible = false;
   scene.add(reducerMesh);
-  const meadowJar = createMeadowJars();
-  scene.add(solidly(meadowJar.group));
   const postFx = createPostEffects();
   scene.add(postFx.group);
-  let jarNew = true; // a new morning: it's as full as it is, with nothing to pour
   let hiveShown: HiveKind | '' = '';
   const doorAt = { y: 0.12, z: -0.95 }; // the way in
   const setHiveLook = (k: HiveKind) => {
@@ -2315,7 +2311,6 @@ export function createHiveGame(o: Opts) {
     for (const el of new Set(Object.values(SHEETS))) el.hidden = !now.sheet || el !== SHEETS[now.sheet];
     elAp3.hidden = now.height !== 'apiary';
     if (was.sheet === 'arrive' && now.sheet !== 'arrive') { arrival.stop(); newcomer = null; }
-    meadowJar.group.visible = now.sheet !== 'arrive'; // the hive's out there already, but there's nothing to fill yet
     if (now.sheet === 'pause') shedDraw();
     if (apWas && !apOn()) ap3.clear();
     apWas = apOn();
@@ -4391,7 +4386,7 @@ export function createHiveGame(o: Opts) {
   };
   // ---- days ----
   const morning = () => {
-    phase = 'forage'; jarNew = true;
+    phase = 'forage';
     missed = harvested = false;
     clearField();
     // last night's swarm: half the bees, a new place, and no defences yet
@@ -5574,7 +5569,7 @@ export function createHiveGame(o: Opts) {
     // close in to the hive a small move would be a big turn, so it's measured from further out
     if (phase === 'defend') P.ta = Math.atan2(mouseAt.x, -Math.min(mouseAt.z, -2.5));
   };
-  // ---- the season's jar, beside the hive ----
+  // ---- the season's jar ----
   const jarNowIs = (less = 0) => jarNow(Math.max(0, purse() - less), beesNow(), perBee());
   /** a day's honey, before this season's had one: what the family's usually come to */
   const wasUsual = () => (save.stats.days ? save.stats.honey / save.stats.days : USUAL);
@@ -7508,13 +7503,12 @@ export function createHiveGame(o: Opts) {
       (sockets[i].fill.material as THREE.MeshBasicMaterial).opacity = empty ? (on ? 0.32 : 0.12) : 0;
       (sockets[i].plus.material as THREE.MeshBasicMaterial).opacity = empty && !on ? pulse : 0;
     });
-    // the jar, and at midday what's in it
-    { const j = jarNowIs(), course = phase === 'forage' || phase === 'home' || phase === 'build' ? courseNow(eyeing()) : null; meadowJar.set(j.fed + j.spare, j.need, o.reduceMotion || jarNew, course); jarNew = false; meadowJar.update(dtRaw);
-      const say = phase === 'build' && !coach && !choosing() && !paused;
+    // at midday, over the hive: what's in the jar, and what the harvest's heading for
+    { const say = phase === 'build' && !coach && !choosing() && !paused;
       elJarSay.classList.toggle('is-on', say);
       if (say) {
-        const mix = mixNow(), html = `<span>${jarSay(j)}</span>${course ? `<em>${headed(course)}</em>` : ''}${mix.length ? `${mixBar(mix)}<small>${pct(mix[0][1])}% ${plain(mix[0][0])}</small>` : ''}`, g = meadowJar.at, p = project(g.x, g.y + 0.2, g.z), w = o.root.clientWidth, h = o.root.clientHeight, half = elJarSay.offsetWidth / 2 + 8;
-        // never down on what's along the bottom, and gone when the jar's out of view
+        const j = jarNowIs(), course = courseNow(eyeing()), mix = mixNow(), html = `<span>${jarSay(j)}</span>${course ? `<em>${headed(course)}</em>` : ''}${mix.length ? `${mixBar(mix)}<small>${pct(mix[0][1])}% ${plain(mix[0][0])}</small>` : ''}`, p = project(0, 2.1, 0), w = o.root.clientWidth, h = o.root.clientHeight, half = elJarSay.offsetWidth / 2 + 8;
+        // never down on what's along the bottom, and gone when the hive's out of view
         const low = [...o.root.querySelectorAll<HTMLElement>(w > 360 ? '.hg-shop-tip, .hg-shop' : '.hg-shop-tip, .hg-shop, .hg-pan')].filter((e) => e.offsetHeight).map((e) => e.getBoundingClientRect().top - o.root.getBoundingClientRect().top - 8), floor = Math.min(h, ...low);
         elJarSay.classList.toggle('is-on', p.z < 1 && Math.abs(p.x) < 1.05 && p.y < 0.6 && !elHint.textContent);
         if (elJarSay.innerHTML !== html) elJarSay.innerHTML = html;
@@ -7604,7 +7598,7 @@ export function createHiveGame(o: Opts) {
     const slowly = light || grass.amount < 0.7; // frames are precious: shadows and the reflection every other one
     castFrom(camOff.x * 0.9 + (inShed() ? 0 : -Math.sin(-camYaw) * 6), camOff.z - 7, slowly);
     pond.slow = slowly;
-    grass.stand([{ x: 0, z: 0, r: 1.15 }, ...meadowJar.stands, ...towers.map((tw) => ({ x: SLOTS[tw.slot].x, z: SLOTS[tw.slot].z, r: 0.7 })), ...ruins.map((r) => ({ x: r.x, z: r.z, r: 1 }))]);
+    grass.stand([{ x: 0, z: 0, r: 1.15 }, ...towers.map((tw) => ({ x: SLOTS[tw.slot].x, z: SLOTS[tw.slot].z, r: 0.7 })), ...ruins.map((r) => ({ x: r.x, z: r.z, r: 1 }))]);
     eve.paint(camera, t, o.reduceMotion, settle.homing);
     eve.update(camera, { t, x: P.x, z: P.z, calm: Math.hypot(P.vx, P.vz) < 0.6 ? 1 : 0, still: o.reduceMotion });
     wildflowers.update(dt);
