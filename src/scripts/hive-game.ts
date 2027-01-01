@@ -1989,7 +1989,6 @@ export function createHiveGame(o: Opts) {
     <button class="hg-call hg-see" type="button" data-see hidden aria-pressed="false"${coarse ? '' : ' aria-keyshortcuts="V"'}><span class="hg-call-hex"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 20c5-7 10-10 15-10s10 3 15 10c-5 7-10 10-15 10S10 27 5 20z"/><path d="M20 14.5l4.8 2.7v5.6L20 25.5l-4.8-2.7v-5.6z"/></svg></span>${coarse ? '' : '<kbd>V</kbd>'}<span class="hg-call-txt">Bee sight</span></button>
     <button class="hg-guideb" type="button" data-guide-open${coarse ? '' : ' aria-keyshortcuts="G"'}><span class="hg-guideb-hex">${GUIDE_ART}</span><em data-guide-n hidden></em>${coarse ? '' : '<kbd>G</kbd>'}<span class="hg-call-txt">Guide</span></button>
     <p class="hg-toast" data-toast></p>
-    <div class="hg-raid" data-raid role="status" hidden></div>
     <aside class="hg-card" data-card aria-live="polite" hidden></aside>
     <aside class="hg-foes" data-foes aria-live="polite" hidden></aside>
     <button type="button" class="hg-who" data-who hidden></button>
@@ -4508,12 +4507,13 @@ export function createHiveGame(o: Opts) {
   // Nothing's bought until the button on the sheet is pressed, and the clock waits
   const elMid = $('[data-mid]'), elWho = $('[data-who]');
   const midday1 = () => oneSlot.matches && phase === 'build';
-  closeMid = () => { elMid.hidden = true; elMid.innerHTML = ''; };
+  closeMid = () => { elMid.hidden = true; elMid.innerHTML = ''; elMid.classList.remove('is-foes'); };
   const X = '<button type="button" class="hg-dismiss" data-mid-no aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
   const openMid = (html: string) => {
     closeRadial(); unnudge();
     elPop.hidden = true;
     elMid.innerHTML = html + X;
+    elMid.classList.remove('is-foes');
     elMid.hidden = false;
   };
   const midItem = (k: ShopKey) => {
@@ -4522,15 +4522,28 @@ export function createHiveGame(o: Opts) {
     openMid(`<b>${k === 'reducer' ? 'Entrance reducer' : it.name}</b><span>${why}${k === 'reducer' ? 'A narrower door. Wasps steal far less, and anything that gets in does half the damage.' : 'A forager who dances the way to the best flowers in the morning. They come in threes.'}</span>
       ${full ? `<em class="is-done">${k === 'reducer' ? 'Fitted' : 'No room for more'}</em>` : short > 0 ? `<em>${needs(shopCost(k))}</em>` : `<button type="button" class="hg-rad-go" data-mid-buy="${k}">${k === 'reducer' ? 'Fit it' : 'Take 3'} <i class="hg-gr"></i>${shopCost(k)}</button>`}`);
   };
-  const midFoes = () => {
-    openMid(`<b>${foesToday().some((k) => !save.guide.includes(k)) ? 'New this afternoon' : 'Coming this afternoon'}</b><ul>${foesToday().map((k) => { const g = GUIDE.find((x) => x.key === k)!; return `<li><button type="button" data-mid-foe="${k}">${photo(g)}<b>${g.name}s</b><small>${AFTER[k]}</small></button></li>`; }).join('')}</ul>
-      ${bossToday() ? '<span>And a giant hornet with the last wave.</span>' : ''}`);
+  // everybody who's coming, as small posters, and 1 of them bigger, with what she's after. The same on a phone
+  // (pulled down from the label up top) and a laptop (the panel on the left)
+  const FOES: Foe[] = ['wasp', 'hornet', 'euro'];
+  const raidArt = (k: Foe, big = false) => `/assets/hive/raid/${k}${big ? '' : '-s'}.webp`;
+  const raiders = () => FOES.filter((k) => foesToday().includes(k));
+  const foePosters = (big?: Foe) => {
+    const g = (k: Foe) => GUIDE.find((x) => x.key === k)!;
+    if (big) return `<div class="hg-foe is-big" data-k="${big}"><img alt="" src="${raidArt(big)}" style="background-image:url(${raidArt(big)})" data-sharp="${raidArt(big, true)}"><b>${g(big).name}s</b><small>${AFTER[big]}</small><p>${g(big).does}</p></div>
+      <div class="hg-foe-ways">${raiders().length > 1 ? '<button type="button" data-foe-all>All of them</button>' : ''}<button type="button" data-mid-foe="${big}">Field guide</button></div>`;
+    return `<h3>${raiders().some((k) => !save.guide.includes(k)) ? 'New this afternoon' : 'This afternoon'}</h3>
+      <ul>${raiders().map((k) => `<li><button type="button" class="hg-foe" data-k="${k}" data-foe-big="${k}"><img alt="" src="${raidArt(k)}"><b>${g(k).name}s</b><small>${AFTER[k]}</small></button></li>`).join('')}</ul>
+      ${bossToday() ? '<p class="hg-foes-note">And a giant hornet with the last wave.</p>' : ''}`;
   };
+  /** the sharp picture, once it's here */
+  const sharpen = (root: HTMLElement) => { const i = root.querySelector<HTMLImageElement>('[data-sharp]'); if (i) { const b = new Image(); b.onload = () => { i.src = b.src; }; b.src = i.dataset.sharp!; } };
+  const midFoes = (big?: Foe) => { openMid(foePosters(big)); elMid.classList.add('is-foes'); sharpen(elMid); };
   elWho.addEventListener('click', (e) => { e.stopPropagation(); midFoes(); });
   elMid.addEventListener('click', (e) => {
     e.stopPropagation();
     const b = (e.target as HTMLElement).closest<HTMLElement>('button');
     if (!b) return;
+    if (b.dataset.foeBig || 'foeAll' in b.dataset) { midFoes(b.dataset.foeBig as Foe | undefined); return; }
     const foe = b.dataset.midFoe, item = b.dataset.midBuy as ShopKey | undefined;
     closeMid();
     if (item) buy(item);
@@ -4543,16 +4556,23 @@ export function createHiveGame(o: Opts) {
     const many = (k: Foe) => `${GUIDE.find((g) => g.key === k)!.name}s`;
     if (oneSlot.matches) {
       // who's coming, as faces up in the sky. It only opens by itself when one of them's new
-      elWho.innerHTML = `<span>${ks.map((k) => photo(GUIDE.find((g) => g.key === k)!)).join('')}${bossToday() ? '<i>+ giant</i>' : ''}</span><small>This afternoon</small>`;
+      elWho.innerHTML = `<span>${raiders().map((k) => `<img alt="" src="${raidArt(k)}">`).join('')}</span><small>This afternoon<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></small>`;
       elWho.setAttribute('aria-label', `This afternoon: ${ks.map(many).join(', ')}${bossToday() ? ' and a giant hornet' : ''}`);
       if (fresh.length && !coach) midFoes();
       return;
     }
-    elFoes.innerHTML = `<p class="hg-card-kick">${fresh.length ? 'New this afternoon' : 'Coming this afternoon'}</p>
-      <ul>${ks.map((k) => `<li${fresh.includes(k) ? ' class="is-new"' : ''}>${photo(GUIDE.find((g) => g.key === k)!)}<div><b>${many(k)}</b><small>${AFTER[k]}</small></div></li>`).join('')}</ul>
-      ${bossToday() ? '<p class="hg-foes-note">And a giant hornet with the last wave.</p>' : ''}
-      <button type="button" class="hg-dismiss" aria-label="Close">✕</button>`;
-    elFoes.querySelector('.hg-dismiss')!.addEventListener('click', (e) => { e.stopPropagation(); hideFoes(); });
+    const draw = (big?: Foe) => {
+      elFoes.innerHTML = `${foePosters(big)}<button type="button" class="hg-dismiss" aria-label="Close">✕</button>`;
+      sharpen(elFoes);
+    };
+    draw();
+    elFoes.onclick = (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>('button');
+      if (!b) return;
+      e.stopPropagation();
+      const foe = b.dataset.midFoe as Foe | undefined;
+      if (b.dataset.foeBig || 'foeAll' in b.dataset) { draw(b.dataset.foeBig as Foe | undefined); foesT = 0; } else { hideFoes(); if (foe) { found(foe); openGuide(foe); } }
+    };
     elFoes.hidden = false;
     foesUp = true;
     requestAnimationFrame(() => { if (foesUp) elFoes.classList.add('is-on'); });
@@ -4588,26 +4608,9 @@ export function createHiveGame(o: Opts) {
     allow0 = canSpend();
     drawAllow();
     showFoes();
-    new Image().src = raidArt(worstToday()); // the afternoon's poster, so it's here by the time it's wanted
     nudge();
     pourHoney(today.made, before);
     toast(today.made > 0 ? `${today.made} nectar made into honey` : 'No nectar today');
-  };
-  // the raid arrives as a poster, slapped over the meadow and torn off again before the first wave's out of the trees
-  // (`nextWave`). Looks only: the clock runs on behind it, and a finger goes straight through
-  const elRaid = $('[data-raid]');
-  let raidT = 0;
-  const worstToday = () => { const ks = foesToday(); return (['euro', 'hornet', 'wasp'] as Foe[]).find((x) => ks.includes(x)) ?? 'wasp'; };
-  const raidArt = (k: Foe) => `/assets/hive/raid/${k}.webp`;
-  const raidPoster = () => {
-    const k = worstToday(), g = GUIDE.find((x) => x.key === k)!;
-    elRaid.dataset.raid = k;
-    elRaid.classList.toggle('is-still', o.reduceMotion);
-    elRaid.innerHTML = `<img alt="" src="${raidArt(k)}"><p class="hg-raid-when"><span>Day ${day}, afternoon</span><span>${plural(waves, 'wave')}</span></p><div><b>${g.name}s</b><p>${AFTER[k]}${bossToday() ? '. A giant hornet too' : ''}</p></div>`;
-    elRaid.hidden = false;
-    elToast.classList.remove('is-on'); // the day's last words are old news
-    clearTimeout(raidT);
-    raidT = window.setTimeout(() => { elRaid.hidden = true; }, o.reduceMotion ? 1400 : 1900);
   };
   const afternoon = () => {
     phase = 'defend';
@@ -4628,7 +4631,7 @@ export function createHiveGame(o: Opts) {
     nextBoss = bossToday() ? 1 : 999; // a giant with the last wave
     stageT = 0;
     tod = 0.55;
-    raidPoster();
+    toast('Afternoon. Here they come', false, true);
     startCoach('coach-pa', paSteps(), 1.2);
   };
   // ---- the night, inside the hive ----

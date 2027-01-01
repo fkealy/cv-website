@@ -26,6 +26,24 @@ const AUDIT = `(() => {
   const all = [...root.querySelectorAll('*')].filter((e) => seen(e) && e.getBoundingClientRect().width > 0);
   const scroller = (e) => { for (let p = e.parentElement; p && p !== root; p = p.parentElement) { const c = getComputedStyle(p); if ((/auto|scroll/.test(c.overflowY) && p.scrollHeight > p.clientHeight + 2) || (/auto|scroll/.test(c.overflowX) && p.scrollWidth > p.clientWidth + 2)) return p; } return null; };
   const at = (e, x, y) => { const t = document.elementFromPoint(x, y); return !!t && (e.contains(t) || t.contains(e)); };
+  // most words let a finger through, so what's under them is what a press finds: the meadow, or something they're in
+  const uncovered = (e) => { const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, t = x > 0 && y > 0 && x < W && y < H && document.elementFromPoint(x, y); return !!t && (t.contains(e) || e.contains(t) || t.matches('canvas')); };
+  // words against whatever flat colour they're on. Straight on the painting, they have to be pale. On a picture or a gradient, it can't tell
+  const rgba = (v) => { const n = (v.match(/-?[\\d.]+(e-?\\d+)?/g) || []).map(Number), k = v.startsWith('color(') ? 255 : 1; return n.length < 3 ? [0, 0, 0, 0] : [n[0] * k, n[1] * k, n[2] * k, n[3] ?? 1]; };
+  const light = ([r, g, b]) => { const f = (x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+  const faint = (e, c) => {
+    const ink = light(rgba(c.color)), over = [];
+    for (let p = e; p && p !== root.parentElement; p = p.parentElement) {
+      for (const q of [getComputedStyle(p, '::before'), getComputedStyle(p)]) {
+        if (q.content === 'none' && q !== undefined && p !== e && q.display === 'none') continue;
+        if (q.backgroundImage !== 'none') return '';
+        const b = rgba(q.backgroundColor); if (b[3] > 0) over.push(b);
+        if (b[3] > 0.95) { const on = light(over.reduceRight((u, t) => t.slice(0, 3).map((x, i) => x * t[3] + u[i] * (1 - t[3])), b)), k = (Math.max(ink, on) + 0.05) / (Math.min(ink, on) + 0.05); return k < 3 ? k.toFixed(1) + ' to 1' : ''; }
+      }
+      if (p.parentElement !== root && p.parentElement?.querySelector(':scope > img, :scope > canvas, :scope > svg')) return '';
+    }
+    return ink < 0.3 ? 'dark, on the painting' : '';
+  };
   // an open panel covers what's under it: only the top layer counts
   const panels = all.filter((e) => e.matches('.hg-panel, .hg-nightin, .hg-line, .hg-radial-say, .hg-over'));
   const topmost = (e) => { const r = e.getBoundingClientRect(); return [[.5, .5], [.2, .5], [.8, .5], [.5, .15], [.5, .85]].some(([a, b]) => { const x = r.left + r.width * a, y = r.top + r.height * b; return x > 0 && y > 0 && x < W && y < H && at(e, x, y); }); };
@@ -44,7 +62,9 @@ const AUDIT = `(() => {
   for (const e of all) {
     const c = getComputedStyle(e);
     if (/auto|scroll/.test(c.overflowY) && e.scrollHeight > e.clientHeight + 6 && e.clientHeight > 40 && topmost(e) && !e.matches('.hg-names, [data-long]')) bad.push('scrolls: ' + String(e.className).slice(0, 30) + ' shows ' + Math.round(100 * e.clientHeight / e.scrollHeight) + '%');
-    if (![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) || !topmost(e)) continue;
+    if (![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
+    if (!e.closest('svg, .hg-shed-far, :disabled') && uncovered(e)) { const s = faint(e, c); if (s) bad.push('hard to read: ' + name(e) + ' ' + s); }
+    if (!topmost(e)) continue;
     if (parseFloat(c.fontSize) < 11.9 && !e.closest('svg')) bad.push('tiny text: ' + name(e) + ' ' + parseFloat(c.fontSize).toFixed(1));
     for (let p = e.parentElement; p && p !== root; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowY)) break; else if (/hidden|clip/.test(getComputedStyle(p).overflowY) && e.getBoundingClientRect().bottom > p.getBoundingClientRect().bottom + 3) { bad.push('cut off: ' + name(e)); break; }
     if (e.scrollWidth > e.clientWidth + 2 && c.overflowX === 'hidden') bad.push('cut short: ' + name(e));

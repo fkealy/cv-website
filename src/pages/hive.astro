@@ -459,8 +459,8 @@ import '../styles/hive/print.css';
   .hg-colony.is-moving .hg-page-back, .hg-shed.is-near > :not(.hg-shed-view) { opacity: 0; }
   .hg-shed.is-near .hg-shed-tag { opacity: 0; transition: opacity 0.15s; }
   @media (prefers-reduced-motion: reduce) { .hg-page { animation: none; } }
-  .hg .hg-page-back { position: absolute; left: 0.9rem; top: 0.9rem; z-index: 5; display: inline-flex; align-items: center; gap: 0.3rem; min-height: 2.75rem; padding: 0 1rem 0 0.6rem; border-radius: 999px; border: 1px solid rgba(245, 185, 66, 0.5); background: rgba(16, 9, 5, 0.88); color: #f2efe8; font: inherit; font-size: 0.9rem; font-weight: 700; }
-  .hg-page-back svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: #f5b942; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .hg .hg-page-back { position: absolute; left: 0.9rem; top: 0.9rem; z-index: 5; display: inline-flex; align-items: center; gap: 0.3rem; min-height: 2.75rem; padding: 0 1rem 0 0.6rem; border-radius: var(--r); border: 1px solid color-mix(in srgb, var(--tx) 35%, transparent); background: var(--stock); color: var(--tx); font: inherit; font-size: 0.9rem; font-weight: 700; }
+  .hg-page-back svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: var(--tx); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .hg-shed-chalk { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; color: #e9e6da; }
   .hg-shed-chalk b { font-family: var(--font-display); font-weight: 800; font-size: clamp(1.25rem, 4.6vh, 2.6rem); line-height: 1; text-transform: uppercase; }
   .hg-shed-chalk small { padding-inline: 12%; font-size: 0.75rem; line-height: 1.3; text-align: center; text-wrap: balance; color: #cfccbf; }
@@ -781,17 +781,10 @@ import '../styles/hive/print.css';
   .hg-foes[hidden] { display: none; }
   .hg-foes.is-on { opacity: 1; transform: none; pointer-events: auto; }
   .hg-foes:not(.is-on) { pointer-events: none; }
-  .hg-foes .hg-card-kick { padding-right: 2rem; }
   /* a small ✕ in the corner of the cards that hang about */
   .hg .hg-dismiss { position: absolute; top: 0.4rem; right: 0.4rem; width: 1.75rem; height: 1.75rem; display: grid; place-items: center; padding: 0; border-radius: 50%; border: 0; background: color-mix(in srgb, var(--tx) 16%, transparent); color: var(--tx); font-size: 0.75rem; line-height: 1; cursor: pointer; }
   .hg .hg-dismiss:hover { background: color-mix(in srgb, var(--sun) 40%, transparent); color: var(--hot); }
   .hg-card { padding-right: 2.4rem !important; }
-  .hg-foes ul { list-style: none; margin: 0.5rem 0 0; padding: 0; display: grid; gap: 0.5rem; }
-  .hg-foes li { display: grid; grid-template-columns: 2.8rem minmax(0, 1fr); gap: 0.65rem; align-items: center; }
-  .hg-foes li .hg-photo { width: 2.8rem; height: 2.8rem; }
-  .hg-foes li.is-new .hg-photo { box-shadow: 0 0 0 2px var(--sun); }
-  .hg-foes b { display: block; font-weight: 600; font-size: 0.9rem; line-height: 1.2; }
-  .hg-foes small { display: block; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--bad); margin-top: 0.15rem; }
   .hg-foes-note { margin-top: 0.6rem; font-size: 0.8rem; line-height: 1.45; color: var(--tx2); }
   .hg-foes-note b { display: inline; font-size: inherit; color: var(--bad); }
   .hg-foes kbd { padding: 0.02rem 0.32rem; border-radius: 4px; border: 1px solid color-mix(in srgb, var(--hot) 84%, transparent); font-family: var(--font-body); font-size: 0.66rem; }
@@ -839,7 +832,7 @@ import '../styles/hive/print.css';
   .hg-over.is-line .hg-over-line, .hg-over.is-rest :is(p, .hg-over-go) { opacity: 1; }
   .hg .hg-over-go button { min-height: 3.1rem; border-radius: var(--r); }
   .hg .hg-over-go .hg-primary { padding: 0 1.9rem; border: 0; background: var(--sun); color: var(--black); font-weight: 600; font-size: 1rem; }
-  .hg .hg-over-share { display: grid; place-items: center; width: 3.1rem; padding: 0; border: 1px solid color-mix(in srgb, var(--tx) 49%, transparent); background: rgba(9, 7, 8, 0.45); color: var(--tx); }
+  .hg .hg-over-share { display: grid; place-items: center; width: 3.1rem; padding: 0; border: 1px solid color-mix(in srgb, var(--tx) 49%, transparent); background: var(--stock); color: var(--tx); }
   .hg-over-share svg { width: 1.35rem; height: 1.35rem; }
   @media (prefers-reduced-motion: reduce) { .hg-over, .hg-over p, .hg-over-go { transition: none; } }
   /* when it's nearly gone, and there's no spare queen */
@@ -964,7 +957,7 @@ import '../styles/hive/print.css';
   @media (prefers-reduced-motion: reduce) { .hg-nec.is-fed b, .hg-leg.is-fed, .hg-leg.is-full { animation: none; } }
   .hg-stat.is-up, .hg-stat.is-down { animation: hg-bump 0.45s ease; }
   .hg-stat.is-up b { color: var(--good); }
-  .hg-stat.is-down b { color: var(--bad); }
+  .hg-stat.is-down b { color: var(--black); }
   .hg-stat.is-down { background: var(--orange); }
   .hg-hivebar.is-down .hg-cells { animation: hg-shake 0.35s ease; }
   @keyframes hg-bump { 30% { transform: scale(1.25); } }
@@ -1703,7 +1696,7 @@ import '../styles/hive/print.css';
   @keyframes hg-jar-on { from { opacity: 0; transform: translateY(-2.5rem) rotate(-5deg); } }
 @keyframes hg-snow { to { background-position: 430px 1040px, 0 610px; } }
   .hg-qdo { display: grid; gap: 0.5rem; margin-top: 1rem; }
-  .hg .hg-qdo button { display: grid; gap: 0.15rem; padding: 0.65rem 0.9rem; border-radius: var(--r); border: 1px solid color-mix(in srgb, var(--tx) 22%, transparent); background: rgba(12, 7, 4, 0.5); color: var(--tx); text-align: left; pointer-events: auto; }
+  .hg .hg-qdo button { display: grid; gap: 0.15rem; padding: 0.65rem 0.9rem; border-radius: var(--r); border: 1px solid color-mix(in srgb, var(--tx) 22%, transparent); background: color-mix(in srgb, var(--tx) 6%, transparent); color: var(--tx); text-align: left; pointer-events: auto; }
   .hg-qdo b { font-size: 1rem; font-weight: 600; line-height: 1.2; }
   .hg-qdo small { font-size: 0.8rem; line-height: 1.35; color: var(--tx2); }
   .hg .hg-qdo button:disabled { opacity: 0.55; cursor: default; }
@@ -1711,7 +1704,7 @@ import '../styles/hive/print.css';
   .hg :is(.hg-qdo, .hg-scouts) button:focus-visible { outline: 2px solid var(--tx); outline-offset: -2px; }
   @media (hover: hover) { .hg :is(.hg-qdo, .hg-scouts) button:not(:disabled):hover { border-color: var(--hot); } }
   .hg-scouts { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.4rem; margin-top: 0.6rem; }
-  .hg .hg-scouts button { display: grid; justify-items: center; gap: 0.1rem; min-height: 4.2rem; padding: 0.5rem 0.3rem; border-radius: var(--r); border: 1px solid color-mix(in srgb, var(--tx) 22%, transparent); background: rgba(12, 7, 4, 0.5); color: var(--tx); text-align: center; pointer-events: auto; }
+  .hg .hg-scouts button { display: grid; justify-items: center; gap: 0.1rem; min-height: 4.2rem; padding: 0.5rem 0.3rem; border-radius: var(--r); border: 1px solid color-mix(in srgb, var(--tx) 22%, transparent); background: color-mix(in srgb, var(--tx) 6%, transparent); color: var(--tx); text-align: center; pointer-events: auto; }
   .hg-scouts svg { width: 2.5rem; height: 1rem; fill: none; stroke: var(--hot); stroke-width: 1.6; stroke-linecap: round; }
   .hg-scouts b { font-size: 0.9rem; font-weight: 600; line-height: 1.15; }
   .hg-scouts small { font-size: 0.75rem; line-height: 1.25; color: var(--tx2); }
@@ -1836,18 +1829,15 @@ import '../styles/hive/print.css';
   /* the evening: the meadow, a line now and then, and the way in */
   .hg.is-dusk {
     :is(.hg-stat, .hg-guideb, .hg-call, .hg-heat, .hg-heatbar, .hg-queens, .hg-hivebar, .hg-arrow) { display: none; }
-    .hg-time { background: none; border-color: transparent; box-shadow: none; }
   }
   .hg-dusk {
     position: absolute; z-index: 6; left: 50%; bottom: calc(max(1.1rem, env(safe-area-inset-bottom)) + 0.2rem); transform: translateX(-50%); width: min(24rem, calc(100% - 2rem));
     display: grid; justify-items: center; gap: 0.9rem; pointer-events: none;
-    &::before { content: ''; position: absolute; z-index: -1; inset: -3.5rem -50vw -3rem; background: var(--stock); }
     &[hidden] { display: none; }
-    p { margin: 0; font-size: 1.05rem; line-height: 1.4; text-align: center; text-wrap: balance; color: var(--tx); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 14px rgba(0, 0, 0, 0.75); opacity: 0; transition: opacity 0.9s ease; }
+    p { margin: 0; font-size: 1.05rem; line-height: 1.4; text-align: center; text-wrap: balance; padding: 0.6rem 0.9rem 0.65rem; border-radius: var(--r); background: var(--paper-stock); color: var(--black); box-shadow: 0 2px 7px rgba(16, 8, 2, 0.4); opacity: 0; transition: opacity 0.9s ease; }
     p.is-on { opacity: 1; }
-    button { pointer-events: auto; display: inline-flex; align-items: center; gap: 0.6rem; min-height: 2.9rem; padding: 0.5rem 1.3rem; border-radius: var(--r); border: 1px solid rgba(255, 226, 160, 0.4); background: var(--stock); color: var(--tx); font: inherit; font-size: 1rem; font-weight: 600; cursor: pointer; }
+    button { pointer-events: auto; display: inline-flex; align-items: center; gap: 0.6rem; min-height: 2.9rem; padding: 0.5rem 1.3rem; border-radius: var(--r); border: 0; background: var(--sun); color: var(--black); font: inherit; font-size: 1rem; font-weight: 600; box-shadow: 0 2px 7px rgba(16, 8, 2, 0.4); cursor: pointer; }
     button:focus-visible { outline: 2px solid var(--tx); outline-offset: 2px; }
-    @media (hover: hover) { button:hover { background: var(--stock); } }
   }
   .hg.is-paused .hg-dusk { visibility: hidden; }
   /* midday on a phone: pollen, who's coming and pause along the top, two things
@@ -1863,9 +1853,7 @@ import '../styles/hive/print.css';
     @media (max-width: 340px) { .hg-pol { padding-inline: 0.3rem 0.55rem; } }
     .hg-who:not([hidden]) { position: absolute; left: 50%; top: calc(max(0.9rem, env(safe-area-inset-top)) - 0.3rem); transform: translateX(-50%); display: grid; justify-items: center; gap: 0.15rem; min-width: 5.5rem; min-height: 2.75rem; padding: 0; border: 0; background: none; pointer-events: auto; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9); }
     .hg-who span { display: flex; align-items: center; }
-    .hg-who .hg-photo { width: 2rem; height: 2rem; box-sizing: border-box; border: 2px solid var(--hot); }
-    .hg-who .hg-photo + .hg-photo { margin-left: -0.45rem; }
-    .hg-who i { margin-left: 0.25rem; font-style: normal; font-size: 0.75rem; font-weight: 700; color: var(--bad); white-space: nowrap; }
+    .hg-who img { width: 1.55rem; height: 1.55rem; object-fit: cover; object-position: 50% 42%; }
     .hg-who small { font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
     .hg-hint, .hg-hint.is-news { top: calc(max(0.9rem, env(safe-area-inset-top)) + 3.7rem); }
     .hg-shop { padding: 0.45rem; }
@@ -1893,10 +1881,6 @@ import '../styles/hive/print.css';
     .hg-mid > em { font-style: normal; font-weight: 600; color: var(--bad); }
     .hg-mid > em.is-done { color: var(--good); }
     .hg-mid ul { list-style: none; display: grid; gap: 0.35rem; width: 100%; margin: 0.2rem 0 0; padding: 0; }
-    .hg-mid li button { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr); column-gap: 0.8rem; align-items: center; width: 100%; padding: 0.25rem 0.4rem; border: 0; border-radius: var(--r); background: none; text-align: left; }
-    .hg-mid li .hg-photo { grid-row: 1 / span 2; width: 2.6rem; height: 2.6rem; }
-    .hg-mid li b { align-self: end; font-size: 0.95rem; font-weight: 600; line-height: 1.2; color: var(--tx); }
-    .hg-mid li small { align-self: start; font-size: 0.8rem; color: var(--bad); }
     .hg-mid .hg-dismiss { top: 0.3rem; right: 0.3rem; width: 2.75rem; height: 2.75rem; background: none; }
     .hg-mid .hg-dismiss svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: var(--tx); stroke-width: 2; stroke-linecap: round; }
     &:has(.hg-mid:not([hidden])) :is(.hg-shop, .hg-shop *, .hg-pan, .hg-hint) { visibility: hidden; }

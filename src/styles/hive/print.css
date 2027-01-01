@@ -25,27 +25,34 @@
 .hg .hg-toast { padding: 0.35rem 0.7rem 0.4rem; border-radius: var(--r); background: var(--sun); color: var(--black); text-shadow: none; box-shadow: 0 2px 7px rgba(16, 8, 2, 0.4); }
 .hg .hg-hint.is-news { background: var(--sun); box-shadow: 0 2px 7px rgba(16, 8, 2, 0.4); }
 
-/* the raid's poster (`raidPoster`): the worst of what's coming, staring (made by Higgsfield, docs/looks/art-direction), named on a strip along the foot */
-.hg-raid { --on: #f0612a; position: absolute; inset: 0; z-index: 25; background: var(--on); color: var(--black); pointer-events: none; overflow: hidden; transform-origin: 20% 0; animation: hg-raid 1.85s both; }
-.hg-raid[data-raid='wasp'] { --on: #f7c21b; }
-.hg-raid[data-raid='euro'] { --on: #141013; }
-.hg-raid[hidden], .hg.is-paused .hg-raid { display: none; }
-.hg-raid p { margin: 0; }
-.hg-raid img { position: absolute; left: 0; top: 0; width: 100%; height: calc(100% - 8.5rem); object-fit: cover; object-position: 50% 40%; }
-.hg-raid .hg-raid-when { position: absolute; top: max(0.8rem, env(safe-area-inset-top)); left: 0.8rem; right: 0.8rem; display: flex; justify-content: space-between; }
-.hg-raid-when span { padding: 0.35rem 0.6rem; background: var(--paper-stock); font-size: 0.95rem; font-weight: 700; }
-.hg-raid > div { position: absolute; inset: auto 0 0; min-height: 9rem; box-sizing: border-box; display: grid; align-content: center; gap: 0.5rem; padding: 0.9rem 1.1rem max(1rem, env(safe-area-inset-bottom)); background: var(--paper-stock); }
-.hg-raid b { font-family: var(--font-display); font-weight: 800; font-size: clamp(2.2rem, 13vw, 7rem); line-height: 0.85; text-transform: uppercase; white-space: nowrap; }
-.hg-raid > div p { font-size: 1.1rem; font-weight: 600; }
-@keyframes hg-raid {
-  0% { transform: translateY(-4%) rotate(-2.5deg) scale(1.1); opacity: 0; }
-  7% { transform: none; opacity: 1; }
-  70% { transform: none; animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5); }
-  100% { transform: translateY(-112%) rotate(7deg); }
+/* who's coming this afternoon: a small poster each (made by Higgsfield, docs/looks/art-direction), pulled down from the label
+   at the top of a phone, or in the panel on a laptop. Press 1 and it's bigger, in the same place */
+.hg :is(.hg-foes, .hg-mid) {
+  h3 { margin: 0; padding-right: 2.5rem; font-family: var(--font-display); font-weight: 800; font-size: 1.5rem; line-height: 1; text-align: left; text-transform: uppercase; color: var(--tx); }
+  ul:has(.hg-foe) { list-style: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 9.5rem); gap: 0.6rem; width: 100%; margin: 0.7rem 0 0; padding: 0; }
+  .hg-foe { display: block; width: 100%; padding: 0; border: 0; background: none; color: var(--tx); font: inherit; text-align: left; }
+  button.hg-foe { cursor: pointer; }
+  button.hg-foe:focus-visible { outline: 2px solid var(--black); outline-offset: 3px; }
+  .hg-foe img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; object-position: 50% 35%; background: center / cover var(--orange); }
+  .hg-foe b { display: block; margin-top: 0.45rem; font-family: var(--font-display); font-weight: 800; font-size: 1.15rem; line-height: 0.95; text-transform: uppercase; color: var(--tx); }
+  .hg-foe small { display: block; margin-top: 0.2rem; font-size: 0.8rem; line-height: 1.25; letter-spacing: 0; text-transform: none; color: var(--tx2); }
+  .hg-foe.is-big img { aspect-ratio: auto; height: clamp(9rem, 40vh, 21rem); }
+  .hg-foe.is-big b { margin-top: 0.7rem; font-size: 2rem; }
+  .hg-foe.is-big small { font-size: 0.95rem; font-weight: 600; color: var(--tx); }
+  .hg-foe.is-big p { margin: 0.35rem 0 0; font-size: 0.9rem; line-height: 1.4; }
+  .hg-foe-ways { display: flex; gap: 0.5rem; width: 100%; margin-top: 0.8rem; }
+  .hg-foe-ways button { flex: 1; min-height: 2.75rem; padding: 0.3rem 0.8rem; border: 1px solid color-mix(in srgb, var(--tx) 35%, transparent); border-radius: var(--r); background: none; color: var(--tx); font: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer; }
 }
-.hg-raid.is-still { animation: none; }
-/* a wide screen: the whole face to the right, and the words beside it */
-@media (min-width: 760px) { .hg-raid img { left: auto; right: 0; width: auto; height: 100%; max-width: 70%; } .hg-raid > div { inset: auto auto 3rem 3rem; padding: 1.2rem 1.6rem; } }
+.hg .hg-foes { padding: 0.9rem; }
+.hg .hg-foes-note { margin: 0.7rem 0 0; }
+.hg .hg-foes:has(.is-big) { width: min(20rem, calc(100% - 1.5rem)); }
+.hg.is-mid:not(.is-paused) .hg-mid.is-foes.is-foes:not([hidden]) { top: max(0.6rem, env(safe-area-inset-top)); bottom: auto; justify-items: start; align-content: start; gap: 0; min-height: 0; max-height: calc(100% - 1.2rem); padding: 0.9rem; text-align: left; text-wrap: wrap; animation-name: hg-pull; }
+.hg.is-mid:has(.hg-mid.is-foes:not([hidden])) :is(.hg-pol, .hg-menub) { visibility: hidden; }
+.hg.hg.hg :is(.hg-mid.is-foes, .hg-foes):has(.is-big) .hg-dismiss { top: 1rem; right: 1rem; border-radius: var(--r); background: var(--stock); }
+.hg .hg-who small { display: inline-flex; align-items: center; gap: 0.15rem; }
+.hg .hg-who small svg { width: 0.9rem; height: 0.9rem; fill: none; stroke: currentColor; stroke-width: 2.6; }
+.hg .hg-who span { gap: 0.2rem; }
+@keyframes hg-pull { from { transform: translate(-50%, -102%); } }
 
 /* in the fight on a phone there's still no box round the hive's health or the sun: only the count, the news and Pause are labels */
 .hg .hg-shed-top .hg-menu-more button { background: #f1e6ca; border-color: #cdbb8f; }
@@ -54,4 +61,3 @@
 /* a grain's outlined on paper, where pale yellow is lost */
 .hg .hg-gr { box-shadow: 0 0 0 1px rgba(20, 16, 19, 0.55); }
 .hg.is-mid:not(.is-paused) .hg-who.hg-who:not([hidden]) { padding: 0.25rem 0.5rem 0.3rem; border-radius: var(--r); background: var(--stock); text-shadow: none; box-shadow: 0 2px 7px rgba(16, 8, 2, 0.4); }
-.hg.is-mid:not(.is-paused) .hg-who.hg-who .hg-photo { width: 1.7rem; height: 1.7rem; border-width: 1px; border-color: var(--black); }
