@@ -76,6 +76,12 @@ if 'again' not in A:
     sc['box'] = json.dumps(box_); g['co'].name = 'cam'; bpy.ops.wm.save_as_mainfile(filepath=OUT + '/room.blend')
 bpy.ops.wm.open_mainfile(filepath=OUT + '/room.blend')
 sc = bpy.context.scene; coll = sc.collection; room = bpy.data.objects['room']; me = room.data; parts = [o for o in bpy.data.objects if o.get('real')]
+# what was cut away under the boxes, as nobody could see it, goes back: they aren't always there
+bm = bmesh.new(); bm.from_mesh(me); tag = bm.faces.layers.int['part']
+for n in ('nuc1', 'nuc2', 'nuc3', 'tank', 'radio', 'catalogue'):
+    x0, y0, z0, x1, y1, _ = json.loads(sc['box'])[n]; f = bm.faces.new([bm.verts.new((x, y, z0 - .003)) for x, y in ((x0 - .02, y0 - .02), (x1 + .02, y0 - .02), (x1 + .02, y1 + .02), (x0 - .02, y1 + .02))]); f[tag] = names.index('room')
+a_, b_ = (json.loads(sc['box'])[n] for n in ('nuc1', 'nuc3')); f = bm.faces.new([bm.verts.new((-1.9965, y, z)) for y, z in ((a_[1] - .1, .7), (b_[4] + .1, .7), (b_[4] + .1, 1.15), (a_[1] - .1, 1.15))]); f[tag] = names.index('room')   # and the wall behind
+bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3]); bm.normal_update(); bm.to_mesh(me); bm.free()
 bpy.ops.object.select_all(action='DESELECT'); room.select_set(True); bpy.context.view_layer.objects.active = room
 bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0, scale_to_bounds=False); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale(); bpy.ops.object.mode_set(mode='OBJECT')
 say(len(me.polygons), len(me.loops), len(me.uv_layers[0].data), len(me.attributes['part'].data)); uv = me.uv_layers[0].data; part = [0] * len(me.polygons); me.attributes['part'].data.foreach_get('value', part)
@@ -111,8 +117,8 @@ for k_, v_ in enumerate(VIEWS):
     if os.path.exists(f + '.png'): continue
     stand(*v_); R.image_settings.media_type = 'IMAGE'; R.image_settings.file_format = 'PNG'; R.image_settings.color_mode = 'RGB'; sc.cycles.samples = SPP; sc.cycles.use_denoising = True; R.filepath = f + '.png'; bpy.ops.render.render(write_still=True)
     say('view', k_)
-# the 3 walls again, without what comes and goes, or its outline's left on the wall when it isn't there
-GOES = ['suit', 'nuc1', 'nuc2', 'nuc3', 'tank']; BARE_ = [k_ for k_ in range(13, 25) if (k_ - 13) % 4 < 3]; B_ = json.loads(sc['box'])
+# the walls again, without what comes and goes, or its outline's left on the wall when it isn't there
+GOES = ['suit', 'nuc1', 'nuc2', 'nuc3', 'tank', 'radio', 'catalogue']; BARE_ = [0, 1, 2, 3, 4, 5, 11, 12] + [k_ for k_ in range(13, 25) if (k_ - 13) % 4 < 3]; B_ = json.loads(sc['box'])
 def its(o): c_ = sum((o.matrix_world @ V(q_) for q_ in o.bound_box), V()) / 8; return any(all(B_[n][j] - .01 <= c_[j] <= B_[n][j + 3] + .01 for j in range(3)) for n in GOES)
 away = [o for o in parts if its(o) and max(o.dimensions) < 1.3]; say('comes and goes', len(away)); [o.__setattr__('hide_render', True) for o in away]
 for k_ in BARE_:
