@@ -5,13 +5,11 @@ import { carryOf, FULLS, runsOf, saidHome } from '../src/scripts/hive/runs';
 const { createBee } = await import('../src/scripts/bee');
 const { createHiveGame } = await import('../src/scripts/hive-game');
 
-test('runs are earned: 3 full loads, then a full jar', () => {
-  const jar = (n: number) => ({ n }) as never;
-  expect(runsOf({ jars: [] })).toBe(1);
-  expect(runsOf({ fulls: FULLS - 1, jars: [jar(300)] })).toBe(1);
-  expect(runsOf({ fulls: FULLS, jars: [] })).toBe(2);
-  expect(runsOf({ fulls: FULLS, jars: [jar(100)] })).toBe(2);
-  expect(runsOf({ fulls: FULLS, jars: [jar(227)] })).toBe(3);
+test('the 2nd run is earned with 3 full loads, and there is never a 3rd', () => {
+  expect(runsOf({})).toBe(1);
+  expect(runsOf({ fulls: FULLS - 1 })).toBe(1);
+  expect(runsOf({ fulls: FULLS })).toBe(2);
+  expect(runsOf({ fulls: FULLS * 9 })).toBe(2);
   expect(carryOf(10)).toBeGreaterThan(carryOf(4));
   expect(saidHome(true, 1, 0)).toContain('2 more');
 });
@@ -42,8 +40,11 @@ test('a morning has no clock, stops at full, and goes again when there is a run 
   expect(g.phase).toBe('forage');
   expect(g.run.no).toBe(2);
   expect(g.run.load).toBeLessThan(1);
-  expect(g.patches.reduce((a, p) => a + p.n, 0)).toBeGreaterThan(left);
-  drink(); g.takeHome(); wait(8);
+  expect(g.patches.reduce((a, p) => a + p.n, 0)).toBe(left); // what's gone is gone till tomorrow
+  drink();
+  expect(g.run.full).toBe(true);
+  expect(g.patches.reduce((a, p) => a + p.n, 0)).toBeGreaterThan(left * 0.2); // and there's always some they couldn't carry
+  g.takeHome(); wait(8);
   expect(g.phase).toBe('build');
   expect(g.save.fulls).toBe(FULLS + 2);
   expect(localStorage.getItem('fk-hive-game')).toBeNull(); // `runs` is the old trial's games, kept apart from everybody's own

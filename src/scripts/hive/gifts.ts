@@ -13,7 +13,7 @@ export const GIFTS: readonly Gift[] = [
   { key: 'door', size: 2, name: 'Narrow doors', what: 'Every hive comes with an entrance reducer fitted.' },
   { key: 'guards', size: 2, name: 'Old hands', what: 'Bees at the guard posts sting a quarter harder.' },
   { key: 'sight', size: 2, name: 'Sharper eyes', what: 'Bee sight in a fight lasts half as long again.' },
-  { key: 'super', size: 3, name: 'A bigger hive', what: 'A quarter more nectar from every flower.' },
+  { key: 'super', size: 3, name: 'A bigger hive', what: 'They can carry a quarter more, every run.' },
   { key: 'caucasica', size: 3, name: 'Caucasian bees', what: 'For starting a hive. Propolis at half price.' },
   { key: 'siciliana', size: 3, name: 'Sicilian black bees', what: 'For starting a hive. 1 extra bee every night.' },
 ];

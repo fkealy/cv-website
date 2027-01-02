@@ -302,7 +302,7 @@
     "steps": [
       [
         "in the air",
-        "await tap('[data-title-look]', 900); await tap('.hg-ap3-tag', 700); await tap('[data-play]', 2200); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click()); await wait(300); const P = __hive.probe, over = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom, up = (q) => [...document.querySelectorAll(q)].filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && +getComputedStyle(e).opacity > 0.5 && e.textContent.trim());\nP.save.guide = P.save.guide.filter((k) => k !== 'lavender'); const seen = new Set();\nfor (let i = 0; i < 48; i++) { const pt = P.patches[(i / 24 | 0) % P.patches.length]; if (pt) { P.P.x = P.P.tx = pt.x; P.P.z = P.P.tz = pt.z; } if (i === 9) P.found('lavender'); await wait(250);\nconst all = up('.hg-hint, .hg-patchtag, .hg-card, .hg-time, .hg-map, .hg-guideb, .hg-call'), box = all.map((e) => e.getBoundingClientRect()); all.forEach((e) => seen.add(e.className.split(' ')[0]));\nfor (let a = 0; a < all.length; a++) { if (box[a].left < 0 || box[a].right > innerWidth) throw new Error('off the edge: ' + all[a].textContent); for (let b = a + 1; b < all.length; b++) if (over(box[a], box[b])) throw new Error('on top of each other: ' + all[a].className + ' / ' + all[b].className);\nif (all[a].matches('.hg-hint, .hg-patchtag, .hg-card') && box[a].bottom > innerHeight * 0.33) throw new Error('over the bees: ' + all[a].className + ' ' + all[a].textContent + ' ' + Math.round(box[a].bottom)); } }\nif (seen.has('hg-card') || !seen.has('hg-patchtag') || !seen.has('hg-hint')) throw new Error('saw ' + [...seen]);"
+        "await tap('[data-title-look]', 900); await tap('.hg-ap3-tag', 700); await tap('[data-play]', 2200); document.querySelectorAll('.hg-coach-skip').forEach((b) => b.click()); await wait(300); const P = __hive.probe, over = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom, up = (q) => [...document.querySelectorAll(q)].filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && +getComputedStyle(e).opacity > 0.5 && e.textContent.trim());\nP.save.guide = P.save.guide.filter((k) => k !== 'lavender'); const seen = new Set();\nfor (let i = 0; i < 48; i++) { const pt = P.patches[(i / 24 | 0) % P.patches.length]; if (pt) { P.P.x = P.P.tx = pt.x; P.P.z = P.P.tz = pt.z; } if (i === 9) P.found('lavender'); await wait(250);\nconst all = up('.hg-hint, .hg-worth, .hg-card, .hg-time, .hg-map, .hg-guideb, .hg-call, .hg-takehome'), box = all.map((e) => e.getBoundingClientRect()); all.forEach((e) => seen.add(e.className.split(' ')[0]));\nfor (let a = 0; a < all.length; a++) { if (box[a].left < 0 || box[a].right > innerWidth) throw new Error('off the edge: ' + all[a].textContent); for (let b = a + 1; b < all.length; b++) if (over(box[a], box[b])) throw new Error('on top of each other: ' + all[a].className + ' / ' + all[b].className);\nif (all[a].matches('.hg-hint, .hg-card') && box[a].bottom > innerHeight * 0.33) throw new Error('over the bees: ' + all[a].className + ' ' + all[a].textContent + ' ' + Math.round(box[a].bottom)); } }\nif (seen.has('hg-card') || !seen.has('hg-worth') || !seen.has('hg-hint')) throw new Error('saw ' + [...seen]);"
       ]
     ]
   },
@@ -933,8 +933,12 @@
         "await tap('[data-ap3-in-shed]', 1200);"
       ],
       [
+        "morning nearly full",
+        "await tap('[data-resume]', 400); __hive.probe.load = 0.8; await wait(900); if (!document.querySelector('[data-take-home]').checkVisibility()) throw new Error('no way home');"
+      ],
+      [
         "morning ending",
-        "await tap('[data-resume]', 400); __hive.probe.load = 1; await wait(900); if (!document.querySelector('[data-take-home]').checkVisibility()) throw new Error('no way home');"
+        "__hive.probe.load = 1; await wait(900); if (!document.querySelector('[data-take-home]').checkVisibility()) throw new Error('no way home');"
       ]
     ]
   },

@@ -12,7 +12,7 @@
 /* paper: black on cream. The orange is a darker press of itself when it's small words, or it's too faint to read */
 .hg :is(
   .hg-sheet-box, .hg-stat, .hg-x, .hg-call-txt, .hg-call-hex, .hg-guideb-hex, .hg-guideb kbd, .hg-call kbd, .hg-time, .hg-hint, .hg-coach, .hg-incoming span, .hg-arrow span, .hg-shop, .hg-shop-tip,
-  .hg-rad-opt, .hg-radial-say, .hg-pop, .hg-jarsay:not(.is-cold), .hg-foes, .hg-who, .hg-challenge, .hg-more, .hg-heatbar, .hg-patchtag, .hg-mid, .hg-bv-pin span, .hg-nb b,
+  .hg-rad-opt, .hg-radial-say, .hg-pop, .hg-jarsay:not(.is-cold), .hg-foes, .hg-who, .hg-challenge, .hg-more, .hg-heatbar, .hg-worth, .hg-mid, .hg-bv-pin span, .hg-nb b,
   .hg-panel:not(.hg-shed, .hg-colony), .hg-tab, .hg-ap3-back, .hg-ap3-x, .hg-ap3-bank, .hg-ap3-sheet:not(.is-dock), .hg-ap3-more button, .hg-ap3-in, .hg-ap3-now button, .hg-ap3-next, .hg-ap3-sock,
   .hg-nsay, .hg-dusk button, .hg-over-share, .hg-page-back, .hg-shed-top .hg-menu-more button
 ) { --stock: var(--paper-stock); --tx: #141013; --tx2: #57504a; --hot: #141013; --bad: #a93a10; --good: #35611f; color: var(--tx); }

@@ -1,6 +1,7 @@
 // Every screen of Hold the hive at phone sizes, in a real browser: nothing cut
 // off, nothing covered, nothing too small to press. A phone's browser bars take
 // about 160px, so the sizes here are what's left, not the size of the screen.
+// 320x532 is an iPhone with its display set to Larger Text, which is how Freddie plays.
 // Needs Chrome and the dev server: bun run dev, then bun tests/phone.ts [name]
 // Pictures go in $SHOTS, if it's set.
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -10,7 +11,7 @@ import { join } from 'node:path';
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const URL_ = process.env.URL_ ?? 'http://check.localhost:4321/hive/?static';
 // SIZE=1280x800 looks at one other size instead, with a mouse if it's wide
-const SIZES = (process.env.SIZE ? [process.env.SIZE.split('x').map(Number)] : [[393, 653], [375, 548], [320, 460]]) as [number, number][];
+const SIZES = (process.env.SIZE ? [process.env.SIZE.split('x').map(Number)] : [[393, 653], [375, 548], [320, 532], [320, 460]]) as [number, number][];
 const only = process.argv[2] ?? '';
 
 type Step = [name: string, js: string];
@@ -71,7 +72,7 @@ const AUDIT = `(() => {
     if (e.scrollWidth > e.clientWidth + 2 && c.overflowX === 'hidden') bad.push('cut short: ' + name(e));
   }
   // the loose pieces of the screen never sit on each other, pressable or not
-  const bits = all.filter((e) => e.matches('.hg-arrow.is-on span, .hg-bar > *, .hg-time, .hg-jarsay.is-on, .hg-sun, .hg-who, .hg-hint, .hg-guideb, .hg-call, .hg-heat, .hg-leaveb, .hg-over p, .hg-over-go, .hg-map:not(.is-big), .hg-pan, .hg-foes, .hg-coach, .hg-patchtag.is-on, .hg-mid, .hg-nudge, .hg-shop-tip, .hg-purse, .hg-purse-n > *, .hg-buy, .hg-buy em, .hg-ready, .hg-hivebar, .hg-spend') && !e.closest('.hg-panel, .hg-nightin') && +getComputedStyle(e).opacity > 0.1).map((e) => ({ e, r: e.getBoundingClientRect() }));
+  const bits = all.filter((e) => e.matches('.hg-arrow.is-on span, .hg-bar > *, .hg-time, .hg-jarsay.is-on, .hg-sun, .hg-who, .hg-hint, .hg-guideb, .hg-call, .hg-heat, .hg-leaveb, .hg-over p, .hg-over-go, .hg-map:not(.is-big), .hg-pan, .hg-foes, .hg-coach, .hg-worth.is-on, .hg-mid, .hg-nudge, .hg-shop-tip, .hg-purse, .hg-purse-n > *, .hg-buy, .hg-buy em, .hg-ready, .hg-hivebar, .hg-spend') && !e.closest('.hg-panel, .hg-nightin') && +getComputedStyle(e).opacity > 0.1).map((e) => ({ e, r: e.getBoundingClientRect() }));
   if (!panels.length) bits.forEach((a, i) => bits.slice(i + 1).forEach((b) => {
     const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left), h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
     if (w > 4 && h > 4 && !a.e.contains(b.e) && !b.e.contains(a.e)) bad.push('on top of each other: ' + name(a.e) + ' and ' + name(b.e) + ' ' + Math.round(w) + 'x' + Math.round(h));
@@ -83,6 +84,8 @@ const AUDIT = `(() => {
     if (r.left < 0 || r.right > W || r.top < stage.top || r.bottom > stage.bottom) bad.push('label off the edge: ' + name(e) + ' ' + [r.left, r.top, r.right, r.bottom].map(Math.round));
     tags.slice(i + 1).forEach((o) => { if (r.left < o.r.right && o.r.left < r.right && r.top < o.r.bottom - 1 && o.r.top < r.bottom - 1) bad.push('labels overlap: ' + name(e) + ' and ' + name(o.e)); });
   });
+  // a panel has the meadow showing all round it
+  for (const p of root.querySelectorAll('.hg-panel:not(.hg-shed, .hg-colony)')) { const r = p.getBoundingClientRect(); if (seen(p) && r.width && (r.top < 6 || r.bottom > H - 6)) bad.push('panel runs off: ' + name(p) + ' ' + Math.round(r.top) + ' to ' + Math.round(r.bottom) + ' of ' + H); }
   return [...new Set(bad)];
 })()`;
 const HELP = `addEventListener('error', (e) => { window.__err = e.message + ' ' + (e.error?.stack || '').split('\\n').slice(1, 4).join(' '); }); addEventListener('unhandledrejection', (e) => { window.__err = String(e.reason); });
