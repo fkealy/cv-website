@@ -12,9 +12,10 @@
 // pages.ts), so moving in (`near`) is only getting nearer.
 // This only draws it and turns it: what a touch does is the game's.
 //
-// Once it's been swept (the 3rd day on), it's a real room (`room.ts`) that you walk about in. Drag to look any way,
-// hold to walk to your finger, and walk into a bench to lean over it. Everything you press is the same, hung in the
-// same places, only turned with the room's own camera (`place`) and as far out from the wall as the thing itself is
+// Once it's been swept (the 3rd day on), it's a real room (`room.ts`). You stand in the middle of it: drag to look
+// round, and up and down a bit, and press a thing to go up to it. There's no walking about, as everything in it is
+// 1 press away. What you press is the same, hung in the same places, only turned with the room's own camera (`place`)
+// and as far out from the wall as the thing itself is
 // (`OUT`). If the room won't load, it's the flat pictures as before.
 import { ON_WALL } from './poster';
 import { createRoom, type Room } from './room';
@@ -208,11 +209,11 @@ export function createShed(root: HTMLElement, still: boolean) {
   const setReal = (on: boolean) => {
     if (on === real) return;
     real = on;
-    stop(); stood = null; Object.assign(eye, { x: 0, y: 0, z: 0 }); feet.x = feet.z = 0; pitch = on ? restAt(a) : 0;
+    stop(); stood = null; Object.assign(eye, { x: 0, y: 0, z: 0 }); pitch = on ? restAt(a) : 0;
     if (on && !canvas.isConnected) view.prepend(canvas);
     view.classList.toggle('is-real', on);
     measure(); hang(); move();
-    if (on) { last = performance.now(); requestAnimationFrame(walk); }
+    if (on) { last = performance.now(); requestAnimationFrame(draw); }
   };
   /** the walls, where the room's camera has them */
   const place = () => {
@@ -236,13 +237,12 @@ export function createShed(root: HTMLElement, still: boolean) {
     signSay();
   };
   let going = 0, end: (() => void) | null = null;
-  const stop = () => { cancelAnimationFrame(going); going = 0; speed = nod = 0; end?.(); end = null; };
+  const stop = () => { cancelAnimationFrame(going); going = 0; speed = 0; end?.(); end = null; };
   /** round to face this, by the short way */
   const turnTo = (to: number, ms: number) => {
     stop();
     const from = a, by = wrap(to - from), was = { ...eye, p: pitch }, rest = real ? restAt(to) : 0;
-    const back = (p: number) => { eye.x = was.x * (1 - p); eye.y = was.y * (1 - p); eye.z = was.z * (1 - p); pitch = was.p + (rest - was.p) * p; feet.x = most(eye.x, -SIDE, SIDE); feet.z = most(eye.z, -AHEAD, BACK); pace.x = pace.z = 0; }; // and to the middle of the room
-    lean.x = lean.z = 0;
+    const back = (p: number) => { eye.x = was.x * (1 - p); eye.y = was.y * (1 - p); eye.z = was.z * (1 - p); pitch = was.p + (rest - was.p) * p; }; // and to the middle of the room
     if (still || !W || (Math.abs(by) < 0.05 && Math.hypot(eye.x, eye.y, eye.z) < 0.01 && Math.abs(pitch - rest) < 0.5)) { a = to; back(1); move(); return Promise.resolve(); }
     return new Promise<void>((r) => {
       const t0 = performance.now();
@@ -275,14 +275,16 @@ export function createShed(root: HTMLElement, still: boolean) {
     }
     const square = Math.round(to / 90) * 90;
     if (Math.abs(to - square) < 6) to = square;
-    if (still) { a = to; speed = 0; move(); return; }
+    const level = real ? restAt(to) : 0; // and level again
+    if (still) { a = to; pitch = level; speed = 0; move(); return; }
     let last = performance.now();
     const go = (now: number) => { // a spring that doesn't bounce, carrying on at the speed it was let go at
       const dt = Math.min(0.033, (now - last) / 1000), k = 7.5; last = now;
       const off = a - to, c = speed + k * off, f = Math.exp(-k * dt);
       a = to + (off + c * dt) * f; speed = (speed - k * c * dt) * f;
-      const there = Math.abs(a - to) < 0.04 && Math.abs(speed) < 0.6;
-      if (there) { a = to; speed = 0; }
+      pitch = level + (pitch - level) * Math.exp(-7 * dt);
+      const there = Math.abs(a - to) < 0.04 && Math.abs(speed) < 0.6 && Math.abs(pitch - level) < 0.04;
+      if (there) { a = to; pitch = level; speed = 0; }
       move();
       going = !there && root.isConnected ? requestAnimationFrame(go) : 0;
     };
@@ -291,36 +293,21 @@ export function createShed(root: HTMLElement, still: boolean) {
   const step = (dir: number, ms = 620) => void turnTo((Math.round(a / 90) + dir) * 90, ms);
   signs.forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); step(Number(b.dataset.shedGo)); }));
 
-  let held: { x: number; y: number; id: number; from: number; at: number; t0: number; moved: boolean; walk: boolean } | null = null, dragged = 0;
-  view.addEventListener('pointerdown', (e) => { if (stood || held || (e.pointerType === 'mouse' && e.button)) return; stop(); held = { x: e.clientX, y: e.clientY, id: e.pointerId, from: a, at: performance.now(), t0: performance.now(), moved: false, walk: false }; });
+  let held: { x: number; y: number; id: number; from: number; tip: number; at: number; moved: boolean } | null = null, dragged = 0;
+  view.addEventListener('pointerdown', (e) => { if (stood || held || (e.pointerType === 'mouse' && e.button)) return; stop(); held = { x: e.clientX, y: e.clientY, id: e.pointerId, from: a, tip: pitch, at: performance.now(), moved: false }; });
   const onMove = (e: PointerEvent) => {
     if (!held || e.pointerId !== held.id) return;
     if (e.pointerType === 'mouse' && !(e.buttons & 1)) { onUp(e); return; }
-    if (held.walk) { held.x = e.clientX; held.y = e.clientY; return; }
-    if (real) {
-      const dx = e.clientX - held.x, dy = e.clientY - held.y;
-      if (!held.moved) { if (Math.hypot(dx, dy) < 8) return; held.moved = true; held.x = e.clientX; held.y = e.clientY; view.classList.add('is-held'); return; }
-      const k = 1 / (u * P0) / RAD, now = performance.now(), dt = Math.max(5, now - held.at) / 1000;
-      held.x = e.clientX; held.y = e.clientY; held.at = now;
-      a += dx * k; pitch = Math.max(-72, Math.min(63, pitch + dy * k));
-      speed = speed * 0.5 + ((dx * k) / dt) * 0.5; nod = nod * 0.5 + ((dy * k) / dt) * 0.5;
-      move();
-      return;
-    }
-    if (!held.moved) { if (Math.abs(e.clientX - held.x) < 7) return; held.moved = true; held.x = e.clientX; view.classList.add('is-held'); }
+    if (!held.moved) { if (Math.hypot(e.clientX - held.x, real ? e.clientY - held.y : 0) < 7) return; held.moved = true; held.x = e.clientX; held.y = e.clientY; view.classList.add('is-held'); }
     // what's under your finger stays under it
     const to = held.from + Math.atan((e.clientX - held.x) / (u * ROOM.half)) / RAD, now = performance.now(), dt = Math.max(4, now - held.at) / 1000;
     speed = speed * 0.55 + ((to - a) / dt) * 0.45; held.at = now;
-    a = to; move();
+    a = to; if (real) pitch = Math.max(-40, Math.min(35, held.tip + Math.atan((e.clientY - held.y) / (u * ROOM.half)) / RAD));
+    move();
   };
   const onUp = (e: PointerEvent) => {
     if (!held || e.pointerId !== held.id) return;
     const was = held; held = null; view.classList.remove('is-held');
-    if (real) {
-      if (was.moved || was.walk) dragged = performance.now();
-      if (!was.moved || still || performance.now() - was.at > 90) speed = nod = 0;
-      return; // the room carries on turning by itself (`walk`)
-    }
     if (!was.moved) { coast(); return; } // pressed while it was still turning
     dragged = performance.now();
     if (performance.now() - was.at > 90) speed = 0; // stopped before letting go
@@ -332,60 +319,21 @@ export function createShed(root: HTMLElement, still: boolean) {
   window.addEventListener('pointercancel', onUp);
   // letting go of a drag over something isn't pressing it
   view.addEventListener('click', (e) => { if (performance.now() - dragged < 350) { e.stopPropagation(); e.preventDefault(); } }, true);
-  // ---- walking about in it ----
-  // like the bees in the meadow: it goes to your finger, coming round in a curve, and slows down when you let go.
-  // Holding at the very foot of the screen is a step back
-  const SIDE = 1.15, AHEAD = 1, BACK = 1.3, LEAN = 0.42, FAST = 1.35; // how far you can get before you're against a bench, or the door
-  const pace = { x: 0, z: 0 }, feet = { x: 0, z: 0 }, lean = { x: 0, z: 0 }, keys = new Set<string>();
-  const soft = (rate: number, dt: number) => 1 - Math.exp(-rate * dt), most = (x: number, l: number, h: number) => Math.max(l, Math.min(h, x));
-  let nod = 0, paces = 0, last = 0, secs = 0, near = false, busy = false;
-  const walk = (now: number) => {
+  const most = (x: number, l: number, h: number) => Math.max(l, Math.min(h, x));
+  let last = 0, secs = 0, busy = false;
+  /** the room's drawn for as long as you're in it */
+  const draw = (now: number) => {
     if (!real || !root.isConnected) return;
-    requestAnimationFrame(walk);
+    requestAnimationFrame(draw);
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    if (root.hidden || !view.clientWidth || !room) { keys.clear(); held = null; pace.x = pace.z = 0; return; }
+    if (root.hidden || !view.clientWidth || !room) return;
     secs += dt;
     if (!W) measure();
-    if (held && !held.moved && !held.walk && performance.now() - held.t0 > 200) { held.walk = true; view.classList.add('is-held'); }
-    if (!going && !near) {
-      let push = 0, side = 0;
-      const half = W / 2 / (u * P0);
-      if (held?.walk) { side = most((held.x / W - 0.5) * 2, -1, 1); push = held.y > H * 0.86 ? -0.6 : 1; }
-      if (keys.has('on')) push = 1; if (keys.has('back')) push = -0.6;
-      if (keys.has('left')) side -= 0.7; if (keys.has('right')) side += 0.7;
-      const r = a * RAD, was = { x: eye.x, y: eye.y, z: eye.z, a, pitch };
-      if (push || side) { speed += (-side * Math.abs(side) * 110 - speed) * soft(7, dt); nod *= 1 - soft(7, dt); }
-      if (push) { const w = r - Math.atan(side * half), k = soft(4, dt); pace.x += (-Math.sin(w) * FAST * push - pace.x) * k; pace.z += (-Math.cos(w) * FAST * push - pace.z) * k; }
-      else { const k = 1 - soft(3.4, dt); pace.x *= k; pace.z *= k; }
-      if (!held?.moved) { a += speed * dt; pitch = most(pitch + nod * dt, -72, 63); if (!push && !side) { const k = 1 - soft(4.5, dt); speed *= k; nod *= k; } }
-      const wx = feet.x + pace.x * dt, wz = feet.z + pace.z * dt;
-      feet.x = most(wx, -SIDE, SIDE); feet.z = most(wz, -AHEAD, BACK);
-      // against a bench and still going: you lean in over it, and straighten up when you turn away or step back
-      const at = (over: number, edge: number, pushing: number, facing: number) => (facing <= 0.2 ? 0 : push > 0 && Math.abs(over) > 1e-5 ? 1 : push >= 0 && edge < 0.04 ? pushing : 0) * Math.max(0, facing);
-      const sx = Math.sign(feet.x) || 1;
-      const lz = at(wz - feet.z, feet.z + AHEAD, -lean.z, Math.cos(r)), lx = at(wx - feet.x, SIDE - Math.abs(feet.x), Math.abs(lean.x), -Math.sin(r) * sx);
-      if (wx !== feet.x) pace.x *= 0.2; if (wz !== feet.z) pace.z *= 0.2; // and slide along it
-      lean.z += ((wz > feet.z ? 0 : -lz) - lean.z) * soft(-lz < lean.z ? 2.6 : 5, dt); lean.x += (lx * sx - lean.x) * soft(lx > Math.abs(lean.x) ? 2.6 : 5, dt);
-      const fast = Math.hypot(pace.x, pace.z); paces += fast * dt;
-      const bent = Math.min(1, Math.abs(lean.x) + Math.abs(lean.z)), k = still ? 1 : soft(12, dt);
-      eye.x += (feet.x + lean.x * LEAN - eye.x) * k; eye.z += (feet.z + lean.z * LEAN - eye.z) * k;
-      eye.y += (-bent * 0.08 + (still ? 0 : Math.sin(paces * 8.5) * 0.011 * Math.min(1, fast / FAST)) - eye.y) * k; // your head goes up and down a little as you walk
-      if (Math.abs(was.x - eye.x) + Math.abs(was.y - eye.y) + Math.abs(was.z - eye.z) > 2e-5 || Math.abs(was.a - a) + Math.abs(was.pitch - pitch) > 2e-3) place();
-    } else { feet.x = most(eye.x, -SIDE, SIDE); feet.z = most(eye.z, -AHEAD, BACK); lean.x = (eye.x - feet.x) / LEAN; lean.z = (eye.z - feet.z) / LEAN; pace.x = pace.z = 0; }
     if (!going && !busy) paint(); // or it's drawn once it's moved (`place`), so it's never a frame behind the signs
   };
   const paint = () => room?.draw(eye, a * RAD, pitch * RAD, (2 * Math.atan(H / 2 / (u * P0))) / RAD, W, H, secs);
-  const KEYS: Record<string, string> = { ArrowUp: 'on', KeyW: 'on', ArrowDown: 'back', KeyS: 'back', KeyA: 'left', KeyD: 'right' };
-  const onKey = (e: KeyboardEvent) => {
-    const k = KEYS[e.code];
-    if (!k) return;
-    if (e.type === 'keyup') { keys.delete(k); return; }
-    if (!real || root.hidden || root.inert || e.metaKey || e.ctrlKey || e.altKey) return;
-    e.preventDefault(); if (!e.repeat) stop(); keys.add(k);
-  };
-  window.addEventListener('keydown', onKey); window.addEventListener('keyup', onKey);
   let wheel = 0;
-  view.addEventListener('wheel', (e) => { if (stood) return; e.preventDefault(); stop(); if (real) { const d = Math.max(-60, Math.min(60, -e.deltaY)) * 0.012; pace.x -= Math.sin(a * RAD) * d; pace.z -= Math.cos(a * RAD) * d; return; } a -= ((Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX) / (u * ROOM.half)) / RAD; move(); clearTimeout(wheel); wheel = window.setTimeout(() => coast(), 140); }, { passive: false });
+  view.addEventListener('wheel', (e) => { if (stood) return; e.preventDefault(); stop(); a -= ((Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX) / (u * ROOM.half)) / RAD; move(); clearTimeout(wheel); wheel = window.setTimeout(() => coast(), 140); }, { passive: false });
   // on to something with the keyboard that's off the edge: turn to it
   view.addEventListener('focusin', (e) => {
     const it = e.target as HTMLElement, b = it.getBoundingClientRect(), v = view.getBoundingClientRect();
@@ -413,7 +361,7 @@ export function createShed(root: HTMLElement, still: boolean) {
     const i = ROUND.indexOf(what.closest<HTMLElement>('[data-wall]')!.dataset.wall as WallName), it = what.matches('.hg-shed-it') ? what : null;
     const d = OUT[what.dataset.far ?? [...what.classList].find((c) => c.startsWith('is-'))?.slice(3) ?? ''] ?? 0, s = (P0 - d) / P0;
     const at = { x: (num(what.style.left) + num(what.style.width) / 2) * s, y: -(num(what.style.top) + num(what.style.height) / 2) * s, w: num(what.style.width) * s, h: num(what.style.height) * s };
-    stop(); near = busy = true;
+    stop(); busy = true;
     const f = u * P0, over = !spot && !!it && d > 0;
     if (!spot) { const k = Math.min((W * 0.94) / at.w, (H * 0.86) / at.h); spot = new DOMRect((W - at.w * k) / 2, (H - at.h * k) / 2, at.w * k, at.h * k); }
     const v = view.getBoundingClientRect(), far = Math.max(0.3, (at.w * f) / spot.width);
@@ -448,7 +396,7 @@ export function createShed(root: HTMLElement, still: boolean) {
     });
     busy = false;
     page.style.transform = page.style.transformOrigin = page.style.opacity = '';
-    if (out) { a = end.a; near = false; }
+    if (out) { a = end.a; }
   };
 
   // what's on the wall is drawn to fit, so a new size draws it again
@@ -496,7 +444,7 @@ export function createShed(root: HTMLElement, still: boolean) {
     open: (w: WallName = 'bench') => {
       load();
       measure();
-      if (real) { stop(); Object.assign(eye, { x: 0, y: 0, z: 0 }); pitch = restAt(ROUND.indexOf(w) * 90); near = busy = false; feet.x = feet.z = lean.x = lean.z = 0; was = null; }
+      if (real) { stop(); Object.assign(eye, { x: 0, y: 0, z: 0 }); pitch = restAt(ROUND.indexOf(w) * 90); busy = false; was = null; }
       const to = ROUND.indexOf(w) * 90;
       a = still ? to : to + 14;
       move();
@@ -560,6 +508,6 @@ export function createShed(root: HTMLElement, still: boolean) {
       root.style.setProperty('--mx', `${b.left + b.width / 2 - v.left}px`);
       root.style.setProperty('--my', `${b.top + b.height / 2 - v.top}px`);
     },
-    stop: () => { stop(); real = false; room?.gone(); window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey); window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp); window.removeEventListener('resize', onSize); clearTimeout(later); },
+    stop: () => { stop(); real = false; room?.gone(); window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp); window.removeEventListener('resize', onSize); clearTimeout(later); },
   };
 }

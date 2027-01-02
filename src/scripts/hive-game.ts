@@ -6455,7 +6455,7 @@ export function createHiveGame(o: Opts) {
     camera.fov = at.fov; camera.updateProjectionMatrix();
     camera.position.set(-3.4, 1.9, 7.6);
     camera.lookAt(-0.5, 1.9, -2);
-    camera.translateX(at.eye.x); camera.translateZ(at.eye.z); camera.position.y += at.eye.y; // and it moves the right way as you walk about
+    camera.translateX(at.eye.x); camera.translateZ(at.eye.z); camera.position.y += at.eye.y; // and it moves the right way as you go up to things
     camera.rotateY(at.yaw);
     camera.rotateX(at.pitch);
     camera.updateMatrixWorld();

@@ -1,5 +1,5 @@
 // The beekeeper's shed, drawn: the real room made by models/shed-room.py, with its light already painted on to it.
-// It only draws it. Where you stand in it, how you walk about, and everything you can press are shed.ts.
+// It only draws it. Which way you're facing, and everything you can press, are shed.ts.
 // The window's left clear, so the meadow behind shows through it.
 // It's all in metres from the middle of the room at the height of your eyes: x to the right when you're facing
 // the window, y up, and z towards the door.
