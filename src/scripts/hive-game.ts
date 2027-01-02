@@ -50,6 +50,7 @@ import { WEATHER, type WeatherKey, weatherOf } from './hive/weather';
 import { fateOf, FULL, sayOf, tagOf, thenOf } from './hive/fate';
 import { type Gift, giftsFor, GIFTS, type GiftKey } from './hive/gifts';
 import { usualOf, USUAL } from './hive/course';
+import { carryOf, GOOD, homeSay, isFull, LOAD_HTML, REFILL, runsOf, saidHome } from './hive/runs';
 import { painting } from './hive/paintings';
 import { createFrost } from './hive/frost';
 import { coldOf, fedOf, jarPic, outlook } from './hive/winter';
@@ -73,7 +74,7 @@ import { barsOf, FLORA } from './hive/flora';
 import { mapSVG as worldSVG } from './hive/world';
 import { type Gone, LOST, listOf, type NightReport, plural, WHO } from './hive/night';
 import { type NightSlide, slidesOf } from './hive/wrapped';
-import { addColony, type Away, type Jar, load, loadRun, loadWorld, newId, peekSlot, type Queen, type Royal, type Ruin, type Run, SAVE_SLOTS, slot, slotEmpty, type Season, type Stats, store, storeRun, storeWorld, tally0, useSlot, wipeSlot, type Worker } from './hive/saves';
+import { addColony, type Away, type Jar, load, loadRun, loadWorld, newId, peekSlot, type Queen, type Royal, type Ruin, type Run, SAVE_SLOTS, slot, slotEmpty, type Season, type Stats, store, storeRun, storeWorld, tally0, useShelf, useSlot, wipeSlot, type Worker } from './hive/saves';
 import { addDay, deeds0, knownFor, newRecord, queenOf, recordsOf, type Reigned, reignStory } from './hive/deeds';
 import { createNightComb } from './hive/night-comb';
 import { COVER_PICKS, createShare } from './hive/share';
@@ -100,6 +101,8 @@ type Opts = {
   onExit: () => void;
   /** the things made in Blender. Without them it's the plainer ones made here */
   models?: Models;
+  /** nectar runs instead of a timed morning, on trial (`runs.ts`) */
+  runs?: boolean;
   /** someone else's score, from a shared link: days held */
   beatDays?: number;
   /** who sent it: their queen, the place they ended in, bees at the biggest */
@@ -1791,6 +1794,7 @@ export function createHiveGame(o: Opts) {
   };
 
   // ---------------- state ----------------
+  if (o.runs) useShelf('runs-');
   const save = load();
   // the heat ball is for hornets: it isn't mentioned until you've met one
   const metHornets = () => save.guide.includes('hornet') || save.guide.includes('euro');
@@ -1849,6 +1853,10 @@ export function createHiveGame(o: Opts) {
   const topOfKind = (k: TowerKind) => (LAST[k] && !sighted() ? LAST[k]!.lvl - 1 : TOWERS[k].cost.length);
   const blind = () => trait('skep'); // no looking inside a skep
   // the black bee's out on cool mornings when others stay in: a longer morning
+  // ---- nectar runs: how much they've got on them, which run it is, and how many there are today
+  let load1 = 0, loadP = 0, runNo = 1, runsToday = 1, doorK = 0, emptyT = 0, awayK = false;
+  const room = () => carryOf(swarm.length, (breed === 'amm' ? 1 : 0) + (has('early') ? 1 : 0));
+  const full = () => !!o.runs && isFull(load1, room());
   const forageT = () => FORAGE_T + (breed === 'amm' ? 5 : 0) + (has('early') ? 5 : 0);
   const TREAT_COST = 6;
   // a forager's wings last for roughly 800 km of flying; here, this far is a day's worth of wear
@@ -1968,7 +1976,7 @@ export function createHiveGame(o: Opts) {
     </div>
     <div class="hg-bar">
       <span class="hg-stat hg-honeyp" title="Honey: feeds the bees through the winter, and the rest goes in jars. In the morning, the nectar coming home sits beside it"><i class="hg-hex"></i><span class="hg-lbl">Honey</span> <b data-honey>0</b><span class="hg-nec" data-nec-stat hidden><i class="hg-drop"></i><b>+<span data-nec>0</span></b><span class="hg-lbl">nectar</span></span></span>
-      <span class="hg-stat hg-pol" data-pol hidden title="Pollen, carried home in the baskets on their back legs. It pays for defences, and 3 raises a bee">${LEG_PIC}<b><span data-pol-plus>+</span><span data-pol-n>0</span></b><span class="hg-lbl">pollen</span></span>
+      ${o.runs ? LOAD_HTML : ''}<span class="hg-stat hg-pol" data-pol hidden title="Pollen, carried home in the baskets on their back legs. It pays for defences, and 3 raises a bee">${LEG_PIC}<b><span data-pol-plus>+</span><span data-pol-n>0</span></b><span class="hg-lbl">pollen</span></span>
       <span class="hg-stat hg-hive">Hive <b data-hive>${HIVE_HP}</b></span>
       <span class="hg-stat hg-beestat" title="Bees in the swarm"><i class="hg-beeic"></i><span class="hg-lbl">Bees</span> <b data-bees>1</b></span>
       <span class="hg-stat hg-queens" data-queens hidden title="Spare queens: if the hive falls, one takes over. Or split the hive and she starts another"><svg class="hg-crown" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 15h14l1-9-4.5 3.5L10 4 6.5 9.5 2 6z"/></svg><span class="hg-lbl">Spare queens</span> <b>0</b></span>
@@ -2011,7 +2019,7 @@ export function createHiveGame(o: Opts) {
       <p class="hg-shop-tip" data-shop-tip aria-live="polite" hidden></p>
       <div class="hg-nudge" data-nudge hidden role="note"><p data-nudge-text></p><button type="button" data-nudge-ok>Got it</button></div>
     </div>
-    <div class="hg-dusk" data-dusk hidden><p data-dusk-say aria-live="polite"></p><button type="button" data-go-in>Go in for the night${coarse ? '' : ' <kbd>Enter</kbd>'}</button></div>
+    ${o.runs ? `<button type="button" class="hg-takehome" data-take-home hidden><span></span>${coarse ? '' : ' <kbd>Enter</kbd>'}</button>` : ''}<div class="hg-dusk" data-dusk hidden><p data-dusk-say aria-live="polite"></p><button type="button" data-go-in>Go in for the night${coarse ? '' : ' <kbd>Enter</kbd>'}</button></div>
     <div class="hg-pop" data-pop hidden></div>
     <button type="button" class="hg-pan is-left" data-pan="-1" aria-label="Look left" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
     <button type="button" class="hg-pan is-right" data-pan="1" aria-label="Look right" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
@@ -4054,7 +4062,7 @@ export function createHiveGame(o: Opts) {
     {
       kick: 'Nectar', t: 'Hover to drink', s: "Stay over the flowers. The bees land and drink, and the nectar adds up at the top.", hold: true,
       do: `<span class="hg-coach-bar"><s data-coach-bar></s></span><b data-coach-n>0 / ${NEC_GOAL}</b>`,
-      glow: () => hud.querySelector<HTMLElement>('.hg-honeyp'),
+      glow: () => elLoad ?? hud.querySelector<HTMLElement>('.hg-honeyp'),
       off: () => (drinkingNow ? null : 'Back over the flowers. The bees only drink while the swarm stays on them.'),
       done: () => nectar >= NEC_GOAL || !coachPatch || coachPatch.n <= 0,
     },
@@ -4070,7 +4078,7 @@ export function createHiveGame(o: Opts) {
       done: () => !track.on || boostT > 1.4,
     },
     {
-      kick: 'Until midday', t: 'Fill up on nectar', s: "At midday the swarm flies home and the nectar is made into honey. There's a countdown for the last 10 seconds.",
+      ...(o.runs ? { kick: 'The morning', t: 'Fill them up', s: "They can only carry so much. When they're full, take them home and it's made into honey." } : { kick: 'Until midday', t: 'Fill up on nectar', s: "At midday the swarm flies home and the nectar is made into honey. There's a countdown for the last 10 seconds." }),
       done: () => !!coach && coach.t > 7,
     },
   ];
@@ -4489,6 +4497,7 @@ export function createHiveGame(o: Opts) {
     Object.assign(today, { down: 0, lost: 0, gathered: 0, honey0: honey, made: 0, spent: 0, stolen: 0, gift: 0, flowers: [], built: 0, cost: 0, loot: 0, came: {}, downPM: 0, inside: 0, traps: 0, broke: 0 });
     usualSaid = false;
     nectar = 0; time = 0; wave = 0; wavesDone = 0;
+    load1 = loadP = 0; runNo = 1; runsToday = runsOf(save); doorK = 0; emptyT = 0; awayK = false;
     stageT = forageT(); nextCloud = 14 * (1 + Math.min(1, save.up.farmer));
     tod = 0;
     views.go({ height: 'meadow' });
@@ -4613,6 +4622,14 @@ export function createHiveGame(o: Opts) {
     foesT = 0;
   };
   const hideFoes = () => { closeMid(); foesUp = false; elFoes.classList.remove('is-on'); foesT = 0; };
+  /** take them in with what they've got. With another run to come they only empty out, and go again */
+  const takeHome = () => {
+    if (!o.runs || phase !== 'forage' || paused || coachHold() || firstFlight.on) return;
+    const good = load1 >= room() * GOOD && swarm.length > 0, done = load1 <= 0.5;
+    if (good) save.fulls = (save.fulls ?? 0) + 1;
+    if (done) runNo = runsToday;
+    goHome(done ? undefined : saidHome(good, save.fulls ?? 0, runsToday - runNo));
+  };
   const goHome = (why = 'Midday. Back to the hive') => {
     phase = 'home'; stickOff();
     enemies.forEach((e) => { if (e.alive) { e.alive = false; burst(e.x, FLY, e.z, 6, '#f1c040'); } }); // the patch's wasps go back to their nest
@@ -4873,6 +4890,23 @@ export function createHiveGame(o: Opts) {
   // ---- the evening ----
   // The day's held, and it's counted and saved before the evening starts. So
   // there's nothing to lose out here, no clock, and going in is up to them
+  // the morning's bar, and the way in, when it's nectar runs
+  const elLoad = o.runs ? $('[data-load]') : null, elHomeB = o.runs ? $<HTMLButtonElement>('[data-take-home]') : null;
+  let barWas = '';
+  const drawLoad = (on: boolean) => {
+    if (!elLoad || !elHomeB) return;
+    elLoad.hidden = !on;
+    elHomeB.hidden = !(on && phase === 'forage') || !!coach || firstFlight.on || (load1 <= 0.5 && runNo === 1);
+    if (!on) return;
+    const all = Math.min(1, load1 / Math.max(1, room())), pc = full() ? 100 : Math.floor(all * 100), p = load1 > 0 ? Math.min(1, loadP / load1) : 0, now = `${pc} ${Math.round(p * 50)}`;
+    write(elHomeB.firstElementChild!, homeSay(load1));
+    if (now === barWas) return;
+    barWas = now;
+    elLoad.style.setProperty('--all', all.toFixed(3)); elLoad.style.setProperty('--n', (all * (1 - p)).toFixed(3));
+    elLoad.classList.toggle('is-all', pc >= 100); elHomeB.classList.toggle('is-all', pc >= 100);
+    write(elLoad.querySelector('b')!, pc >= 100 ? 'Full' : `${pc}%`);
+    elLoad.setAttribute('aria-label', pc >= 100 ? 'The bees are full' : `The bees are ${pc}% full${p > 0.05 ? ', some of it pollen' : ''}`);
+  };
   const elDusk = $('[data-dusk]'), elDuskSay = $('[data-dusk-say]'), elGoIn = $<HTMLButtonElement>('[data-go-in]');
   let tonight: NightReport | null = null, sayT = 0, firefliesSaid = false;
   // sat in the flowers: how long they've been still, where they set off from, who's got something to say and where she is
@@ -6199,6 +6233,7 @@ export function createHiveGame(o: Opts) {
       e.preventDefault();
       if (phase === 'night' && k === 'Enter') { if (!elMorningBtn.disabled) nightNext(); }
       else if (phase === 'build' && k === 'Enter') { unnudge(); afternoon(); }
+      else if (o.runs && phase === 'forage' && k === 'Enter' && elHomeB && !elHomeB.hidden) takeHome();
       else if (phase === 'evening') { if (k === 'Enter') goIn(); else if (settle.on) stroke(Math.max(0, swarm.findIndex((b) => b.landed && !stroked.has(b.w.n)))); }
       else heatBall();
     } else if (k === 'KeyL' && canLeave()) {
@@ -6329,6 +6364,7 @@ export function createHiveGame(o: Opts) {
   on('[data-ap3-back]', apBack);
   on('[data-morning]', nightNext);
   on('[data-go-in]', goIn);
+  if (o.runs) on('[data-take-home]', takeHome);
   on('[data-look-buy]', () => showStep('spend'));
   on('[data-look-back]', closeLook);
   on('[data-share2]', share);
@@ -6521,7 +6557,7 @@ export function createHiveGame(o: Opts) {
     if (!active) return;
     // Everything that's measured is measured here, before anything's changed. Asked for
     // after, each one makes the browser lay the whole page out again there and then: it was half the work in a frame
-    const rr = o.root.getBoundingClientRect(), nr = elNecStat.getBoundingClientRect(), cr = elPolLeg.getBoundingClientRect();
+    const rr = o.root.getBoundingClientRect(), nr = (elLoad ?? elNecStat).getBoundingClientRect(), cr = (elLoad ?? elPolLeg).getBoundingClientRect();
     const tagW = elTag.offsetWidth, tagH = elTag.offsetHeight, nameW = elArrowName.offsetWidth;
     const dt = paused ? 0 : Math.min(0.05, dtRaw) * slow;
     if (phase === 'over') { slow += (1 - slow) * 0.02; ending?.tick(Math.min(0.05, dtRaw)); eve.tick(dt * 4); tod = eve.hour; lean(hive, ending?.down ?? 0); }
@@ -6546,8 +6582,16 @@ export function createHiveGame(o: Opts) {
 
     // ---- stages ----
     if (phase === 'forage') {
-      if (!coachHold() && !firstFlight.on) stageT -= dt;
-      tod = 0.05 + (1 - Math.max(0, stageT) / forageT()) * 0.3;
+      if (o.runs) {
+        // no clock: the sun goes by how much they've brought in. Back at the door with something on them, they go in
+        tod = 0.05 + Math.min(1, (runNo - 1 + load1 / Math.max(1, room())) / runsToday) * 0.3;
+        if (Math.hypot(P.x, P.z) > 5) awayK = true;
+        doorK = awayK && Math.hypot(P.x, P.z) < 2.4 && load1 > room() * 0.2 ? doorK + dt : 0;
+        if (doorK > 0.7) takeHome();
+      } else {
+        if (!coachHold() && !firstFlight.on) stageT -= dt;
+        tod = 0.05 + (1 - Math.max(0, stageT) / forageT()) * 0.3;
+      }
       // time's up: home for midday (the patch's wasps stay with their patch).
       // No foragers left and there's no one to drink, so home early too
       if (stageT <= 0) goHome();
@@ -6565,7 +6609,17 @@ export function createHiveGame(o: Opts) {
       eveningTick(dt);
     } else if (phase === 'home') {
       P.tx = 0; P.tz = -ARC;
-      if (Math.hypot(P.x, P.z + ARC) < 0.6) midday();
+      if (o.runs && runNo < runsToday && swarm.length) {
+        // in at the door and emptied out, then off again
+        if (Math.hypot(P.x, P.z + ARC) < 0.6 && (emptyT += dt) > 0) {
+          const k = Math.exp(-dt * 3.2);
+          load1 *= k; loadP *= k;
+          swarm.forEach((b) => loads.empty(b.w, dt * 2));
+          if (emptyT > 1.5) { load1 = loadP = 0; emptyT = 0; runNo++; doorK = 0; awayK = false; phase = 'forage';
+            patches.forEach((pt) => { if (pt.n < pt.max) { pt.at.forEach((f) => { f.n = Math.min(f.max, f.n + f.max * REFILL); }); pt.n = pt.at.reduce((a, f) => a + f.n, 0); } });
+            toast(`Run ${runNo} of ${runsToday}`, false, true); }
+        }
+      } else if (Math.hypot(P.x, P.z + ARC) < 0.6) midday();
     } else if (phase === 'build') {
       // the first midday: once the reducer's dealt with, the coach shows how to build, and the clock waits for a first defence
       if (!coach && !nudgeOn() && !learned('coach-pm') && stageT > 6) {
@@ -6715,7 +6769,7 @@ export function createHiveGame(o: Opts) {
 
     // over a patch with nectar left, the swarm works it
     let drinking: Patch | null = null;
-    if (phase === 'forage') {
+    if (phase === 'forage' && !full()) {
       for (const pt of patches) if (pt.n > 0 && (pt.x - P.x) ** 2 + (pt.z - P.z) ** 2 < (pt.r + 0.4) ** 2) { drinking = pt; pt.known = true; found(SPECIES[pt.sp].key); if (!today.flowers.includes(SPECIES[pt.sp].name)) today.flowers.push(SPECIES[pt.sp].name); }
     }
     // of an evening they just sit in the flowers. Nothing's drunk
@@ -6855,6 +6909,10 @@ export function createHiveGame(o: Opts) {
     }
     // pollen's what there is to spend
     pollen += pollenIn;
+    if (o.runs && phase === 'forage' && (sipped || pollenIn)) {
+      load1 += sipped + pollenIn; loadP += pollenIn;
+      if (full()) { load1 = room(); toast("They're full. Take them home when you like", false, true); burst(P.x, FLY + 0.2, P.z, 16, '#ffd27a', 1.6); }
+    }
     if (drinking) {
       tagPatch = drinking; tagT = 1.4;
       if (!drank++ && !learned('fly') && !coach) toast('Stay over the flowers. The bees drink while you wait', true);
@@ -6902,7 +6960,7 @@ export function createHiveGame(o: Opts) {
     if (phase === 'forage') {
       // a patch you've flown near is on the map from then on
       for (const pt of patches) if (!pt.known && (pt.x - P.x) ** 2 + (pt.z - P.z) ** 2 < 8 * 8) pt.known = true;
-      if (patches.every((pt) => pt.n <= 0)) { toast('Every patch is dry. Home early'); goHome(); }
+      if (!o.runs && patches.every((pt) => pt.n <= 0)) { toast('Every patch is dry. Home early'); goHome(); }
     }
 
     // ---- the dance: when the swarm's not drinking, a forager shows it where to go next ----
@@ -7750,8 +7808,9 @@ export function createHiveGame(o: Opts) {
     }
     // the haul, flying home
     const gathering = onStage && (phase === 'forage' || phase === 'home');
-    elNecStat.hidden = !(gathering || necPour > 0); // nectar is only nectar until it's home, then it pours into the honey
-    elPol.hidden = !gathering && phase !== 'build';
+    elNecStat.hidden = !((gathering && !elLoad) || necPour > 0); // nectar is only nectar until it's home, then it pours into the honey
+    elPol.hidden = !(gathering && !elLoad) && phase !== 'build';
+    drawLoad(gathering);
     // the top bar only carries what matters now. The hive's health is by the hive in the
     // afternoon, the venom's round the swarm and its size floats over it, so none of them go up here
     elHive.parentElement!.hidden = true;
@@ -7798,7 +7857,7 @@ export function createHiveGame(o: Opts) {
         d.el.remove(); dots.splice(i, 1);
         if (d.k === 'n') flyN -= d.amt; else flyP -= d.amt;
         // a little pulse where it lands, not one per dot
-        const el = d.k === 'n' ? elNecStat : elPolLeg;
+        const el = elLoad ?? (d.k === 'n' ? elNecStat : elPolLeg);
         if (gathering && now - fedAt[d.k] > 140) { fedAt[d.k] = now; el.classList.remove('is-fed'); void el.offsetWidth; el.classList.add('is-fed'); }
         continue;
       }
@@ -7815,7 +7874,7 @@ export function createHiveGame(o: Opts) {
       // it fills up like a jar would, to what a day usually brings in
       elNecStat.style.setProperty('--k', k.toFixed(3));
       elNecStat.classList.toggle('is-usual', k >= 1);
-      if (k >= 1 && phase === 'forage' && !usualSaid) { usualSaid = true; if (season.days?.length) toast("That's a usual day's honey. The rest is extra"); }
+      if (k >= 1 && phase === 'forage' && !usualSaid && !o.runs) { usualSaid = true; if (season.days?.length) toast("That's a usual day's honey. The rest is extra"); }
     }
     write(elPolN, String(grains(shownP))); elPolPlus.hidden = shop;
     basketFill(elPolFill, shop ? 1 : Math.max(0, shownP / 3 - brood));
@@ -7925,14 +7984,15 @@ export function createHiveGame(o: Opts) {
     if (cardT > 0 && (cardT -= dtRaw) <= 0) { elCard.classList.remove('is-on'); cardGap = 2.5; }
     // new guide finds wait for the coach to finish, and never turn up in a fight
     if (cardT <= 0 && (cardGap -= dtRaw) <= 0 && cardQ.length && phase === 'forage' && !coach && !paused && hud.classList.contains('is-playing')) showCard(cardQ.shift()!);
-    write(elClock, phase === 'forage' ? (coachHold() ? `Day ${day}, morning · waiting for you` : stageT > 10 ? clock(`Day ${day}, morning`, stageT) : stageT > 0 ? `Home in ${Math.ceil(stageT)}` : `Day ${day}, midday`)
+    write(elClock, phase === 'forage' && o.runs ? `Day ${day}, morning${runsToday > 1 ? ` · run ${runNo} of ${runsToday}` : ''}`
+      : phase === 'forage' ? (coachHold() ? `Day ${day}, morning · waiting for you` : stageT > 10 ? clock(`Day ${day}, morning`, stageT) : stageT > 0 ? `Home in ${Math.ceil(stageT)}` : `Day ${day}, midday`)
         : phase === 'home' ? `Day ${day}, midday`
           : phase === 'build' ? `Day ${day}, midday`
             : phase === 'defend' ? `Day ${day}, afternoon · ${waves - wavesDone ? `${waves - wavesDone} ${waves - wavesDone === 1 ? 'wave' : 'waves'} to sundown` : 'last of them'}`
               : phase === 'evening' ? `Day ${day - 1}, evening` : '');
     // the time left, as a bar that drains: red for the last 10 seconds, and
     // the last 5 of midday counted down big in the middle
-    const timed = phase === 'forage' || phase === 'defend';
+    const timed = (phase === 'forage' && !o.runs) || phase === 'defend';
     // midday's clock is the Afternoon button: it fills as midday runs out, and goes when it's full
     if (phase === 'build') {
       const waiting = nudgeOn() || coachHold() || choosing(), left = Math.max(0, Math.ceil(stageT));
@@ -7965,7 +8025,7 @@ export function createHiveGame(o: Opts) {
     const meadow = phase === 'forage' || phase === 'home';
     const live = patches.filter((pt) => pt.known && pt.n > 0);
     let aimAt: Patch | null = null;
-    if (phase === 'forage' && !drinking) {
+    if (phase === 'forage' && !drinking && !full()) {
       const danced = patches[dance.patch];
       if (dance.read === 0) aimAt = null; // watch the dance, not the arrow
       else if (danced && danced.n > 0 && danced.danced) aimAt = danced;
@@ -7973,7 +8033,7 @@ export function createHiveGame(o: Opts) {
     }
     waveMsgT = Math.max(0, waveMsgT - dtRaw);
     const hint = coach ? ''
-      : phase === 'home' ? 'Back to the hive for midday'
+      : phase === 'home' ? (o.runs ? '' : 'Back to the hive for midday')
       : phase === 'defend' ? (waveMsgT > 0 && !bare ? waveMsg : '')
       : phase === 'evening' ? (edgeT > 0 ? "That's the hedge. The meadow stops here" : '')
       : phase !== 'forage' ? ''
@@ -7985,6 +8045,7 @@ export function createHiveGame(o: Opts) {
             : drinking ? (learned('drink') ? '' : 'Stay here. The bees are drinking')
               : waggles > 0 && learned('dance') && !learned('hover') && !track.on ? 'A bee wants to dance. Stop in the air'
               : aimAt ? (learned('fly') ? '' : `Fly over the flowers and stay there. ${coarse ? 'Hold and push to fly' : 'They follow the mouse'}`)
+                  : o.runs && !patches.some((pt) => pt.n > 0.05) ? 'The flowers are empty. Take them home'
                   : learned('dance') ? '' : 'Look about. A forager will be along';
     const news = msgT > 0;
     write(elHint, news ? msgText : hint);
@@ -8108,6 +8169,7 @@ export function createHiveGame(o: Opts) {
   // For tests/hive.test.ts only: the state a bot needs to see, and the moves it can make
   const probe = {
     scene, firstFlight, eve, settle, visitors, wildflowers, farm, set weather(k: WeatherKey | null) { weatherSet = k; }, set hour(k: number) { tod = todShown = k; },
+    get run() { return { load: load1, room: room(), no: runNo, of: runsToday, full: full() }; }, set load(k: number) { load1 = k * room(); loadP = load1 * 0.2; }, takeHome,
     P, enemies, patches, towers, today, save, mouseAt, aimV: aimV0, RING_ORDER, TOWERS,
     get swarm() { return swarm; }, swarmMesh, loads, dance, get waggles() { return waggles; }, set left(n: number) { stageT = n; }, get phase() { return phase; }, get day() { return day; }, set day(n: number) { day = n; }, get bees() { return swarm.length; }, get base() { return base; }, set base(v: number) { base = v; }, get cell() { return cell; }, set cell(v: 0 | 1 | 2) { cell = v; }, night, evening, goIn,
     get hp() { return hiveHp; }, set hp(v: number) { hiveHp = v; }, get honey() { return honey; }, set honey(v: number) { honey = v; }, get mites() { return mites; }, set mites(v: number) { mites = v; }, get queens() { return queens; }, set queens(v: number) { queens = v; },

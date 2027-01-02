@@ -15,7 +15,7 @@ for name in "aims and builds" "aims, builds nothing" "never touches the controls
 done
 # the rules with no page to them, quick enough to share one
 i=$((i + 1))
-CI=1 bun test tests/course.test.ts tests/deeds.test.ts tests/evening.test.ts tests/family.test.ts tests/fate.test.ts tests/farm.test.ts tests/flight.test.ts tests/flora.test.ts tests/honey.test.ts tests/mix.test.ts tests/pace.test.ts tests/raids.test.ts tests/roll.test.ts tests/song.test.ts tests/winter.test.ts >"$out/$i" 2>&1 &
+CI=1 bun test tests/course.test.ts tests/deeds.test.ts tests/evening.test.ts tests/family.test.ts tests/fate.test.ts tests/farm.test.ts tests/flight.test.ts tests/flora.test.ts tests/honey.test.ts tests/mix.test.ts tests/pace.test.ts tests/raids.test.ts tests/roll.test.ts tests/runs.test.ts tests/song.test.ts tests/winter.test.ts >"$out/$i" 2>&1 &
 pids="$pids $!"
 fail=0
 i=0
