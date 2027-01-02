@@ -181,8 +181,12 @@
     "save": "two",
     "steps": [
       [
+        "title settings",
+        "await tap('[data-title-saves]', 700); if (!document.querySelector('[data-saves-menu]').hidden) throw new Error('title from the title');"
+      ],
+      [
         "settings",
-        "await tap('[data-title-look]', 900); await tap('[data-ap3-saves]', 700);"
+        "await tap('[data-saves-back]', 700); if (document.querySelector('[data-menu]').hidden) throw new Error('not back on the title'); await tap('[data-title-look]', 900); await tap('[data-ap3-saves]', 700);"
       ],
       [
         "queens pictures",

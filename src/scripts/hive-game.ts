@@ -2017,7 +2017,7 @@ export function createHiveGame(o: Opts) {
     <button type="button" class="hg-pan is-right" data-pan="1" aria-label="Look right" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
     <div class="hg-radial" data-radial role="group" aria-label="Build on this ring" hidden></div>
     <div class="hg-title" data-menu>
-      <button type="button" class="hg-ap3-back" data-exit aria-label="${o.exitLabel}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button type="button" class="hg-ap3-back" data-title-saves aria-label="Settings and saves">${ICON.gear}</button>
       <button type="button" class="hg-ap3-back hg-soundb" data-music></button>
       <div class="hg-title-name" data-title-name><p>A game about keeping bees</p><h1>Hold the hive<span class="dot">.</span></h1></div>
       <div class="hg-title-go" data-title-go>
@@ -4354,14 +4354,15 @@ export function createHiveGame(o: Opts) {
     });
   };
   const switchSlot = (n: number) => { useSlot(n); Object.assign(save, load()); };
-  // the saves list opens from the apiary or from the pause menu, and Back goes back there
+  // the saves list opens from the title, the apiary or the pause menu, and Back goes back there
   const openSaves = () => {
     savesAsk = 0;
     // from the apiary it has the ways out too. The pause menu has its own
     $('[data-saves-title]').innerHTML = `${paused ? 'Saves' : 'Settings'}<span class="dot">.</span>`;
     $('[data-saves-leave]').hidden = paused;
+    $('[data-saves-menu]').hidden = onTitle();
     savesList(); views.open({ height: views.at.height, sheet: 'saves' }); };
-  const savesBack = () => { savesAsk = 0; if (views.back().sheet !== 'pause') home(); };
+  const savesBack = () => { savesAsk = 0; const to = views.back().sheet; if (to === 'menu') menu(); else if (to !== 'pause') home(); };
   // ---- the pause menu ----
   // Menu (or Esc) mid-day stops everything and opens the book, the saves and
   // the way out; Carry on (or Esc again) puts the day back as it was
@@ -6111,7 +6112,7 @@ export function createHiveGame(o: Opts) {
       return;
     }
     if (sheet === 'menu') {
-      if (down && k === 'Escape') o.onExit();
+      if (down && k === 'Escape') openSaves();
       else if (down && k === 'Enter' && !(e.target as HTMLElement).closest?.('button')) { e.preventDefault(); titleGo(); }
       return;
     }
@@ -6256,7 +6257,7 @@ export function createHiveGame(o: Opts) {
   };
   elSee.addEventListener('click', (e) => { e.stopPropagation(); see(); });
   elGuideB.addEventListener('click', (e) => { e.stopPropagation(); elGuideB.blur(); openGuide(); }); // or Space would press it again
-  on('[data-exit]', o.onExit);
+  on('[data-title-saves]', () => openSaves());
   on('[data-start]', titleGo);
   on('[data-title-look]', titleLook);
   elMenu.addEventListener('click', (e) => { if (!(e.target as HTMLElement).closest('button, .hg-challenge')) titleLook(); });
