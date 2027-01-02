@@ -2115,8 +2115,9 @@ export function createHiveGame(o: Opts) {
             <p data-flight-text></p>
           </section>
           <section data-step="spend" hidden>
-            <p class="hg-bank"><i class="hg-gr"></i><span>Pollen</span> <b data-bank>0</b><small data-bank-jar></small></p>
+            <p class="hg-bank"><i class="hg-gr"></i><span>Pollen</span> <b data-bank>0</b></p>
             <ul class="hg-jobs" data-jobs></ul>
+            <div class="hg-job-is" data-job-is aria-live="polite"></div>
           </section>
         </div>
         <div class="hg-actions hg-night-actions"><button type="button" class="hg-primary hg-night-go" data-morning><span data-morning-t>Next</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>${coarse ? '' : '<kbd>Enter</kbd>'}</button><button type="button" class="hg-look-buy" data-look-buy hidden>Spend pollen</button><ol class="hg-stepdots" data-night-dots aria-hidden="true"></ol></div>
@@ -4683,13 +4684,13 @@ export function createHiveGame(o: Opts) {
     if (!box || step !== 'tally') return;
     if (e.clientX - box.left < box.width * 0.3) { if (page) { page--; drawPage(); } } else nightNext();
   });
-  // What pollen can buy: a list with nothing hidden, each line saying what it
-  // does, with its price on the button that buys it
+  // What pollen can buy: each only its picture, its name and its price. Pressing 1 says what it does, in 1 place
+  // under them all, and the button there buys it
   type Job = { key: string; name: string; what: string; cost: number; lvl: number; max: number; done: string; buy: () => void };
   const elJobs = $('[data-jobs]');
-  const BEE_ART = '<ellipse cx="12" cy="14.5" rx="4" ry="5.5"/><path d="M8.300 13h7.400M8.400 16.500h7.200"/><circle cx="12" cy="7" r="2.300"/><path d="M9 11C5 7 2.500 9 3 11s3.500 2 5.500 1.500M15 11c4-4 6.500-2 6 0s-3.500 2-5.500 1.500"/>';
+  let jobAt = '';
   const JOB_ART: Record<string, string> = {
-    raise1: BEE_ART, raise5: BEE_ART,
+    raise1: '<path d="M12 3l7.800 4.500v9L12 21l-7.800-4.500v-9z"/><path d="M12 8.500v7M8.500 12h7"/>',
     bees: '<ellipse cx="12" cy="14.5" rx="4" ry="5.5"/><path d="M8.3 13h7.4M8.4 16.5h7.2"/><circle cx="12" cy="7" r="2.3"/><path d="M9 11C5 7 2.5 9 3 11s3.5 2 5.5 1.5M15 11c4-4 6.5-2 6 0s-3.5 2-5.5 1.5"/>',
     stings: '<path d="M12 3c4 5 5.5 7.5 5.5 10.5a5.5 5.5 0 0 1-11 0C6.5 10.5 8 8 12 3z"/><path d="M9.5 14a2.6 2.6 0 0 0 2.5 2.5"/>',
     heat: '<path d="M12 3c1 4 5 5.5 5 10.5a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5.3 1.5 1 2 1.7 2.2C10.5 8.5 10.5 6 12 3z"/>',
@@ -4712,12 +4713,12 @@ export function createHiveGame(o: Opts) {
     storeRun(snapshot());
     afterBuy('', cost, was);
   };
-  const raiseJob = (n: number): Job => ({
-    key: `raise${n}`, name: n === 1 ? 'Raise a bee' : `Raise ${n} bees`, cost: BEE_COST * n, lvl: 0, max: 0, done: base + n > MAX_SWARM ? "The hive's full." : '', buy: () => raise(n),
-    what: n === 1 ? `1 more to feed over winter: ${perBee()}g.` : `${n} more to feed: ${perBee() * n}g.`,
+  const raiseJob = (): Job => ({
+    key: 'raise1', name: 'Raise a bee', cost: BEE_COST, lvl: 0, max: 0, done: base + 1 > MAX_SWARM ? "The hive's full." : '', buy: () => raise(1),
+    what: `1 more to feed over winter: ${perBee()}g.`,
   });
   const jobs = (): Job[] => [
-    ...(look ? [] : [raiseJob(1), ...(save.pol >= BEE_COST * 5 && base + 5 <= MAX_SWARM ? [raiseJob(5)] : [])]),
+    ...(look ? [] : [raiseJob()]),
     ...upsShown().map((u): Job => {
       const lvl = save.up[u.key], cost = u.cost(lvl), what = u.key === 'bees' && has('comb') ? u.what(lvl + 2) : u.what(lvl);
       return { key: u.key, name: u.name, what: lvl >= u.max ? '' : `${what}.`, cost, lvl, max: u.max, done: lvl >= u.max ? 'As good as it gets.' : '', buy: () => {
@@ -4746,23 +4747,26 @@ export function createHiveGame(o: Opts) {
     }]),
   ];
   const drawJobs = () => {
-    $('[data-bank-jar]').innerHTML = look ? '' : outlook(jarNowIs(), beesNow(), due ? 0 : nightsTo(day));
-    const held = (document.activeElement as HTMLElement | null)?.dataset?.job;
-    elJobs.innerHTML = jobs().map((j) => {
-      const short = j.cost - grains(save.pol), pips = j.max ? `<span class="hg-up-lvl" role="img" aria-label="Level ${j.lvl} of ${j.max}">${Array.from({ length: j.max }, (_, i) => `<i${i < j.lvl ? ' class="on"' : ''}></i>`).join('')}</span>` : '';
-      const end = j.done ? '<span class="hg-job-done"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>Done</span>'
-        : `<button type="button" class="hg-job-buy" data-job="${j.key}" aria-label="${j.name}, ${j.cost} pollen${short > 0 ? `, ${short} short` : ''}"${short > 0 ? ' disabled' : ''}><span><i class="hg-gr"></i>${j.cost}</span>${short > 0 ? `<small>${short} short</small>` : ''}</button>`;
-      return `<li class="hg-job${j.done ? ' is-done' : short > 0 ? '' : ' is-can'}"><svg viewBox="0 0 24 24" aria-hidden="true">${JOB_ART[j.key]}</svg><div><h3>${j.name}${pips}</h3><p>${j.done || j.what}</p></div>${end}</li>`;
-    }).join('');
-    // bought it, and it's still there to buy again: the keyboard stays on it
-    if (held) (elJobs.querySelector<HTMLElement>(`[data-job="${held}"]:not(:disabled)`) ?? elNight.querySelector<HTMLElement>('.hg-night-actions button:not([hidden]):not(.hg-more)'))?.focus({ preventScroll: true });
+    const all = jobs(), at = all.find((j) => j.key === jobAt) ?? all[0], n = grains(save.pol), short = at.cost - n;
+    const held = (document.activeElement as HTMLElement | null)?.dataset;
+    elJobs.innerHTML = all.map((j) => `<li><button type="button" class="hg-job${j.done ? ' is-done' : j.cost > n ? '' : ' is-can'}" data-job="${j.key}" aria-pressed="${j === at}" aria-label="${j.name}, ${j.done ? 'done' : `${j.cost} pollen`}"><svg viewBox="0 0 24 24" aria-hidden="true">${JOB_ART[j.key]}</svg><b>${j.name}</b><span>${j.done ? 'Done' : `<i class="hg-gr"></i>${j.cost}`}</span></button></li>`).join('');
+    // what the one picked does, and the button for it. Raising a bee is 1 more to feed, so that's where the winter's told
+    $('[data-job-is]').innerHTML = `<div><h3>${at.name}${at.max ? ` <small>Level ${at.lvl} of ${at.max}</small>` : ''}</h3><p>${at.done || at.what}</p>${at.key === 'raise1' ? `<p>${outlook(jarNowIs(), beesNow(), due ? 0 : nightsTo(day))}.</p>` : ''}</div>${at.done ? '' : `<button type="button" class="hg-job-buy" data-job-buy${short > 0 ? ' disabled' : ''} aria-label="${at.key === 'raise1' ? at.name : `Buy ${at.name}`}, ${at.cost} pollen">${short > 0 ? `${short} short` : `${at.key === 'raise1' ? 'Raise' : 'Buy'}<span><i class="hg-gr"></i>${at.cost}</span>`}</button>`}`;
+    // it's all been drawn again, so the keyboard goes back to where it was
+    const to = held?.job ? `[data-job="${held.job}"]` : held?.jobBuy !== undefined ? '[data-job-buy]:not(:disabled)' : '';
+    if (to) (elNight.querySelector<HTMLElement>(to) ?? elJobs.querySelector<HTMLElement>(`[data-job="${at.key}"]`))?.focus({ preventScroll: true });
   };
   elJobs.addEventListener('click', (e) => {
     const b = (e.target as Element).closest<HTMLElement>('[data-job]');
     if (!b) return;
     e.stopPropagation();
-    const j = jobs().find((x) => x.key === b.dataset.job);
-    if (j && !j.done && step === 'spend' && (look || phase === 'night') && grains(save.pol) >= j.cost) j.buy();
+    jobAt = b.dataset.job!; drawJobs();
+  });
+  $('[data-job-is]').addEventListener('click', (e) => {
+    if (!(e.target as Element).closest('[data-job-buy]')) return;
+    e.stopPropagation();
+    const all = jobs(), j = all.find((x) => x.key === jobAt) ?? all[0];
+    if (!j.done && step === 'spend' && (look || phase === 'night') && grains(save.pol) >= j.cost) j.buy();
   });
   // The night's rules, with nothing about how it looks: bank the honey, raise
   // the young, let the old go, grow the mites, and move on to tomorrow

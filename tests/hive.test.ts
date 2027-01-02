@@ -162,11 +162,13 @@ test('inside the hive at night: the lost are named, and pollen buys upgrades', a
   probe.save.pol = 50; probe.save.bank = 500;
   for (let i = 0; i < 4 && (root.querySelector('[data-step="spend"]') as HTMLElement).hidden; i++) (root.querySelector('[data-morning]') as HTMLElement).click();
   (root.querySelector('[data-job="stings"]') as HTMLElement).click();
+  (root.querySelector('[data-job-buy]') as HTMLElement).click();
   // the day's on her page, for the records
   expect(probe.save.line[0].deeds).toMatchObject({ full: true, last: 1, lost: probe.today.lost });
   expect([probe.save.pol, probe.save.bank]).toEqual([44, 500]); // honey's never spent
   const had = probe.base;
   (root.querySelector('[data-job="raise1"]') as HTMLElement).click();
+  (root.querySelector('[data-job-buy]') as HTMLElement).click();
   expect([probe.save.pol, probe.base]).toEqual([41, had + 1]);
   expect(probe.save.up.stings).toBe(1);
 });
@@ -553,6 +555,7 @@ test('looking inside a hive buys upgrades, and changes nothing else about it', a
   expect($('[data-step="spend"]').hidden).toBe(false);
   expect(root.querySelector('[data-job="treat"]')).toBeNull(); // that's a job for the night
   click('[data-job="stings"]');
+  click('[data-job-buy]');
   expect(probe.save.up.stings).toBe(1);
   expect(probe.save.pol).toBeLessThan(50);
   esc(); esc();

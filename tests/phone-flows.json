@@ -126,7 +126,11 @@
       ],
       [
         "night spend",
-        "for (let i = 0; i < 4 && document.querySelector('[data-jobs]').offsetParent === null; i++) { if (document.querySelector('[data-morning]').disabled) await tap('[data-step=\"queen\"]:not([hidden]) [data-queen-do=keep], [data-step=\"gift\"]:not([hidden]) button', 500); await tap('[data-morning]', 800); }"
+        "for (let i = 0; i < 10 && document.querySelector('[data-jobs]').offsetParent === null; i++) { if (document.querySelector('[data-morning]').disabled) await tap('[data-step=\"queen\"]:not([hidden]) [data-queen-do=keep], [data-step=\"gift\"]:not([hidden]) button', 500); await tap('[data-morning]', 800); } if (document.querySelector('[data-jobs]').offsetParent === null) throw new Error('never got to spending');"
+      ],
+      [
+        "night spend picked",
+        "await tap('[data-job=farmer]', 300); if (document.querySelector('[data-job=farmer]').getAttribute('aria-pressed') !== 'true') throw new Error('not picked');"
       ]
     ]
   },
