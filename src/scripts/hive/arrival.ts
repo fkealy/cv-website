@@ -79,7 +79,7 @@ export type ArrivalDeps = {
   /** the shed's own panel, behind all this */
   room: HTMLElement;
   shed: {
-    load: () => void;
+    /** start fetching it */ fetch: () => void; load: () => void;
     /** put what's on its walls there. They need to be on the screen first, to be measured */
     draw: () => void;
     /** stand somewhere in it. null: as it was */
@@ -739,7 +739,7 @@ export function createArrival(root: HTMLElement, d: ArrivalDeps) {
 
   return {
     /** the hut's front is what a first game sees next, so it's fetched while they look at the title */
-    soon: () => { if (innerWidth) { wide = Math.min(innerWidth, innerHeight) >= 600 && innerWidth / innerHeight > 0.9; new Image().src = `${DIR}${wide ? 'front-wide' : 'front'}.webp`; } },
+    soon: () => { if (innerWidth) { wide = Math.min(innerWidth, innerHeight) >= 600 && innerWidth / innerHeight > 0.9; new Image().src = `${DIR}${wide ? 'front-wide' : 'front'}.webp`; d.shed.fetch(); } },
     start,
     stop,
     /** Enter and the space bar do the 1 thing there is to do, or hurry it along */

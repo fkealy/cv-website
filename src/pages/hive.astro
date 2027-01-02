@@ -423,7 +423,8 @@ import '../styles/hive/print.css';
   .hg-shed-view.is-real .hg-shed-it { transform-style: preserve-3d; }
   .hg-shed-view.is-real .hg-shed-tag { transform: translateZ(1px) var(--face); } /* the signs always face you */
   .hg:has(.hg-shed:not([hidden])) .hg-bar, .hg:has(.hg-colony:not([hidden])) .hg-bar { visibility: hidden; } /* or it's seen through the window, and behind a page */
-  .hg-shed-view.is-real .hg-shed-wall > img:not([data-its='order'], [data-its='sheet']) { display: none; }
+  .hg-shed-view.is-real .hg-shed-wall > img:not([data-flat]) { display: none; }
+  .hg-shed-room.is-old { transition: opacity 1.6s; } .hg-shed-room.is-old.is-going { opacity: 0; } /* the dust, going */
   .hg-shed-wall > img { position: absolute; max-width: none; pointer-events: none; }
   .hg-shed-wall > img:not([src]) { visibility: hidden; }
   .hg-shed-wall > img.is-going { opacity: 0; transition: opacity 1.6s; }

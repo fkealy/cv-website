@@ -11,6 +11,7 @@
 #   $B -b --factory-startup -P models/shed.py -- out=<dir> state=full things=all [ppm=520] [spp=24]
 #   bun models/shed-sheet.ts <dir>    puts them in public/assets/hive/shed/, and says where everything is
 #
+# state=lived is the dusty one with your own things in as well: only models/shed-room.py wants that.
 # Parcels, the first box of bees, the catalogue and the sheet are in the bare one, and the rest in full.
 # ppm is pixels to a metre: 200 with spp=16 is a quick look, about a minute each. The real thing
 # is about 15 minutes each. faces=door only does that wall (faces= does none), things=order,map only
@@ -568,7 +569,7 @@ if arg.get('state') == 'desk':   # big enough for a phone
     sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'; sc.view_settings.exposure = .1; R.image_settings.file_format = 'PNG'; R.filepath = OUT + '/desk.png'; bpy.ops.render.render(write_still=True); sys.exit()
 # ---- the room ----
 # Everything so far is on 1 long bench, as if it was all against the back wall. This stands it round the 4.
-STATE = arg.get('state', 'bare'); BARE = STATE != 'full'; ORDER = STATE == 'order'; WIDE = int(arg.get('wide', 400)); FACES = arg.get('faces', 'bench,queens,door,shelves').split(',')
+STATE = arg.get('state', 'bare'); BARE = STATE != 'full'; LIVED = STATE == 'lived'; ORDER = STATE == 'order'; WIDE = int(arg.get('wide', 400)); FACES = arg.get('faces', 'bench,queens,door,shelves').split(',')
 bpy.context.view_layer.update(); H = 2.0; C = V((0, -H, 0)); ROOF = 2.78
 name = lambda o: o.data.materials[0].name if getattr(o.data, 'materials', None) and len(o.data.materials) and o.data.materials[0] else ''
 def off(obs):
@@ -590,6 +591,11 @@ off([o for o in W0 if name(o) == 'sun'])
 if BARE:
     off([o for o in W0 if name(o) not in KEEP]); [off(SETS[n]) for n in SETS if n not in ('wall', 'top', 'front', 'sill', 'lamp1')]
     off([o for o in SETS['top'] if name(o) not in ('bench', 'felt')]); [off(n) for n in NUCS]
+    if LIVED:   # dusty, with what's yours in it as well, for the real room (shed-room.py), which shows what's there
+        for n, dx in (('radio', -.96), ('guide', -.16), ('slate', -.12), ('post2', .03)):
+            move(SETS[n], T(dx, 0, 0))
+            for o in SETS[n]: o.hide_render = False
+        for o in MAPS + SETS['suit'] + B_: o.hide_render = False
 else:
     off(SETS['under']); off(SETS['shelf'] + SETS['tank'] + SETS['smoker'] + SETS['lids'] + SETS['radio'] + SETS['hive'] + SETS['comb'] if 'comb' in SETS else SETS['shelf'] + SETS['tank'] + SETS['smoker'])
     move(SETS['crock'], T(1.72, 0, 0)); move(SETS['radio'], T(-.96, 0, 0)); move(SETS['guide'], T(-.16, 0, 0)); move(SETS['slate'], T(-.12, 0, 0)); move(SETS['mug'], T(.16, 0, 0)); move(SETS['post2'], T(.03, 0, 0))
@@ -679,7 +685,7 @@ with wallside('door', 2):
         for x, y, z, a, b, c, t in ((-1.22, -.25, LOWZ + .02, .48, .34, .26, .10), (-1.18, -.24, LOWZ + .28, .29, .22, .12, -.17)):
             with made(T(x, y, z, t)): box(0, 0, c / 2, a, b, c, KRAFT, .008, knots=0); [tube([(p * a / 2 * 1.01 if q else 0, 0 if q else p * b / 2 * 1.01, 0.0) if 0 else (0, 0, c + .003), (0, 0, c + .003)], .001, TWINE) for p in (1,) for q in (1,)]; box(0, 0, c / 2, a + .004, .006, c + .004, TWINE, .001, knots=0); box(0, 0, c / 2, .006, b + .004, c + .004, TWINE, .001, knots=0); box(a * .26, -b * .20, c + .002, .10, .07, .002, CREAM, .0005, (0, 0, .1), knots=0)
 if BARE: thing('order', [o for o in coll.objects if o not in BEFORE])
-if not BARE:
+if not BARE or LIVED:
     move(SETS['suit'], turn(2) @ T(.47 - SX, 0, -.22)); move(MAPS, turn(2) @ T(-.31 - MAPX, -.045, -.40)); thing('suit', SETS['suit']); thing('map', MAPS)
 # a letter-sized booklet on the bench: the catalogue
 B4 = set(coll.objects)
@@ -699,8 +705,15 @@ if BARE:
         for f in range(1, 46): sc.frame_set(f)
         bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); me_ = bpy.data.meshes.new_from_object(sh.evaluated_get(dg)); sh.modifiers.clear(); sh.data = me_; bench_.hide_render = True; thing('sheet', [b0, sh])
 # ---- dust: a film on everything, and thick on whatever faces up ----
+if LIVED:   # but not on what's yours
+    for n_ in ('guide', 'slate', 'radio', 'post2'): thing(n_, SETS[n_])
+    YOURS = {}
+    for o in [o for n_ in ('guide', 'slate', 'radio', 'post2', 'suit', 'map', 'catalogue') for o in THINGS[n_]]:
+        for i, m in enumerate(getattr(o.data, 'materials', None) or ()):
+            if m: o.data.materials[i] = YOURS.setdefault(m.name, m.copy())
 if BARE:
     for m in bpy.data.materials:
+        if LIVED and m in YOURS.values(): continue
         if not m.use_nodes or m in (COB, FIL, felt, GLASS, KRAFT, TWINE, *W_NUC) or m.name == 'sun' or m.name == 'cat' or 'Principled BSDF' not in m.node_tree.nodes: continue
         g = G(m); geo = g.new('NewGeometry'); up = g.step(g.xyz(geo.outputs['Normal'])[2], .45, .95); n1 = g.step(g.noise(geo.outputs['Position'], (5, 5, 5), 5, .65), .30, .62, (.45, 1)); n2 = g.noise(geo.outputs['Position'], (240, 240, 240), 2)
         i = g.b.inputs['Base Color']; was = i.links[0].from_socket if i.links else tuple(i.default_value)[:3]

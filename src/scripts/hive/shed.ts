@@ -12,13 +12,13 @@
 // pages.ts), so moving in (`near`) is only getting nearer.
 // This only draws it and turns it: what a touch does is the game's.
 //
-// Once it's been swept (the 3rd day on), it's a real room (`room.ts`). You stand in the middle of it: drag to look
+// And it's a real room (`room.ts`), 1 before it's been swept and 1 after (the 3rd day on). You stand in the middle of it: drag to look
 // round, and up and down a bit, and press a thing to go up to it. There's no walking about, as everything in it is
 // 1 press away. What you press is the same, hung in the same places, only turned with the room's own camera (`place`)
 // and as far out from the wall as the thing itself is
 // (`OUT`). If the room won't load, it's the flat pictures as before.
 import { ON_WALL } from './poster';
-import { createRoom, type Room } from './room';
+import { createRoom, type Room, type Which } from './room';
 import { letGo, solidShelf } from './shelf-solid';
 import { PICS, ROOM, THINGS, type WallName, WALLS } from './shed-where';
 
@@ -105,9 +105,8 @@ export function createShed(root: HTMLElement, still: boolean) {
   const $ = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
   // ---- the real room ----
   const P0 = ROOM.half, restAt = (deg: number) => (Math.abs(wrap(deg)) < 45 ? -4 : 0); // where you look when you've just turned to a wall: a touch down at the bench, and straight at the rest
-  const canvas = document.createElement('canvas');
-  canvas.className = 'hg-shed-room';
-  let room: Room | null = null, canRoom = typeof WebGL2RenderingContext !== 'undefined', real = false;
+  let canvas: HTMLCanvasElement | null = null, room: Room | null = null, which: Which | null = null; const canRoom = typeof WebGL2RenderingContext !== 'undefined';
+  let real = false;
   /** where your eyes are, from the middle of the room, and how far up you're looking (degrees) */
   const eye = { x: 0, y: 0, z: 0 };
   let pitch = 0;
@@ -115,27 +114,46 @@ export function createShed(root: HTMLElement, still: boolean) {
   let look: ShedLook | null = null;
 
   // ---- the pictures ----
-  let asked = false, dusty: boolean | null = null;
+  let asked = false, dusty: boolean | null = null, late = false, gone = false, ready: Promise<void> = Promise.resolve();
   const fetchPic = (i: HTMLImageElement, name: string) => { const src = `${DIR}${name}${SET}`; if (i.getAttribute('src') !== src) i.src = src; return i.decode?.().catch(() => {}); };
   /** what's in it now, and nothing that isn't */
-  let loading: Promise<void> | null = null;
+  let loading: Which | null = null;
+  const cant = new Set<Which>();
+  const comes = (to: Which) => {
+    loading = to;
+    const c = document.createElement('canvas'); c.className = 'hg-shed-room';
+    return createRoom(c, still, to).then((r) => {
+      loading = null;
+      if (gone) { r.gone(); return; }
+      const old = room, was = canvas;
+      if (old && was && real && W && !still && !root.hidden) { // it's had a sweep while you're stood in it
+        const pic = old.still(); pic.className = 'hg-shed-room is-old'; view.prepend(pic);
+        setTimeout(() => { pic.classList.add('is-going'); setTimeout(() => pic.remove(), 1700); }, 700);
+      }
+      room = r; canvas = c; which = to;
+      if (real) { view.prepend(c); view.classList.remove('is-solid'); if (size) solid(); }
+      was?.remove(); old?.gone();
+    }, () => { loading = null; cant.add(to); }); // 1 that won't load doesn't stop the other
+  };
   const dress = (): Promise<void> => {
     if (!asked || !look) return Promise.resolve(); // what's in it says which shed to fetch, so `draw` comes before `load`
-    const l = look, was = dusty, now = !!l?.dusty, wants = !!l && !now && !l.first && canRoom;
-    if (wants && !room) {
-      loading ??= createRoom(canvas, still).then((r) => { room = r; }, () => { canRoom = false; });
-      return loading.then((): Promise<void> => dress());
+    const l = look, was = dusty, now = !!l?.dusty, need: Which = now ? 'bare' : 'room';
+    if (canRoom && !cant.has(need) && which !== need && !late) {
+      if (loading) return ready;
+      const here = comes(need).then((): Promise<void> => { late = false; return dress(); });
+      // the start of the game doesn't wait for a slow one: it has the flat pictures till it's there
+      return ready = l.first ? Promise.race([here, new Promise<void>((r) => { setTimeout(() => { if (loading) { late = true; void dress().then(r); } }, 7000); })]) : here;
     }
-    setReal(wants);
+    setReal(canRoom && which === need);
     dusty = now;
     const on: Record<Pic, boolean> = {
       catalogue: true, sheet: !!l?.covered, radio: !l?.covered, guide: !l?.first, slate: !l?.first, post1: !!l && !l.first && l.post[0] < 2, post2: !!l && !l.first && l.post[0] > 1,
       nuc1: !!l && l.spares > 0, nuc2: !!l && l.spares > 1, nuc3: !!l && l.spares > 2, suit: !!l?.suit, nuc: !!l?.first, map: !l?.first, order: !!l?.order, tank: !!l?.jars, smoker: !!l && !l.first && !l.dusty,
     };
     if (real) {
-      for (const k of ['radio', 'suit', 'nuc1', 'nuc2', 'nuc3', 'tank'] as const) room!.show(k, on[k]);
-      // the 2 that are only here for a day or so are still pictures
-      return Promise.all((['order', 'sheet'] as const).map((k) => { const i = $<HTMLImageElement>(`[data-its="${k}"]`); i.hidden = !on[k]; return on[k] ? fetchPic(i, i.dataset.shedPic!) : undefined; })).then(() => {});
+      for (const k of Object.keys(PICS) as Pic[]) room!.show(k, on[k] || (k === 'post2' && on.post1));
+      // anything this room has no model of is still a picture
+      return Promise.all([...root.querySelectorAll<HTMLImageElement>('[data-its]')].map((i) => { const k = i.dataset.its as Pic, flat = on[k] && !room!.boxes[k] && k !== 'post1' && k !== 'smoker'; i.hidden = !flat; i.toggleAttribute('data-flat', flat); return flat ? fetchPic(i, i.dataset.shedPic!) : undefined; })).then(() => {});
     }
     const wait: (Promise<void> | undefined)[] = [];
     root.querySelectorAll<HTMLImageElement>('[data-shed-wall]').forEach((i) => {
@@ -190,8 +208,8 @@ export function createShed(root: HTMLElement, still: boolean) {
   /** and where that is on the screen. z is how far in front of you */
   const toScreen = (p: { x: number; y: number; z: number }) => {
     const dx = p.x - eye.x, dy = p.y - eye.y, dz = p.z - eye.z, c = Math.cos(a * RAD), q = Math.sin(a * RAD), cp = Math.cos(pitch * RAD), sp = Math.sin(pitch * RAD);
-    const x = dx * c - dz * q, z = dx * q + dz * c, y = dy * cp + z * sp, far = -(z * cp - dy * sp), f = (u * P0) / Math.max(0.02, far);
-    return { x: W / 2 + x * f, y: H / 2 - y * f, z: far };
+    const x = dx * c - dz * q, z = dx * q + dz * c, y = dy * cp + z * sp, far = -(z * cp - dy * sp), l = lens(), f = (u * P0 * l.k) / Math.max(0.02, far);
+    return { x: W / 2 + l.x + x * f, y: H / 2 + l.y - y * f, z: far };
   };
   /** how far out from its wall each thing is. What isn't here is on the wall itself */
   const OUT: Partial<Record<string, number>> = { radio: 0.25, guide: 0.38, catalogue: 0.42, post: 0.36, slate: 0.2, nucs: 0.28, jars: 0.27, order: 0.25, sheet: 0.33 };
@@ -212,8 +230,8 @@ export function createShed(root: HTMLElement, still: boolean) {
   const setReal = (on: boolean) => {
     if (on === real) return;
     real = on;
-    stop(); stood = null; Object.assign(eye, { x: 0, y: 0, z: 0 }); pitch = on ? restAt(a) : 0;
-    if (on && !canvas.isConnected) view.prepend(canvas);
+    stop(); Object.assign(eye, { x: 0, y: 0, z: 0 }); pitch = on ? (stood ? -(stood.down ?? 0) : restAt(a)) : 0;
+    if (on && canvas && !canvas.isConnected) view.prepend(canvas);
     view.classList.toggle('is-real', on);
     measure(); hang(); move();
     view.classList.remove('is-solid'); if (on && size) solid();
@@ -222,12 +240,12 @@ export function createShed(root: HTMLElement, still: boolean) {
   /** the walls, where the room's camera has them */
   const place = () => {
     const P = u * P0, seen = (i: number) => [-2, -1, 0, 1, 2].some((x) => [-1.4, 0, 1.3].some((y) => { const q = toScreen(onWall(i, x, y)); return q.z > 0.05 && q.x > -W * 0.3 && q.x < W * 1.3 && q.y > -H * 0.3 && q.y < H * 1.3; }));
-    const from = `perspective(${P}px) translateZ(${P}px) rotateX(${pitch.toFixed(3)}deg) rotateY(${(-a).toFixed(3)}deg) translate3d(${(-eye.x * u).toFixed(2)}px, ${(eye.y * u).toFixed(2)}px, ${(-eye.z * u).toFixed(2)}px)`;
+    const l = lens(), from = `${stood ? `translate(${l.x.toFixed(2)}px, ${l.y.toFixed(2)}px) scale(${l.k}) ` : ''}perspective(${P}px) translateZ(${P}px) rotateX(${pitch.toFixed(3)}deg) rotateY(${(-a).toFixed(3)}deg) translate3d(${(-eye.x * u).toFixed(2)}px, ${(eye.y * u).toFixed(2)}px, ${(-eye.z * u).toFixed(2)}px)`;
     walls.forEach((w, i) => { const on = seen(i); w.style.visibility = on ? '' : 'hidden'; if (!on) return; w.style.transform = `${from} rotateY(${i * 90}deg) translateZ(${-P}px)`; w.style.setProperty('--face', `rotateY(${(a - i * 90).toFixed(2)}deg) rotateX(${(-pitch).toFixed(2)}deg)`); });
     // the signs stay the size you can read, however near you are
     for (const h of hung) { const k = Math.round(Math.max(0.3, Math.min(1.7, (toScreen(onWall(h.i, h.x, h.y, h.out)).z / (P0 - h.out)))) * 25) / 25; if (k !== h.k) { h.k = k; h.e.style.setProperty('--k', String(k)); } }
     signSay();
-    if (going || busy) paint();
+    if (going || busy || stood) paint();
   };
   const move = () => {
     if (!W && !measure()) return;
@@ -333,9 +351,9 @@ export function createShed(root: HTMLElement, still: boolean) {
     if (root.hidden || !view.clientWidth || !room) return;
     secs += dt;
     if (!W) measure();
-    if (!going && !busy) paint(); // or it's drawn once it's moved (`place`), so it's never a frame behind the signs
+    if (!going && !busy && !stood) paint(); // or it's drawn once it's moved (`place`), so it's never a frame behind the signs
   };
-  const paint = () => room?.draw(eye, a * RAD, pitch * RAD, (2 * Math.atan(H / 2 / (u * P0))) / RAD, W, H, secs);
+  const paint = () => room?.draw(eye, a * RAD, pitch * RAD, (2 * Math.atan(H / 2 / (u * P0))) / RAD, W, H, secs, lens());
   let wheel = 0;
   view.addEventListener('wheel', (e) => { if (stood) return; e.preventDefault(); stop(); a -= ((Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX) / (u * ROOM.half)) / RAD; move(); clearTimeout(wheel); wheel = window.setTimeout(() => coast(), 140); }, { passive: false });
   // on to something with the keyboard that's off the edge: turn to it
@@ -412,7 +430,7 @@ export function createShed(root: HTMLElement, still: boolean) {
   const solid = () => {
     const box = root.querySelector<HTMLElement>('[data-far="jars"]')!, n = ++built, s = (P0 - OUT.jars!) / P0;
     if (!real || !room) return;
-    solidShelf(box, { em: ((CASE[1] - CASE[0]) * s) / 20.4, x: CASE[0] * s, y: CASE[3] * s, deep: OUT.jars!, floor: BENCH }).then((g) => {
+    solidShelf(box, { em: ((CASE[1] - CASE[0]) * s) / 20.4, x: CASE[0] * s, y: CASE[3] * s, deep: OUT.jars!, floor: BENCH, dusty: which === 'bare' }).then((g) => {
       if (n !== built || !real || !room) { letGo(g); return; }
       room.shelve(g, (ROUND.indexOf('shelves') * Math.PI) / 2); view.classList.add('is-solid');
     }, () => {});
@@ -423,6 +441,8 @@ export function createShed(root: HTMLElement, still: boolean) {
 
   return {
     load,
+    /** the dusty one, on its way while a new player's still reading the title */
+    fetch: () => { if (canRoom && !which && !loading) for (const f of ['json', 'gz.bin', 'webp']) void globalThis.fetch?.(`/assets/hive/room/bare.${f}`, { priority: 'low' } as RequestInit).catch(() => {}); },
     /** which way you're facing (radians, to the left of the window), how much you can see up and down (degrees), and whether that takes in the window */
     look: () => ({ yaw: a * RAD, pitch: pitch * RAD, eye, fov: (2 * Math.atan(H / 2 / (u * ROOM.half) / lens().k)) / RAD, window: real ? [-0.53, 0, 0.53].some((x) => [-0.15, 0.22, 0.59].some((y) => { const q = toScreen(onWall(0, x, y)); return q.z > 0.05 && q.x > -W * 0.2 && q.x < W * 1.2 && q.y > -H * 0.2 && q.y < H * 1.2; })) : Math.abs(wrap(a)) < 18 + Math.atan(W / 2 / (u * ROOM.half) / lens().k) / RAD }),
     /** null: as it was, by the window. stay: still facing this way, but free to turn from it */
@@ -432,6 +452,7 @@ export function createShed(root: HTMLElement, still: boolean) {
       stood = to;
       measure();
       if (to) a = ROUND.indexOf(to.wall) * 90 + (to.more ?? 0); else if (!stay) a = 0;
+      if (real) { Object.assign(eye, { x: 0, y: 0, z: 0 }); if (to) pitch = -(to.down ?? 0); else if (!stay) pitch = restAt(a); }
       move();
     },
     /** where x, y on the wall you're facing is on the screen just now, and how many pixels a metre is */
@@ -524,6 +545,6 @@ export function createShed(root: HTMLElement, still: boolean) {
       root.style.setProperty('--mx', `${b.left + b.width / 2 - v.left}px`);
       root.style.setProperty('--my', `${b.top + b.height / 2 - v.top}px`);
     },
-    stop: () => { stop(); real = false; room?.gone(); window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp); window.removeEventListener('resize', onSize); clearTimeout(later); },
+    stop: () => { stop(); real = false; gone = true; room?.gone(); window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp); window.removeEventListener('resize', onSize); clearTimeout(later); },
   };
 }

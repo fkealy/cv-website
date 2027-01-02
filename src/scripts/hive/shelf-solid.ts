@@ -74,7 +74,7 @@ async function filled(jar: HTMLElement, wall: HTMLImageElement) {
 /** `box` is the far drawing. `em` is 1em in metres on the front of the shelves, `x` and `y` their top left corner there
  *  (x across the wall, y up), `deep` how far that is out from the wall, and `floor` the top of the bench.
  *  It comes back hung on a wall that's at z = 0 and faces +z */
-export async function solidShelf(box: HTMLElement, { em, x: X, y: Y, deep, floor }: { em: number; x: number; y: number; deep: number; floor: number }) {
+export async function solidShelf(box: HTMLElement, { em, x: X, y: Y, deep, floor, dusty }: { em: number; x: number; y: number; deep: number; floor: number; dusty: boolean }) {
   const stage = box.querySelector<HTMLElement>('.sh-stage'), g = new THREE.Group();
   if (!stage) return g;
   await paintJars(box, true);
@@ -123,7 +123,9 @@ export async function solidShelf(box: HTMLElement, { em, x: X, y: Y, deep, floor
   flat(crown.y, 0.24, 20.14, 0, head, [3, 0.1, 17, 0.6], [0.8, 0.9, 1.2, 1.1]); flat(crown.y + HEAD, 0.24, 20.14, 0, head, [3, 0.1, 17, 0.6], [0.15, 0.15, 0.3, 0.3]);
   for (const [x, l] of [[0.24, 0.75], [20.14, 0.5]]) upright(x, crown.y, crown.y + HEAD, 0, head, [3, 0.1, 8, 0.84], [l, l, l, l]);
   for (const [x, l] of [[L, 0.8], [R, 0.45]]) upright(x, crown.y + HEAD, end + 0.5, 0, front, [7.1, 1.2 + 0.9, 11, 6.5], [l, l * 1.25, l * 1.1, l * 0.7]);
-  g.add(W.mesh());
+  const joinery = W.mesh();
+  if (dusty) joinery.material.color.set('#c3c6c8'); // under years of it, which takes the warmth out
+  g.add(joinery);
 
   // ---- what stands in it ----
   const sheet = new THREE.PlaneGeometry(1, 1);
