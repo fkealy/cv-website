@@ -46,5 +46,5 @@ test('a morning has no clock, stops at full, and goes again when there is a run 
   drink(); g.takeHome(); wait(8);
   expect(g.phase).toBe('build');
   expect(g.save.fulls).toBe(FULLS + 2);
-  expect(localStorage.getItem('fk-hive-game')).toBeNull(); // the real game's saves are left alone
+  expect(localStorage.getItem('fk-hive-game')).toBeNull(); // `runs` is the old trial's games, kept apart from everybody's own
 }, 60000);

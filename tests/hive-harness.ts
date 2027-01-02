@@ -54,6 +54,7 @@ export function play({ game, root, probe: g }: Open, o: { days: number; aim: boo
     while ((g.phase === 'forage' || g.phase === 'home') && n++ < 6000) {
       if (!at || at.n <= 0.05) at = g.patches.filter((p) => p.n > 0.05 && !p.watch).sort((a, b) => b.n / (3 + Math.hypot(b.x - g.P.x, b.z - g.P.z)) - a.n / (3 + Math.hypot(a.x - g.P.x, a.z - g.P.z)))[0] ?? null;
       if (at && g.phase === 'forage') { g.P.tx = at.x; g.P.tz = at.z; }
+      if (g.phase === 'forage' && (g.run.full || !at)) { g.takeHome(); at = null; }
       step();
     }
     if (o.build) {

@@ -215,7 +215,7 @@ test('midday has no clock: it lasts till you press Afternoon', async () => {
   probe.beginDays(true, false, BEES);
   let t = 0;
   const run = (s: number) => { for (let i = 0; i < s * 30; i++) game.update(1 / 30, (t += 1 / 30)); };
-  for (let i = 0; i < 4000 && probe.phase !== 'build'; i++) run(1 / 30);
+  for (let i = 0; i < 4000 && probe.phase !== 'build'; i++) { probe.takeHome(); run(1 / 30); }
   run(120);
   expect(probe.phase).toBe('build');
   (root.querySelector('[data-done]') as HTMLElement).click();
@@ -278,7 +278,7 @@ test('a new thing to build each day, and all of them for an old save', async () 
     probe.save.tips = [...TIPS]; probe.save.bought = []; probe.save.pol = pol; probe.save.bestDay = held;
     probe.beginDays(true, false, BEES);
     probe.day = day;
-    for (let i = 0; i < 4000 && probe.phase !== 'build'; i++) run(1 / 30);
+    for (let i = 0; i < 4000 && probe.phase !== 'build'; i++) { probe.takeHome(); run(1 / 30); }
     run(0.5);
   };
   const offered = () => {
@@ -344,34 +344,31 @@ test('the guide opens over the day, and what it gives is given on finding it', a
   expect($('[data-night-finds] p').textContent).toContain('lavender, white clover, borage and the queen');
 }, 20000);
 
-test("the first morning's clock waits for a lesson, but not for ever", async () => {
+test("the first morning's lesson goes by itself, and the morning has no clock", async () => {
   seed(12);
   const { game, root, probe } = await openGame();
   let t = 0;
   const run = (s: number, each = () => {}) => { for (let i = 0; i < s * 30; i++) { each(); game.update(1 / 30, (t += 1 / 30)); } };
-  const clock = () => root.querySelector('[data-clock]')!.textContent!;
   const lesson = () => (root.querySelector('[data-coach]') as HTMLElement).classList.contains('is-on') ? root.querySelector('[data-coach-t]')!.textContent : null;
   probe.save.tips = [];
   probe.beginDays(true, false, BEES);
-  // nobody's touched it yet: it waits, and says so
+  // nobody's touched it yet, so it stays up
   run(40);
   expect(lesson()).toBe('Fly the swarm');
-  expect(clock()).toContain('waiting for you');
   // off they go, nowhere near any flowers
   const away = () => { probe.P.tx = Math.sin(t) * 4; probe.P.tz = 9 + Math.cos(t) * 4; };
   run(8, away);
   expect(lesson()).toBe('Find some flowers');
-  expect(clock()).toContain('waiting for you');
   run(14, away);
-  expect(clock()).not.toContain('waiting');
-  const at = clock();
   run(3, away);
-  expect(clock()).not.toBe(at);
   // and the card doesn't hang about either
   run(16, away);
   expect(lesson()).toBe(null);
+  // and there's no clock: they're out till they're taken home
   run(200, away);
-  expect(probe.phase).not.toBe('forage');
+  expect(probe.phase).toBe('forage');
+  probe.takeHome(); run(12);
+  expect(probe.phase).toBe('build');
 }, 30000);
 
 test('one hive in the light: the one the button is for, or the one you point at', async () => {

@@ -934,7 +934,7 @@
       ],
       [
         "morning ending",
-        "await tap('[data-resume]', 400); __hive.probe.left = 9; await wait(900); if (!/Home in/i.test(document.querySelector('.hg-time').innerText)) throw new Error('no countdown');"
+        "await tap('[data-resume]', 400); __hive.probe.load = 1; await wait(900); if (!document.querySelector('[data-take-home]').checkVisibility()) throw new Error('no way home');"
       ]
     ]
   },

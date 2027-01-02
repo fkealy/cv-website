@@ -6,7 +6,7 @@ import type { Size } from './honey';
 export type GiftKey = 'early' | 'dances' | 'comb' | 'stores' | 'door' | 'guards' | 'sight' | 'caucasica' | 'siciliana' | 'super';
 export type Gift = { key: GiftKey; size: Exclude<Size, 0>; name: string; what: string };
 export const GIFTS: readonly Gift[] = [
-  { key: 'early', size: 1, name: 'Early starts', what: 'Every morning lasts 5 seconds longer.' },
+  { key: 'early', size: 1, name: 'Stronger wings', what: 'They can carry a tenth more, every run.' },
   { key: 'dances', size: 1, name: 'Keen scouts', what: 'A dance ready every morning, before you find a thing.' },
   { key: 'comb', size: 1, name: 'Spare comb', what: 'Every hive you start has 4 more bees. This one gets them tonight.' },
   { key: 'stores', size: 2, name: 'Thicker walls', what: 'Winter takes 12g a bee, not 16g.' },

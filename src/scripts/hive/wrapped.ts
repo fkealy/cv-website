@@ -77,10 +77,9 @@ export function slidesOf(r: NightReport, t: Told): NightSlide[] {
   out.push(slide('honey', `${n_(r.made, true)}${label('Honey made today')}${line(r.stolen ? `${num(r.stolen)} stolen.` : '')}
     <div class="nw-comb" style="--i:3"><div class="nw-take"><span><svg class="nw-key" viewBox="-10 -10 20 20" aria-hidden="true"><path class="is-jar" d="${HEX(8.5)}"/></svg>For jars, so far</span><b>${h.take}</b>${h.and ? `<span>${h.and}</span>` : ''}</div>${combPic(h)}<div class="nw-keep"><span><svg class="nw-key" viewBox="-10 -10 20 20" aria-hidden="true"><path class="is-bee" d="${HEX(8.5)}"/></svg>${winterIn(nights)}</span><b>${h.keep}</b><span>${h.of}</span></div></div>
     ${line(more, 5)}`));
-  // who came, each a cell, and the ones who got past
+  // who came, and how many got past
   const came = cameTotal(r), lost = r.lost.map((x) => x.n);
   if (came || lost.length || r.broke) {
-    const cells = Math.min(came, 60), bad = came ? Math.min(cells, r.inside && Math.max(1, Math.round((r.inside / came) * cells))) : 0;
     const more = [
       lost.length ? (lost.length <= 2 ? `${listOf(lost)} died holding the line.` : `${lost.length} bees died holding the line.`) : '',
       r.broke ? `${plural(r.broke, 'guard post')} torn down. Mend ${r.broke === 1 ? 'it' : 'them'} at midday.` : '',
@@ -88,7 +87,6 @@ export function slidesOf(r: NightReport, t: Told): NightSlide[] {
     ].filter(Boolean).slice(0, 2);
     out.push(slide('raid', `<img class="hg-ws-art" src="/hive-app/card/keeper-guard.webp" alt="" decoding="async">${n_(came)}${label('Came for the hive')}${verdict(r.inside ? `<em>${num(r.inside)} got in.</em>` : 'None got in.')}
       <div class="nw-who" style="--i:3">${r.came.map(([key, n]) => `<span>${scrap(key === 'scout' || key === 'giant' || key === 'prize' ? 'hornet' : key)}${num(n)} ${WHO[key][n === 1 ? 0 : 1]}</span>`).join('')}</div>
-      <div class="nw-cells" style="--i:3" aria-hidden="true">${Array.from({ length: cells }, (_, i) => `<i${i >= cells - bad ? ' class="is-in"' : ''} style="--d:${i}"></i>`).join('')}</div>
       ${line(more.join(' '), 5)}`));
   }
   const died = r.died.length === 1 ? `${r.died[0].n} died of old age, at ${plural(r.died[0].age, 'day')}.` : r.died.length ? `${r.died.length} died of old age.` : '';

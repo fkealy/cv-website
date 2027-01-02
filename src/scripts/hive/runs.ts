@@ -1,11 +1,12 @@
-// Nectar runs, on trial at /hive/?runs. A morning has no clock: the bees can
+// Nectar runs. A morning has no clock: the bees can
 // only carry so much, and you take them home when you like. You start with 1
 // run a day and earn the others. Sums and words only, never dice.
 import type { Save } from './saves';
 import { JAR } from './honey';
 
-/** what 1 more bee can carry, nectar and pollen together, on top of what any swarm can: a few bees still get a proper first morning */
-export const EACH = 3, LEAST = 18;
+/** what 1 more bee can carry, nectar and pollen together, on top of what any swarm can. Set so a day with 1 run, then 2, then 3
+ *  comes to about what the old 40 second morning did, since the raids and the winter are balanced against that */
+export const EACH = 0.5, LEAST = 64;
 /** how much of itself a flower fills back up by while they're home */
 export const REFILL = 0.6;
 /** what the whole swarm can. strong: how many things are helping them carry more, a tenth each */

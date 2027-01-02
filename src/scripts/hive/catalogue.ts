@@ -67,7 +67,7 @@ export type Breed = 'local' | 'amm' | 'buckfast' | 'carnica' | 'ligustica' | 'ca
 export type HiveKind = 'skep' | 'national' | 'wbc' | 'topbar';
 export type Keeper = { hair: number; face: number; suit: number; looks: number; name?: string };
 export const BREEDS: Record<Breed, { name: string; many: string; latin: string; col: string; band: string; trait: string; fact: string }> = {
-  amm: { name: 'British black bee', many: 'British black bees', latin: 'Apis mellifera mellifera', col: '#4a3c30', band: '#1a130d', trait: 'Mornings last 5 seconds longer', fact: "Britain's own honeybee. Dark and hardy, and out foraging on cool, damp days when other bees stay in." },
+  amm: { name: 'British black bee', many: 'British black bees', latin: 'Apis mellifera mellifera', col: '#4a3c30', band: '#1a130d', trait: 'Carry a tenth more', fact: "Britain's own honeybee. Dark and hardy, and out foraging on cool, damp days when other bees stay in." },
   buckfast: { name: 'Buckfast', many: 'Buckfast bees', latin: 'Bred in Devon', col: '#c98a3a', band: '#2a1a0c', trait: 'Mites build up a quarter slower', fact: 'Bred by Brother Adam, a monk at Buckfast Abbey, to be gentle and to fight off disease.' },
   carnica: { name: 'Carniolan', many: 'Carniolan bees', latin: 'Apis mellifera carnica', col: '#9a8a76', band: '#231c15', trait: 'Starts with 2 extra bees', fact: 'From the Slovenian Alps. Quiet all winter, then the colony grows fast as soon as spring comes.' },
   ligustica: { name: 'Italian', many: 'Italian bees', latin: 'Apis mellifera ligustica', col: '#e9b44c', band: '#3a2410', trait: '10% more nectar from every flower', fact: 'The most widely kept honeybee in the world. Gentle, and makes a lot of honey.' },
