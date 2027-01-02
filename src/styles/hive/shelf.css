@@ -22,7 +22,7 @@
 .sh-stage .sh-t { display: block; font-size: 0.78em; line-height: 1.28; }
 .hg .sh-stage.sh-stage :is(p, h3) { color: var(--ink); font-size: 0.78em; line-height: 1.28; letter-spacing: 0; text-align: left; text-transform: none; }
 .sh-stage :is(.sh-top, .sh-case, .sh-end) { position: relative; width: 20.4em; }
-.sh-stage .sh-top { z-index: 2; display: flex; align-items: flex-end; justify-content: flex-end; min-height: 4.6em; padding: 0.75em 0.55em 0 6.7em; margin-bottom: -0.55em; }
+.sh-stage .sh-top { height: 4.05em; } /* bare wall, and room for the button back to the shed */
 
 /* ---- the joinery: 1 picture, 20.4 by 59.65, cut into shelves ---- */
 .sh-stage .sh-case::before { content: ''; position: absolute; inset: 0.6em 0.7em 0.2em; box-shadow: 0.5em 0.5em 0.7em rgba(14, 6, 2, 0.6), 1.6em 1.5em 2.4em rgba(14, 6, 2, 0.5); }
@@ -31,14 +31,14 @@
 .sh-stage .sh-row { height: 7.9em; background-position-y: calc(-0.9em - var(--pic) * 7.9em); }
 .sh-stage .sh-row:is([style*='pic:3'], [style*='pic:4']) { background-position-y: calc(-18.85em - var(--pic) * 7.9em); }
 .sh-stage .sh-foot { height: 1.3em; background-position-y: -58.35em; }
-.sh-stage .sh-end { min-height: 5em; padding: 1.8em 0.9em 2.4em; }
+.sh-stage .sh-end { box-sizing: border-box; display: flex; justify-content: center; align-items: flex-start; min-height: 5em; padding: 1em 0.9em 1.6em; }
 
 /* ---- paper: a picture with its edges, thickness and shadow in it, stretched in the middle ---- */
 .sh-stage .sh-note { position: relative; z-index: 1; }
 .sh-stage .sh-note { background: linear-gradient(#d9c295, #d9c295) 50% 50% / calc(100% - 0.16em) calc(100% - 0.16em) no-repeat; } /* behind the joins, which show as hairlines without it */
 .sh-stage .sh-note::before { content: ''; position: absolute; z-index: -1; inset: -1em; border: solid transparent; border-width: 2em 2.6em 2.6em 2em; border-image: url('/assets/hive/shelf/note.webp') 96 125 125 96 fill; }
 .hg .sh-stage.sh-stage .sh-note { font-size: 1em; }
-.sh-stage .sh-note { max-width: 13.2em; padding: 0.85em 0.8em 0.75em; }
+.sh-stage .sh-note { max-width: 17em; padding: 0.85em 0.8em 0.75em; }
 .sh-stage .sh-pin { position: absolute; left: 50%; top: -0.25em; width: 1.4em; height: 1.4em; margin-left: -0.6em; background: url('/assets/hive/shelf/pin.webp') 0 0 / 100% 100%; }
 
 /* ---- jars ---- */
@@ -60,6 +60,10 @@
 /* the day, tacked along the shelf's edge under all of a harvest */
 .sh-stage .sh-edge { position: absolute; z-index: 2; left: 50%; top: calc(100% + 0.03em); min-width: max(3.9em, calc(5.9em * (var(--k) - 1))); translate: -50% 0; padding: 0 0.35em; font-size: 1em; line-height: 0.95em; text-align: center; white-space: nowrap; background: linear-gradient(#d3bd90, #d3bd90) 50% 50% / calc(100% + 1.1em) 0.8em no-repeat; }
 .sh-stage .sh-edge::before { content: ''; position: absolute; z-index: -1; inset: -0.35em -0.75em -0.4em; border: solid transparent; border-width: 0.6em 0.95em; border-image: url('/assets/hive/shelf/strip.webp') 48 76 fill; }
+
+/* and what they all come to, along the board at the top */
+.hg .sh-stage.sh-stage .sh-edge.is-top { top: 0.02em; min-width: 9em; font-size: 1em; line-height: 0.9em; text-align: center; }
+.hg .sh-stage.sh-stage .is-top .sh-t { line-height: inherit; }
 
 .hg .is-shelf .is-out > :not(.sh-edge) { visibility: hidden; }
 .hg .is-shelf .is-out::after { visibility: hidden; }

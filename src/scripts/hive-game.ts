@@ -3331,8 +3331,11 @@ export function createHiveGame(o: Opts) {
     },
     summary: () => {
       const all = save.jars, top = biggest(all);
-      return `${all.length ? `${plural(all.length, 'harvest')}, ${all.reduce((a, j) => a + j.n, 0).toLocaleString('en-GB')}g of honey.${top && all.length > 1 ? ` The biggest was ${inJars(top.n)}, under Queen ${top.q}.` : ''}`
-        : "Every hive has a harvest after 7 days. What you jar goes up here."}${save.gifts.length ? ` They've got the family ${listOf(GIFTS.filter((g) => has(g.key)).map((g) => g.name.toLowerCase().replace(/^(caucasian|sicilian)/, (m) => m[0].toUpperCase() + m.slice(1))))}.` : ''}`;
+      const got = save.gifts.length ? `Your harvests have got the family ${listOf(GIFTS.filter((g) => has(g.key)).map((g) => g.name.toLowerCase().replace(/^(caucasian|sicilian)/, (m) => m[0].toUpperCase() + m.slice(1))))}.` : '';
+      return {
+        say: all.length ? `${plural(all.length, 'harvest')}, ${all.reduce((a, j) => a + j.n, 0).toLocaleString('en-GB')}g of honey` : 'Your first harvest is after 7 days',
+        more: [top && all.length > 1 ? `The biggest was ${inJars(top.n)}, under Queen ${top.q}.` : '', got].filter(Boolean).join(' '),
+      };
     },
     sell: (i) => {
       const j = save.jars[i];

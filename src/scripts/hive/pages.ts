@@ -79,8 +79,8 @@ export type ShelfDeps = {
   jars(): ShelfJar[];
   /** the one that's being filled now: `taken` is "Harvest in 3 nights", and `winter` how it stands */
   soon(): ShelfJar | null;
-  /** a sentence on the lot of them */
-  summary(): string;
+  /** the lot of them: what's on the strip along the top, and what's on the note under the case, if anything */
+  summary(): { say: string; more: string };
   /** 1 of them, the oldest first being 0 */
   sell(i: number): void;
 };

@@ -6,6 +6,8 @@
 // ones, and no list of what there is to get. The case is always 3 shelves or more, and the ones with nothing on are
 // just bare. The one filling's first, then the newest harvest. A harvest of 4 is 4 jars side by side with its day on the shelf's edge.
 // Pick 1 up and it comes to the bench in front of you with its tag, while the shelves stay put.
+// What it all comes to is on a strip tacked along the top board, and a note's only ever pinned to bare wall, under the case: the
+// case stands out from the wall, so a note behind it can't hang over the front.
 // The wood, papers and tags are pictures from models/shelf.py.
 import { bob } from './finders';
 import { jarHTML, jarsOf, paintJars } from './jars';
@@ -72,10 +74,10 @@ export function createShelf(root: HTMLElement, d: ShelfDeps): Page {
   const stage = (near: boolean) => {
     const rows = setOut(near);
     while (rows.length < LEAST) rows.push([]);
-    const [say, got = ''] = d.summary().split(/ (?=They've got )/);
-    return `<div class="sh-stage"><div class="sh-top"><p class="sh-note">${PIN}<span class="sh-t">${say}</span></p></div>
-      <div class="sh-case"><i class="sh-crown"></i>${rows.slice(0, near ? Infinity : LEAST).map((r, i) => shelf(r, i % 5)).join('')}<i class="sh-foot"></i></div>
-      <div class="sh-end">${got ? `<p class="sh-note">${PIN}<span class="sh-t">${got.replace(/^They've/, 'Your harvests have')}</span></p>` : ''}</div></div>`;
+    const { say, more } = d.summary();
+    return `<div class="sh-stage"><div class="sh-top"></div>
+      <div class="sh-case"><div class="sh-crown"><p class="sh-edge is-top"><span class="sh-t">${say}</span></p></div>${rows.slice(0, near ? Infinity : LEAST).map((r, i) => shelf(r, i % 5)).join('')}<i class="sh-foot"></i></div>
+      <div class="sh-end">${near && more ? `<p class="sh-note">${PIN}<span class="sh-t">${more}</span></p>` : ''}</div></div>`;
   };
 
   const draw = () => {
