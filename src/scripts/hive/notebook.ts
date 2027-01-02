@@ -12,7 +12,7 @@ import type { NoteDeps, NoteEntry, NotePage, Page } from './pages';
 import { coloured } from './paintings';
 
 const PARTS = [['flower', 'Flowers', 'Flowers'], ['foe', 'Enemies', 'Enemies'], ['bee', 'The colony', 'Colony'], ['dusk', 'Evening visitors', 'Evening']] as const;
-const LEVELS = ['What it is', 'When and where', 'Pollen and honey'], HIVE = 4;
+export const LEVELS = ['What it is', 'When and where', 'Pollen and honey'], HIVE = 4;
 const END = 'credits'; // the last page
 const TURN = 420;
 
@@ -95,7 +95,7 @@ export function createNotebook(root: HTMLElement, d: NoteDeps): Page {
   const thing = (p: NotePage) => {
     const f = p.flower, lv = f?.level ?? 0, head = `<header class="nb-head"><h4>${p.name}</h4>${p.latin ? `<p>${p.latin}</p>` : ''}</header>`;
     const pic = `<figure class="nb-plate">${coloured(p.key, p.painted, p.name)}</figure>`;
-    const hive = `<section class="nb-leaf is-hive" data-leaf="${HIVE}"><h5>${HUT}At your hive</h5>${words(p.tip)}${f ? `<dl class="nb-bars">${f.bars.map((b) => `<div><dt>${b.name}</dt><dd>${bar(b.k, BARS[b.name] ?? '#dd8f12', p.key + b.name)}<span>${b.say}</span></dd></div>`).join('')}</dl><p>Grows in: ${f.where}.</p><p>${f.bonus}</p>` : ''}</section>`;
+    const hive = `<section class="nb-leaf is-hive" data-leaf="${HIVE}"><h5>${HUT}At your hive</h5>${words(p.tip)}${f ? `<dl class="nb-bars">${f.bars.map((b) => `<div><dt>${b.name}</dt><dd>${bar(b.k, BARS[b.name] ?? '#dd8f12', p.key + b.name)}<span>${b.say}</span></dd></div>`).join('')}</dl><p>Grows in: ${f.where}.</p>${f.pure ? `<p>${f.pure}</p>` : ''}<p>${f.bonus}</p>` : ''}</section>`;
     if (!f) {
       const it = `<section class="nb-leaf is-1" data-leaf="1">${wide.matches ? '' : pic}${words(...p.facts)}</section>`;
       return wide.matches ? `<div class="nb-l is-plate">${head}${pic}</div><div class="nb-r">${it}${hive}</div>` : `${head}<div class="nb-one">${it}${hive}</div>`;

@@ -1,15 +1,15 @@
 // The jar shelves as a real thing, standing on the bench in the real shed (room.ts): boards with a depth to them, a back
 // you look in at, and the jars stood inside. Where everything goes is read off the far drawing of them (`far` in shelf.ts),
 // so there's only 1 layout, and what's paper (notes, names) is still that drawing, hung on the front of this.
-// The wood's cut out of the close-up's own picture, and the jars and bottles are the same pictures as up close.
+// The wood's cut out of the close-up's own picture, and the jars are the same pictures as up close.
 import * as THREE from 'three';
 import { paintJars } from './jars';
 
 const DIR = '/assets/hive/shelf/';
 /** 1em in case.webp, and how tall it is */
 const PX = 60, TALL = 59.65, WIDE = 20.4;
-/** in em, as in models/shelf.py: a jar's shelf, the edge of a board, the first shelf of the rack, the other 2, and their edges */
-const OPEN = 6.8, LIP = 1.1, CARD = 5.9, TIER = 3.85, RAIL = 1.45, HEAD = 0.9;
+/** in em, as in models/shelf.py: a jar's shelf, the edge of a board, and the board along the top */
+const OPEN = 6.8, LIP = 1.1, HEAD = 0.9;
 /** where the sides are, in em from the left: outside and inside */
 const L = 0.62, L2 = 1.16, R2 = 19.24, R = 19.78;
 
@@ -43,21 +43,6 @@ function wood(map: THREE.Texture) {
   };
 }
 
-/** an empty jar with its luggage label on, and the words, which up close are real ones */
-async function labelled(jar: HTMLElement) {
-  const tag = jar.querySelector('.sh-luggage'), [c, x] = paper(280, 294);
-  if (!tag) { x.drawImage(await pic('glass'), 0, 0, 280, 294); return c; }
-  x.drawImage(await pic(jar.closest('.is-ripe') ? 'ripe' : 'tag'), 0, 0, 280, 294);
-  const em = 280 / 5.66, b = tag.querySelector('b')!, name = b.textContent ?? '', say = (tag.querySelector('.sh-t')?.textContent ?? '').trim().split(/\s+/);
-  const fam = (e: Element) => getComputedStyle(e).fontFamily, fit = 4.76 * em;
-  x.fillStyle = '#2a211a'; x.textAlign = 'center';
-  let size = 1.25 * em; x.font = `800 ${size}px ${fam(b)}`; size *= Math.min(1, fit / x.measureText(name).width); x.font = `800 ${size}px ${fam(b)}`;
-  x.fillText(name, 140, 3.92 * em);
-  x.font = `400 ${0.78 * em}px ${fam(tag)}`;
-  const lines = ['']; for (const w of say) { const l = lines[lines.length - 1], next = l ? `${l} ${w}` : w; if (l && x.measureText(next).width > fit) lines.push(w); else lines[lines.length - 1] = next; }
-  lines.forEach((l, i) => x.fillText(l, 140, (3.92 + 0.86 * (i + 1)) * em));
-  return c;
-}
 /** a jar with honey in. The empty part of it is a dark room in its picture, so the wood behind goes in there instead */
 async function filled(jar: HTMLElement, wall: HTMLImageElement) {
   const from = jar.querySelector<HTMLCanvasElement>('.hg-jarpic')!, [c, x] = paper(from.width, from.height);
@@ -78,7 +63,7 @@ export async function solidShelf(box: HTMLElement, { em, x: X, y: Y, deep, floor
   const stage = box.querySelector<HTMLElement>('.sh-stage'), g = new THREE.Group();
   if (!stage) return g;
   await paintJars(box, true);
-  const [wall, vials] = await Promise.all([pic('case'), pic('vials')]);
+  const wall = await pic('case');
   const px = stage.offsetWidth / WIDE, T = texture(wall), W = wood(T), soft = blob();
   /** where a thing on the drawing is, in em from the top left */
   const where = (e: HTMLElement) => { let x = 0, y = 0; for (let n: HTMLElement | null = e; n && n !== stage; n = n.offsetParent as HTMLElement | null) { x += n.offsetLeft; y += n.offsetTop; } return { x: x / px, y: y / px, w: e.offsetWidth / px, h: e.offsetHeight / px }; };
@@ -92,17 +77,15 @@ export async function solidShelf(box: HTMLElement, { em, x: X, y: Y, deep, floor
   /** each shelf: where it starts and its floor is, the height of the board under it, and where that is in the picture */
   const shelves: { top: number; foot: number; edge: number; pic: number; tall: number }[] = [];
   const crown = where(stage.querySelector<HTMLElement>('.sh-crown')!);
-  stage.querySelectorAll<HTMLElement>('.sh-row, .sh-rack').forEach((e) => {
-    const { y } = where(e);
-    if (e.classList.contains('sh-row')) { const p = Number(e.style.getPropertyValue('--pic')) || 0; shelves.push({ top: y, foot: y + OPEN, edge: LIP, pic: (p < 3 ? HEAD : 18.85) + p * 7.9, tall: OPEN }); return; }
-    let t = 0;
-    for (const tall of [CARD, TIER, TIER]) { shelves.push({ top: y + t, foot: y + t + tall, edge: RAIL, pic: 24.6 + t, tall }); t += tall + RAIL; }
+  stage.querySelectorAll<HTMLElement>('.sh-row').forEach((e) => {
+    const { y } = where(e), p = Number(e.style.getPropertyValue('--pic')) || 0;
+    shelves.push({ top: y, foot: y + OPEN, edge: LIP, pic: (p < 3 ? HEAD : 18.85) + p * 7.9, tall: OPEN });
   });
   const end = (Y - floor) / em; // where the bench is
   // it stands on the bench, so a shelf there's no room for is only there up close, and what's left over is the board along the bottom
-  while (shelves.length > 1 && shelves[shelves.length - 1].foot + RAIL > end) shelves.pop();
+  while (shelves.length > 1 && shelves[shelves.length - 1].foot + LIP > end) shelves.pop();
   const low = shelves[shelves.length - 1].foot + 0.4;
-  stage.querySelectorAll<HTMLElement>('.sh-jar, .sh-vial, .sh-edge, .sh-stuck').forEach((e) => { const r = where(e); e.classList.toggle('is-low', r.y + (e.matches('.sh-jar, .sh-vial') ? r.h : 0) > low + (e.matches('.sh-jar, .sh-vial') ? 0.6 : 0.9)); });
+  stage.querySelectorAll<HTMLElement>('.sh-jar, .sh-edge').forEach((e) => { const r = where(e), jar = e.matches('.sh-jar'); e.classList.toggle('is-low', r.y + (jar ? r.h : 0) > low + (jar ? 0.6 : 0.9)); });
   for (const s of shelves) {
     const { top, foot, edge, tall } = s, p = s.pic, seen = tall - 0.55;
     face(L2, top, R2, foot, back, [1.8, p + 0.05, 18.6, p + seen]);
@@ -129,33 +112,27 @@ export async function solidShelf(box: HTMLElement, { em, x: X, y: Y, deep, floor
 
   // ---- what stands in it ----
   const sheet = new THREE.PlaneGeometry(1, 1);
-  const put = (o: { map?: THREE.Texture; color?: string; opacity?: number; glow?: boolean }, [x, y, z]: Pt, w: number, h: number, order: number, lying = false, geo: THREE.BufferGeometry = sheet) => {
-    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: o.map, color: o.color ?? '#fff', opacity: o.opacity ?? 1, transparent: true, depthWrite: false, blending: o.glow ? THREE.AdditiveBlending : THREE.NormalBlending }));
+  const put = (o: { map?: THREE.Texture; color?: string; opacity?: number; glow?: boolean }, [x, y, z]: Pt, w: number, h: number, order: number, lying = false) => {
+    const m = new THREE.Mesh(sheet, new THREE.MeshBasicMaterial({ map: o.map, color: o.color ?? '#fff', opacity: o.opacity ?? 1, transparent: true, depthWrite: false, blending: o.glow ? THREE.AdditiveBlending : THREE.NormalBlending }));
     m.position.set(x, y, z); m.scale.set(w, h, 1); if (lying) m.rotation.x = -Math.PI / 2; m.renderOrder = order; g.add(m);
   };
   const tall = (end - crown.y) * em, across = (R - L) * em;
   put({ map: shade(), opacity: 0.75 }, [X + ((L + R) / 2) * em + 0.05, floor + tall / 2 - 0.03, 0.006], across * 1.6 * 1.08, tall * 1.6, 1);
   /** 1 thing stood on a shelf: its shadow on the board and up the back, the light through the honey, and then itself. `w` is how wide it really is */
-  const stand = (map: THREE.Texture, r: { x: number; w: number; h: number }, foot: number, z: number, wide: number, col: string | null, under: number, geo?: THREE.BufferGeometry) => {
+  const stand = (map: THREE.Texture, r: { x: number; w: number; h: number }, foot: number, z: number, wide: number, col: string | null, under: number) => {
     const [x, y] = at(r.x + r.w / 2, foot, 0), w = wide * em;
     put({ map: soft, color: '#050200', opacity: 0.85 }, [x + w * 0.1, y + 0.0015, z - w * 0.06], w * 1.45, w * 0.95, 2, true);
     put({ map: soft, color: '#050200', opacity: 0.6 }, [x + w * 0.22, y + r.h * em * 0.42, back + 0.002], w * 1.5, r.h * em * 1.15, 2);
     if (col) { put({ map: soft, color: col, opacity: 0.55, glow: true }, [x + w * 0.25, y + 0.002, z + w * 0.12], w * 1.1, w * 0.55, 3, true); put({ map: soft, color: col, opacity: 0.16, glow: true }, [x + w * 0.1, y + r.h * em * 0.45, back + 0.003], w * 1.9, r.h * em * 1.2, 3); }
-    put({ map }, [x, y + (r.h / 2 - r.h * under) * em - 0.001, z], r.w * em, r.h * em, 4, false, geo);
+    put({ map }, [x, y + (r.h / 2 - r.h * under) * em - 0.001, z], r.w * em, r.h * em, 4);
   };
   const floorOf = (y: number) => shelves.reduce((a, s) => (Math.abs(s.foot - y) < Math.abs(a - y) ? s.foot : a), shelves[0].foot);
   await Promise.all(Array.from(stage.querySelectorAll<HTMLElement>('.sh-jar:not(.is-low)')).map(async (jar) => {
-    const made = !!jar.querySelector('.hg-jarpic'), r = where(jar), w = r.w - 0.24, foot = floorOf(r.y + r.h), full = made && !jar.closest('.is-bare');
+    const r = where(jar), w = r.w - 0.24, foot = floorOf(r.y + r.h), full = !jar.closest('.is-bare');
     const nudge = parseFloat(jar.style.getPropertyValue('--dx')) || 0, nearer = parseFloat(jar.style.getPropertyValue('--dy')) || 0;
-    const map = texture(made ? await filled(jar, wall) : await labelled(jar));
-    stand(map, { x: r.x + 0.12 + nudge, w, h: (w * 294) / 280 }, foot, made ? deep * 0.84 - nearer * em * 2 : lip + 0.002 /* its label hangs over the edge, or the board would hide the last line */, w * 0.72, full ? jar.style.getPropertyValue('--c') : null, 0.012);
+    const map = texture(await filled(jar, wall));
+    stand(map, { x: r.x + 0.12 + nudge, w, h: (w * 294) / 280 }, foot, deep * 0.84 - nearer * em * 2, w * 0.72, full ? jar.style.getPropertyValue('--c') : null, 0.012);
   }));
-  const V = texture(vials);
-  stage.querySelectorAll<HTMLElement>('.sh-vial:not(.is-low)').forEach((v, i) => {
-    const r = where(v), [cx, cy] = ['--x', '--y'].map((k) => Number(v.style.getPropertyValue(k)) || 0), geo = new THREE.PlaneGeometry(1, 1), q = geo.attributes.uv;
-    for (let n = 0; n < 4; n++) q.setXY(n, (cx + q.getX(n)) / 7, 1 - (cy + 1 - q.getY(n)) / 3);
-    stand(V, r, floorOf(r.y + r.h), deep * 0.78 + (((i * 7) % 5) / 4 - 0.5) * 0.035, r.w * 0.74, v.classList.contains('is-got') ? v.style.getPropertyValue('--c') : null, 0.085, geo);
-  });
   return g;
 }
 

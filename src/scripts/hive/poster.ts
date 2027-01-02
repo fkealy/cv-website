@@ -4,7 +4,7 @@
 // catalogue (finders.ts), and its prices are the catalogue's own. It's set by hand
 // in the same 4 inks (docs/looks/finders-keepers) at 1 size, and made bigger or
 // smaller from there, so it's the same thing on the wall as it is up close.
-import { bob, type Good, goodOf, type GoodKey, GOODS } from './finders';
+import { bob, type Good, goodOf, type GoodKey, GOODS, SPREAD } from './finders';
 import type { Page } from './pages';
 
 /** how big it's set, and where it goes on the shed's wall: left, right, bottom and top, in metres on the bench's wall */
@@ -24,8 +24,6 @@ export const editionOf = (n: number): Edition => {
 /** which is out, after this many days */
 export const editionAt = (days: number, season: number) => 1 + Math.floor(Math.max(0, days) / season);
 
-/** the order they go in on the 1st, 3 to a row: the suit's 2 rows tall and the top bar hive's 2 wide */
-const SPREAD: GoodKey[] = ['wbc', 'national', 'suit', 'skep', 'trap', 'topbar', 'floor'];
 const pic = (k: GoodKey) => `<img alt="" draggable="false" src="/assets/hive/shop/${k}.webp">`;
 export const posterHTML = (n: number) => {
   const e = editionOf(n), rest = GOODS.filter((g) => g !== e.lead);

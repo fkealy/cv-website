@@ -16,8 +16,8 @@
   .hg-panel:not(.hg-shed, .hg-colony), .hg-ap3-back, .hg-ap3-x, .hg-ap3-bank, .hg-ap3-sheet:not(.is-dock), .hg-ap3-more button, .hg-ap3-in, .hg-ap3-now button, .hg-ap3-next, .hg-ap3-sock,
   .hg-nsay, .hg-dusk button, .hg-over-share, .hg-page-back, .hg-shed-top .hg-menu-more button
 ) { --stock: var(--paper-stock); --tx: #141013; --tx2: #57504a; --hot: #141013; --bad: #a93a10; --good: #35611f; color: var(--tx); }
-/* black: the harvest and the winter, since the jars only work on the dark and frost only shows on it */
-.hg .hg-nightin:is([data-at='harvest'], [data-at='winter'], [data-at='gift']) .hg-nsay { --stock: #100e10; --tx: #efeae0; --tx2: #b9b2a6; --hot: #f7c21b; --bad: #ff8a5c; --good: #b5dc98; }
+/* black: the harvest, the winter and the last thing at night, since the jars only work on the dark and frost only shows on it */
+.hg .hg-nightin:is([data-at='harvest'], [data-at='winter'], [data-at='gift'], [data-at='soon']) .hg-nsay { --stock: #100e10; --tx: #efeae0; --tx2: #b9b2a6; --hot: #f7c21b; --bad: #ff8a5c; --good: #b5dc98; }
 /* the full stop in a heading is fkealy.com's: the title keeps it, as the game's own name */
 .hg :is(.hg-nightin, .hg-panel, .hg-ap3, .hg-sheet) .dot { display: none; }
 

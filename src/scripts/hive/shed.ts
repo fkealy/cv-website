@@ -498,7 +498,7 @@ export function createShed(root: HTMLElement, still: boolean) {
       its('[data-shed-order]', l.order); its('[data-shed-poster]', l.poster);
       $('[data-shed-n="post"]').hidden = !l.post[1];
       $('[data-shed-n="post"]').textContent = String(l.post[1]);
-      $('[data-shed-n="jars"]').textContent = l.jars ? `${l.jars} jar${l.jars > 1 ? 's' : ''}` : 'No jars yet';
+      $('[data-shed-n="jars"]').textContent = l.jars ? `${l.jars} jar${l.jars > 1 ? 's' : ''}` : 'Jars';
       its('[data-shed-spares]', l.spares > 0);
       $('[data-shed-n="spares"]').textContent = `${l.spares} spare queen${l.spares > 1 ? 's' : ''}`;
       far();

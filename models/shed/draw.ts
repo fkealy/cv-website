@@ -18,7 +18,8 @@ try {
   await new Promise((r) => (ws.onopen = r));
   let n = 0;
   const send = (method: string, params: object) => new Promise<any>((r) => { const id = ++n; ws.addEventListener('message', (e) => { const m = JSON.parse(String(e.data)); if (m.id === id) r(m); }); ws.send(JSON.stringify({ id, method, params })); });
-  for (const k of ['map', 'guide']) {
+  // the field guide's pages are the real ones now: models/shed-pages.py makes guide.png, so it isn't drawn here
+  for (const k of ['map']) {
     await send('Page.navigate', { url: `http://127.0.0.1:${srv.port}/models/shed/draw.html?k=${k}` });
     let src: string | undefined;
     for (let i = 0; i < 60 && !src; i++) { await Bun.sleep(250); src = (await send('Runtime.evaluate', { expression: 'window.done', returnByValue: true })).result?.result?.value; }

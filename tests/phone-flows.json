@@ -428,7 +428,7 @@
       ],
       [
         "harvest",
-        "for (let i = 0; i < 8 && document.querySelector('[data-step=\"spend\"]').hidden; i++) await tap('[data-morning]', 500); await tap('[data-morning]', 2500); __hive.probe.views.at.height === 'apiary' && (await tap('.hg-ap3-tag', 700), await tap('[data-play]', 1500)); __hive.probe.firstFlight.end(); __hive.probe.day = 7; __hive.probe.base = 13; __hive.probe.cell = 0; __hive.probe.save.bank = 620; __hive.probe.save.pol = 46; Object.assign(__hive.probe.season(), { from: 1, honey: 512, flowers: { heather: 7, clover: 2 } }); __hive.probe.save.jars.push({ n: 340, key: 'clover', name: 'Clover honey', col: '#f4d57c', say: '', q: 'Philippa', day: 7, season: 1, at: 0, home: [20, 20], when: 0 }, { n: 0, key: '', name: 'An empty jar', col: '#e8a92c', say: '', q: 'Philippa', day: 14, season: 2, at: 0, home: [20, 20], when: 0 }); __hive.probe.night(); await wait(900); for (let i = 0; i < 8 && document.querySelector('[data-step=\"harvest\"]').hidden; i++) await tap('[data-morning]', 500); await wait(600); if (document.querySelector('[data-step=\"harvest\"]').hidden) throw new Error('not at the harvest');"
+        "for (let i = 0; i < 10 && document.querySelector('[data-step=\"soon\"]').hidden; i++) await tap('[data-morning]', 500); await tap('[data-morning]', 2500); __hive.probe.views.at.height === 'apiary' && (await tap('.hg-ap3-tag', 700), await tap('[data-play]', 1500)); __hive.probe.firstFlight.end(); __hive.probe.day = 7; __hive.probe.base = 13; __hive.probe.cell = 0; __hive.probe.save.bank = 620; __hive.probe.save.pol = 46; Object.assign(__hive.probe.season(), { from: 1, honey: 512, flowers: { heather: 7, clover: 2 } }); __hive.probe.save.jars.push({ n: 340, key: 'clover', name: 'Clover honey', col: '#f4d57c', say: '', q: 'Philippa', day: 7, season: 1, at: 0, home: [20, 20], when: 0 }, { n: 0, key: '', name: 'An empty jar', col: '#e8a92c', say: '', q: 'Philippa', day: 14, season: 2, at: 0, home: [20, 20], when: 0 }); __hive.probe.night(); await wait(900); for (let i = 0; i < 8 && document.querySelector('[data-step=\"harvest\"]').hidden; i++) await tap('[data-morning]', 500); await wait(600); if (document.querySelector('[data-step=\"harvest\"]').hidden) throw new Error('not at the harvest');"
       ],
       [
         "harvest too much",
@@ -440,15 +440,15 @@
       ],
       [
         "harvest shelf",
-        "for (let i = 0; i < 8 && document.querySelector('[data-step=\"spend\"]').hidden; i++) { if (!document.querySelector('[data-step=\"gift\"]').hidden) await tap('[data-gift]', 300); await tap('[data-morning]', 500); } await tap('[data-morning]', 2500); if (__hive.probe.phase === 'forage') { await tap('[data-pause-open]', 600); await tap('[data-pause-leave]', 1500); await tap('[data-title-look]', 900); } await tap('.hg-ap3-tag.is-shed', 2400); await tap('[data-shed-jars]', 900);"
+        "for (let i = 0; i < 10 && document.querySelector('[data-step=\"soon\"]').hidden; i++) { if (!document.querySelector('[data-step=\"gift\"]').hidden) await tap('[data-gift]', 300); await tap('[data-morning]', 500); } await tap('[data-morning]', 2500); if (__hive.probe.phase === 'forage') { await tap('[data-pause-open]', 600); await tap('[data-pause-leave]', 1500); await tap('[data-title-look]', 900); } await tap('.hg-ap3-tag.is-shed', 2400); await tap('[data-shed-jars]', 900);"
       ],
       [
         "harvest jar",
         "await tap('[data-jar-open]', 900); if (!document.querySelector('.sh-held')) throw new Error('no jar open');"
       ],
       [
-        "harvest pure",
-        "await tap('[data-colony-back]', 700); document.querySelector('.hg-page .sh-vial').scrollIntoView(); await wait(500); if (document.querySelectorAll('.hg-page .sh-vial').length !== 15) throw new Error('not 15 honeys');"
+        "harvest filling",
+        "await tap('[data-colony-back]', 700); await tap('.hg-page [data-jar-open=soon]', 900); if (!document.querySelector('.sh-held')) throw new Error('not in hand');"
       ]
     ]
   },
@@ -1047,6 +1047,10 @@
       [
         "found page",
         "await tap('.hg-find', 900); if (!document.querySelector('.is-reading .nb-plate img')?.complete) throw new Error('no page for it');"
+      ],
+      [
+        "night soon flower",
+        "await tap('[data-colony-back]', 900); for (let i = 0; i < 4 && document.querySelector('[data-step=\"soon\"]').hidden; i++) await tap('[data-morning]', 600);"
       ]
     ]
   },

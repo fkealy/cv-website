@@ -77,13 +77,10 @@ export type ShelfDeps = {
   still: boolean;
   /** oldest first */
   jars(): ShelfJar[];
-  /** the hives whose harvest is next: whose, and "Harvest in 3 nights" */
-  soon(): { name: string; say: string; ripe: boolean }[];
+  /** the one that's being filled now: `taken` is "Harvest in 3 nights", and `winter` how it stands */
+  soon(): ShelfJar | null;
   /** a sentence on the lot of them */
   summary(): string;
-  /** the 15 pure honeys there are to collect */
-  pure(): { name: string; col: string; say: string; got: boolean }[];
-  pureSay(): { count: string; how: string };
   /** 1 of them, the oldest first being 0 */
   sell(i: number): void;
 };
@@ -120,6 +117,8 @@ export type NotePage = {
     bars: { name: string; k: number; say: string }[];
     where: string;
     /** what knowing all 3 pages is worth */
+    /** how near they've come to a pure jar of it */
+    pure: string;
     bonus: string;
   };
 };

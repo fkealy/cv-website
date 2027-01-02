@@ -28,6 +28,9 @@ export const isHive = (k: string): k is HiveKind => goodOf(k)?.group === 'Hives'
 /** a full jar off the shelf, and a pure one */
 export const JAR_BOB = 5, PURE_BOB = 9;
 
+/** everything they sell, in the order it goes on the front of the catalogue and the 1st poster, 3 to a row: the suit's 2 rows tall and the top bar hive's 2 wide */
+export const SPREAD: GoodKey[] = ['wbc', 'national', 'suit', 'skep', 'trap', 'topbar', 'floor'];
+
 /** bob's mark: a bee from above, in a cell. ink: the cell. The bee's cut out of it in whatever's behind, `cut` */
 export const bob = (n: number | string = '', cut = 'var(--cut, #efeae0)') => `<span class="fk-bob"><svg viewBox="0 0 40 42" aria-hidden="true"><path d="M20 1L37 10.700V31.300L20 41L3 31.300V10.700z" fill="currentColor"/><g fill="${cut}"><ellipse cx="11.600" cy="17" rx="7.600" ry="4.100" transform="rotate(28 11.600 17)"/><ellipse cx="28.400" cy="17" rx="7.600" ry="4.100" transform="rotate(-28 28.400 17)"/><circle cx="20" cy="11.600" r="4"/><path d="M20 14.500c5.600 0 7.400 5 7.400 9.400 0 5.600-4.200 9.600-7.400 12.200-3.200-2.600-7.400-6.600-7.400-12.200 0-4.400 1.800-9.400 7.400-9.400z" stroke="currentColor" stroke-width="1.600"/></g><path d="M12 22.300H28M13.400 28H26.600" stroke="currentColor" stroke-width="2.500"/></svg><b>${n}</b><i> bob</i></span>`;
 const NAME = '<span class="fk-name">“Finders Keepers”</span>';
@@ -99,7 +102,7 @@ export function createFinders(root: HTMLElement, d: FindersDeps): Finders {
     const top = keep ? sheet.querySelector('.fk-body')?.scrollTop ?? 0 : 0, active = (document.activeElement as HTMLElement | null)?.closest?.('[data-fk-see], [data-fk-tick]')?.getAttributeNames().filter((x) => x.startsWith('data-fk')).map((x) => `[${x}="${(document.activeElement as HTMLElement).getAttribute(x)}"]`)[0];
     const kind = at === 'cover' || at === 'order' ? at : 'good';
     sheet.dataset.at = left.dataset.at = kind; hand.classList.toggle('is-shut', at === 'cover');
-    if (at === 'cover') { sheet.innerHTML = `<button type="button" class="fk-cover" data-fk-open aria-label="Finders Keepers. Beekeeping supplies, ${d.when().toLowerCase()}. Open the catalogue">${NAME}<span class="fk-when"><span>Beekeeping supplies</span><span>${d.when()}</span></span><img alt="" draggable="false" decoding="sync" src="${art('cover')}"><span class="fk-open">Open it</span></button>`; left.innerHTML = ''; }
+    if (at === 'cover') { sheet.innerHTML = `<button type="button" class="fk-cover" data-fk-open aria-label="Finders Keepers. Beekeeping supplies, ${d.when().toLowerCase()}. Open the catalogue">${NAME}<span class="fk-when"><span>Beekeeping supplies</span><span>${d.when()}</span></span><span class="fk-all" aria-hidden="true">${SPREAD.map((k) => `<img class="is-${k}" alt="" draggable="false" decoding="sync" src="${art(k)}">`).join('')}</span><span class="fk-open">Open it</span></button>`; left.innerHTML = ''; }
     else if (at === 'order') {
       const its = goods(), wait = d.waiting();
       sheet.innerHTML = `${head(`You have ${bob(d.bob())}`)}<div class="fk-body" data-long>${wait ? `<p class="fk-wait">${wait}</p>` : ''}${(['Everything else', 'Hives'] as const).map((w) => `<h3>${w}</h3><ul class="fk-list">${its.filter((g) => (g.group === 'Hives') === (w === 'Hives')).map(cell).join('')}</ul>`).join('')}<p class="fk-how">Sell jars from your shelf to get more bob.</p></div>${foot()}`;
@@ -224,7 +227,7 @@ export function createFinders(root: HTMLElement, d: FindersDeps): Finders {
 
   // ---- picking it up ----
   let kept: HTMLImageElement[] = [];
-  const warm = () => { if (d.still || kept.length) return; kept = ['cover', ...goods().map((g) => g.key)].map((k) => { const i = new Image(); i.src = art(k); i.decode?.().catch(() => {}); return i; }); };
+  const warm = () => { if (d.still || kept.length) return; kept = SPREAD.map((k) => { const i = new Image(); i.src = art(k); i.decode?.().catch(() => {}); return i; }); };
   let lifting = false, posting = false;
   const lift = (from: Pt[] | null, out = false) => (moves() && from ? carry(from, out) : null);
   const carry = async (from: Pt[], out: boolean) => {
