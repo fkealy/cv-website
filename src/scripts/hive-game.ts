@@ -2268,6 +2268,24 @@ export function createHiveGame(o: Opts) {
   const elAp3 = $('[data-ap3]'), elAp3Sheet = $('[data-ap3-sheet]');
   let apPick: (id: string) => void = () => {};
   const ap3 = createApiary3D({
+    yard: {
+      turf: (short, tones) => {
+        // as many short places as the meadow has rings, so it's the same shader
+        const g = createGrass({ wind, gust, cloud, clouds: CLOUDS, rings: SLOTS.map((_, i) => short[i] ?? { x: 0, z: 400 }), pond: POND, light, mown: 0.55 }), mat = new THREE.MeshStandardMaterial({ map: groundTex, vertexColors: true, roughness: 1 });
+        g.pond(false);
+        g.dress(tones);
+        windy(mat, 0);
+        g.ground(mat);
+        surfaced(mat, 'soil', { scale: 0.35, bump: 0.5, ao: 0.5, shade: 0.75 });
+        return { grass: g.group, ground: mat, follow: g.update, done: () => { g.dispose(); mat.dispose(); } };
+      },
+      grown: (name, n) => {
+        const geo = ({ hedge: hedgeGeo, oak: oakGeo, lime: limeGeo, apple: appleGeo } as Record<string, THREE.BufferGeometry>)[name], sp = SPECIES.find((s) => s.key === name);
+        if (name === 'scrub') return new THREE.InstancedMesh(scrubGeo, leafMat, n);
+        return geo ? grown(name as Card, geo, n) : sp && new THREE.InstancedMesh(sp.geo, patchMat, n);
+      },
+      wood: mat('#8a7458'),
+    },
     models: hiveModels, tree: oakGeo, lime: limeGeo, pale: appleGeo, light, leafMat, env: o.env,
     layer: $('[data-ap3-layer]'), reduceMotion: o.reduceMotion,
     onPick: (id) => apPick(id),
@@ -2338,7 +2356,7 @@ export function createHiveGame(o: Opts) {
     hud.classList.toggle('is-ap3', now.height === 'apiary');
     hud.classList.toggle('has-sheet', !!now.sheet);
     elAp3.inert = !!now.sheet;
-    if (now.height === 'apiary') { if (was.height !== 'apiary') apArrive(was.hive); else apFit(); }
+    if (now.height === 'apiary') { if (was.height !== 'apiary') apArrive(was.hive); else { apFit(); if (!inShed()) apMove(); } }
     if (now.sheet || now.height !== 'meadow') { elCard.classList.remove('is-on'); cardT = 0; }
     elBuild.hidden = true;
     elPop.hidden = true;
@@ -2881,7 +2899,16 @@ export function createHiveGame(o: Opts) {
       { id: 'shed', place: 0, kind: '', what: 'shed', name: 'Your shed', say: shedSay() },
     ];
   };
-  const apShow = () => ap3.show(apHives(), save.places, apSel, apMarks());
+  /** where you're stood: beside the hive that's picked, or the one the title's for. -1 is up over the map */
+  const apWhere = (id = apSel, title = views.at.sheet === 'menu') => {
+    const w = loadWorld(), on = title ? w.cols.find((c) => c.id === w.active) ?? w.cols[0] : w.cols.find((c) => c.id === id);
+    if (on || title) return on?.place ?? 0;
+    const at = id.startsWith('r:') ? save.ruins[Number(id.slice(2))]?.at : id.startsWith('p:') ? Number(id.slice(2)) : -1;
+    return at !== undefined && (id.startsWith('r:') || save.places.includes(at)) ? at : -1;
+  };
+  const apShow = () => { ap3.view(apWhere()); ap3.show(apHives(), save.places, apSel, apMarks()); };
+  /** the same, if it's somewhere else from where the view is now */
+  const apMove = () => { if (ap3.view(apWhere())) { apFit(); ap3.show(apHives(), save.places, apSel, apMarks()); } };
   // ---- splitting a hive: a spare queen and half the bees go off to start another ----
   let apSplit = false, splitTo = 0;
   /** a hive with no room left, and a spare queen to lead half of them off: the only time it can be split */
@@ -3096,17 +3123,22 @@ export function createHiveGame(o: Opts) {
     ap3.select(apSel);
   };
   apPick = (id: string) => {
-    if (id === apSel || apLook) return;
+    if (id === apSel || apLook || going) return;
     if (id === 'shed') { goShed(); return; }
-    if (apDef) { apDef = false; ap3.sockets(apSel, null); }
-    apSel = id;
-    apAsk = apSplit = false;
-    stockRing = -1;
-    apDraw();
-    elAp3Sheet.scrollTop = 0;
-    apFit();
-    ap3.select(id);
-    nextUp();
+    const go = () => {
+      if (apDef) { apDef = false; ap3.sockets(apSel, null); }
+      apSel = id;
+      apAsk = apSplit = false;
+      stockRing = -1;
+      apDraw();
+      elAp3Sheet.scrollTop = 0;
+      apFit();
+      apMove();
+      ap3.select(id);
+      nextUp();
+    };
+    // down to stand beside it, or back up over the map: the dark's between the 2
+    if (!views.at.sheet && apWhere(id) !== apWhere()) { if (id && !apSel) ap3.dive(id); seam(elAp3, 'is-diving', id && !apSel ? 620 : 380, apOn, go); } else go();
   };
   const giveUp = (id: string) => {
     const w = loadWorld(), c = w.cols.find((x) => x.id === id);
@@ -4302,7 +4334,7 @@ export function createHiveGame(o: Opts) {
     if (c) { visit(c.id!); return; }
     seam(elMenu, 'is-leaving', 420, onTitle, firstGame() ? firstDay : newColony);
   };
-  const titleLook = () => { if (!firstGame()) seam(elMenu, 'is-leaving', 320, onTitle, home, false); };
+  const titleLook = () => { if (!firstGame()) seam(elMenu, 'is-leaving', 380, onTitle, home); };
   // home is the apiary: every night away from a hive ends here, and every day starts here
   const home = () => {
     const here = views.at.height === 'apiary', stale = views.at.sheet !== 'menu';
@@ -8087,7 +8119,7 @@ export function createHiveGame(o: Opts) {
   if (import.meta.env.DEV) Object.assign(window, { __hive: { probe, midday, night, evening, music, song } });
   return { mist, scene, camera, /** in the shed, with the meadow out of the window */ indoors: inShed, /** none of what's drawn can be seen: the start of the game's over it */ unseen: () => arrival.unseen() || (views.at.sheet === 'pause' && !elPause.classList.contains('is-map') && !shed.look().window), /** a frame's been drawn */ drew: () => { meadowN++; }, /** how far into bee sight it is, 0 to 1 */ see: () => (nightComb.on() || apSeen() ? 0 : sight.k), start, stop, update, resize, covered: () => closeUp > 0 && performance.now() - closeUp > 500, view: () => (nightComb.on() ? nightComb : apSeen() ? ap3 : { scene, camera }), focus: () => (nightComb.on() ? nightComb.focusY() : apSeen() ? ap3.focus() : focusY), blur: () => (nightComb.on() ? 0.32 : arrival.out() ? 0.1 : 1 - firstFlight.glow * 0.6),
     /** how quickly it goes soft towards the foot of the screen: hardly at all when that's where the hive is */
-    foot: () => (nightComb.on() || apSeen() ? 1.6 : 0.4 + 1.2 * roamK),
+    foot: () => (nightComb.on() || (apSeen() && apWhere() < 0) ? 1.6 : 0.4 + 1.2 * roamK),
     /** how much grass there is, 0 to 1 */
     thin: grass.thin,
     /** what's on the screen, for timing it */

@@ -193,6 +193,7 @@ test('from one hive to the next, by way of the apiary', async () => {
   await wait(500);
   expect(probe.views.at.height).toBe('apiary');
   (root.querySelector('.hg-ap3-tag:not(.is-active)') as HTMLElement).click();
+  await wait(700); // down to stand beside it
   click('[data-play]');
   click('[data-play]');
   esc(); // too late to turn round
@@ -376,12 +377,14 @@ test('one hive in the light: the one the button is for, or the one you point at'
   expect(lit()).toEqual([tag.querySelector('b')!.firstChild!.textContent]);
   tag.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
   expect(lit()).toEqual([her]);
+  const names = [...root.querySelectorAll<HTMLElement>('.hg-ap3-tag:not([hidden], .is-shed)')].length, seen = new Set<string>();
   tag.click();
   expect(lit()).toEqual([tag.querySelector('b')!.firstChild!.textContent]);
   // and from there, on to every other place in turn with the chevron, and back to where it began
-  const names = [...root.querySelectorAll<HTMLElement>('.hg-ap3-tag:not([hidden], .is-shed)')].length, seen = new Set<string>();
-  const on = () => root.querySelector('.hg-ap3-tag.is-sel') as HTMLElement, first = on();
-  for (let i = 0; i < names; i++) { (root.querySelector('[data-ap3-next="1"]') as HTMLElement).click(); seen.add(on().style.cssText + on().textContent + [...on().parentElement!.children].indexOf(on())); }
+  const place = () => root.querySelector('[data-ap3-layer]')!;
+  // stood in a place, its names are made afresh, so it's known by what it says and who else is there
+  const on = () => `${root.querySelector('.hg-ap3-tag.is-sel')!.textContent}|${[...place().querySelectorAll('.hg-ap3-tag')].map((t) => t.textContent + (t.classList.contains('is-sel') ? '*' : ''))}`, first = on();
+  for (let i = 0; i < names; i++) { (root.querySelector('[data-ap3-next="1"]') as HTMLElement).click(); seen.add(on()); }
   expect(seen.size).toBe(names);
   expect(on()).toBe(first);
   (root.querySelector('[data-ap3-back]') as HTMLElement).click();

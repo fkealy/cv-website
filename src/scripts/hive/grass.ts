@@ -28,6 +28,8 @@ type Opts = {
   gust: Uniform<number>;
   /** half as much, for phones */
   light: boolean;
+  /** how long it's left, next to the meadow's: 1 unless it's mown */
+  mown?: number;
 };
 
 // Dark at the foot of anything heavy that stands in it: the light can't get in under there (ambient occlusion).
@@ -199,7 +201,7 @@ export function createGrass(o: Opts) {
   };
 
   // fine strands are lost on a phone, so there they're fewer, broader and shorter, like the strokes of a bigger brush
-  const layers = o.light ? [layer(22, 3400, 1.25, 0.5, 11), layer(58, 4200, 2.1, 0.55, 29)] : [layer(22, 9500, 0.8, 0.62, 11), layer(58, 12000, 1.35, 0.66, 29)];
+  const cut = o.mown ?? 1, layers = o.light ? [layer(22, 3400, 1.25, 0.5 * cut, 11), layer(58, 4200, 2.1, 0.55 * cut, 29)] : [layer(22, 9500, 0.8, 0.62 * cut, 11), layer(58, 12000, 1.35, 0.66 * cut, 29)];
 
   let amount = 1;
   const thin = (k: number) => { amount = k; for (const l of layers) l.g.instanceCount = Math.round(l.full * amount); };
@@ -245,5 +247,6 @@ export function createGrass(o: Opts) {
       }
     },
     get amount() { return amount; },
+    dispose() { tuftTex.dispose(); group.children.forEach((m: any) => { m.geometry.dispose(); m.material.dispose(); }); },
   };
 }

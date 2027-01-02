@@ -173,7 +173,7 @@ export function createCountry(d: CountryDeps) {
   for (let z = FRONT; z > FRONT - DEEP; z -= 0.25) { const w = broad(z), x = river(z); for (const s of [-1, 1]) dab(x + s * w * 1.15, z, w * 0.75, '#bcae78', 0.28); }
 
   // ---- what stands on it ----
-  const home: P2 = [M[0] - (d.wide ? 3.3 : 2.2), M[1] - 5.8], shed: P2 = [M[0] + (d.wide ? 4.4 : 3.9), M[1] - 3.6], mill: P2 = [M[0] + (d.wide ? 5 : 2.6), M[1] - 9], my = height(mill[0], mill[1]);
+  const home: P2 = [M[0] - (d.wide ? 3.3 : 2.2), M[1] - 5.8], shed: P2 = [M[0] + (d.wide ? 5 : 4.1), M[1] - 4], mill: P2 = [M[0] + (d.wide ? 5 : 2.6), M[1] - 9], my = height(mill[0], mill[1]);
   type Stand = { x: number; z: number; s: number; c: string };
   const oaks: Stand[] = [], limes: Stand[] = [], apples: Stand[] = [], far: Stand[] = [], hedge: Stand[] = [], heads: Stand[] = [];
   const taken = new Map<string, P2[]>();
@@ -193,7 +193,7 @@ export function createCountry(d: CountryDeps) {
     const close = at.some((p) => off(p, x, z) < 8.6) && oaks.length + limes.length < (d.light ? 46 : 90);
     if (close) (rnd() < 0.6 ? oaks : limes).push({ x, z, s: s * 0.62, c: '#ffffff' }); else far.push({ x, z, s, c: any(GREENS) });
   };
-  const kept = (x: number, z: number) => at.some((p) => ((x - p[0]) / 4.1) ** 2 + ((z - p[1] - 1.2) / 4.6) ** 2 < 1) || onLane(x, z) || off(mill, x, z) < 2.4 || off(home, x, z) < 2.6 || off(shed, x, z) < 1.9;
+  const kept = (x: number, z: number) => at.some((p) => ((x - p[0]) / 4.1) ** 2 + ((z - p[1] - 1.2) / 4.6) ** 2 < 1) || onLane(x, z) || off(mill, x, z) < 2.4 || off(home, x, z) < 2.6 || off(shed, x, z) < 2.7;
   for (let k = 0; k < 900; k++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()), x = wood[0] + Math.cos(a) * r * 6.2, z = wood[1] + Math.sin(a) * r * 5; if (!kept(x, z) && Math.abs(x - river(z)) > 1 && room(x, z, 1.2)) tree(x, z, 0.72 + rnd() * 0.3); }
   for (const [x, z, s] of [[-5.4, -2.6, 0.95], [-5.2, 3.6, 0.8], [5.2, -3.6, 0.9], [0.4, -6.4, 0.85], [-1.2, -6, 0.7], [4.9, 2.6, 0.75]]) if (Math.min(off(mill, M[0] + x, M[1] + z), off(home, M[0] + x, M[1] + z), off(shed, M[0] + x, M[1] + z)) > 2.2 && Math.abs(M[0] + x - river(M[1] + z)) > 1.2 && room(M[0] + x, M[1] + z, 0.8)) tree(M[0] + x, M[1] + z, s);
   // the orchard, in rows
@@ -239,7 +239,7 @@ export function createCountry(d: CountryDeps) {
   house(home[0], home[1], 2.3, d.wide ? 0.15 : 0.3, '#a9573e');
   // the keeper's shed, by the first hive: planks and a tin roof, a light on, spare boxes outside
   {
-    const [x, z] = shed, y = height(x, z) - 0.05, turn = -0.28, put = (p: THREE.BufferGeometry, c: string, a: number, b: number, e: number) => { p.translate(a, b, e); p.rotateY(turn); p.translate(x, y, z); parts.push(paint(p, c)); };
+    const [x, z] = shed, y = height(x, z) - 0.05, turn = -0.28, put = (p: THREE.BufferGeometry, c: string, a: number, b: number, e: number) => { p.translate(a, b, e); p.scale(1.3, 1.3, 1.3); p.rotateY(turn); p.translate(x, y, z); parts.push(paint(p, c)); };
     for (let k = 0; k < 9; k++) put(new THREE.BoxGeometry(0.235, 1.3, 1.5), k % 2 ? '#6d5138' : '#7a5c40', -0.96 + k * 0.24, 0.65, 0);
     put(roofGeo(2.4, 0.62, 1.86), '#7f8b8b', 0, 1.27, 0);
     put(new THREE.BoxGeometry(0.5, 0.98, 0.05), '#4c6f63', -0.5, 0.5, 0.76);
@@ -249,7 +249,7 @@ export function createCountry(d: CountryDeps) {
     put(new THREE.BoxGeometry(0.42, 0.3, 0.5), '#8fb0a8', 1.5, 0.15, 0.3);
     put(new THREE.BoxGeometry(0.42, 0.3, 0.5), '#d2ab5c', 1.47, 0.46, 0.3);
     put(new THREE.BoxGeometry(0.42, 0.3, 0.5), '#a8584a', 1.52, 0.15, -0.28);
-    dab(x + 1, z - 0.7, 1.7, '#2c4022', 0.42, 0.4);
+    dab(x + 1.5, z - 1, 2.5, '#2c4022', 0.42, 0.4);
   }
   const vil: P2 = d.wide ? [bx + 5.4, BR + 0.6] : [bx + 2.9, BR - 0.4];
   (d.wide ? [[-2.4, 0.9], [0, -1.8], [2.5, 0], [0.3, 1.7], [4.4, -2]] : [[-0.4, 1.9], [0.4, -2], [2.4, 0.4]]).forEach(([a, b], i) => { if (!onLane(vil[0] + a, vil[1] + b, 0.8)) house(vil[0] + a, vil[1] + b, d.wide ? 1.5 : 1.25, (rnd() - 0.5) * 1.4, i % 2 ? '#7d8285' : '#a9614a'); });
@@ -372,7 +372,7 @@ export function createCountry(d: CountryDeps) {
     group, at, shed, height, land, haze: sky.uFar,
     /** which places are out in the open. One that's new since last time comes out from under its cloud as you watch */
     known(k: Set<number>, still: boolean) { for (let i = 0; i < 4; i++) { goal[i] = k.has(i) ? 1 : 0; if (first || still || !goal[i]) gone[i] = goal[i]; } first = false; },
-    update(dt: number, t: number) { for (let i = 0; i < 4; i++) if (gone[i] !== goal[i]) gone[i] = Math.min(1, gone[i] + dt / 3.5); sky.uT.value = t; sails.rotation.z = -t * 0.5; },
+    update(dt: number, t: number, _camera?: THREE.Camera) { for (let i = 0; i < 4; i++) if (gone[i] !== goal[i]) gone[i] = Math.min(1, gone[i] + dt / 3.5); sky.uT.value = t; sails.rotation.z = -t * 0.5; },
     dispose() {
       for (const x of [landGeo, rg, pond, cg, quad, treeGeo, bushGeo, headGeo, tuft, sails.geometry, (group.children[0] as THREE.Mesh).geometry]) x.dispose();
       for (const x of [ground, land.material, wat, leaf, headMat, plain, clouds.material]) (x as THREE.Material).dispose();
