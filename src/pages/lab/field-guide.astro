@@ -1,0 +1,237 @@
+---
+// 3 ways the field guide in Hold the hive could go, to choose between: what you learn is split into
+// its 3 levels, and each design is 1 look all the way through. Real paintings, facts and maps, but
+// nothing here's in the game. Not linked from anywhere, kept out of search.
+import V2Layout from '../../layouts/V2Layout.astro';
+---
+
+<V2Layout title="3 field guides (Hold the hive): fkealy" description="3 designs for the field guide in Hold the hive." noindex nav="none" waveAmp={0}>
+  <main class="fg">
+    <h1 class="fg-sr">3 designs for the field guide</h1>
+    <div class="fg-bar">
+      <div role="group" aria-label="Design" data-designs></div>
+      <div role="group" aria-label="The level you've got to" data-levels></div>
+    </div>
+    <div class="fg-page" data-page></div>
+  </main>
+</V2Layout>
+
+<script>
+  import { FLORA, barsOf, type Work } from '../../scripts/hive/flora';
+  import { GUIDE, type Entry } from '../../scripts/hive/guide';
+  import { honeyCol, honeyOf } from '../../scripts/hive/mix';
+  import { POLLEN } from '../../scripts/hive/loads';
+  import { mapSVG } from '../../scripts/hive/world';
+
+  const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
+  const page = $('[data-page]'), still = matchMedia('(prefers-reduced-motion: reduce)').matches || location.search.includes('static');
+  const DESIGNS = [['a', 'A'], ['b', 'B'], ['c', 'C']] as const, TITLES = ['Working it', 'When and where', 'Its honey'];
+  // the game's numbers for each (hive-game.ts)
+  const W: Record<string, Partial<Work>> = { foxgloves: { pb: 0.14, sip: 0.45 }, knapweed: { pb: 0.18, nectar: 1.35 }, daisies: { pb: 0.22, nectar: 0.8, sip: 1.6 }, poppies: { nectar: 0.6, pollen: 1 }, clover: { pb: 0.14, nectar: 1.4 }, heather: { pb: 0.14, nectar: 1.7, sip: 0.6 }, gorse: { nectar: 0.9, pollen: 0.6 }, willowherb: { pb: 0.25, nectar: 1.15 }, dandelions: { nectar: 0.9, pollen: 0.35 }, rape: { pb: 0.22, nectar: 1.5 }, apple: { pb: 0.22, nectar: 1.3 }, bramble: { pb: 0.18, nectar: 1.25 }, ivy: { pb: 0.14, nectar: 1.4 }, lavender: { pb: 0.11 }, borage: { pb: 0.14 } };
+  const PLACES = [['Meadow', 'lavender knapweed daisies poppies clover foxgloves'], ['Heath', 'heather gorse willowherb foxgloves clover'], ['Orchard', 'apple dandelions borage rape clover'], ["Wood's edge", 'bramble ivy willowherb foxgloves knapweed']];
+  // a guide part of the way through, for the contents
+  const GOT: Record<string, number> = { lavender: 3, knapweed: 2, daisies: 2, poppies: 1, clover: 3, heather: 1, gorse: 1, foxgloves: 1, apple: 0, rape: 0, ivy: 0, borage: 2, owl: 0, keeper: 0, euro: 0 };
+
+  const q = new URLSearchParams(location.search);
+  let design = q.get('d') ?? 'a', level = +(q.get('l') ?? 1), key = q.get('k') ?? 'foxgloves', at = +(q.get('p') ?? 1), pick = 0;
+
+  const info = (k: string) => {
+    const g = GUIDE.find((e) => e.key === k)!, f = FLORA[k];
+    return { g, f, facts: [g.fact, g.more?.[0] ?? '', g.more?.[1] ?? ''], bars: f ? barsOf({ nectar: 1, sip: 1, pollen: 0, ...W[k] }) : [], where: f ? PLACES.filter(([, fl]) => fl.split(' ').includes(k)).map(([n]) => n).join(', ') : '' };
+  };
+  const lower = (g: Entry) => g.name.toLowerCase();
+  const MORE = [0, 7, 20];
+  const locked = (n: number, g: Entry) => `Collect ${MORE[n - 1]} more nectar or pollen from ${lower(g)}${n === 3 && level < 2 ? ', after page 2' : ''}.`;
+  const cell = (on: boolean, cls = '') => `<svg class="fg-cell${on ? ' is-on' : ''} ${cls}" viewBox="0 0 20 22" aria-hidden="true"><path d="M10 1.500l8 4.700v9.600l-8 4.700-8-4.700V6.200z"/></svg>`;
+  const pips = (n: number, of = 3) => `<span class="fg-pips" aria-hidden="true">${Array.from({ length: of }, (_, i) => cell(i < n)).join('')}</span>`;
+  const amount = (b: { k: number }) => (b.k <= 0 ? 0 : b.k < 0.4 ? 1 : b.k < 0.7 ? 2 : 3);
+  const amounts = (k: string) => `<dl class="fg-am">${info(k).bars.map((b) => `<div><dt>${b.name}</dt><dd>${pips(b.name === 'Drinking' ? (b.say === 'Slow' ? 1 : b.say === 'Quick' ? 3 : 2) : amount(b))}<span>${b.say}</span></dd></div>`).join('')}</dl>`;
+  const year = (k: string) => `<div class="fg-year" role="img" aria-label="In flower: ${FLORA[k].when}">${[...FLORA[k].months].map((m, i) => `<span class="is-${m}">${cell(m !== '0')}<b>${'JFMAMJJASOND'[i]}</b></span>`).join('')}</div>`;
+  const map = (k: string) => `<figure class="fg-map">${mapSVG(k, FLORA[k].from)}<figcaption>${FLORA[k].from}</figcaption></figure>`;
+  /** the painting, coloured in as far as you know it: pencil at level 1, half washed in at 2 */
+  const pic = (k: string, lv: number, name = '') => `<span class="fg-pic" style="--k:${[0, 0, 58, 130][lv]}%"><img src="/assets/hive/notebook/paint/${k}.webp" alt="${name}" width="480" height="480"/><img src="/assets/hive/notebook/paint/${k}.webp" alt="" width="480" height="480"/></span>`;
+  const plain = (k: string, name = '') => `<img class="fg-plain" src="/assets/hive/notebook/paint/${k}.webp" alt="${name}" width="480" height="480"/>`;
+  const dabs = (k: string) => `<div class="fg-dabs"><p><i style="background:${POLLEN[k]}"></i>Its pollen</p>${honeyCol(k) ? `<p><i style="background:${honeyCol(k)}"></i>Its honey</p>` : ''}<p class="fg-hsay">${honeyOf({ [k]: 1 }).say}</p></div>`;
+  const FASTER = 'Your bees know it by heart, and drink it 25% faster.';
+  const facts = (...x: string[]) => x.filter(Boolean).map((t) => `<p class="fg-fact">${t}</p>`).join('');
+  const back = `<button type="button" class="fg-back" data-all>All of them</button>`;
+
+  // ---- what's in it ----
+  const KINDS = [['flower', 'Flowers'], ['foe', 'Enemies'], ['bee', 'The colony'], ['dusk', 'Evening visitors']] as const;
+  const contents = () => `<div class="fg-all"><header><h2>Field guide</h2></header>${KINDS.map(([kind, name]) => {
+    const its = GUIDE.filter((g) => g.kind === kind), got = its.filter((g) => GOT[g.key] !== 0).length;
+    return `<section><h3>${name}<small>${got} of ${its.length}</small></h3><ul>${its.map((g) => {
+      const lv = g.key === key && kind === 'flower' ? level : GOT[g.key] ?? 3, fl = kind === 'flower';
+      return lv ? `<li><button type="button" data-k="${g.key}">${design === 'a' && fl ? pic(g.key, lv) : plain(g.key)}<b>${g.name}</b>${fl ? pips(lv) : ''}</button></li>` : `<li class="is-not"><i></i><b>Not found yet</b></li>`;
+    }).join('')}</ul></section>`;
+  }).join('')}</div>`;
+
+  // ---- A: 3 pages, and the painting's coloured in as you learn it ----
+  const A = () => {
+    const { g, f, facts: fs, where } = info(key);
+    if (!f) return `<div class="fg-book"><header>${back}<h2>${g.name}</h2></header><div class="fg-leaves"><section class="fg-leaf">${pic(key, 3, g.name)}<p class="fg-tip">${g.does}</p>${facts(fs[0])}</section></div></div>`;
+    const leaf = (n: number, body: string, gap: string) => `<section class="fg-leaf is-${n}${n > level ? ' is-shut' : ''}" aria-label="Page ${n}: ${TITLES[n - 1]}"><h3>${TITLES[n - 1]}</h3>${n > level ? `<div class="fg-gap">${gap}</div><p class="fg-tip">Nothing here yet. ${locked(n, g)}</p>` : body}</section>`;
+    return `<div class="fg-book"><header>${back}<h2>${g.name}</h2><p>${f.latin}</p></header>
+      <div class="fg-leaves" data-leaves>
+        ${leaf(1, `${pic(key, level, g.name)}<p class="fg-tip">${f.tip}</p>${amounts(key)}${facts(fs[0])}`, '')}
+        ${leaf(2, `<p class="fg-tip">${f.when}. ${where}.</p>${year(key)}${map(key)}${facts(fs[1])}`, '<i>when it flowers</i><i class="is-big">where it grows</i>')}
+        ${leaf(3, `${pic(key, 3, g.name)}${dabs(key)}<p class="fg-tip">${FASTER}</p>${facts(fs[2])}`, '<i class="is-big">the last of the colour</i><i>its pollen and honey</i>')}
+      </div>
+      <nav class="fg-nav" aria-label="Pages">${TITLES.map((t, i) => `<button type="button" data-p="${i + 1}" aria-pressed="${at === i + 1}" aria-label="Page ${i + 1}: ${t}${i + 1 > level ? ', not written yet' : ''}"><span>${cell(i < level)}<b>${i + 1}</b></span></button>`).join('')}</nav></div>`;
+  };
+
+  // ---- B: a printed pocket guide, 1 page, 3 drawers ----
+  const B = () => {
+    const { g, f, facts: fs, where } = info(key);
+    const head = `<header>${back}<div class="fg-plate">${plain(key, g.name)}</div><h2${/\w{10}/.test(g.name) ? ' class="is-long"' : ''}>${g.name}</h2><p>${f?.latin ?? { foe: 'Enemy', bee: 'The colony', dusk: 'Evening visitor', flower: '' }[g.kind]}</p></header>`;
+    if (!f) return `<div class="fg-print">${head}<section class="is-open"><div class="fg-in"><p class="fg-tip">${g.does}</p>${facts(fs[0])}</div></section></div>`;
+    const body = [`<p class="fg-tip">${f.tip}</p>${amounts(key)}${facts(fs[0])}`, `<p class="fg-tip">${f.when}</p>${year(key)}<p class="fg-tip">${where}</p>${map(key)}${facts(fs[1])}`, `${dabs(key)}<p class="fg-tip">${FASTER}</p>${facts(fs[2])}`];
+    return `<div class="fg-print">${head}${TITLES.map((t, i) => { const n = i + 1, shut = n > level, open = at === n; return `<section class="${open ? 'is-open' : ''}${shut ? ' is-shut' : ''}"><h3><button type="button" data-p="${n}" aria-expanded="${open}"><i>${n}</i>${t}<small>${shut ? `${MORE[i]} more` : ''}</small></button></h3>${open ? `<div class="fg-in">${shut ? `<p class="fg-tip">${locked(n, g)}</p>` : body[i]}</div>` : ''}</section>`; }).join('')}</div>`;
+  };
+
+  // ---- C: a big plate with 3 labels a level, and what each means underneath ----
+  const C = () => {
+    const { g, f, facts: fs, where, bars } = info(key), n = at;
+    const sets: [string, string][][] = !f ? [[['What it does', `<p class="fg-tip">${g.does}</p>`], ['For real', `<p class="fg-tip">${fs[0]}</p>`]]] : [
+      [[bars[0].k ? `${bars[0].say} ${bars[0].say === 'Some' || bars[0].say === 'A little' ? 'nectar' : 'of nectar'}` : 'No nectar', amounts(key)], [`${bars[2].say} to drink`, `<p class="fg-tip">${f.tip}</p>`], ['Worth knowing', `<p class="fg-tip">${fs[0]}</p>`]],
+      [[f.when.replace(/^All year.*/, 'All year'), `${year(key)}${facts(f.when)}`], ['Where you find it', `<p class="fg-tip">${where}.</p>${facts(fs[1])}`], ['Where it\'s from', map(key)]],
+      [['Pollen and honey', dabs(key)], ['Worth knowing', `<p class="fg-tip">${fs[2]}</p>`], ['By heart', `<p class="fg-tip">${FASTER}</p>`]]];
+    const shut = !!f && n > level, set = sets[f ? n - 1 : 0];
+    return `<div class="fg-chart"><header>${back}<h2>${g.name}</h2></header>
+      <div class="fg-big">${plain(key, g.name)}<svg class="fg-leads" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${['M24 17L36 19L48 28', 'M76 41L66 41L53 47', 'M24 73L36 71L48 62'].slice(0, set.length).map((d) => `<path d="${d}"/>`).join('')}</svg>
+        ${set.map(([t], i) => `<button type="button" class="fg-label is-${i}" data-l="${i}" aria-pressed="${!shut && pick === i}"${shut ? ' disabled' : ''}>${shut ? '<span>?</span>' : t}</button>`).join('')}</div>
+      ${f ? `<nav class="fg-nav" aria-label="Levels">${TITLES.map((t, i) => `<button type="button" data-p="${i + 1}" aria-pressed="${n === i + 1}"><span>${cell(i < level)}<b>${i + 1}</b></span>${t}</button>`).join('')}</nav>` : ''}
+      <div class="fg-say" aria-live="polite">${shut ? `<p class="fg-tip">${locked(n, g)}</p>` : set[Math.min(pick, set.length - 1)][1]}</div></div>`;
+  };
+
+  const LOCKS = ['Just found', 'Half known', 'By heart'];
+  let all = q.has('all');
+  const draw = () => {
+    $('[data-designs]').innerHTML = DESIGNS.map(([d, t]) => `<button type="button" data-d="${d}" aria-pressed="${d === design}" aria-label="Design ${t}">${t}</button>`).join('');
+    $('[data-levels]').innerHTML = LOCKS.map((t, i) => `<button type="button" data-lv="${i + 1}" aria-pressed="${i + 1 === level}">${t}</button>`).join('');
+    page.dataset.design = design;
+    page.innerHTML = all ? contents() : { a: A, b: B, c: C }[design as 'a' | 'b' | 'c']();
+    const ls = page.querySelector<HTMLElement>('[data-leaves]');
+    if (ls) {
+      ls.scrollLeft = (at - 1) * ls.clientWidth;
+      ls.addEventListener('scroll', () => {
+        const n = Math.round(ls.scrollLeft / ls.clientWidth) + 1;
+        if (n === at) return;
+        at = n; page.querySelectorAll<HTMLElement>('.fg-nav button').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.p! === n)));
+      }, { passive: true });
+    }
+  };
+  $('.fg').addEventListener('click', (e) => {
+    const b = (e.target as Element).closest<HTMLElement>('button'); if (!b) return;
+    const d = b.dataset;
+    if (d.d) design = d.d;
+    else if (d.lv) { level = +d.lv; at = all ? at : level; pick = 0; }
+    else if (d.k) { key = d.k; all = false; at = 1; pick = 0; if (GOT[key]) level = GOT[key]; page.scrollTop = 0; }
+    else if ('all' in d) { GOT[key] = FLORA[key] ? level : GOT[key]; all = true; }
+    else if (d.p) {
+      const ls = page.querySelector<HTMLElement>('[data-leaves]');
+      if (ls) { ls.scrollTo({ left: (+d.p - 1) * ls.clientWidth, behavior: still ? 'auto' : 'smooth' }); return; }
+      at = +d.p; pick = 0;
+    } else if (d.l) pick = +d.l;
+    draw();
+  });
+  draw();
+</script>
+
+<style is:global>
+  @font-face { font-family: 'Keeper'; src: url(/assets/hive/notebook/caveat.woff2) format('woff2'); font-weight: 400 700; font-display: swap; }
+  .fg { position: fixed; inset: 0; z-index: 50; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); background: #241a12; color: #2a211a; font-family: var(--font-body); font-size: 16px; line-height: 1.4; cursor: auto; }
+  .fg :is(h2, h3, p, ul, dl, dd, dt, figure) { margin: 0; padding: 0; max-width: none; letter-spacing: 0; color: inherit; }
+  .fg ul { list-style: none; }
+  .fg button { appearance: none; border: 0; background: none; padding: 0; color: inherit; font: inherit; text-align: inherit; cursor: pointer; }
+  .fg button:focus-visible { outline: 2.5px solid #7d4f00; outline-offset: 2px; }
+  .fg-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .fg-bar { display: flex; justify-content: center; gap: 0.8rem; padding: 5px 8px; background: #141013; color: #efeae0; font-size: 13px; }
+  .fg-bar div { display: flex; gap: 3px; }
+  .fg-bar button { min-width: 2.6rem; min-height: 2.6rem; padding: 0 0.55rem; text-align: center; font-weight: 600; }
+  .fg-bar button[aria-pressed='true'] { background: #efeae0; color: #141013; }
+  .fg-page { position: relative; width: 100%; max-width: 27rem; margin: 0 auto; overflow: hidden auto; overscroll-behavior: contain; }
+  .fg-page > div { min-height: 100%; box-sizing: border-box; }
+  .fg-cell { width: 1.1rem; height: 1.2rem; flex: none; } .fg-cell path { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
+  .fg-pips { display: inline-flex; gap: 2px; }
+  .fg-am { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; text-align: center; }
+  .fg-am dd { display: grid; justify-items: center; gap: 0.1rem; }
+  .fg-year { display: grid; grid-template-columns: repeat(12, 1fr); text-align: center; }
+  .fg-year span { display: grid; justify-items: center; gap: 2px; } .fg-year b { font-weight: 600; font-size: 13px; }
+  .fg-year .fg-cell { width: 92%; height: auto; }
+  .fg-map svg { display: block; width: 100%; height: auto; } .fg-map figcaption { margin-top: 0.3rem; }
+  .fg .is-land { fill: var(--land); } .fg .is-native { fill: var(--native); } .fg .is-taken { fill: var(--taken); }
+  .fg-dabs { display: flex; flex-wrap: wrap; gap: 0.6rem 1.4rem; } .fg-dabs p { display: flex; align-items: center; gap: 0.5rem; } .fg-dabs i { width: 2.6rem; height: 1.7rem; }
+  .fg-hsay { flex-basis: 100%; }
+  .fg-plain, .fg-pic img { display: block; width: 100%; height: auto; }
+  .fg-pic { position: relative; display: block; }
+  .fg-pic img:first-child { filter: grayscale(1) brightness(0.95) contrast(1.15); opacity: 0.62; }
+  .fg-pic img:last-child { position: absolute; inset: 0; mask-image: linear-gradient(8deg, #000 calc(var(--k) - 14%), transparent var(--k)); }
+  .fg-nav button > span { position: relative; display: inline-grid; place-items: center; } .fg-nav button b { position: absolute; inset: 0; display: grid; place-items: center; }
+
+  /* ---- A: the keeper's own book. 1 hand, 1 ink, and watercolour ---- */
+  [data-design='a'] { --ink: #2a211a; --honey: #e0961a; --land: #dccb9f; --native: #6d8f45; --taken: #dd9c44; background: #f3e9d0 url(/assets/hive/notebook/paper.webp) center / cover; font: 600 1.35rem/1.25 'Keeper'; }
+  [data-design='a'] .fg-cell.is-on path { fill: var(--honey); fill-opacity: 0.8; }
+  .fg-book { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; }
+  .fg-book > header { position: relative; padding: 0.6rem 1.3rem 0; } .fg-book .fg-back { position: absolute; right: 1.2rem; top: 0.35rem; } .fg-book h2 { padding-right: 4.5rem; }
+  .fg-back { min-height: 2.5rem; text-decoration: underline !important; text-underline-offset: 4px; }
+  [data-design='a'] h2 { font: 700 2.9rem/0.95 'Keeper'; text-transform: none; }
+  .fg-book > header p { color: #6b5f51; line-height: 1; }
+  .fg-leaves { display: flex; overflow: auto hidden; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .fg-leaf { flex: 0 0 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 0.45rem; margin: 0; padding: 0.3rem 1.3rem 0.4rem; overflow: hidden auto; scroll-snap-align: start; scroll-snap-stop: always; }
+  .fg-leaf h3 { font: 700 1.7rem/1.1 'Keeper'; text-transform: none; border-bottom: 1.6px solid; border-radius: 0 0 60% 2px / 0 0 3px 1px; }
+  .fg-leaf .fg-pic { flex: none; width: min(66%, 27svh); margin: 0 auto; }
+  [data-design='a'] .fg-tip { font-weight: 700; font-size: 1.5rem; line-height: 1.12; text-wrap: pretty; }
+  [data-design='a'] .fg-map { width: 92%; align-self: center; } [data-design='a'] .fg-map figcaption { font-size: 1.25rem; line-height: 1.15; }
+  [data-design='a'] .fg-fact { color: #5d5144; text-wrap: pretty; }
+  [data-design='a'] .fg-dabs { justify-content: center; } [data-design='a'] .fg-dabs i { border-radius: 48% 52% 44% 56% / 58% 46% 54% 42%; box-shadow: 0 0 0 1.3px rgba(42, 33, 26, 0.6); opacity: 0.85; }
+  [data-design='a'] .fg-year b { font: 700 1.1rem/1 'Keeper'; }
+  .fg-gap { display: grid; gap: 0.6rem; color: #85786a; } .fg-gap i { display: grid; place-items: center; height: 4rem; font-style: normal; border: 1.8px dashed rgba(107, 95, 81, 0.55); border-radius: 12px 16px 11px 15px; } .fg-gap .is-big { height: 24svh; }
+  .fg-nav { display: flex; }
+  .fg-book .fg-nav { justify-content: center; gap: 0.6rem; padding: 0.2rem 0 0.6rem; }
+  .fg-book .fg-nav button { width: 3.4rem; height: 3.1rem; display: grid; place-items: center; opacity: 0.6; } .fg-book .fg-nav .fg-cell { width: 2.3rem; height: 2.5rem; } .fg-book .fg-nav b { font: 700 1.5rem/1 'Keeper'; }
+  .fg-book .fg-nav button[aria-pressed='true'] { opacity: 1; transform: scale(1.18); }
+
+  /* ---- B: a printed pocket guide. Flat ink, capitals, and nothing else ---- */
+  [data-design='b'] { --land: #d3ccbd; --native: #141013; --taken: #f7c21b; background: #efeae0; color: #141013; }
+  [data-design='b'] .fg-cell.is-on path { fill: #141013; }
+  .fg-print > header { position: relative; min-height: 11.5rem; box-sizing: border-box; padding: 0.3rem 1.2rem 1rem; display: flex; flex-direction: column; align-items: flex-start; background: #f7c21b; }
+  [data-design='b'] h2 { margin-top: auto; max-width: 56%; font: 800 3.1rem/0.86 var(--font-display); text-transform: uppercase; } [data-design='b'] h2.is-long { max-width: 46%; font-size: 2rem; }
+  .fg-print > header p { max-width: 50%; margin-top: 0.35rem; font-size: 0.95rem; }
+  .fg-plate { position: absolute; right: 0.9rem; top: 0.9rem; bottom: 0.9rem; aspect-ratio: 1; display: grid; place-items: center; background: #efeae0; overflow: hidden; } .fg-plate img { width: 100%; }
+  .fg-print section { margin: 0; padding: 0; max-width: none; border-bottom: 2px solid #141013; }
+  .fg-print h3 button { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.8rem; width: 100%; min-height: 3.5rem; padding: 0 1.2rem 0 0; font: 800 1.7rem/1 var(--font-display); text-transform: uppercase; }
+  .fg-print h3 i { display: grid; place-items: center; width: 3.5rem; align-self: stretch; font-style: normal; background: #141013; color: #f7c21b; }
+  .fg-print h3 small { font: 600 0.9rem var(--font-body); text-transform: none; }
+  .fg-print .is-shut h3 { color: #6f675c; } .fg-print .is-shut h3 i { background: #d9d2c4; color: #6f675c; }
+  .fg-in { display: grid; gap: 0.8rem; padding: 0.3rem 1.2rem 1.1rem; }
+  [data-design='b'] .fg-tip { font-weight: 700; font-size: 1.15rem; line-height: 1.25; text-wrap: pretty; } [data-design='b'] .fg-am dt { font-size: 0.9rem; } [data-design='b'] .fg-am dd { font-weight: 700; }
+  [data-design='b'] .fg-dabs i { width: 4.5rem; height: 2.6rem; }
+
+  /* ---- C: a wall chart. The picture's the page, and you press its labels ---- */
+  [data-design='c'] { --land: #d9d3bf; --native: #55703a; --taken: #d99a2e; background: #f4f0e2; color: #2b2a22; }
+  [data-design='c'] .fg-cell.is-on path { fill: #f0b52c; }
+  .fg-chart { display: grid; grid-template-rows: auto auto auto 1fr; }
+  .fg-chart > header { padding: 0.3rem 1.2rem 0; text-align: center; } .fg-chart .fg-back { float: left; height: 0; } .fg-chart .fg-back { display: block; float: none; height: 2.3rem; }
+  [data-design='c'] h2 { font: 800 2.5rem/0.95 var(--font-display); text-transform: none; }
+  .fg-big { position: relative; width: 100%; height: min(25rem, 47svh); overflow: hidden; } .fg-big .fg-plain { position: absolute; left: 50%; top: 50%; width: auto; height: 104%; transform: translate(-50%, -50%); }
+  .fg-leads { position: absolute; inset: 0; width: 100%; height: 100%; } .fg-leads path { fill: none; stroke: #2b2a22; stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+  .fg .fg-label { position: absolute; max-width: 29%; min-width: 5.2rem; min-height: 2.75rem; padding: 0.3rem 0.55rem; background: #f4f0e2; border: 1.5px solid #2b2a22; font-weight: 600; font-size: 0.95rem; line-height: 1.15; text-align: center; }
+  .fg .fg-label[aria-pressed='true'] { background: #2b2a22; color: #f4f0e2; } .fg .fg-label:disabled { border-style: dashed; color: #6b6757; }
+  .fg-label.is-0 { left: 1rem; top: 17%; transform: translateY(-50%); } .fg-label.is-1 { right: 1rem; top: 41%; transform: translateY(-50%); } .fg-label.is-2 { left: 1rem; top: 73%; transform: translateY(-50%); }
+  .fg-chart .fg-nav { border-block: 1.5px solid #2b2a22; } .fg-chart .fg-nav button { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: 0.1rem; padding: 0.35rem 0.2rem; font-weight: 600; font-size: 0.85rem; } .fg-chart .fg-nav button + button { border-left: 1.5px solid #2b2a22; }
+  .fg-chart .fg-nav .fg-cell { width: 1.7rem; height: 1.85rem; } .fg-chart .fg-nav button[aria-pressed='true'] { background: #e7dfc6; } .fg-chart .fg-nav button:not([aria-pressed='true']) { color: #5f5b4b; }
+  .fg-say { min-height: 9rem; padding: 0.9rem 1.2rem; display: grid; align-content: start; gap: 0.5rem; } [data-design='c'] .fg-tip { font-size: 1.15rem; line-height: 1.35; text-wrap: pretty; } [data-design='c'] .fg-dabs i { border-radius: 50%; width: 2.6rem; height: 2.6rem; }
+
+  /* ---- what's in it ---- */
+  .fg-all { padding: 0.9rem 1.1rem 2rem; } .fg-all section { margin: 1rem 0 0; padding: 0; max-width: none; }
+  .fg-all h3 { display: flex; justify-content: space-between; align-items: baseline; font: inherit; font-weight: 700; } .fg-all h3 small { font-size: 0.85em; font-weight: inherit; opacity: 0.75; }
+  .fg-all ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.7rem 0.4rem; margin-top: 0.4rem; }
+  .fg-all li button, .fg-all .is-not { display: grid; justify-items: center; align-content: start; width: 100%; text-align: center; line-height: 1.05; gap: 0.2rem; }
+  .fg-all .is-not i { width: 62%; aspect-ratio: 1; margin: 19%; border: 1.6px dashed; border-radius: 50%; opacity: 0.45; } .fg-all .is-not b { opacity: 0.7; font-weight: 500; }
+  [data-design='a'] .fg-all h3 { font: 700 1.9rem/1.1 'Keeper'; border-bottom: 1.6px solid; } [data-design='a'] .fg-all li b { font-weight: 700; }
+  [data-design='b'] .fg-all { padding: 0 0 2rem; } [data-design='b'] .fg-all header { padding: 1rem 1.2rem; background: #f7c21b; } [data-design='b'] .fg-all section { margin: 0; }
+  [data-design='b'] .fg-all h3 { padding: 0.6rem 1.2rem; background: #141013; color: #efeae0; font: 800 1.5rem/1 var(--font-display); text-transform: uppercase; } [data-design='b'] .fg-all h3 small { font: 600 0.9rem var(--font-body); text-transform: none; }
+  [data-design='b'] .fg-all ul { grid-template-columns: 1fr; gap: 0; margin: 0; } [data-design='b'] .fg-all li { border-bottom: 1.5px solid #c9c1b1; } [data-design='b'] .fg-all :is(li button, .is-not) { box-sizing: border-box; grid-template-columns: 3rem 1fr auto; align-items: center; justify-items: start; gap: 0.8rem; min-height: 3.5rem; padding: 0.2rem 1.2rem; text-align: left; } [data-design='b'] .fg-all li b { font-size: 1.05rem; } [data-design='b'] .is-not i { width: 2rem; margin: 0.5rem; }
+  [data-design='c'] .fg-all h3 { font: 800 1.6rem/1.1 var(--font-display); border-bottom: 1.5px solid; } [data-design='c'] .fg-all li button { border: 1.5px solid #2b2a22; height: 100%; padding-bottom: 0.5rem; } [data-design='c'] .fg-all li b { font-size: 0.9rem; font-weight: 600; } [data-design='c'] .fg-all .fg-cell { width: 0.9rem; height: 1rem; }
+</style>
