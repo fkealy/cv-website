@@ -1934,7 +1934,6 @@ export function createHiveGame(o: Opts) {
   const ICON = {
     line: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18h16l1-10-5 3.5L12 5l-4 6.5L3 8z"/></svg>',
     jar: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v3.5H7zM7.5 6.5C5.5 8 5 9 5 10.5V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8.5c0-1.5-.5-2.5-2.5-4"/><path d="M5 13h14"/></svg>',
-    gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>',
     comb: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3.5l4 2.3v4.6l-4 2.3-4-2.3V5.8zM16 3.5l4 2.3v4.6l-4 2.3-4-2.3V5.8zM12 10.5l4 2.3v4.6l-4 2.3-4-2.3v-4.6z"/></svg>',
     guide: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4zM20 4h-6a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h6z"/></svg>',
     fresh: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9zM12 8.5v7M8.5 12h7"/></svg>',
@@ -2019,8 +2018,7 @@ export function createHiveGame(o: Opts) {
     <button type="button" class="hg-pan is-right" data-pan="1" aria-label="Look right" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
     <div class="hg-radial" data-radial role="group" aria-label="Build on this ring" hidden></div>
     <div class="hg-title" data-menu>
-      <button type="button" class="hg-ap3-back" data-title-saves aria-label="Settings and saves">${ICON.gear}</button>
-      <button type="button" class="hg-ap3-back hg-soundb" data-music></button>
+      <button type="button" class="hg-tab" data-title-saves>Menu</button>
       <div class="hg-title-name" data-title-name><p>A game about keeping bees</p><h1>Hold the hive<span class="dot">.</span></h1></div>
       <div class="hg-title-go" data-title-go>
         ${challengeHTML()}
@@ -2062,7 +2060,7 @@ export function createHiveGame(o: Opts) {
     <div class="hg-ap3" data-ap3 hidden>
       <div class="hg-ap3-layer" data-ap3-layer></div>
       <div class="hg-ap3-top">
-        <button type="button" class="hg-ap3-back" data-ap3-saves aria-label="Settings and saves">${ICON.gear}</button><button type="button" class="hg-ap3-back" data-ap3-back aria-label="Back to the map" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Map</span></button>
+        <button type="button" class="hg-tab" data-ap3-saves>Menu</button><button type="button" class="hg-ap3-back" data-ap3-back aria-label="Back to the map" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Map</span></button>
         <div><h2>The apiary<span class="dot">.</span></h2><p data-ap3-strip></p></div>
         <span class="hg-ap3-bank" data-ap3-bank title="Honey banked"></span>
       </div>
@@ -4365,7 +4363,7 @@ export function createHiveGame(o: Opts) {
   const openSaves = () => {
     savesAsk = 0;
     // from the apiary it has the ways out too. The pause menu has its own
-    $('[data-saves-title]').innerHTML = `${paused ? 'Saves' : 'Settings'}<span class="dot">.</span>`;
+    $('[data-saves-title]').innerHTML = `${paused ? 'Saves' : 'Menu'}<span class="dot">.</span>`;
     $('[data-saves-leave]').hidden = paused;
     $('[data-saves-menu]').hidden = onTitle();
     savesList(); views.open({ height: views.at.height, sheet: 'saves' }); };
@@ -6263,8 +6261,7 @@ export function createHiveGame(o: Opts) {
     else if (phase === 'build') music.press(0);
   };
   const drawMusic = () => hud.querySelectorAll<HTMLElement>('[data-music]').forEach((b) => {
-    if (b.classList.contains('hg-soundb')) { b.setAttribute('aria-pressed', String(music.on)); b.setAttribute('aria-label', 'Music'); b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>${music.on ? '' : '<path d="M3 3l18 18"/>'}</svg>`; }
-    else if (b.dataset.radio !== undefined) { b.setAttribute('aria-pressed', String(music.on)); b.firstElementChild!.textContent = music.on ? 'Radio on' : 'Radio off'; }
+    if (b.dataset.radio !== undefined) { b.setAttribute('aria-pressed', String(music.on)); b.firstElementChild!.textContent = music.on ? 'Radio on' : 'Radio off'; }
     else b.textContent = music.on ? 'Music on' : 'Music off';
   });
   hud.querySelectorAll('[data-music]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); music.toggle(); song.turned(); drawMusic(); }));

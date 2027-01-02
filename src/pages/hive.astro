@@ -788,8 +788,13 @@ import '../styles/hive/print.css';
   /* the title: the name and one button, with the country between them */
   .hg-title { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: max(clamp(1.6rem, 6vh, 3.5rem), env(safe-area-inset-top)) 1.2rem max(clamp(1.6rem, 6vh, 3.2rem), env(safe-area-inset-bottom)); text-align: center; background: linear-gradient(rgba(7, 7, 11, 0.8), transparent 45%, transparent 70%, rgba(7, 7, 11, 0.75)); }
   .hg-title[hidden] { display: none; }
-  .hg-title > .hg-ap3-back { position: absolute; top: max(0.9rem, env(safe-area-inset-top)); left: clamp(0.9rem, 3vw, 1.6rem); pointer-events: auto; }
-  .hg-title > .hg-soundb { left: auto; right: clamp(0.9rem, 3vw, 1.6rem); }
+  /* the way into the menu, on the title and over the map: a paper tab off the top edge, like a divider in a notebook */
+  .hg .hg-tab { flex: none; min-height: 3.1rem; padding: calc(0.3rem + env(safe-area-inset-top)) 1rem 0; border: 0; border-radius: 0 0 var(--r) var(--r); background: var(--stock); color: var(--tx); font-family: var(--font-display); font-weight: 800; font-size: 1.35rem; line-height: 1; letter-spacing: 0.02em; text-transform: uppercase; cursor: pointer; pointer-events: auto; transition: padding 0.15s; }
+  .hg .hg-tab[hidden] { display: none; }
+  .hg .hg-tab:active { padding-top: calc(0.7rem + env(safe-area-inset-top)); }
+  @media (hover: hover) { .hg .hg-tab:hover { padding-top: calc(0.7rem + env(safe-area-inset-top)); } }
+  .hg-title > .hg-tab { position: absolute; top: 0; left: clamp(0.9rem, 3vw, 1.6rem); }
+  .hg-ap3-top > .hg-tab { align-self: flex-start; margin-top: -0.9rem; }
   .hg-title { pointer-events: auto; }
   .hg-title.is-leaving, .hg:has(.hg-ap3.is-diving) .hg-title { opacity: 0; transition: opacity 0.35s; }
   .hg .hg-title-look { min-height: 2.75rem; padding: 0.4rem 1rem; border: 0; background: none; color: var(--tx); font-size: 0.95rem; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--hot) 84%, transparent); text-underline-offset: 0.3em; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); }
