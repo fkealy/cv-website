@@ -1,8 +1,11 @@
 // Service worker for Hold the hive, so the installed game opens offline.
 // The page comes from the network first (so a new build shows up), with the
 // last copy kept for when there's no signal. Astro's hashed files never
-// change, so they're served from the cache once fetched.
-const CACHE = 'hive-v3'; // a new name throws the old store away
+// change, so they're served from the cache once fetched. The game's pictures
+// do change and keep their names, so they're asked after every time (the answer's
+// nearly always "same as before", which costs next to nothing), and the kept copy
+// is only for when there's no signal.
+const CACHE = 'hive-v4'; // a new name throws the old store away
 const SHELL = ['/hive/', '/hive-app/icon-192.png', '/hive-app/icon-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -35,17 +38,25 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // Hashed build files, fonts and the game's own pictures: cache first. A file
-  // that's missing comes back as the home page, marked OK: never keep that.
+  // A file that's missing can come back as the home page, marked OK: never keep that.
+  const keep = (res) => {
+    if ((res.ok && res.status === 200 && !(res.headers.get('content-type') || '').includes('text/html')) || res.type === 'opaque') { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
+    return res;
+  };
+
+  // The game's own pictures and sounds: network first
+  if (url.origin === location.origin && url.pathname.startsWith('/assets/hive/')) {
+    e.respondWith(fetch(req, { cache: 'no-cache' }).then(keep).catch(() => caches.match(req).then((hit) => hit || Response.error())));
+    return;
+  }
+
+  // Hashed build files and fonts: cache first
   const fixed =
-    (url.origin === location.origin && (url.pathname.startsWith('/_site/') || url.pathname.startsWith('/hive-app/') || url.pathname.startsWith('/assets/hive/'))) ||
+    (url.origin === location.origin && (url.pathname.startsWith('/_site/') || url.pathname.startsWith('/hive-app/'))) ||
     url.hostname === 'fonts.gstatic.com';
   if (fixed) {
     e.respondWith(
-      caches.match(req).then((hit) => hit || fetch(req).then((res) => {
-        if ((res.ok && !(res.headers.get('content-type') || '').includes('text/html')) || res.type === 'opaque') { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
-        return res;
-      })),
+      caches.match(req).then((hit) => hit || fetch(req).then(keep)),
     );
     return;
   }

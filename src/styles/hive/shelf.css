@@ -13,6 +13,11 @@
 /* across the room: cut off along the bottom, where it goes down behind the bench, and nowhere else */
 .sh-far { position: absolute; left: 0; top: 0; width: calc(var(--em) * 20.4); transform-origin: 0 0; clip-path: inset(-3em -3em 0); pointer-events: none; text-align: left; }
 
+/* in the real shed the wood, the jars and the bottles are real (shelf-solid.ts), and only the papers are this */
+.is-solid .sh-far :is(.sh-crown, .sh-row, .sh-rack, .sh-foot) { background: none; }
+.is-solid .sh-far .sh-case::before { display: none; }
+.is-solid .sh-far :is(.sh-jar, .sh-vial, .is-low) { visibility: hidden; }
+
 .sh-stage { --ink: #2a211a; --case: url('/assets/hive/shelf/case.webp'); position: relative; display: flex; flex-direction: column; align-items: center; font-size: var(--em); font-weight: 400; color: var(--ink); }
 .sh-stage .sh-t { display: block; font-size: 0.78em; line-height: 1.28; }
 .hg .sh-stage.sh-stage :is(p, h3) { color: var(--ink); font-size: 0.78em; line-height: 1.28; letter-spacing: 0; text-align: left; text-transform: none; }

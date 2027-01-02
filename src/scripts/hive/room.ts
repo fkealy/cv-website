@@ -5,6 +5,7 @@
 // the window, y up, and z towards the door.
 import * as THREE from 'three';
 import { ROOM } from './shed-where';
+import { letGo } from './shelf-solid';
 
 const DIR = '/assets/hive/';
 type Box = [x0: number, y0: number, z0: number, x1: number, y1: number, z1: number];
@@ -19,6 +20,8 @@ async function loadRoom() {
   const at = new Int16Array(raw, 0, info.verts * 4), uv = new Uint16Array(raw, info.verts * 8, info.verts * 2), idx = new Uint32Array(raw, info.verts * 12);
   const pos = new Float32Array(info.verts * 3);
   for (let i = 0; i < info.verts; i++) { pos[i * 3] = at[i * 4] / info.scale; pos[i * 3 + 1] = at[i * 4 + 2] / info.scale; pos[i * 3 + 2] = -at[i * 4 + 1] / info.scale; }
+  // the jars' case in it is only its 2 ends, from when its front was a flat drawing. The real one's shelf-solid.ts, so they go back into the wall
+  for (let i = 0; i < pos.length; i += 3) if (pos[i] > 1.75 && pos[i] < 1.97 && pos[i + 1] > 0.735 && pos[i + 1] < 2.5 && pos[i + 2] > 1.44 && pos[i + 2] < 2.56) pos[i] = 1.997;
   map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
   const P = new THREE.BufferAttribute(pos, 3), U = new THREE.BufferAttribute(uv, 2, true), mat = new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide });
   const room = new THREE.Group();
@@ -59,12 +62,14 @@ export async function createRoom(canvas: HTMLCanvasElement, still: boolean) {
   const MOTES = 90, mote = new Float32Array(MOTES * 3), nth = (k: number) => { const x = Math.sin(k * 91.7 + 13.1) * 43758.5; return x - Math.floor(x); };
   const dust = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(mote, 3)), new THREE.PointsMaterial({ map: soft(), size: 0.011, color: '#ffe3ad', transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending }));
   dust.frustumCulled = false; scene.add(dust);
-  let W = 0, H = 0;
+  let W = 0, H = 0, shelves: THREE.Object3D | null = null;
   return {
     /** where each thing in it is */
     boxes,
     /** it's there, or it isn't */
     show: (name: string, on: boolean) => { const m = room.getObjectByName(name); if (m) m.visible = on; },
+    /** the jar shelves, as they are now, on the wall that's this far round to the left */
+    shelve: (g: THREE.Object3D, turn: number) => { if (shelves) { scene.remove(shelves); letGo(shelves); } shelves = new THREE.Group().add(g); g.position.z = -ROOM.half; shelves.rotation.y = turn; scene.add(shelves); },
     /** from here, turned this far to the left and up (radians), seeing this much up and down (degrees). t is seconds, for the dust */
     draw: (at: { x: number; y: number; z: number }, yaw: number, pitch: number, fov: number, w: number, h: number, t: number) => {
       if (w !== W || h !== H) { W = w; H = h; gl.setPixelRatio(Math.min(devicePixelRatio, 2)); gl.setSize(w, h, false); }

@@ -19,6 +19,7 @@
 // (`OUT`). If the room won't load, it's the flat pictures as before.
 import { ON_WALL } from './poster';
 import { createRoom, type Room } from './room';
+import { letGo, solidShelf } from './shelf-solid';
 import { PICS, ROOM, THINGS, type WallName, WALLS } from './shed-where';
 
 const DIR = '/assets/hive/shed/';
@@ -35,6 +36,8 @@ type Pic = keyof typeof PICS;
 type Box = readonly [l: number, r: number, b: number, t: number];
 /** the hole in the wall, and the front of the case the jars are in */
 const WINDOW: Box = [-0.53, 0.53, -0.15, 0.59], CASE: Box = [-0.611, 0.611, -0.8, 1.2];
+/** the top of the bench the jars' shelves stand on, from your eyes */
+const BENCH = 0.72 - ROOM.eye;
 /** the queens' pictures, and the roll beside them with the family tree on it. On a tall screen the pictures are what you face, and the roll's
  *  just enough in sight that you look along to it. HANG matches the size in queens-wall.ts, and ROLL matches WALL in roll-board.ts */
 const ROLL: Record<'tall' | 'wide', Box> = { tall: [0.46, 1.76, -0.43, 1.07], wide: [-0.45, 1.55, -0.4, 1.02] };
@@ -191,7 +194,7 @@ export function createShed(root: HTMLElement, still: boolean) {
     return { x: W / 2 + x * f, y: H / 2 - y * f, z: far };
   };
   /** how far out from its wall each thing is. What isn't here is on the wall itself */
-  const OUT: Partial<Record<string, number>> = { radio: 0.25, guide: 0.38, catalogue: 0.42, post: 0.36, slate: 0.2, nucs: 0.28, jars: 0.2, order: 0.25, sheet: 0.33 };
+  const OUT: Partial<Record<string, number>> = { radio: 0.25, guide: 0.38, catalogue: 0.42, post: 0.36, slate: 0.2, nucs: 0.28, jars: 0.27, order: 0.25, sheet: 0.33 };
   let hung: { e: HTMLElement; i: number; x: number; y: number; out: number; k: number }[] = [];
   const num = (v: string) => Number(v.match(/\* (-?[\d.]+)/)?.[1] ?? 0);
   /** everything in its place. It was all measured as it looks from the middle, so further out it's that much smaller */
@@ -213,6 +216,7 @@ export function createShed(root: HTMLElement, still: boolean) {
     if (on && !canvas.isConnected) view.prepend(canvas);
     view.classList.toggle('is-real', on);
     measure(); hang(); move();
+    view.classList.remove('is-solid'); if (on && size) solid();
     if (on) { last = performance.now(); requestAnimationFrame(draw); }
   };
   /** the walls, where the room's camera has them */
@@ -401,7 +405,19 @@ export function createShed(root: HTMLElement, still: boolean) {
 
   // what's on the wall is drawn to fit, so a new size draws it again
   let size = 0, later = 0;
-  const far = () => { if (!measure() || !look) return; size = u; root.querySelectorAll<HTMLElement>('[data-far]').forEach((b) => look!.far(b.dataset.far as 'line', b)); };
+  const far = () => { if (!measure() || !look) return; size = u; root.querySelectorAll<HTMLElement>('[data-far]').forEach((b) => look!.far(b.dataset.far as 'line', b)); solid(); };
+  /** In the real room the jars' shelves are real too, built from the drawing of them each time it's done. Till they're there, and if they
+   *  can't be, it's the drawing. Its papers stay, hung on the front (`.is-solid` in shelf.css hides the rest) */
+  let built = 0;
+  const solid = () => {
+    const box = root.querySelector<HTMLElement>('[data-far="jars"]')!, n = ++built, s = (P0 - OUT.jars!) / P0;
+    if (!real || !room) return;
+    solidShelf(box, { em: ((CASE[1] - CASE[0]) * s) / 20.4, x: CASE[0] * s, y: CASE[3] * s, deep: OUT.jars!, floor: BENCH }).then((g) => {
+      if (n !== built || !real || !room) { letGo(g); return; }
+      room.shelve(g, (ROUND.indexOf('shelves') * Math.PI) / 2); view.classList.add('is-solid');
+    }, () => {});
+  };
+
   const onSize = () => { if (!measure()) return; move(); clearTimeout(later); later = window.setTimeout(() => { if (u !== size) far(); }, 160); };
   window.addEventListener('resize', onSize);
 
