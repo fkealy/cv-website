@@ -12,6 +12,22 @@ type Box = [x0: number, y0: number, z0: number, x1: number, y1: number, z1: numb
 type Info = { verts: number; scale: number; parts: Record<string, number>; box: Record<string, Box> };
 /** there are 2: dusty, as it's found, and swept */
 export type Which = 'bare' | 'room';
+/** the bit of bench or wall under a thing, with its shadow on. It was painted apart from the room, so it fades into it at the edges */
+function shadowOf(ids: number[], pos: Float32Array, uv: Uint16Array, map: THREE.Texture) {
+  const at = ids.map((i) => [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]]), lo = [0, 1, 2].map((a) => Math.min(...at.map((p) => p[a]))), hi = [0, 1, 2].map((a) => Math.max(...at.map((p) => p[a])));
+  const [a, b] = [0, 1, 2].filter((x) => hi[x] - lo[x] > 0.01), g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(at.flat(), 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(ids.flatMap((i) => [uv[i * 2] / 65535, uv[i * 2 + 1] / 65535]), 2));
+  // how far in it is, in metres from each side
+  g.setAttribute('side', new THREE.Float32BufferAttribute(at.flatMap((p) => [p[a] - lo[a], hi[a] - p[a], p[b] - lo[b], hi[b] - p[b]]), 4));
+  const mat = new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide, transparent: true, depthWrite: false });
+  mat.onBeforeCompile = (s: { vertexShader: string; fragmentShader: string }) => {
+    s.vertexShader = s.vertexShader.replace('void main() {', 'attribute vec4 side; varying vec4 vSide;\nvoid main() { vSide = side;');
+    s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying vec4 vSide;\nvoid main() {').replace('#include <map_fragment>', '#include <map_fragment>\n  vec4 away = smoothstep(0.0, 0.07, vSide); diffuseColor.a *= away.x * away.y * away.z * away.w;');
+  };
+  const m = new THREE.Mesh(g, mat); m.frustumCulled = false;
+  return m;
+}
 async function loadRoom(which: Which) {
   const [info, squeezed, map]: [Info, ArrayBuffer, THREE.Texture] = await Promise.all([
     fetch(`${DIR}room/${which}.json`).then(async (r): Promise<Info> => r.json()),
@@ -30,8 +46,10 @@ async function loadRoom(which: Which) {
   let from = 0;
   for (const [name, n] of Object.entries(info.parts)) {
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', P); g.setAttribute('uv', U); g.setIndex(new THREE.BufferAttribute(idx.slice(from, from + n), 1)); from += n;
+    g.setAttribute('position', P); g.setAttribute('uv', U); const lies = which === 'bare' && name !== 'room' && name !== 'map' ? 6 : 0; // the last 2 triangles are its shadow
+    g.setIndex(new THREE.BufferAttribute(idx.slice(from, from + n - lies), 1)); from += n;
     const m = new THREE.Mesh(g, mat); m.name = name; m.frustumCulled = false; room.add(m);
+    if (lies) m.add(shadowOf([...idx.slice(from - lies, from)], pos, uv, map));
   }
   // Blender's y goes into the wall, and up is z
   const boxes = Object.fromEntries(Object.entries(info.box).map(([k, [x0, y0, z0, x1, y1, z1]]) => [k, [x0, z0 - ROOM.eye, -y1 - ROOM.half, x1, z1 - ROOM.eye, -y0 - ROOM.half] as Box]));
