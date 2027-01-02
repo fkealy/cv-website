@@ -64,7 +64,21 @@ import V2Layout from '../../layouts/V2Layout.astro';
 
   // ---- what's in it ----
   const KINDS = [['flower', 'Flowers'], ['foe', 'Enemies'], ['bee', 'The colony'], ['dusk', 'Evening visitors']] as const;
-  const contents = () => `<div class="fg-all"><header><h2>Field guide</h2></header>${KINDS.map(([kind, name]) => {
+  let part = 'flower';
+  const ICON: Record<string, number> = { flower: 0, foe: 1, bee: 2, dusk: 3 };
+  /** A's: 1 part to a screen, so nothing scrolls. What's had colour put on it since you last had the book open is underlined. No counts */
+  const TODAY = ['foxgloves', 'knapweed', 'clover', 'hornet'];
+  const wall = () => {
+    const its = GUIDE.filter((g) => g.kind === part), name = KINDS.find(([k]) => k === part)![1];
+    return `<div class="fg-book is-wall"><header><h2>${name}</h2></header><ul class="${its.length > 9 ? 'is-many' : ''}">${its.map((g) => {
+      const lv = g.key === key && FLORA[key] ? level : GOT[g.key] ?? 3;
+      return lv ? `<li><button type="button" data-k="${g.key}"${TODAY.includes(g.key) ? ' class="is-today"' : ''}>${pic(g.key, FLORA[g.key] ? lv : 3)}<b>${g.name}</b></button></li>` : '<li class="is-not"><i></i><b>Not found</b></li>';
+    }).join('')}</ul><nav class="fg-nav" aria-label="Parts">${KINDS.map(([k, n]) => `<button type="button" data-part="${k}" aria-pressed="${k === part}" aria-label="${n}"><i class="fg-mark" style="--n:${ICON[k]}"></i></button>`).join('')}</nav></div>`;
+  };
+  /** the night: 1 page, whatever happened. The rest went in the book, and there's nothing to catch up on */
+  const night = () => `<div class="fg-book is-night"><header><h2>Tonight's page</h2></header><div class="fg-leaf">${pic('foxgloves', 2, 'Foxgloves')}<h3>Foxgloves</h3><p class="fg-tip">${info('foxgloves').facts[1]}</p></div>
+    <footer><p class="fg-fact">Also coloured in today: knapweed and white clover.</p><button type="button" class="fg-on" data-k="foxgloves">Open the book</button><button type="button" class="fg-on is-go" data-day>Next morning</button></footer></div>`;
+  const contents = () => design === 'a' ? wall() : `<div class="fg-all"><header><h2>Field guide</h2></header>${KINDS.map(([kind, name]) => {
     const its = GUIDE.filter((g) => g.kind === kind), got = its.filter((g) => GOT[g.key] !== 0).length;
     return `<section><h3>${name}<small>${got} of ${its.length}</small></h3><ul>${its.map((g) => {
       const lv = g.key === key && kind === 'flower' ? level : GOT[g.key] ?? 3, fl = kind === 'flower';
@@ -82,7 +96,7 @@ import V2Layout from '../../layouts/V2Layout.astro';
         ${f ? leaf(2, `<p class="fg-tip">In flower: ${f.when}.</p>` + `${year(key)}${map(key)}${fs[1] ? `<p class="fg-tip">${fs[1]}</p>` : ''}`, '<i>when it flowers</i><i class="is-big">where in the world it grows</i>') + leaf(3, `${pic(key, 3, g.name)}${dabs(key)}<p class="fg-tip">${fs[2]}</p>`, '<i class="is-big">the last of the colour</i><i>its pollen and honey</i>') : ''}
         ${leaf(HIVE, atHive(key))}
       </div>
-      <nav class="fg-nav" aria-label="Pages">${(f ? TITLES : ['What it is']).map((t, i) => `<button type="button" data-p="${i + 1}" aria-pressed="${at === i + 1}" aria-label="Page ${i + 1}: ${t}${f && i + 1 > level ? ', not written yet' : ''}"><span>${cell(!f || i < level)}<b>${i + 1}</b></span></button>`).join('')}<button type="button" class="is-hive" data-p="${HIVE}" aria-pressed="${at === HIVE}" aria-label="At your hive">${BEE}</button></nav></div>`;
+      <nav class="fg-nav" aria-label="Pages"><button type="button" class="is-turn" data-k="${along(-1).key}" aria-label="Before: ${along(-1).name}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>${(f ? TITLES : ['What it is']).map((t, i) => `<button type="button" data-p="${i + 1}" aria-pressed="${at === i + 1}" aria-label="Page ${i + 1}: ${t}${f && i + 1 > level ? ', not written yet' : ''}"><span>${cell(!f || i < level)}<b>${i + 1}</b></span></button>`).join('')}<button type="button" class="is-hive" data-p="${HIVE}" aria-pressed="${at === HIVE}" aria-label="At your hive">${BEE}</button><button type="button" class="is-turn" data-k="${along(1).key}" aria-label="Next: ${along(1).name}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></nav></div>`;
   };
 
   // ---- B: a printed pocket guide, 1 page, 3 drawers ----
@@ -110,12 +124,15 @@ import V2Layout from '../../layouts/V2Layout.astro';
   };
 
   const LOCKS = ['Just found', 'Half known', 'By heart'];
-  let all = q.has('all');
+  let all = q.has('all'), dark = q.has('night');
+  if (q.has('part')) part = q.get('part')!;
+  /** the next one that's been found, either way, without going back to the list */
+  const along = (by: number) => { const its = GUIDE.filter((g) => GOT[g.key] !== 0), i = its.findIndex((g) => g.key === key); return its[(i + by + its.length) % its.length]; };
   const draw = () => {
-    $('[data-designs]').innerHTML = DESIGNS.map(([d, t]) => `<button type="button" data-d="${d}" aria-pressed="${d === design}" aria-label="Design ${t}">${t}</button>`).join('');
+    $('[data-designs]').innerHTML = DESIGNS.map(([d, t]) => `<button type="button" data-d="${d}" aria-pressed="${d === design}" aria-label="Design ${t}">${t}</button>`).join('') + `<button type="button" data-night aria-pressed="${dark}">Night</button>`;
     $('[data-levels]').innerHTML = LOCKS.map((t, i) => `<button type="button" data-lv="${i + 1}" aria-pressed="${i + 1 === level}">${t}</button>`).join('');
     page.dataset.design = design;
-    page.innerHTML = all ? contents() : { a: A, b: B, c: C }[design as 'a' | 'b' | 'c']();
+    page.innerHTML = dark ? night() : all ? contents() : { a: A, b: B, c: C }[design as 'a' | 'b' | 'c']();
     const ls = page.querySelector<HTMLElement>('[data-leaves]');
     if (ls) {
       const ids = [...ls.querySelectorAll<HTMLElement>('[data-leaf]')].map((x) => +x.dataset.leaf!);
@@ -123,17 +140,20 @@ import V2Layout from '../../layouts/V2Layout.astro';
       ls.addEventListener('scroll', () => {
         const n = ids[Math.round(ls.scrollLeft / ls.clientWidth)];
         if (n === at) return;
-        at = n; page.querySelectorAll<HTMLElement>('.fg-nav button').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.p! === n)));
+        at = n; page.querySelectorAll<HTMLElement>('.fg-nav [data-p]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.p! === n)));
       }, { passive: true });
     }
   };
   $('.fg').addEventListener('click', (e) => {
     const b = (e.target as Element).closest<HTMLElement>('button'); if (!b) return;
     const d = b.dataset;
-    if (d.d) design = d.d;
+    if ('night' in d) { dark = true; design = 'a'; key = 'foxgloves'; level = 2; }
+    else if (d.d) { design = d.d; dark = false; }
+    else if ('day' in d) { dark = false; all = true; part = 'flower'; }
+    else if (d.part) part = d.part;
     else if (d.lv) { level = +d.lv; at = all || at === HIVE ? at : level; pick = 0; }
-    else if (d.k) { key = d.k; all = false; at = 1; pick = 0; if (GOT[key]) level = GOT[key]; page.scrollTop = 0; }
-    else if ('all' in d) { GOT[key] = FLORA[key] ? level : GOT[key]; all = true; }
+    else if (d.k) { key = d.k; part = info(key).g.kind; all = dark = false; at = d.k === 'foxgloves' && b.matches('.fg-on') ? 2 : 1; pick = 0; if (GOT[key] && !b.matches('.fg-on')) level = GOT[key]; page.scrollTop = 0; }
+    else if ('all' in d) { part = info(key).g.kind; GOT[key] = FLORA[key] ? level : GOT[key]; all = true; }
     else if (d.p) {
       const ls = page.querySelector<HTMLElement>('[data-leaves]');
       if (ls) { ls.scrollTo({ left: [...ls.children].findIndex((x) => (x as HTMLElement).dataset.leaf === d.p) * ls.clientWidth, behavior: still ? 'auto' : 'smooth' }); return; }
@@ -154,7 +174,7 @@ import V2Layout from '../../layouts/V2Layout.astro';
   .fg-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .fg-bar { display: flex; justify-content: center; gap: 0.8rem; padding: 5px 8px; background: #141013; color: #efeae0; font-size: 13px; }
   .fg-bar div { display: flex; gap: 3px; }
-  .fg-bar button { min-width: 2.6rem; min-height: 2.6rem; padding: 0 0.55rem; text-align: center; font-weight: 600; }
+  .fg-bar button { min-width: 2.5rem; min-height: 2.6rem; padding: 0 0.4rem; line-height: 1.1; text-align: center; font-weight: 600; }
   .fg-bar button[aria-pressed='true'] { background: #efeae0; color: #141013; }
   .fg-page { position: relative; width: 100%; max-width: 27rem; margin: 0 auto; overflow: hidden auto; overscroll-behavior: contain; }
   .fg-page > div { min-height: 100%; box-sizing: border-box; }
@@ -202,7 +222,16 @@ import V2Layout from '../../layouts/V2Layout.astro';
   /* the game's page is a card tucked in the back, so it's never mistaken for the book */
   .fg-leaf.is-4 { margin: 0.5rem 1.1rem 0.6rem; flex-basis: calc(100% - 2.2rem); gap: 0.8rem; padding: 0.8rem 1.1rem; background: #c99a5b; box-shadow: 0 2px 5px rgba(60, 36, 10, 0.35); align-self: start; max-height: 100%; } .fg-leaf.is-4 h3 { display: flex; align-items: center; gap: 0.4rem; border-bottom: 0; }
   [data-design='a'] .is-4 .fg-fact { color: inherit; } [data-design='a'] .is-4 .fg-cell.is-on path { fill: #2a211a; fill-opacity: 1; }
-  .fg-book .fg-nav .is-hive { margin-left: 1rem; } .fg-book .fg-nav .fg-hive { width: 2.3rem; height: 2.3rem; }
+  .fg-book .fg-nav .is-turn { width: 2.9rem; opacity: 1; margin-right: auto; } .fg-book .fg-nav .is-turn:last-child { margin: 0 0 0 auto; } .is-turn svg { width: 1.9rem; height: 1.9rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .fg-book .fg-nav:has(.is-turn) { gap: 0.15rem; padding-inline: 0.5rem; }
+  .is-wall ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: start; gap: 0.5rem 0.2rem; padding: 0.3rem 0.9rem; overflow: hidden auto; } .is-wall ul.is-many { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.35rem 0.1rem; }
+  .is-wall li button, .is-wall .is-not { display: grid; justify-items: center; align-content: start; width: 100%; text-align: center; line-height: 0.95; } .is-wall .fg-pic { width: 100%; } .is-many .fg-pic { width: 94%; } .is-many b { font-size: 1.15rem; }
+  .is-wall .is-today b { background: linear-gradient(transparent 62%, rgba(232, 169, 44, 0.75) 62% 92%, transparent 92%); }
+  .is-wall .is-not i { width: 56%; aspect-ratio: 1; margin: 19%; border: 1.6px dashed; border-radius: 48% 52% 46% 54%; opacity: 0.4; } .is-wall .is-not b { opacity: 0.6; font-weight: 500; }
+  .fg-mark { width: 2.5rem; height: 2.5rem; background: url(/assets/hive/notebook/marks.webp) calc(var(--n) * 33.333%) 0 / 400% 100%; }
+  .is-night .fg-leaf { justify-content: center; } .is-night .fg-leaf .fg-pic { width: min(88%, 38svh); } .is-night h3 { border: 0; font-size: 2.2rem; text-align: center; } .is-night .fg-tip { text-align: center; }
+  .is-night footer { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; padding: 0.4rem 1.1rem 1rem; } .is-night footer p { grid-column: 1 / -1; text-align: center; } .fg .fg-on { min-height: 3.1rem; text-align: center; font-weight: 700; border: 1.6px solid; } .fg .fg-on.is-go { background: #f7c21b; }
+  .fg-book .fg-nav .is-hive { margin-left: 0.3rem; } .fg-book .fg-nav .fg-hive { width: 2.3rem; height: 2.3rem; }
 
   /* ---- B: a printed pocket guide. Flat ink, capitals, and nothing else ---- */
   [data-design='b'] { --land: #d3ccbd; --native: #141013; --taken: #f7c21b; background: #efeae0; color: #141013; }
