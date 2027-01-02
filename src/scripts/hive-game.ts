@@ -51,7 +51,7 @@ import { fateOf, FULL, sayOf, tagOf, thenOf } from './hive/fate';
 import { type Gift, giftsFor, GIFTS, type GiftKey } from './hive/gifts';
 import { usualOf, USUAL } from './hive/course';
 import { carryOf, GOOD, homeSay, isFull, REFILL, runsOf, saidHome } from './hive/runs';
-import { painting } from './hive/paintings';
+import { coloured } from './hive/paintings';
 import { createFrost } from './hive/frost';
 import { coldOf, fedOf, jarPic, outlook } from './hive/winter';
 import { haul, inJars, JAR, jarNow, jarsIn, lootOf, sizeOf, SIZES } from './hive/honey';
@@ -62,7 +62,7 @@ import { giantOn, raidOf } from './hive/raids';
 import { createSight } from './hive/sight';
 import { createLoads, POLLEN } from './hive/loads';
 import { createFlock, hum, steerSwarm, type Steer } from './hive/flight';
-import { collection, honeyCol, honeyOf, HONEYS, mixBar, mixSay, NAMED, pct, plain, PURE, pureJars, pureSoFar, worthOf } from './hive/mix';
+import { collection, honeyCol, honeyFact, honeyOf, HONEYS, mixBar, mixSay, NAMED, pct, plain, PURE, pureJars, pureSoFar, worthOf } from './hive/mix';
 import { fillingJar, jarHTML, jarsOf, loadJars, paintJars } from './hive/jars';
 import { createMusic } from './hive/music/player';
 import type { PartKey } from './hive/music/score';
@@ -1995,9 +1995,8 @@ export function createHiveGame(o: Opts) {
       : '<div class="hg-heatbar" data-heat aria-hidden="true"><span class="hg-heat-label">Heat ball</span><span class="hg-heatbar-track"><span class="hg-heat-fill"></span></span><kbd>Space</kbd></div>'}
     <button class="hg-leaveb" type="button" data-leave hidden${coarse ? '' : ' aria-keyshortcuts="L"'}><svg class="hg-crown" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 15h14l1-9-4.2 3.4L10 4 6.2 9.4 2 6z" fill="currentColor"/></svg>Leave with the queen${coarse ? '' : ' <kbd>L</kbd>'}</button>
     <button class="hg-call hg-see" type="button" data-see hidden aria-pressed="false"${coarse ? '' : ' aria-keyshortcuts="V"'}><span class="hg-call-hex"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 20c5-7 10-10 15-10s10 3 15 10c-5 7-10 10-15 10S10 27 5 20z"/><path d="M20 14.5l4.8 2.7v5.6L20 25.5l-4.8-2.7v-5.6z"/></svg></span>${coarse ? '' : '<kbd>V</kbd>'}<span class="hg-call-txt">Bee sight</span></button>
-    <button class="hg-guideb" type="button" data-guide-open${coarse ? '' : ' aria-keyshortcuts="G"'}><span class="hg-guideb-hex">${GUIDE_ART}</span><em data-guide-n hidden></em>${coarse ? '' : '<kbd>G</kbd>'}<span class="hg-call-txt">Guide</span></button>
+    <button class="hg-guideb" type="button" data-guide-open${coarse ? '' : ' aria-keyshortcuts="G"'}><span class="hg-guideb-hex">${GUIDE_ART}</span>${coarse ? '' : '<kbd>G</kbd>'}<span class="hg-call-txt">Guide</span></button>
     <p class="hg-toast" data-toast></p>
-    <aside class="hg-card" data-card aria-live="polite" hidden></aside>
     <aside class="hg-foes" data-foes aria-live="polite" hidden></aside>
     <button type="button" class="hg-who" data-who hidden></button>
     <div class="hg-mid" data-mid hidden role="dialog" aria-label="Midday"></div>
@@ -2115,7 +2114,6 @@ export function createHiveGame(o: Opts) {
             <div class="hg-qdo" data-gifts role="group" aria-label="What the jar gets you"></div>
           </section>
           <section data-step="finds" hidden>
-            <p class="hg-small">It's gone in the field guide. ${coarse ? 'Tap' : 'Click'} one to read its page.</p>
             <div class="hg-finds" data-night-finds></div>
           </section>
           <section data-step="flight" hidden>
@@ -2365,7 +2363,6 @@ export function createHiveGame(o: Opts) {
     hud.classList.toggle('has-sheet', !!now.sheet);
     elAp3.inert = !!now.sheet;
     if (now.height === 'apiary') { if (was.height !== 'apiary') apArrive(was.hive); else { apFit(); if (!inShed()) apMove(); } }
-    if (now.sheet || now.height !== 'meadow') { elCard.classList.remove('is-on'); cardT = 0; }
     elBuild.hidden = true;
     elPop.hidden = true;
     closeRadial();
@@ -2421,11 +2418,10 @@ export function createHiveGame(o: Opts) {
   // tips you only need until you've done the thing once, kept with the save
   const learned = (k: string) => save.tips.includes(k);
   const learn = (k: string) => { if (!learned(k)) { save.tips.push(k); store(save); } };
-  const elQueens = $('[data-queens]'), elCard = $('[data-card]'), elColony = $('[data-colony]');
+  const elQueens = $('[data-queens]'), elColony = $('[data-colony]');
   const elMorningBtn = $<HTMLButtonElement>('[data-morning]');
   // ---- the field guide ----
-  const KIND = { flower: 'Flower', foe: 'Enemy', bee: 'Bees', dusk: 'Evening visitor' } as const;
-  // Flowers have 3 levels: found, then a second and a third fact as the
+  // Flowers have 3 levels: found, then a second and a third page as the
   // swarm works more of them, over every run. By the third the foragers know
   // it well and drink it faster (real bees stick to one flower and get quicker).
   const TIER = [12, 40]; // nectar and pollen worked, for levels 2 and 3
@@ -2436,18 +2432,22 @@ export function createHiveGame(o: Opts) {
     const w = save.worked[key] || 0;
     return 1 + (w >= TIER[0] ? 1 : 0) + (w >= TIER[1] ? 1 : 0);
   };
-  const where = (g: Entry) => {
-    const at = PLACES.filter((pl, i) => save.places.includes(i) && (g.kind === 'flower' ? pl.flowers.includes(g.key) : g.kind === 'foe' ? g.key in pl.foes : false)).map((pl) => pl.short);
-    return at.length ? `Found in: ${at.join(', ')}` : g.kind === 'bee' ? 'Keep playing' : g.kind === 'dusk' ? 'Stay out of an evening' : "Somewhere you haven't been";
+  /** how much of its picture's been coloured in: a bit for finding it, then more the more they work it */
+  const paintedOf = (g: Entry) => {
+    const t = tierOf(g.key), w = save.worked[g.key] || 0;
+    return !g.more || t >= 3 ? 1 : t === 2 ? 0.55 + (0.35 * (w - TIER[0])) / (TIER[1] - TIER[0]) : 0.12 + (0.35 * w) / TIER[0];
+  };
+  /** not found yet: the place to try, if you've been there */
+  const tryAt = (g: Entry) => {
+    const at = g.kind === 'flower' && PLACES.find((pl, i) => save.places.includes(i) && pl.flowers.includes(g.key));
+    return at ? `Try the ${at.short.toLowerCase()}` : 'Not found';
   };
 
   // On a phone there's one place for words in the air, under the clock: news, or else the
   // flowers you're at. Nothing pops up over the meadow, so the bees are never covered
   const oneSlot = matchMedia('(max-width: 760px), (pointer: coarse)');
-  const cardQ: string[] = [];
-  let cardT = 0, cardGap = 0;
-  // Some cards pay for reading, once per save, and the gift follows from the
-  // fact: read about wasps and you fit the narrow entrance it talks about
+  // Some things are worth something the day you find them, once per save. It's given there and
+  // then, never for reading, so there's nothing in the guide you've still got to go and do
   const gift = (key: string): Prize | null => {
     if (save.read.includes(key)) return null;
     switch (key) {
@@ -2455,38 +2455,24 @@ export function createHiveGame(o: Opts) {
       case 'hornet': return { label: 'more venom', apply: () => { venomBonus += VENOM_UP; venom += VENOM_UP; } };
       case 'venom': return { label: 'quicker venom', apply: () => { venomFill *= 1.3; } };
       case 'dance': return { label: '+3 bees', apply: () => setSwarm(swarm.length + 3) };
-      case 'swarm': return { label: '+5 bees', apply: () => setSwarm(swarm.length + 5) };
+      case 'swarm': return { label: '+15 pollen', apply: () => { save.pol += 15; } }; // it's found at night
       case 'heat': return { label: 'heat +50%', apply: () => { heat = Math.min(1, heat + 0.5); } };
       case 'varroa': return { label: 'mites halved', apply: () => { mites *= 0.5; } };
-      case 'queen': return { label: 'hive +2', apply: () => { hiveHp = Math.min(HIVE_HP, hiveHp + 2); } };
       case 'clover': case 'borage': case 'ivy': return { label: '+20 honey', apply: () => { honey += 20; } };
       default: return null;
     }
   };
-  // finds not looked at yet, for the number on the Guide button
+  // what's had colour put on it since the book was last open. It's only underlined in there: nobody's told how many
   const unread = () => save.guide.filter((k) => !save.opened.includes(k));
-  const elGuideB = $<HTMLButtonElement>('[data-guide-open]'), elGuideN = $('[data-guide-n]');
-  const elPauseB = $('[data-pause-open]'), elPauseN = $('[data-pause-n]');
+  const elGuideB = $<HTMLButtonElement>('[data-guide-open]');
   let bookT = 0; // how long the Guide button's up for. The guide's in the pause menu, and this comes out to catch what's new
   const bookOut = (secs: number) => { bookT = Math.max(bookT, secs); elGuideB.classList.add('is-here'); };
-  const drawUnread = () => {
-    const n = unread().length;
-    elPauseB.classList.toggle('has-new', n > 0);
-    elPauseN.hidden = !n; elPauseN.textContent = String(n);
-    elGuideN.hidden = !n;
-    elGuideN.textContent = String(n);
-    elGuideB.classList.toggle('is-ask', n > 0);
-    elGuideB.setAttribute('aria-label', n ? `Field guide: ${n} new` : 'Field guide');
-  };
   // Something for the guide: its picture lifts off the flowers the bees are on
-  // and goes into the Guide button, which jumps and counts it as it lands. A new
-  // level does the same, with the level on it. One at a time, and never in a fight
+  // and goes into the Guide button, which jumps as it lands. Only for something new:
+  // a flower's next page is filled in quietly. One at a time, and never in a fight
   const goes: string[] = [];
   let going1 = false;
-  const landed = (t: number) => {
-    drawUnread();
-    elGuideB.querySelector('.hg-guideb-lvl')?.remove();
-    if (t > 1) elGuideB.insertAdjacentHTML('beforeend', `<span class="hg-guideb-lvl" aria-hidden="true">Level ${t}</span>`);
+  const landed = () => {
     elGuideB.classList.remove('is-got');
     void elGuideB.offsetWidth;
     elGuideB.classList.add('is-got');
@@ -2497,14 +2483,14 @@ export function createHiveGame(o: Opts) {
     going1 = true;
     if (phase === 'forage' && !paused && !firstFlight.on) bookOut(7);
     if (firstFlight.on) { goes.unshift(g.key); setTimeout(nextGo, 500); return; } // not over the bees' first way out
-    const t = tierOf(g.key), to = elGuideB.querySelector('.hg-guideb-hex')!.getBoundingClientRect(), r = o.root.getBoundingClientRect();
+    const to = elGuideB.querySelector('.hg-guideb-hex')!.getBoundingClientRect(), r = o.root.getBoundingClientRect();
     const done = (ms: number) => setTimeout(nextGo, ms);
-    if (!to.width || !elGuideB.checkVisibility?.({ visibilityProperty: true }) || phase !== 'forage' || paused || document.hidden) { drawUnread(); done(0); return; }
+    if (!to.width || !elGuideB.checkVisibility?.({ visibilityProperty: true }) || phase !== 'forage' || paused || document.hidden) { done(0); return; }
     const p = project(P.x, FLY, P.z), x0 = ((p.x + 1) / 2) * r.width, y0 = Math.max(90, ((1 - p.y) / 2) * r.height - 70), x1 = to.left - r.left + to.width / 2, y1 = to.top - r.top + to.height / 2;
     const el = document.createElement('div');
-    el.className = `hg-togo${t > 1 ? ' is-up' : ''}`;
+    el.className = 'hg-togo';
     el.setAttribute('aria-hidden', 'true');
-    el.innerHTML = `<span>${photo(g)}</span><b>${t > 1 ? `Level ${t}` : 'New'}</b>`;
+    el.innerHTML = `<span>${photo(g)}</span><b>New</b>`;
     elWorld.appendChild(el);
     const at = (x: number, y: number, s: number) => `translate(${x.toFixed(0)}px, ${y.toFixed(0)}px) scale(${s})`;
     // up, a moment to see what it is, then over and in
@@ -2515,100 +2501,78 @@ export function createHiveGame(o: Opts) {
       { transform: at((x0 + x1) / 2, Math.min(y0, y1) - 30, 0.8), opacity: 1, offset: 0.8, easing: 'cubic-bezier(0.3, 0.4, 0.8, 0.9)' },
       { transform: at(x1, y1, 0.35), opacity: 1 },
     ], { duration: 1700, fill: 'both' });
-    setTimeout(() => { el.remove(); landed(t); done(700); }, 1700);
+    setTimeout(() => { el.remove(); landed(); done(700); }, 1700);
   };
   const intoGuide = (key: string) => {
-    if (o.reduceMotion || phase !== 'forage') { drawUnread(); if (phase === 'forage') bookOut(5); return; }
+    if (o.reduceMotion || phase !== 'forage') { if (phase === 'forage') bookOut(5); return; }
     if (goes.includes(key)) return;
     goes.push(key);
     if (!going1) nextGo();
   };
-  // a small note by the Guide button that something's gone in it
-  const showCard = (key: string) => {
-    const g = GUIDE.find((e) => e.key === key);
-    if (!g) return;
-    const t = tierOf(key), gf = gift(key);
-    elCard.innerHTML = `${photo(g)}<div><p class="hg-card-kick">${t > 1 ? `Level ${t} in the guide` : 'New in the guide'}</p><h3>${g.name}</h3>${gf ? `<p class="hg-card-gift">Read it for ${gf.label}</p>` : ''}</div><button type="button" class="hg-card-more">${coarse ? 'Read' : 'Read <kbd>G</kbd>'}</button><button type="button" class="hg-dismiss" aria-label="Close">✕</button>`;
-    elCard.querySelector('.hg-card-more')!.addEventListener('click', (e) => { e.stopPropagation(); openGuide(key); });
-    elCard.querySelector('.hg-dismiss')!.addEventListener('click', (e) => { e.stopPropagation(); cardT = 0.01; }); // it's in the guide either way
-    elCard.hidden = false;
-    requestAnimationFrame(() => elCard.classList.add('is-on'));
-    cardT = coarse ? 4.5 : 6;
-  };
-  // A morning's finds each get a small card, one at a time with a breath
-  // between them. Up to 3 wait their turn. Anything past that, or found in a
-  // fight, goes quietly in the guide: the button counts it and the night lists it
-  const todayNew: string[] = [];
+  // what went in the guide today, and what each was worth
+  const todayNew: string[] = [], given: Record<string, string> = {};
   const nameList = (keys: string[]) => {
-    const ns = keys.map((k) => GUIDE.find((e) => e.key === k)!.name);
+    const ns = keys.map((k) => GUIDE.find((e) => e.key === k)!.name.replace(/^(?!Asian|European)./, (c) => c.toLowerCase()));
     return ns.length > 1 ? `${ns.slice(0, -1).join(', ')} and ${ns[ns.length - 1]}` : ns[0];
   };
-  // tonight's finds, as small cards you can open in the guide
+  // Tonight's page: 1 thing, whatever happened, and its newest page. The rest went in the book by itself
+  const ONE: Entry['kind'][] = ['dusk', 'foe', 'flower', 'bee'];
   const renderNew = () => {
     const el = hud.querySelector<HTMLElement>('[data-night-finds]');
-    if (!el) return;
-    el.innerHTML = todayNew.map((k) => { const g = GUIDE.find((e) => e.key === k)!, t = tierOf(k); return `<button type="button" class="hg-find" data-find="${k}">${painting(k)}<b>${g.name}</b><small>${g.more && t > 1 ? `Level ${t} of 3` : ({ flower: 'New flower', foe: 'New enemy', bee: 'New in the hive', dusk: 'Out tonight' } as const)[g.kind]}</small></button>`; }).join('');
-    const n = todayNew.length;
-    el.style.setProperty('--n', String(n === 4 ? 2 : Math.min(3, n))); // how many across
-    el.querySelectorAll<HTMLElement>('[data-find]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); openBook('guide', b.dataset.find!); }));
+    if (!el || !todayNew.length) return;
+    const of = (k: string) => GUIDE.find((e) => e.key === k)!, rank = (k: string) => ONE.indexOf(of(k).kind) + (raised.has(k) ? 9 : 0);
+    const [key, ...rest] = [...todayNew].sort((a, b) => rank(a) - rank(b)), g = of(key), t = tierOf(key), f = FLORA[key];
+    const say = (t > 1 && g.more?.[t - 2]) || (t === 2 && f?.from) || g.fact;
+    el.innerHTML = `<button type="button" class="hg-find" data-find="${key}">${coloured(key, paintedOf(g))}<b>${g.name}</b><span>${say}</span>${given[key] ? `<small>Finding it got you ${given[key]}</small>` : ''}</button>${rest.length ? `<p>Also in the book today: ${nameList(rest)}.</p>` : ''}`;
+    el.querySelector('[data-find]')!.addEventListener('click', (e) => { e.stopPropagation(); openBook('guide', key); });
     if (phase === 'night') drawDots();
   };
   const found = (key: string) => {
-    if (!GUIDE.some((e) => e.key === key) || save.guide.includes(key)) return;
+    const g = GUIDE.find((e) => e.key === key);
+    if (!g || save.guide.includes(key)) return;
+    const gf = gift(key);
+    if (gf) { gf.apply(); save.read.push(key); given[key] = gf.label; }
     save.guide.push(key);
     store(save);
     todayNew.push(key);
-    note(key);
-  };
-  // a flower worked up a level
-  const levelUp = (key: string) => {
-    save.opened = save.opened.filter((k) => k !== key); // there's more to read
-    store(save);
-    if (!todayNew.includes(key)) todayNew.push(key);
-    note(key);
-  };
-  const note = (key: string) => {
-    if (phase === 'forage' && oneSlot.matches) { const t = tierOf(key), name = GUIDE.find((e) => e.key === key)?.name; if (name) toast(`${name}: ${t > 1 ? `level ${t}` : 'new'} in the guide`); }
-    else if (phase === 'forage' && !cardQ.includes(key) && cardQ.length < 3) cardQ.push(key);
+    if (gf ? phase === 'forage' || phase === 'defend' : phase === 'forage') toast(`${g.name}${gf ? `: ${gf.label}` : ', new in the guide'}`);
     intoGuide(key);
     renderNew();
   };
-  const guideCount = () => `${GUIDE.filter((g) => save.guide.includes(g.key)).length} of ${GUIDE.length}`;
+  /** the flowers that only got a new page today */
+  const raised = new Set<string>();
+  // a flower worked up a level. It's in the book, and on tonight's page if nothing better happened
+  const levelUp = (key: string) => {
+    save.opened = save.opened.filter((k) => k !== key);
+    store(save);
+    if (!todayNew.includes(key)) { todayNew.push(key); raised.add(key); }
+    renderNew();
+  };
   // ---- the field guide: a notebook on the shed's bench, drawn by hive/notebook.ts ----
   const NOTES: Entry['kind'][] = ['flower', 'foe', 'bee', 'dusk'];
   const noteDeps: NoteDeps = {
     still: o.reduceMotion,
-    count: guideCount,
     entries: () => NOTES.flatMap((k) => GUIDE.filter((g) => g.kind === k)).map((g) => {
       const got = save.guide.includes(g.key);
-      return { key: g.key, name: g.name, kind: g.kind, found: got, fresh: got && !save.opened.includes(g.key), level: g.more ? tierOf(g.key) : 0, hint: where(g).replace('Found in: ', '') };
+      return { key: g.key, name: g.name, kind: g.kind, found: got, fresh: got && !save.opened.includes(g.key), painted: paintedOf(g), hint: tryAt(g) };
     }),
+    seen: () => { save.opened = [...save.guide]; store(save); },
     read: (key) => {
-      const g = GUIDE.find((e) => e.key === key)!, t = tierOf(key), f = FLORA[key];
-      const facts = [g.fact, ...(g.more?.[0] && t >= 2 ? [g.more[0]] : []), ...(g.more && t >= 3 ? [g.more[1]] : []), ...(key === 'queen' ? QUEEN_FACTS : [])];
-      // the gifts are for the day you're in the middle of, bar the mites, which are treated at night
-      const due = gift(key), gf = paused || (phase === 'night' && key === 'varroa') ? due : null;
-      if (gf) { gf.apply(); save.read.push(key); }
-      if (cardQ.includes(key)) cardQ.splice(cardQ.indexOf(key), 1); // no need to mention it now
-      // one with a gift still to come stays new until it's been given
-      if (!save.opened.includes(key) && (gf || !due)) save.opened.push(key);
-      store(save);
-      drawUnread();
-      const page: NotePage = {
-        key, name: g.name, kick: todayNew.includes(key) ? 'New today' : KIND[g.kind], latin: f?.latin ?? '', col: g.col, pollen: f ? POLLEN[key] : '', honey: f ? honeyCol(key) : '', facts, tip: f?.tip ?? g.does ?? '',
-        gift: gf ? `For reading it: ${gf.label}.` : due ? `Read it out in the meadow for ${due.label}.` : '', bars: [], next: '', where: '', when: '', months: '',
-      };
+      const g = GUIDE.find((e) => e.key === key)!, f = FLORA[key];
+      const page: NotePage = { key, name: g.name, latin: f?.latin ?? '', col: g.col, painted: paintedOf(g), facts: [g.fact, ...(g.more ?? []), ...(key === 'queen' ? QUEEN_FACTS : [])], tip: f?.tip ?? g.does ?? '' };
       if (!f) return page;
-      const w = save.worked[key] || 0, from = t > 1 ? TIER[t - 2] : 0, to = TIER[t - 1];
+      const level = tierOf(key), w = save.worked[key] || 0;
       const here = PLACES.filter((pl) => pl.flowers.includes(key)), been = here.filter((pl) => save.places.includes(PLACES.indexOf(pl))).map((pl) => pl.short), not = here.length - been.length;
       return {
         ...page,
-        level: { at: t, k: to ? Math.min(1, Math.max(0, (w - from) / (to - from))) : 1, say: to ? `${Math.max(1, Math.ceil(to - w))} more to level ${t + 1}` : 'They know it by heart' },
-        bars: barsOf(SPECIES[spIndex(key)]),
-        next: t >= 3 ? 'Known well: your bees drink it 25% faster.' : `${t < 2 ? "Level 2: where in the world it's from. " : ''}Level 3: your bees drink it 25% faster.`,
-        where: [...been, ...(not ? [been.length ? `${not} more to find` : "Somewhere you haven't been"] : [])].join(', '),
-        when: f.when, months: f.months,
-        ...(t >= 2 ? { map: { svg: worldSVG(key, `Map of the world. ${f.from}`), from: f.from, native: key !== 'rape', taken: key !== 'willowherb' } } : {}),
+        flower: {
+          level, when: f.when, months: f.months, pollen: POLLEN[key], honey: key === 'poppies' ? '' : honeyCol(key), honeySay: honeyFact(key),
+          need: TIER.map((n) => `Collect ${Math.max(1, Math.ceil(n - w))} more nectar or pollen from ${g.name.toLowerCase()}.`),
+          bars: barsOf(SPECIES[spIndex(key)]),
+          where: [...been, ...(not ? [been.length ? `${not} more to find` : "somewhere you haven't been"] : [])].join(', '),
+          bonus: level >= 3 ? 'You know all 3 pages, so your bees drink it 25% faster.' : 'Fill in all 3 pages and your bees drink it 25% faster.',
+          ...(level >= 2 ? { map: { svg: worldSVG(key, `Map of the world. ${f.from}`), from: f.from, native: key !== 'rape', taken: key !== 'willowherb' } } : {}),
+        },
       };
     },
     credits: () => `<p>The music: you make it as you fly. The night and the apiary are Flight of the Bumblebee by Nikolai Rimsky-Korsakov, arranged for the game. The viola, violins and clarinet: <a href="https://github.com/sgossner/VSCO-2-CE" target="_blank" rel="noopener">VSCO 2 Community Edition</a> by Versilian Studios and Ivy Audio. The cello: <a href="https://github.com/sfzinstruments/karoryfer-bigcat.cello" target="_blank" rel="noopener">Karoryfer and bigcat</a>, played by Kamila Borowiak. Both <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a>. The piano: <a href="https://github.com/sfzinstruments/SalamanderGrandPiano" target="_blank" rel="noopener">Salamander Grand Piano</a> by Alexander Holm, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>, trimmed and compressed.</p><p>Where flowers grow: World Checklist of Vascular Plants, Royal Botanic Gardens, Kew, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, through <a href="https://doi.org/10.15468/6h8ucr" target="_blank" rel="noopener">GBIF</a>.</p><p>The handwriting: <a href="https://github.com/googlefonts/caveat" target="_blank" rel="noopener">Caveat</a> by Impallari Type, SIL Open Font Licence.</p>`,
@@ -2975,8 +2939,7 @@ export function createHiveGame(o: Opts) {
         ${sel.queen ? `<button type="button" class="hg-ap3-in" data-ap3-in aria-label="Look inside${can ? `: ${plural(can, 'upgrade')} you can afford` : ''}">${ICON.comb}${can ? `<em>${can}</em>` : ''}</button>` : '<button type="button" class="hg-ap3-link" data-ap3-give="ask">Give up</button>'}
         <button type="button" class="hg-ap3-go" data-play="${sel.id}">${sel.due ? 'Take the harvest' : `Start day ${sel.day} here`}</button></div>`;
   };
-  // what's new in the guide, on the shed it's kept in
-  const shedSay = () => (orderIn() ? 'Your order\'s here' : unread().length ? `${unread().length} new` : 'Jars and guide');
+  const shedSay = () => (orderIn() ? 'Your order\'s here' : 'Jars and guide');
   const guideNew = () => {
     const t = elAp3.querySelector('.hg-ap3-tag.is-shed small');
     if (t) t.textContent = shedSay();
@@ -3277,7 +3240,7 @@ export function createHiveGame(o: Opts) {
   // Each queen is a still of the 3D queen in her breed's colours, with her
   // paint dot in the beekeepers' colour for her generation.
   const QUEEN_FACTS = [
-    "Beekeepers paint a dot on her so she's easy to find, in a colour for the year she was born: white, yellow, red, green, blue, then round again. Here each generation takes the next.",
+    "Beekeepers paint a dot on her so she's easy to find, in a colour for the year she was born: white, yellow, red, green, blue, then round again.",
     'A queen mates once in her life, on a few flights in her first couple of weeks, with a dozen or more drones. She keeps what she gets for the rest of her life.',
     'Any worker egg could have been a queen. The bees make one by feeding the larva royal jelly the whole time it grows.',
     'A new queen pipes when she comes out of her cell: a high, sharp sound you can hear through the side of the hive.',
@@ -4471,7 +4434,7 @@ export function createHiveGame(o: Opts) {
     tagPatch = null; tagT = 0;
     treated = false;
     todayNew.length = 0; for (const k of Object.keys(firstTo)) delete firstTo[k];
-    drawUnread();
+    raised.clear(); for (const k of Object.keys(given)) delete given[k];
     if (has('door')) reducer = true;
     if (waggles > 1) save.bank += waggles * 5; // bought back when they were for sale: what they cost, back
     waggles = has('dances') || !learned('dance') ? 1 : 0; // the first one's on the house
@@ -4639,7 +4602,6 @@ export function createHiveGame(o: Opts) {
   };
   const midday = () => {
     phase = 'build';
-    cardQ.length = 0; if (cardT > 0) cardT = 0.01; // the button's count has them
     putSwarmHome();
     setSwarm(Math.max(swarm.length, base)); // the hive tops the swarm up
     stageT = BUILD_T;
@@ -5186,7 +5148,7 @@ export function createHiveGame(o: Opts) {
     if (name !== 'tally' && name !== 'look') elNight.classList.remove('is-arriving');
     elNight.dataset.at = name;
     elNight.querySelector('.hg-nsay-in')!.scrollTop = 0;
-    const title: Record<string, string> = { look: `Queen ${look?.queen?.n ?? ''}'s hive`, tally: `Day ${day - 1} held`, queen: 'A new queen', scouts: 'Follow a scout', harvest: 'The harvest', winter: 'Winter', gift: 'Pick one', finds: 'Found today', spend: 'Spend pollen', flight: save.places.includes(moveTo) ? 'Off they go' : 'Somewhere new' };
+    const title: Record<string, string> = { look: `Queen ${look?.queen?.n ?? ''}'s hive`, tally: `Day ${day - 1} held`, queen: 'A new queen', scouts: 'Follow a scout', harvest: 'The harvest', winter: 'Winter', gift: 'Pick one', finds: "Tonight's page", spend: 'Spend pollen', flight: save.places.includes(moveTo) ? 'Off they go' : 'Somewhere new' };
     $('[data-night-title]').innerHTML = `${title[name]}<span class="dot">.</span>`;
     if (name === 'tally') drawPage();
     if (name === 'queen') drawQueenDo();
@@ -6084,7 +6046,7 @@ export function createHiveGame(o: Opts) {
     else { elPop.hidden = true; closeRadial(); drawTip(); }
   };
   const onDown = (e: PointerEvent) => {
-    if (!active || paused || (e.target as HTMLElement).closest('button, a, .hg-pop, .hg-radial, .hg-panel, .hg-nightin, .hg-shop, .hg-card')) return;
+    if (!active || paused || (e.target as HTMLElement).closest('button, a, .hg-pop, .hg-radial, .hg-panel, .hg-nightin, .hg-shop')) return;
     // a press at midday is a tap on a ring or the start of a drag round the hive: which, is settled when it moves or lifts
     if (phase === 'build') { if (!pan || e.isPrimary) pan = { id: e.pointerId, x: e.clientX, from: e.clientX, moved: false }; return; }
     if (phase === 'evening' && settle.on && strokeId < 0 && strokeAt(e.clientX, e.clientY)) { strokeId = e.pointerId; e.preventDefault(); return; }
@@ -6119,7 +6081,7 @@ export function createHiveGame(o: Opts) {
       if (keys.l || keys.r || keys.u || keys.d) return; // flying with the keys: a knocked mouse doesn't take over
       ptr.cx = e.clientX; ptr.cy = e.clientY; ptr.on = true;
       // on the way to a button, the bees wait rather than fly off after it
-      ptr.ui = !!(e.target as HTMLElement).closest?.('button, a, .hg-card, .hg-coach, .hg-tag');
+      ptr.ui = !!(e.target as HTMLElement).closest?.('button, a, .hg-coach, .hg-tag');
       mouseTick();
     } else if (stick && e.pointerId === stick.id) {
       // the stick's origin follows a thumb that pushes past the rim, so it never runs out of travel
@@ -7782,7 +7744,6 @@ export function createHiveGame(o: Opts) {
       const risk = guards ? `${guards} on guard` : '';
       if (elTagRisk.textContent !== risk) elTagRisk.textContent = risk;
       elTag.classList.toggle('is-guarded', guards > 0);
-      // new in the guide (or a level up): said here, with Read
       elTagBar.style.transform = `scaleX(${left.toFixed(3)})`;
       elTag.classList.toggle('is-dry', dry);
       elTag.classList.toggle('is-drinking', !dry && drinkK > 0.5);
@@ -7972,9 +7933,6 @@ export function createHiveGame(o: Opts) {
     if (foesT > 0 && (foesT -= dtRaw) <= 0) hideFoes();
     elQueens.hidden = queens === 0;
     write(elQueens.querySelector('b')!, String(queens));
-    if (cardT > 0 && (cardT -= dtRaw) <= 0) { elCard.classList.remove('is-on'); cardGap = 2.5; }
-    // new guide finds wait for the coach to finish, and never turn up in a fight
-    if (cardT <= 0 && (cardGap -= dtRaw) <= 0 && cardQ.length && phase === 'forage' && !coach && !paused && hud.classList.contains('is-playing')) showCard(cardQ.shift()!);
     write(elClock, phase === 'forage' && o.runs ? `Day ${day}, morning${runsToday > 1 ? ` · run ${runNo} of ${runsToday}` : ''}`
       : phase === 'forage' ? (coachHold() ? `Day ${day}, morning · waiting for you` : stageT > 10 ? clock(`Day ${day}, morning`, stageT) : stageT > 0 ? `Home in ${Math.ceil(stageT)}` : `Day ${day}, midday`)
         : phase === 'home' ? `Day ${day}, midday`
@@ -8166,7 +8124,7 @@ export function createHiveGame(o: Opts) {
     get hp() { return hiveHp; }, set hp(v: number) { hiveHp = v; }, get honey() { return honey; }, set honey(v: number) { honey = v; }, get mites() { return mites; }, set mites(v: number) { mites = v; }, get queens() { return queens; }, set queens(v: number) { queens = v; },
     get reducer() { return reducer; }, get place() { return place; }, set place(v: number) { place = v; }, get moves() { return moves; }, get heat() { return heat; }, set heat(v: number) { heat = v; },
     ringsAt: () => { const r = o.root.getBoundingClientRect(); return SLOTS.map((s, i) => { const p = project(s.x, 0, s.z); return { i, x: Math.round(((p.x + 1) / 2) * r.width), y: Math.round(((1 - p.y) / 2) * r.height) }; }); },
-    stroked, get seeing() { return seeing; }, views, beginDays, arrival, openSlot, placeTower, see, pickOut, get focusT() { return focusT; }, get eye() { return sharpEye; }, set eye(v: number) { sharpEye = v; }, get mark() { return mark; }, season: () => season, jarNow: () => jarNowIs(), get pollen() { return pollen; }, get larder() { return larder; }, raise, haul: () => haul(swarm.length), get due() { return due; }, fall: gameOver, askLeave, coachOff: () => endCoach(), canSpend, buyTower, mendPost, mendCost, buy, openRadial, afternoon, heatBall, found, showCard, levelUp, guideKeys: GUIDE.map((e) => e.key), get paused() { return paused; },
+    stroked, get seeing() { return seeing; }, views, beginDays, arrival, openSlot, placeTower, see, pickOut, get focusT() { return focusT; }, get eye() { return sharpEye; }, set eye(v: number) { sharpEye = v; }, get mark() { return mark; }, season: () => season, jarNow: () => jarNowIs(), get pollen() { return pollen; }, get larder() { return larder; }, raise, haul: () => haul(swarm.length), get due() { return due; }, fall: gameOver, askLeave, coachOff: () => endCoach(), canSpend, buyTower, mendPost, mendCost, buy, openRadial, afternoon, heatBall, found, levelUp, guideKeys: GUIDE.map((e) => e.key), get paused() { return paused; },
   };
   // a way in for tests/phone.ts, on the dev server only
   if (import.meta.env.DEV) Object.assign(window, { __hive: { probe, midday, night, evening, music, song } });

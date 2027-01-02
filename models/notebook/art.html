@@ -1,19 +1,8 @@
 <!doctype html><meta charset="utf8"><title>The notebook's pictures</title>
-<!-- What's drawn for the field guide (src/scripts/hive/notebook.ts): the handwritten names, the paper, the bench under it and the marks
-     on the tabs. Run models/notebook/make.ts, which also writes how wide each name is into notebook.ts. A new name goes in NAMES.
-     The handwriting is Caveat (SIL Open Font Licence), and only ever in the picture, never on the page -->
-<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&display=block" rel="stylesheet">
+<!-- What's drawn for the field guide (src/scripts/hive/notebook.ts): the paper, the bench under it and the marks
+     on the tabs. Run models/notebook/make.ts. The writing's the font Caveat (SIL Open Font Licence, caveat.woff2) -->
 <body><script src="../shed/draw.js"></script><script>
-const NAMES=['Lavender','Knapweed','Ox-eye daisies','Poppies','White clover','Foxgloves','Heather','Gorse','Rosebay willowherb','Apple blossom','Dandelions','Borage','Oilseed rape','Bramble','Ivy','Asian hornet','European hornet','Common wasp','Varroa mite','Waggle dance','Heat ball','Venom','Swarming','Pollen basket','The queen','Nuc','Elephant hawk-moth','Hedgehog','Barn owl','Garden snail','The beekeeper','Field guide','Flowers','Enemies','The colony','Evening visitors','Credits'];
 const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return[c,c.getContext('2d')]};
-function names(){const F=96,ROW=110,W=860,[c,g]=mk(W,ROW*NAMES.length),R=rng(5),ws=[];g.fillStyle='#2a211a';g.textBaseline='alphabetic';
- NAMES.forEach((n,i)=>{g.font=`700 ${F}px Caveat`;let x=6;const tilt=(R()-.5)*.012;for(const ch of n){const w=g.measureText(ch).width;g.save();g.translate(x,ROW*i+76+(R()-.5)*3+x*tilt);g.rotate((R()-.5)*.05);g.globalAlpha=.86+.14*R();g.fillText(ch,0,0);g.restore();x+=w*(.95+.05*R())}ws.push([n,+((x+8)/80).toFixed(2)])});
- return{src:c.toDataURL('image/webp',.86),ws}}
-function paper(){const W=900,H=1200,[c,g]=mk(W,H),s=Sheet(g),{R,blob}=s;g.fillStyle='#f3e9d0';g.fillRect(0,0,W,H);
- for(let i=0;i<W*H/150;i++){g.globalAlpha=.03+.05*R();g.fillStyle=R()<.5?'#8a6a3c':'#fffaf0';const x=R()*W,y=R()*H,l=1+R()*6,t=R()*3;g.fillRect(x,y,l*Math.cos(t)+.6,l*Math.sin(t)*.4+.6)}g.globalAlpha=1;
- for(const[x,y,a,b]of[[780,120,150,110],[120,1050,190,140],[640,900,120,170],[250,380,140,100]])blob(x,y,a,b,'#efcf9c',.06,18);
- for(let i=0;i<16;i++){const e=R(),x=R()<.5?R()*W*.12+(R()<.5?0:W*.88):R()*W,y=R()*H;blob(x,y,1.5+e*4,1.5+e*4,'#b98a4e',.1,.6)}
- const e=g.createRadialGradient(W/2,H/2,W*.45,W/2,H/2,W*.95);e.addColorStop(0,'rgba(140,96,44,0)');e.addColorStop(1,'rgba(140,96,44,.26)');g.fillStyle=e;g.fillRect(0,0,W,H);return{src:c.toDataURL('image/webp',.86)}}
 async function bench(){const im=new Image();im.src='../../public/assets/hive/shed/wall.webp';await im.decode();const W=1500,H=1000,[c,g]=mk(W,H);g.fillStyle='#4a2d16';g.fillRect(0,0,W,H);
  // the shed's own boards, laid flat: 1 board to a plank
  const X=[[36,96],[108,132],[248,96],[832,0]].slice(0,3),PL=5,ph=H/PL;
@@ -26,5 +15,5 @@ function marks(){const S=160,Z=.6,[c,g]=mk(S*4*Z,S*Z),s=(g.scale(Z,Z),Sheet(g)),
  at(2,()=>{const r=26,hx=(x,y)=>Array.from({length:7},(_,k)=>[x+Math.sin(k*Math.PI/3)*r,y-Math.cos(k*Math.PI/3)*r]);for(const[x,y,f]of[[-23,-40,1],[23,-40,.6],[-46,0,.7],[0,0,1],[46,0,.5],[-23,40,.5],[23,40,1]]){wash(hx(x,y),'#e8a92c',.75*f,1.2);pen(hx(x,y),3.6,o)}});
  at(3,()=>{const M=spl([[14,-66],[-32,-54],[-56,-8],[-34,42],[16,58],[46,42],[2,34],[-20,-4],[-10,-46]],9,1);wash(M,'#e6c46a',.75,2);pen(M,3.8,o);for(const[x,y]of[[36,-38],[56,2],[24,-4]]){pen([[x-9,y],[x+9,y]],3,o);pen([[x,y-9],[x,y+9]],3,o)}});
  return{src:c.toDataURL('image/webp',.86)}}
-window.go=async()=>(await document.fonts.load('700 80px Caveat'),{names:names(),paper:paper(),bench:await bench(),marks:marks()});
+window.go=async()=>({paper:paper(),bench:await bench(),marks:marks()});
 </script>

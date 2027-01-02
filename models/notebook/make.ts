@@ -1,5 +1,4 @@
-// Draws the notebook's pictures (art.html) in Chrome, into public/assets/hive/notebook/,
-// and writes how wide each name came out into notebook.ts.
+// Draws the notebook's pictures (art.html) in Chrome, into public/assets/hive/notebook/.
 //   bun models/notebook/make.ts
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -22,11 +21,9 @@ try {
     ws.onmessage = (e) => r(JSON.parse(String(e.data)));
     ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: 'go()', awaitPromise: true, returnByValue: true } }));
   });
-  const pics = got.result.result.value as Record<string, { src: string; ws?: [string, number][] }>;
+  const pics = got.result.result.value as Record<string, { src: string }>;
   if (!pics) throw new Error(JSON.stringify(got).slice(0, 600));
   for (const k in pics) await Bun.write(`${ROOT}/public/assets/hive/notebook/${k}.webp`, Buffer.from(pics[k].src.split(',')[1], 'base64'));
-  const f = `${ROOT}/src/scripts/hive/notebook.ts`, src = await Bun.file(f).text();
-  await Bun.write(f, src.replace(/(const HAND: \[string, number\]\[\] = )\[.*\];/, (_, a) => `${a}[${pics.names.ws!.map(([n, w]) => `['${n}', ${w}]`).join(', ')}];`));
 } finally {
   chrome.kill();
   await chrome.exited;

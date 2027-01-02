@@ -13,3 +13,5 @@ export const scrap = (key: string, name = '') => {
   const i = PAINTED.indexOf(key);
   return `<svg class="hg-photo" viewBox="0 0 ${CELL} ${CELL}" ${name ? `role="img" aria-label="${name}"` : 'aria-hidden="true"'}><image href="${DIR}all.webp" x="${-(i % ACROSS) * CELL}" y="${-Math.floor(i / ACROSS) * CELL}" width="${CELL * ACROSS}" height="${CELL * Math.ceil(PAINTED.length / ACROSS)}"/></svg>`;
 };
+/** the whole thing, coloured in as far as k: pencil at 0, and the lot at 1 */
+export const coloured = (key: string, k: number, name = '') => k >= 1 ? `<span class="hg-pic">${painting(key, name)}</span>` : `<span class="hg-pic is-part" style="--k:${Math.round(k * 112)}%">${painting(key, name)}${painting(key)}</span>`;

@@ -91,38 +91,45 @@ export type ShelfDeps = {
 // ---- the notebook (notebook.ts) ----
 export type NoteEntry = {
   key: string; name: string; kind: 'flower' | 'foe' | 'bee' | 'dusk'; found: boolean;
-  /** found, or a new level, and not read yet */
+  /** found, or a new level, since the book was last open. It's underlined, and that's all */
   fresh: boolean;
-  /** 1 to 3 for a flower, 0 for things without levels */
-  level: number;
-  /** not found yet: where to look */
+  /** how much of its picture's been coloured in, 0 (all pencil) to 1 */
+  painted: number;
+  /** not found yet: where to look, or that it isn't */
   hint: string;
 };
 export type NotePage = {
-  key: string; name: string; kick: string; latin: string; col: string;
-  /** the colour of its pollen and its honey, for a flower */
-  pollen: string; honey: string;
-  /** what it does, or how to work it */
-  tip: string;
+  key: string; name: string; latin: string; col: string; painted: number;
+  /** real life, and nothing about the game. A flower's are 1 to a level ('' for none), and anything else's all go on 1 page */
   facts: string[];
-  /** a present for reading it, just given, or to come */
-  gift: string;
+  /** at your hive: what it does, or how to work it. This is only ever the game */
+  tip: string;
   /** the rest are only for flowers */
-  level?: { at: number; k: number; say: string };
-  bars: { name: string; k: number; say: string }[];
-  next: string; where: string; when: string;
-  /** 12 characters, 0 to 2: how much it's in flower each month */
-  months: string;
-  /** where in the world, from level 2: a map (svg), what it says, and its key */
-  map?: { svg: string; from: string; native: boolean; taken: boolean };
+  flower?: {
+    /** 1 to 3 */
+    level: number;
+    /** what it takes to fill in pages 2 and 3, for whichever aren't */
+    need: string[];
+    when: string;
+    /** 12 characters, 0 to 2: how much it's in flower each month */
+    months: string;
+    /** where in the world, from level 2: a map (svg), what it says, and its key */
+    map?: { svg: string; from: string; native: boolean; taken: boolean };
+    /** the colour of its pollen and its honey ('' for none), and what the honey's like */
+    pollen: string; honey: string; honeySay: string;
+    bars: { name: string; k: number; say: string }[];
+    where: string;
+    /** what knowing all 3 pages is worth */
+    bonus: string;
+  };
 };
 export type NoteDeps = {
   still: boolean;
-  /** in the order they go in the contents */
+  /** in the order they go in the book */
   entries(): NoteEntry[];
-  /** opens an entry. It counts as read, and pays out if it pays, so only call it when it's shown */
   read(key: string): NotePage;
-  count(): string;
+  /** the book's been opened, so nothing in it's new any more */
+  seen(): void;
   /** who made the pictures, the music and the maps. It has to be somewhere in the book */
   credits(): string;
 };

@@ -288,47 +288,45 @@ test('a new thing to build each day, and all of them for an old save', async () 
   expect(lesson()).toBe(null);
 }, 30000);
 
-test('the guide opens over the day, counts what is new, and stays out of a fight', async () => {
+test('the guide opens over the day, and what it gives is given on finding it', async () => {
   seed(4);
   const { game, root, probe } = await openGame();
   probe.save.tips = [...TAUGHT];
   let t = 0;
   const run = (s: number) => { for (let i = 0; i < s * 30; i++) game.update(1 / 30, (t += 1 / 30)); };
   const $ = (sel: string) => root.querySelector(sel) as HTMLElement;
-  const count = () => ($('[data-guide-n]').hidden ? 0 : Number($('[data-guide-n]').textContent));
   probe.beginDays(true, false, BEES);
   run(1);
-  const n0 = count();
   probe.found('lavender');
-  expect(count()).toBe(n0 + 1);
   // it opens on the newest thing, the day stops, and Back goes straight out to it
   const bank = probe.honey;
   $('[data-guide-open]').click();
   expect(probe.paused).toBe(true);
   expect(probe.views.at.sheet).toBe('book');
   expect($('[data-gread] h4').textContent).toBe('Lavender');
-  expect(count()).toBe(n0);
+  // the pages it hasn't earned say what they take, and the game's is on a card of its own
+  expect([...root.querySelectorAll('.nb-leaf.is-shut')].length).toBe(2);
+  expect($('.nb-leaf.is-shut').textContent).toMatch(/Collect \d+ more nectar or pollen from lavender/);
+  expect($('.nb-leaf.is-hive h5').textContent).toBe('At your hive');
+  // and that's it looked at, with nothing left to catch up on
+  expect(probe.save.opened).toEqual(probe.save.guide);
   $('[data-colony-back]').click();
   expect(probe.paused).toBe(false);
   expect(probe.views.at.sheet).toBeUndefined();
   expect(probe.phase).toBe('forage');
-  // some pay for reading, once
+  // some are worth something, there and then, and only once
   probe.found('clover');
-  $('[data-guide-open]').click();
   expect(probe.honey).toBe(bank + 20);
-  $('[data-colony-back]').click();
   $('[data-guide-open]').click();
-  expect(probe.honey).toBe(bank + 20);
   $('[data-colony-back]').click();
-  // found in a fight: counted, but no card
-  run(15);
-  probe.afternoon();
-  run(8);
-  const n1 = count();
-  probe.found('heat');
-  run(3);
-  expect(count()).toBe(n1 + 1);
-  expect($('[data-card]').classList.contains('is-on')).toBe(false);
+  probe.found('clover');
+  expect(probe.honey).toBe(bank + 20);
+  // the night has 1 page, and the rest is a line under it
+  probe.levelUp('lavender');
+  for (const k of ['borage', 'moth']) probe.found(k);
+  expect(root.querySelectorAll('[data-find]').length).toBe(1);
+  expect($('[data-find]').dataset.find).toBe('moth');
+  expect($('[data-night-finds] p').textContent).toContain('lavender, white clover, borage and the queen');
 }, 20000);
 
 test("the first morning's clock waits for a lesson, but not for ever", async () => {
@@ -395,10 +393,10 @@ test('nothing in an old save turns up as new', async () => {
   localStorage.setItem('fk-hive-game', JSON.stringify({ guide: ['queen', 'wasp', 'lavender'], bestDay: 5 }));
   const { load } = await import('../src/scripts/hive/saves');
   expect(load().opened).toEqual(['queen', 'wasp', 'lavender']);
-  // and the apiary's own count is in the apiary, not the button in the meadow
+  // and nowhere says how much there is to read
   localStorage.setItem('fk-hive-game', JSON.stringify({ guide: ['queen', 'wasp', 'lavender'], opened: ['queen'] }));
   const { root } = await openGame();
-  expect(root.querySelector('.hg-ap3-tag.is-shed small')!.textContent).toBe('2 new'); // on the shed, where the guide is
+  expect(root.querySelector('.hg-ap3-tag.is-shed small')!.textContent).toBe('Jars and guide');
 });
 
 test("a queen's first morning flies out of the door, and the clock waits for it", async () => {

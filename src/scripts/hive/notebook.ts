@@ -1,23 +1,18 @@
-// The field guide: the notebook on the shed's bench, open in front of you. The
-// contents come first, then a page for each thing, and you turn the pages. On a
-// wide screen it lies open at 2 (.nb-l and .nb-r), and on a phone it's the same
-// 2 halves on 1 page, one above the other. The handwriting, paper, bench and
-// little drawings are pictures (public/assets/hive/notebook, made by models/notebook/make.ts). The bars, the
-// months and the dabs of colour are drawn here, the same way every time, and what it is
-// is painted (paintings.ts). A flower's page is always in the same order: what it is, how to
-// work it, what it's worth, when, where, and then what else there is to know.
+// The field guide: the notebook on the shed's bench, open in front of you. Each part's a
+// page of pictures (4 parts, the tabs), then everything has a page of its own. What's true
+// in real life and what it's worth in the game never share a page: a flower's facts are on 3
+// pages, 1 for each level (what it is, when and where, pollen and honey), and the game's on a
+// card tucked in after them (At your hive). Its picture starts as pencil and is coloured in as
+// you learn it. Nothing in here counts up or waits to be read.
+// On a phone you swipe across a flower's pages and the arrows go on to the next flower. On a
+// wide screen it lies open at 2 (.nb-l and .nb-r) with all of them on it.
+// The paper and bench are pictures (public/assets/hive/notebook, made by models/notebook/make.ts),
+// the writing's a font (Keeper), and the bars, months and dabs are drawn here, the same every time.
 import type { NoteDeps, NoteEntry, NotePage, Page } from './pages';
-import { painting, scrap } from './paintings';
-
-// what's written in names.webp, a line each, and how wide it is in ems
-const HAND: [string, number][] = [['Lavender', 3.78], ['Knapweed', 4.14], ['Ox-eye daisies', 5.68], ['Poppies', 3.06], ['White clover', 5.11], ['Foxgloves', 3.77], ['Heather', 3.49], ['Gorse', 2.41], ['Rosebay willowherb', 7.88], ['Apple blossom', 5.58], ['Dandelions', 4.55], ['Borage', 2.98], ['Oilseed rape', 4.93], ['Bramble', 3.51], ['Ivy', 1.44], ['Asian hornet', 5.45], ['European hornet', 6.95], ['Common wasp', 5.76], ['Varroa mite', 5.02], ['Waggle dance', 5.59], ['Heat ball', 3.87], ['Venom', 2.74], ['Swarming', 4.16], ['Pollen basket', 5.43], ['The queen', 4.14], ['Nuc', 1.77], ['Elephant hawk-moth', 8.68], ['Hedgehog', 3.92], ['Barn owl', 3.76], ['Garden snail', 5.27], ['The beekeeper', 5.73], ['Field guide', 4.28], ['Flowers', 3.21], ['Enemies', 3.45], ['The colony', 4.37], ['Evening visitors', 6.48], ['Credits', 3]];
-/** a name in the notebook's hand, over the real words. One that hasn't been written out is plain type */
-const hand = (n: string) => {
-  const i = HAND.findIndex(([w]) => w === n);
-  return i < 0 ? `<span class="nb-type">${n}</span>` : `<span class="nb-hand" style="--w:${HAND[i][1]};--i:${i}">${n}</span>`;
-};
+import { coloured } from './paintings';
 
 const PARTS = [['flower', 'Flowers', 'Flowers'], ['foe', 'Enemies', 'Enemies'], ['bee', 'The colony', 'Colony'], ['dusk', 'Evening visitors', 'Evening']] as const;
+const LEVELS = ['What it is', 'When and where', 'Pollen and honey'], HIVE = 4;
 const END = 'credits'; // the last page
 const TURN = 420;
 
@@ -52,101 +47,109 @@ const year = (months: string, col: string, key: string) => {
     }
     out += `<text x="${(step * (i + 0.5)).toFixed(1)}" y="66">${'JFMAMJJASOND'[i]}</text>`;
   });
-  return `<svg class="nb-year" viewBox="0 0 ${W} 70" aria-hidden="true">${out}</svg>`;
+  return `<svg class="nb-year" viewBox="0 ${months.includes('2') ? 4 : 22} ${W} ${months.includes('2') ? 66 : 48}" aria-hidden="true">${out}</svg>`;
 };
 /** a dab of 1 colour, tried out on the page */
 const dab = (col: string, key: string) => {
   const R = rng(seedOf(key) + 9), q = (k: number) => Array.from({ length: 30 }, (_, i): P => { const t = (i / 30) * 6.283, f = 1 + 0.1 * Math.sin(t * 2 + k) + 0.07 * Math.sin(t * 5 + k * 3) + (R() - 0.5) * 0.04; return [26 + Math.cos(t) * 21 * f, 17 + Math.sin(t) * 12 * f]; });
   return `<svg class="nb-dab" viewBox="0 0 52 34" aria-hidden="true"><path d="${path(q(1))}Z" fill="${col}"/><path d="${path(q(2))}Z" fill="${col}" opacity="0.45"/></svg>`;
 };
+const cell = (n: number, on: boolean) => `<span class="nb-cell${on ? ' is-on' : ''}"><svg viewBox="0 0 20 22" aria-hidden="true"><path d="M10 1.5l8 4.700v9.600l-8 4.700-8-4.700V6.200z"/></svg><b>${n}</b></span>`;
+const HUT = '<svg class="nb-hut" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500 12 4l8 5.500M5.500 10h13v4.500h-13zM5.500 14.500h13V19h-13zM10 19v-1.800h4V19M7 19v2M17 19v2"/></svg>';
 // what each bar's washed in. Never the flower's own colour: half of them are white or yellow, and that's nothing on cream
 const BARS: Record<string, string> = { Nectar: '#dd8f12', Pollen: '#7d9638', Drinking: '#5682a6' };
 
 export function createNotebook(root: HTMLElement, d: NoteDeps): Page {
-  /** what's open ('' is the contents), and the page it was opened at, which Back leaves from */
-  let on = '', start = '', part = '', away = 0, sheet: HTMLElement | null = null, timer = 0, turned = 0;
+  const wide = matchMedia('(min-width: 1000px)');
+  /** what's open ('' is a page of pictures, and part says which), and what it was opened at, which Back leaves from */
+  let on = '', start = '', part = 'flower', leaf = 1, sheet: HTMLElement | null = null, timer = 0, turned = 0;
+  /** what had colour put on it since the book was last open */
+  let fresh = new Set<string>();
+  const arrow = (by: number, d: string, say: string) => `<button type="button" class="nb-turn is-${by < 0 ? 'l' : 'r'}" data-nb-turn="${by}" aria-label="${say}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></button>`;
   root.innerHTML = `<div class="nb-book">
     <nav class="nb-tabs" aria-label="Parts of the guide">${PARTS.map(([k, name, tab], i) => `<button type="button" class="is-${k}" data-nb-part="${k}" aria-label="${name}" style="--n:${i}"><i></i><span>${tab}</span></button>`).join('')}</nav>
     <div class="nb-cover"></div><div class="nb-leaves"></div><i class="nb-ribbon"></i>
-    <div class="nb-foot">
-      <button type="button" class="nb-turn is-l" data-nb-turn="-1" aria-label="Page before"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12.4C15 11.6 9 12.6 4 12M10 5.6C8 8 6.4 10 3.8 12c2.4 1.6 4.6 3.800 6 6.300"/></svg></button>
-      <button type="button" class="nb-all" data-g-all>Contents</button><span class="nb-no" aria-live="polite"></span>
-      <button type="button" class="nb-turn is-r" data-nb-turn="1" aria-label="Next page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.400C9 11.600 15 12.600 20 12M14 5.600C16 8 17.600 10 20.200 12c-2.400 1.600-4.600 3.800-6 6.300"/></svg></button>
-    </div>
+    <div class="nb-foot">${arrow(-1, 'M20 12.4C15 11.6 9 12.6 4 12M10 5.6C8 8 6.4 10 3.8 12c2.4 1.6 4.6 3.8 6 6.3', 'Before')}<div class="nb-pick" role="group" aria-label="Its pages"></div>${arrow(1, 'M4 12.4C9 11.6 15 12.6 20 12M14 5.6C16 8 17.6 10 20.2 12c-2.4 1.6-4.6 3.8-6 6.3', 'Next')}</div>
     <svg class="nb-defs" aria-hidden="true"><filter id="nb-paint" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="9"/></filter></svg>
   </div>`;
   const $ = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
-  const book = $('.nb-book'), leaves = $('.nb-leaves'), no = $('.nb-no'), all = $('.nb-all');
+  const book = $('.nb-book'), leaves = $('.nb-leaves'), foot = $('.nb-foot'), pick = $('.nb-pick');
   const [prevB, nextB] = [...root.querySelectorAll<HTMLButtonElement>('[data-nb-turn]')];
 
-  const pageNo = (es: NoteEntry[], key: string) => (!key ? 1 : key === END ? es.length + 2 : es.findIndex((e) => e.key === key) + 2);
-  /** every page that can be turned to, in order */
-  const order = (es: NoteEntry[]) => ['', ...es.filter((e) => e.found).map((e) => e.key), END];
+  /** everything that can be turned to from here: the other things you've found, or the other parts */
+  const order = (es: NoteEntry[]) => es.filter((e) => e.found).map((e) => e.key);
+  const walls = PARTS.map(([k]) => k as string);
 
-  const contents = (es: NoteEntry[]) => {
-    const fresh = es.filter((e) => e.fresh);
-    const row = (e: NoteEntry) => {
-      const n = `<i class="nb-dots"></i><b>${pageNo(es, e.key)}</b>`;
-      return e.found
-        ? `<li><button type="button" data-g="${e.key}"${e.fresh ? ' class="is-fresh"' : ''}>${scrap(e.key)}${hand(e.name)}${e.fresh ? '<em>New</em>' : ''}${e.level ? `<small>Level ${e.level}</small>` : ''}${n}</button></li>`
-        : `<li class="nb-blank"><i class="nb-gap"></i><span>${e.hint}</span>${n}</li>`;
-    };
-    const sect = ([kind, name]: (typeof PARTS)[number]) => {
-      const its = es.filter((e) => e.kind === kind);
-      return `<section data-nb-sect="${kind}"><h3><i class="nb-mark is-${kind}"></i>${hand(name)}<small>${its.filter((e) => e.found).length} of ${its.length}</small></h3><ul>${its.map(row).join('')}</ul></section>`;
-    };
-    return `<div class="nb-l"><header class="nb-title"><h2>${hand('Field guide')}</h2><p>${d.count()} found</p></header>
-      ${fresh.length ? `<button type="button" class="nb-slip" data-nb-open="${fresh[0].key}"><b>${fresh.length} new to read</b><span>Start with ${/^The /.test(fresh[0].name) ? fresh[0].name.replace('The', 'the') : fresh[0].name}</span></button>` : ''}
-      ${sect(PARTS[0])}</div>
-      <div class="nb-r">${PARTS.slice(1).map(sect).join('')}<ul class="nb-last"><li><button type="button" data-nb-open="${END}">${hand('Credits')}<i class="nb-dots"></i><b>${es.length + 2}</b></button></li></ul></div>`;
+  const wall = (es: NoteEntry[], kind: string) => {
+    const its = es.filter((e) => e.kind === kind);
+    return `<section data-nb-sect="${kind}"><h3>${PARTS.find(([k]) => k === kind)![1]}</h3><ul class="nb-wall${its.length > 9 ? ' is-many' : ''}">${its.map((e) => e.found
+      ? `<li><button type="button" data-g="${e.key}"${fresh.has(e.key) ? ' class="is-fresh"' : ''}>${coloured(e.key, e.painted)}<b><span>${e.name}</span></b></button></li>`
+      : `<li class="nb-blank"><i></i><b>${e.hint}</b></li>`).join('')}</ul></section>`;
   };
+  const credit = `<button type="button" class="nb-credit" data-nb-open="${END}">Credits</button>`;
+  const pictures = (es: NoteEntry[]) => wide.matches
+    ? `<div class="nb-l">${wall(es, 'flower')}</div><div class="nb-r">${walls.slice(1).map((k) => wall(es, k)).join('')}${credit}</div>`
+    : `${wall(es, part)}${part === 'dusk' ? credit : ''}`;
 
-  const gift = (say: string) => {
-    if (!say) return '';
-    const got = say.startsWith('For reading it: ');
-    return got ? `<p class="nb-gift is-got"><small>For reading it</small><b>${say.slice(16).replace(/\.$/, '')}</b></p>` : `<p class="nb-gift">${say}</p>`;
-  };
+  const words = (...t: string[]) => t.filter(Boolean).map((x) => `<p class="nb-say">${x}</p>`).join('');
   const thing = (p: NotePage) => {
-    const lv = p.level, head = `<header class="nb-head"><h4>${hand(p.name)}</h4><p class="nb-kick${p.kick.startsWith('New') ? ' is-new' : ''}">${p.kick}</p>${p.latin ? `<p class="nb-latin">${p.latin}</p>` : ''}</header>`;
-    const notes = `<section class="nb-notes"><h5>Notes</h5><div class="nb-facts">${p.facts.map((f) => `<p>${f}</p>`).join('')}</div></section>`, tip = `${p.tip ? `<p class="nb-tip">${p.tip}</p>` : ''}${gift(p.gift)}`;
-    if (!lv) return `<div class="nb-l">${head}<figure class="nb-plate is-big">${painting(p.key, p.name)}</figure></div><div class="nb-r">${tip}${notes}</div>`;
-    return `<div class="nb-l">${head}
-      <div class="nb-top"><figure class="nb-plate">${painting(p.key, p.name)}</figure>
-        <div class="nb-side"><div class="nb-level"><b>Level ${lv.at} of 3</b>${bar(lv.k, '#dd8f12', `${p.key}lv`)}<span>${lv.say}</span></div>
-        <p class="nb-dabs">${dab(p.pollen, `${p.key}p`)}<span>Its pollen</span></p><p class="nb-dabs">${dab(p.honey, `${p.key}h`)}<span>Its honey</span></p></div></div>
-      ${tip}
-      <section><h5>For the bees</h5><dl class="nb-bars">${p.bars.map((b) => `<div><dt>${b.name}</dt><dd>${bar(b.k, BARS[b.name] ?? '#dd8f12', p.key + b.name)}<span>${b.say}</span></dd></div>`).join('')}</dl></section>
-      <section class="nb-when"><h5>In flower</h5><p>${p.when}</p>${year(p.months, p.col, p.key)}</section></div>
-      <div class="nb-r"><section><h5>Where</h5><p>${p.where}</p>${p.map ? `<figure class="nb-map">${p.map.svg}<figcaption>${p.map.from}<span class="nb-key">${p.map.native ? '<i class="is-native"></i>Native' : ''}${p.map.taken ? '<i class="is-taken"></i>Taken by people' : ''}</span></figcaption></figure>` : ''}</section>
-      ${notes}${p.next ? `<p class="nb-next">${p.next}</p>` : ''}</div>`;
+    const f = p.flower, lv = f?.level ?? 0, head = `<header class="nb-head"><h4>${p.name}</h4>${p.latin ? `<p>${p.latin}</p>` : ''}</header>`;
+    const pic = `<figure class="nb-plate">${coloured(p.key, p.painted, p.name)}</figure>`;
+    const hive = `<section class="nb-leaf is-hive" data-leaf="${HIVE}"><h5>${HUT}At your hive</h5>${words(p.tip)}${f ? `<dl class="nb-bars">${f.bars.map((b) => `<div><dt>${b.name}</dt><dd>${bar(b.k, BARS[b.name] ?? '#dd8f12', p.key + b.name)}<span>${b.say}</span></dd></div>`).join('')}</dl><p>Grows in: ${f.where}.</p><p>${f.bonus}</p>` : ''}</section>`;
+    if (!f) {
+      const it = `<section class="nb-leaf is-1" data-leaf="1">${wide.matches ? '' : pic}${words(...p.facts)}</section>`;
+      return wide.matches ? `<div class="nb-l is-plate">${head}${pic}</div><div class="nb-r">${it}${hive}</div>` : `${head}<div class="nb-one">${it}${hive}</div>`;
+    }
+    const page = (n: number, body: () => string, gap: string) => `<section class="nb-leaf is-${n}${n > lv ? ' is-shut' : ''}" data-leaf="${n}"><h5>${cell(n, n <= lv)}${LEVELS[n - 1]}</h5>${n > lv ? `<div class="nb-gap">${gap}</div>${words(`Nothing here yet. ${f.need[n - 2]}`)}` : body()}</section>`;
+    const dabs = () => `<div class="nb-dabs"><p>${dab(f.pollen, `${p.key}p`)}Its pollen</p>${f.honey ? `<p>${dab(f.honey, `${p.key}h`)}Its honey</p>` : ''}</div>`;
+    const [a, b, c] = [
+      page(1, () => pic + words(p.facts[0]), ''),
+      page(2, () => `${words(`In flower: ${f.when.replace(/^All/, 'all')}.`)}${year(f.months, p.col, p.key)}${f.map ? `<figure class="nb-map">${f.map.svg}<figcaption><span class="nb-key">${f.map.native ? '<i class="is-native"></i>Native' : ''}${f.map.taken ? '<i class="is-taken"></i>Taken by people' : ''}</span>${f.map.from}</figcaption></figure>` : ''}${words(p.facts[1])}`, '<i>when it flowers</i><i class="is-big">where in the world it grows</i>'),
+      page(3, () => `${wide.matches ? '' : pic}${dabs()}${words(f.honeySay && `The honey: ${f.honeySay[0].toLowerCase()}${f.honeySay.slice(1)}`, p.facts[2])}`, '<i class="is-big">the last of the colour</i><i>its pollen and honey</i>')];
+    return wide.matches ? `<div class="nb-l">${head}${a}${hive}</div><div class="nb-r">${b}${c}</div>` : `${head}<div class="nb-pages">${a}${b}${c}${hive}</div>`;
   };
+  /** which of its pages you're on */
+  const drawPick = () => pick.querySelectorAll<HTMLElement>('[data-nb-leaf]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.nbLeaf! === leaf)));
 
   /** put a page down. dir: which way it's turned to, 0 for none */
   const show = (key: string, dir = 0) => {
     settle();
-    const old = sheet, es = d.entries();
-    if (old && !on) away = old.scrollTop;
+    const old = sheet, es = d.entries(), e = es.find((x) => x.key === key);
     on = key;
+    if (e) part = e.kind;
     const el = document.createElement('article');
-    el.className = `nb-sheet${key ? '' : ' is-contents'}${key === END ? ' is-end' : ''}`;
+    el.className = `nb-sheet ${key === END ? 'is-end' : key ? 'is-thing' : 'is-wall'}`;
     el.tabIndex = -1;
-    if (key && key !== END) {
-      el.dataset.gread = key;
-      el.innerHTML = thing(d.read(key));
-    } else el.innerHTML = key ? `<div class="nb-l"><h4>${hand('Credits')}</h4></div><div class="nb-r">${d.credits()}</div>` : contents(es);
-    for (const x of [el, ...el.querySelectorAll<HTMLElement>('.nb-l, .nb-r')]) x.dataset.long = '';
-    // the credits are 2 lots: the words on the left, the photos on the right
-    if (key === END) el.querySelector('.nb-l')!.append(...[...el.querySelectorAll('.nb-r > p')]);
     sheet = el;
     leaves.append(el);
-    root.classList.toggle('is-reading', !!key && key !== END);
-    part = es.find((e) => e.key === key)?.kind ?? '';
+    let level = 0;
+    if (e) {
+      const p = d.read(key);
+      el.dataset.gread = key;
+      el.innerHTML = thing(p);
+      level = p.flower?.level ?? 0;
+    } else el.innerHTML = key ? `<div class="nb-l"><h3>Credits</h3></div><div class="nb-r">${d.credits()}</div>` : pictures(es);
+    for (const x of [el, ...el.querySelectorAll<HTMLElement>('.nb-l, .nb-r, .nb-leaf, .nb-one')]) x.dataset.long = '';
+    // the credits are 2 lots: the words on the left, the photos on the right
+    if (key === END) el.querySelector('.nb-l')!.append(...[...el.querySelectorAll('.nb-r > p')]);
+    root.classList.toggle('is-reading', !!e);
     tabs();
-    const o = order(es), at = o.indexOf(key);
-    no.textContent = `Page ${pageNo(es, key)}`;
-    all.hidden = !key;
+    const o = order(es), at = o.indexOf(key), name = (k?: string) => es.find((x) => x.key === k)?.name ?? '';
+    foot.hidden = !e;
     prevB.disabled = at <= 0;
     nextB.disabled = at === o.length - 1;
+    prevB.setAttribute('aria-label', `Before: ${name(o[at - 1])}`);
+    nextB.setAttribute('aria-label', `Next: ${name(o[at + 1])}`);
+    // it opens at whatever's new on it
+    leaf = level && fresh.has(key) ? level : 1;
+    fresh.delete(key);
+    const ps = el.querySelector<HTMLElement>('.nb-pages');
+    pick.innerHTML = ps ? [...LEVELS, 'At your hive'].map((t, i) => `<button type="button" data-nb-leaf="${i + 1}" aria-label="${i + 1 === HIVE ? t : `Page ${i + 1}: ${t}${i + 1 > level ? ', not filled in yet' : ''}`}">${i + 1 === HIVE ? HUT : cell(i + 1, i < level)}</button>`).join('') : '';
+    drawPick();
+    if (ps) {
+      if (leaf > 1) ps.scrollLeft = (leaf - 1) * ps.clientWidth;
+      ps.addEventListener('scroll', () => { const n = Math.round(ps.scrollLeft / (ps.clientWidth || 1)) + 1; if (n !== leaf) { leaf = n; drawPick(); } }, { passive: true });
+    }
     if (old) {
       delete old.dataset.gread;
       old.inert = true;
@@ -172,50 +175,47 @@ export function createNotebook(root: HTMLElement, d: NoteDeps): Page {
   const go = (key: string) => {
     if (busy() || key === on) return;
     const o = order(d.entries());
-    show(key, o.indexOf(key) > o.indexOf(on) ? 1 : -1).focus?.({ preventScroll: true });
+    show(key, on && key !== END && o.indexOf(key) < o.indexOf(on) ? -1 : 1).focus?.({ preventScroll: true });
   };
   const turn = (by: number) => {
+    if (busy() || on === END) return false;
+    if (!on) { // the next part along
+      const to = walls[walls.indexOf(part) + by];
+      if (!to || wide.matches) return false;
+      toPart(to);
+      return true;
+    }
     const o = order(d.entries()), to = o[o.indexOf(on) + by];
-    if (busy() || to === undefined) return false;
-    const held = document.activeElement?.closest?.('[data-nb-turn]');
-    const from = on, el = to ? show(to, by) : (toContents(from), sheet!);
-    if (!held || (held as HTMLButtonElement).disabled) el.focus?.({ preventScroll: true });
+    if (!to) return false;
+    const held = document.activeElement?.closest?.<HTMLButtonElement>('[data-nb-turn]');
+    const el = show(to, by);
+    if (!held || held.disabled) el.focus?.({ preventScroll: true });
     return true;
   };
-  /** back to the contents, where you left them, with the line you've been reading in sight */
-  const toContents = (from = on) => {
+  /** back to the pictures, at the part it's in */
+  const toWall = () => {
+    const from = on;
     start = '';
-    const el = show('', -1);
-    el.scrollTop = away;
-    const b = el.querySelector<HTMLElement>(from === END ? `[data-nb-open="${END}"]` : `[data-g="${from}"]`);
+    if (from === END) part = 'dusk';
+    const b = show('', -1).querySelector<HTMLElement>(from === END ? `[data-nb-open="${END}"]` : `[data-g="${from}"]`);
+    b?.scrollIntoView?.({ block: 'nearest' });
     b?.focus?.({ preventScroll: true });
-    const r = b?.getBoundingClientRect(), v = el.getBoundingClientRect();
-    if (r && (r.top < v.top + 60 || r.bottom > v.bottom - 70)) el.scrollTop += r.top - v.top - v.height * 0.4;
-    away = el.scrollTop;
   };
-  /** a tab: its part of the contents */
+  /** a tab: its page of pictures */
   const toPart = (kind: string) => {
-    if (busy()) return;
-    const slide = !on;
-    if (on) toContents();
+    if (busy() || (!on && kind === part && !wide.matches)) return;
+    const by = walls.indexOf(kind) < walls.indexOf(part) || (!!on && kind === part) ? -1 : 1, turns = !!on || !wide.matches;
     part = kind;
+    start = '';
+    const el = turns ? show('', by) : sheet!;
     tabs();
-    const s = sheet!.querySelector<HTMLElement>(`[data-nb-sect="${kind}"]`);
-    if (!s) return;
-    sheet!.querySelectorAll('.is-here').forEach((x) => x.classList.remove('is-here'));
-    s.classList.add('is-here');
-    const box = s.closest<HTMLElement>('.nb-l, .nb-r')!, scrolls = box.scrollHeight > box.clientHeight + 2 && box.clientHeight > 0 && getComputedStyle(box).overflowY === 'auto' ? box : sheet!;
-    scrolls.scrollTo?.({ top: scrolls.scrollTop + s.getBoundingClientRect().top - scrolls.getBoundingClientRect().top - 10, behavior: slide && !d.still ? 'smooth' : 'auto' });
+    const s = el.querySelector<HTMLElement>(`[data-nb-sect="${kind}"]`)!;
+    el.querySelectorAll('.is-here').forEach((x) => x.classList.remove('is-here'));
+    if (wide.matches) { s.classList.add('is-here'); s.scrollIntoView?.({ block: 'nearest' }); }
     s.querySelector<HTMLElement>('button')?.focus?.({ preventScroll: true });
   };
-
-  // on 1 long page the tab that's up is the part you've scrolled to
-  leaves.addEventListener('scroll', (e) => {
-    if (on || e.target !== sheet) return;
-    const mid = sheet!.getBoundingClientRect().top + sheet!.clientHeight * 0.4;
-    const now = [...sheet!.querySelectorAll<HTMLElement>('[data-nb-sect]')].filter((s) => s.getBoundingClientRect().top < mid).at(-1)?.dataset.nbSect ?? '';
-    if (now !== part) { part = now; tabs(); }
-  }, { capture: true, passive: true });
+  const toLeaf = (n: number) => { const ps = sheet?.querySelector<HTMLElement>('.nb-pages'); ps?.scrollTo?.({ left: (n - 1) * ps.clientWidth, behavior: d.still ? 'auto' : 'smooth' }); };
+  wide.addEventListener?.('change', () => { if (sheet?.isConnected) show(on); });
 
   // ---- hands ----
   let swiped = false;
@@ -233,18 +233,18 @@ export function createNotebook(root: HTMLElement, d: NoteDeps): Page {
     if (k.g ?? k.nbOpen) go((k.g ?? k.nbOpen)!);
     else if (k.nbTurn) turn(+k.nbTurn);
     else if (k.nbPart) toPart(k.nbPart);
-    else if ('gAll' in k) toContents();
+    else if (k.nbLeaf) toLeaf(+k.nbLeaf);
   });
   // a swipe lifts the page as it goes, and lets it fall if you think better of it
   let down: { id: number; x: number; y: number; t: number; dx: number; on: boolean } | null = null;
   const drop = () => { down = null; book.classList.remove('is-lifting'); if (!book.classList.contains('is-turning')) sheet?.style.removeProperty('--lift'); };
-  leaves.addEventListener('pointerdown', (e) => { swiped = false; if (e.isPrimary && !e.button) down = { id: e.pointerId, x: e.clientX, y: e.clientY, t: Date.now(), dx: 0, on: false }; });
+  leaves.addEventListener('pointerdown', (e) => { swiped = false; if (e.isPrimary && !e.button && !(e.target as Element).closest('.nb-pages')) down = { id: e.pointerId, x: e.clientX, y: e.clientY, t: Date.now(), dx: 0, on: false }; });
   root.addEventListener('pointermove', (e) => {
     if (!down || e.pointerId !== down.id) return;
     const dx = (down.dx = e.clientX - down.x), dy = e.clientY - down.y;
     if (!down.on && Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) return drop();
     if (Math.abs(dx) > 12) down.on = true;
-    if (down.on && !d.still && dx < 0 && !nextB.disabled) { book.classList.add('is-lifting'); sheet?.style.setProperty('--lift', `${Math.max(-32, (dx / (leaves.clientWidth || 1)) * 60).toFixed(1)}deg`); }
+    if (down.on && !d.still && dx < 0 && (on ? on !== END && !nextB.disabled : !wide.matches && part !== 'dusk')) { book.classList.add('is-lifting'); sheet?.style.setProperty('--lift', `${Math.max(-32, (dx / (leaves.clientWidth || 1)) * 60).toFixed(1)}deg`); }
   });
   root.addEventListener('pointerup', (e) => {
     if (!down || e.pointerId !== down.id) return;
@@ -261,21 +261,23 @@ export function createNotebook(root: HTMLElement, d: NoteDeps): Page {
       settle();
       sheet?.remove();
       sheet = null;
-      away = 0;
-      const e = at && d.entries().find((x) => x.key === at);
+      const es = d.entries(), e = at && es.find((x) => x.key === at);
+      fresh = new Set(es.filter((x) => x.fresh).map((x) => x.key));
       start = e && e.found ? at : '';
+      if (!start) part = 'flower';
       show(start);
+      d.seen();
     },
     back: () => {
       if (!on || on === start) return false;
-      toContents();
+      toWall();
       return true;
     },
     key: (code) => {
       if (code === 'ArrowRight' || code === 'ArrowLeft') { turn(code === 'ArrowRight' ? 1 : -1); return true; }
       if (code !== 'ArrowDown' && code !== 'ArrowUp') return false;
       const by = code === 'ArrowDown' ? 90 : -90;
-      for (const x of [sheet, ...(sheet?.querySelectorAll<HTMLElement>('.nb-l, .nb-r') ?? [])]) x?.scrollBy?.({ top: by });
+      for (const x of [sheet, ...(sheet?.querySelectorAll<HTMLElement>('.nb-l, .nb-r, .nb-leaf, .nb-one') ?? [])]) x?.scrollBy?.({ top: by });
       return true;
     },
   };

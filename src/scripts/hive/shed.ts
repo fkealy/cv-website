@@ -54,7 +54,7 @@ const tag = (say: string, more = '') => `<span class="hg-shed-tag"${more}>${say}
 /** what's pressed, on each wall */
 const TOUCH: Record<WallName, () => string> = {
   bench: () => `${thing('radio', boxOf('radio'), 'data-music data-radio', tag(''))}${thing('sheet', boxOf('sheet'), 'data-shed-sheet', tag('What\'s under here?'))}
-    ${thing('guide', boxOf('guide'), 'data-pause-guide', tag('Field guide<em data-pause-n hidden></em>'))}${thing('catalogue', boxOf('catalogue'), 'data-shed-shop', tag('Catalogue'))}
+    ${thing('guide', boxOf('guide'), 'data-pause-guide', tag('Field guide'))}${thing('catalogue', boxOf('catalogue'), 'data-shed-shop', tag('Catalogue'))}
     ${thing('post', boxOf('post2'), 'data-shed-post', tag('Post<em data-shed-n="post" hidden></em>'))}
     ${thing('poster', ON_WALL, 'data-shed-poster', `<div class="hg-shed-far" aria-hidden="true" data-far="poster"></div>${tag('Poster')}`)}
     ${thing('slate', boxOf('slate'), 'data-shed-slate', '<span class="hg-shed-chalk" data-shed-chalk></span><canvas data-shed-small hidden></canvas><span class="hg-shed-tag" data-shed-near>What you\'ve found</span>')}`,

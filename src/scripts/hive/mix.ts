@@ -27,6 +27,8 @@ const HONEY: Record<string, [name: string, col: string, say: string]> = {
 export const HONEYS = Object.keys(HONEY);
 /** the colour a flower's honey is */
 export const honeyCol = (key: string) => HONEY[key]?.[1] ?? '';
+/** what's true of its honey in real life, or '' where the label's only about the game. Poppies make none */
+export const honeyFact = (key: string) => (/^(poppies|gorse|daisies|apple|bramble|foxgloves|ivy|rape|heather|lavender)$/.test(key) ? '' : HONEY[key]?.[2] ?? '');
 /** as it's said in a sentence: "gorse", "apple blossom" */
 export const plain = (key: string) => (key === OLD ? 'older honey' : HONEY[key]?.[0].replace(/ honey$/, '').toLowerCase() ?? key);
 /** as a real one: nearly half from one flower gets it a name */

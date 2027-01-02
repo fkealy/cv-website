@@ -28,6 +28,7 @@ test('a morning has no clock, stops at full, and goes again when there is a run 
   const wait = (s: number) => { for (let i = 0; i < s * 30; i++) game.update(1 / 30, (t += 1 / 30)); };
   g.beginDays(true, false, { breed: 'amm', hive: 'national', keeper: { hair: 0, face: 0, suit: 0, looks: 50, name: '' } });
   expect(g.run.of).toBe(2);
+  g.found('dance'); // its 3 bees come now, so how much they can carry stays put
   g.P.tx = 0; g.P.tz = 9; // nowhere near a flower
   wait(90);
   expect(g.phase).toBe('forage');

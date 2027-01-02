@@ -71,7 +71,7 @@ const AUDIT = `(() => {
     if (e.scrollWidth > e.clientWidth + 2 && c.overflowX === 'hidden') bad.push('cut short: ' + name(e));
   }
   // the loose pieces of the screen never sit on each other, pressable or not
-  const bits = all.filter((e) => e.matches('.hg-arrow.is-on span, .hg-bar > *, .hg-time, .hg-jarsay.is-on, .hg-sun, .hg-who, .hg-hint, .hg-guideb, .hg-call, .hg-heat, .hg-leaveb, .hg-over p, .hg-over-go, .hg-map:not(.is-big), .hg-pan, .hg-foes, .hg-card, .hg-coach, .hg-patchtag.is-on, .hg-mid, .hg-nudge, .hg-shop-tip, .hg-purse, .hg-purse-n > *, .hg-buy, .hg-buy em, .hg-ready, .hg-hivebar, .hg-spend') && !e.closest('.hg-panel, .hg-nightin') && +getComputedStyle(e).opacity > 0.1).map((e) => ({ e, r: e.getBoundingClientRect() }));
+  const bits = all.filter((e) => e.matches('.hg-arrow.is-on span, .hg-bar > *, .hg-time, .hg-jarsay.is-on, .hg-sun, .hg-who, .hg-hint, .hg-guideb, .hg-call, .hg-heat, .hg-leaveb, .hg-over p, .hg-over-go, .hg-map:not(.is-big), .hg-pan, .hg-foes, .hg-coach, .hg-patchtag.is-on, .hg-mid, .hg-nudge, .hg-shop-tip, .hg-purse, .hg-purse-n > *, .hg-buy, .hg-buy em, .hg-ready, .hg-hivebar, .hg-spend') && !e.closest('.hg-panel, .hg-nightin') && +getComputedStyle(e).opacity > 0.1).map((e) => ({ e, r: e.getBoundingClientRect() }));
   if (!panels.length) bits.forEach((a, i) => bits.slice(i + 1).forEach((b) => {
     const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left), h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
     if (w > 4 && h > 4 && !a.e.contains(b.e) && !b.e.contains(a.e)) bad.push('on top of each other: ' + name(a.e) + ' and ' + name(b.e) + ' ' + Math.round(w) + 'x' + Math.round(h));
@@ -90,23 +90,6 @@ const HELP = `addEventListener('error', (e) => { window.__err = e.message + ' ' 
 document.addEventListener('DOMContentLoaded', () => document.head.insertAdjacentHTML('beforeend', '<style>astro-dev-toolbar { display: none !important }</style>'));
 window.wait = (ms) => new Promise((r) => setTimeout(r, ms));
 window.tap = async (sel, ms = 700) => { let e; for (let i = 0; i < 40 && !e; i++) { const all = [...document.querySelectorAll(sel)]; e = all.find((x) => x.checkVisibility({ visibilityProperty: true })); if (!e && all.some((x) => x.closest('.hg-shed-wall') && x.checkVisibility())) { document.querySelector('[data-shed-go]').click(); await wait(800); } else if (!e) await wait(100); } if (!e) throw new Error('nothing to tap: ' + sel); e.click(); await wait(ms); };`;
-
-// a guide card for every entry, new and at its top level: does its text stay in it?
-const CARDS = `window.cards = async () => {
-  const { probe } = window.__hive, out = [], was = JSON.stringify(probe.save.worked);
-  for (const top of [0, 1]) for (const key of probe.guideKeys) {
-    probe.save.worked[key] = top ? 99999 : 0;
-    probe.showCard(key);
-    await wait(30);
-    const card = document.querySelector('[data-card]'), c = card.getBoundingClientRect(), buttons = [...card.querySelectorAll('button')].filter((b) => !b.contains(document.elementFromPoint(0, 0)) && getComputedStyle(b).inset !== '0px').map((b) => b.getBoundingClientRect());
-    for (const e of card.querySelectorAll('p, h3')) {
-      const r = document.createRange(); r.selectNodeContents(e);
-      for (const q of r.getClientRects()) if (q.left < c.left || q.right > c.right || q.top < c.top || q.bottom > c.bottom || buttons.some((b) => q.right > b.left + 1 && q.left < b.right - 1 && q.bottom > b.top + 1 && q.top < b.bottom - 1)) { out.push(key + ': ' + e.textContent); break; }
-    }
-  }
-  Object.assign(probe.save.worked, JSON.parse(was));
-  if (out.length) window.__err = 'guide cards spill: ' + out.length + ', such as ' + out.slice(0, 3).join('; ');
-};`;
 
 const dir = mkdtempSync(join(tmpdir(), 'hive-phone-'));
 const chrome = Bun.spawn([CHROME, '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--hide-scrollbars', '--mute-audio', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--no-first-run', 'about:blank'], { stderr: 'pipe', stdout: 'ignore' });
@@ -137,7 +120,7 @@ const run = async ([w, h]: [number, number], flow: (typeof FLOWS)[number], n: nu
   await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 800 }, s);
   await send('Emulation.setTouchEmulationEnabled', { enabled: w < 800 }, s);
   await send('Page.enable', {}, s);
-  await send('Page.addScriptToEvaluateOnNewDocument', { source: `${HELP} ${CARDS} if (!localStorage.getItem('fk-hive-world') && ${flow.save !== 'none'}) { const o = ${JSON.stringify(flow.save === 'trouble' ? TROUBLE : SAVE)}; for (const k in o) localStorage.setItem(k, o[k]); }` }, s);
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: `${HELP}  if (!localStorage.getItem('fk-hive-world') && ${flow.save !== 'none'}) { const o = ${JSON.stringify(flow.save === 'trouble' ? TROUBLE : SAVE)}; for (const k in o) localStorage.setItem(k, o[k]); }` }, s);
   await send('Page.navigate', { url: URL_ }, s);
   const out: string[] = [];
   try {
