@@ -207,6 +207,21 @@ test('from one hive to the next, by way of the apiary', async () => {
 const BEES = { breed: 'amm', hive: 'national', keeper: { hair: 0, face: 0, suit: 0, looks: 50, name: '' } } as const;
 const TAUGHT = ['fly', 'spray', 'drink', 'dance', 'read', 'call', 'coach-am', 'coach-pm', 'coach-pa', 'coach-patch', 'coach-trap', 'coach-heat', 'coach-focus'];
 
+test('midday has no clock: it lasts till you press Afternoon', async () => {
+  localStorage.clear();
+  seed(4);
+  const { game, root, probe } = await openGame();
+  probe.save.tips = [...TAUGHT]; probe.save.bestDay = 9;
+  probe.beginDays(true, false, BEES);
+  let t = 0;
+  const run = (s: number) => { for (let i = 0; i < s * 30; i++) game.update(1 / 30, (t += 1 / 30)); };
+  for (let i = 0; i < 4000 && probe.phase !== 'build'; i++) run(1 / 30);
+  run(120);
+  expect(probe.phase).toBe('build');
+  (root.querySelector('[data-done]') as HTMLElement).click();
+  expect(probe.phase).toBe('defend');
+});
+
 test('the first wasps you meet come slowly, by name, and are seen before they are stung', async () => {
   const firstWave = async (held: number) => {
     localStorage.clear();

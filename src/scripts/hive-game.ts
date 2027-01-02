@@ -146,7 +146,6 @@ const HIVE_CELLS = 10; // the hive's health shown as comb cells, 2 each
 const FORAGE_T = 40;
 const SICK = new THREE.Color('#9fcf6a');
 const SPRAY_DMG = 1.2; // hit points a second, to anything flying through spray
-const BUILD_T = 30;
 const FIELD = 44; // how far out the swarm can forage
 
 export function createHiveGame(o: Opts) {
@@ -1985,7 +1984,6 @@ export function createHiveGame(o: Opts) {
     </div>
     <div class="hg-time" data-time><span aria-hidden="true"></span><p class="hg-clock" data-clock></p></div>
     <div class="hg-sun" data-sun aria-hidden="true"><svg viewBox="0 0 80 30"><path d="M5 26A35 22 0 0 1 75 26"/><path d="M1 26H79"/></svg><i></i></div>
-    <p class="hg-count" data-count aria-live="polite"></p>
     <p class="hg-hint" data-hint></p>
     <div class="hg-coach" data-coach hidden aria-live="polite"><ol class="hg-coach-pips" data-coach-pips aria-hidden="true"></ol><p class="hg-coach-kick" data-coach-kick></p><h3 class="hg-coach-t" data-coach-t></h3><p class="hg-coach-s" data-coach-s></p><div class="hg-coach-do" data-coach-do></div><button type="button" class="hg-coach-skip" data-coach-skip>Skip the tips</button></div>
     <div class="hg-speed" data-speed aria-hidden="true"></div>
@@ -2010,9 +2008,8 @@ export function createHiveGame(o: Opts) {
         </div>
         <div class="hg-shop-items" data-shop role="group" aria-label="For the hive"></div>
         <button type="button" class="hg-ready" data-done>
-          <span class="hg-ready-fill" data-go-fill aria-hidden="true"></span>
           <svg class="hg-ready-sun" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="19" r="6.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M16 5.5v3.2M6.5 9.5l2.2 2.2M25.5 9.5l-2.2 2.2M3 19h3.2M25.8 19H29"/></g><path d="M2 27h28" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
-          <span class="hg-ready-txt"><b>Afternoon</b><small data-go-t></small></span>
+          <span class="hg-ready-txt"><b>Afternoon</b><small>When you're ready</small></span>
           ${coarse ? '' : '<kbd>Enter</kbd>'}
         </button>
       </div>
@@ -2265,8 +2262,7 @@ export function createHiveGame(o: Opts) {
   let lastHp = HIVE_HP, lagHp = HIVE_HP, lastBees = 1, hurtT = 0;
   const elHoney = $('[data-honey]'), elBees = $('[data-bees]'), elHive = $('[data-hive]'), elClock = $('[data-clock]');
   const elSun = $('[data-sun]').querySelector('i')!;
-  const elTime = $('[data-time]'), elTimeFill = elTime.firstElementChild as HTMLElement, elCount = $('[data-count]');
-  let countShown = -1;
+  const elTime = $('[data-time]'), elTimeFill = elTime.firstElementChild as HTMLElement;
   const elHeat = $<HTMLElement>('[data-heat]'), elHeatFill = $('.hg-heat-fill'), elToast = $('[data-toast]');
   const elMenu = $('[data-menu]'), elOver = $('[data-over]'), elNight = $('[data-night]'), elBuild = $('[data-buildbar]'), elPop = $('[data-pop]'), elRadial = $('[data-radial]');
   // the ring the build menu is open on, and (on a touch screen) the option tapped once to see it
@@ -2398,7 +2394,6 @@ export function createHiveGame(o: Opts) {
   moreCue(elSetup.querySelector<HTMLElement>('[data-setup-body]')!, elSetup.querySelector<HTMLElement>(':scope > .hg-actions')!, true);
   let closeMid = () => {}; // the sheet along the bottom at midday, on a phone
   const elShop = $('[data-shop]'), elShopTip = $('[data-shop-tip]'), elNudge = $('[data-nudge]');
-  const elGo = $('[data-done]'), elGoFill = $('[data-go-fill]'), elGoT = $('[data-go-t]');
   let peek: 'reducer' | TowerKind | null = null; // the shop item under the mouse or the keyboard
   let allow0 = 1; // what there was to spend when midday began: the honey meter's full width
   const elSee = $<HTMLButtonElement>('[data-see]');
@@ -4072,8 +4067,7 @@ export function createHiveGame(o: Opts) {
     enter: () => { coachFrom = today.built; },
     done: () => today.built > coachFrom,
   }];
-  // the later defences, each on the first midday it can be built. The clock
-  // waits a little for these, not for ever
+  // the later defences, each on the first midday it can be built
   const NEW_BUILD: Partial<Record<TowerKind, { t: string; s: string }>> = {
     patch: { t: 'New: propolis', s: 'Bee glue. It slows down whatever walks through it, so put it on a ring near a guard post and the guards get longer to sting.' },
     trap: { t: 'New: hornet trap', s: 'A jar with bait in it. It catches the first few things that come close. Hornets turn up tomorrow, so 1 out in front today is no bad idea.' },
@@ -4522,7 +4516,7 @@ export function createHiveGame(o: Opts) {
   const AFTER: Record<Foe, string> = { wasp: 'After the honey', hornet: 'After your bees', euro: 'After your guard posts' };
   // ---- midday on a phone: the meadow's clear, and a tap says one thing at a
   // time in a sheet along the bottom, where the build menu's words go too.
-  // Nothing's bought until the button on the sheet is pressed, and the clock waits
+  // Nothing's bought until the button on the sheet is pressed
   const elMid = $('[data-mid]'), elWho = $('[data-who]');
   const midday1 = () => oneSlot.matches && phase === 'build';
   closeMid = () => { elMid.hidden = true; elMid.innerHTML = ''; elMid.classList.remove('is-foes'); };
@@ -4616,7 +4610,7 @@ export function createHiveGame(o: Opts) {
     phase = 'build';
     putSwarmHome();
     setSwarm(Math.max(swarm.length, base)); // the hive tops the swarm up
-    stageT = BUILD_T;
+    stageT = 0;
     tod = 0.45;
     views.go({ height: 'meadow' });
     elBuild.hidden = false;
@@ -5884,7 +5878,7 @@ export function createHiveGame(o: Opts) {
       const short = k ? priceOf(k) - n : 0;
       say.innerHTML = k
         ? `<b>${TOWERS[k].name}</b><span>${TOWERS[k].what}.</span>${short > 0 ? `<em>${needs(priceOf(k!))}</em>` : coarse && radialPick === k ? `<button type="button" class="hg-rad-go" data-build-go>${priceOf(k) ? `Build it <i class="hg-gr"></i>${priceOf(k)}` : 'Put it out'}</button>` : ''}`
-        : `<b>Build here</b><span>${coarse ? 'Tap a defence to see what it does. The clock waits for you' : 'Point at a defence to see its reach'}.</span>`;
+        : `<b>Build here</b><span>${coarse ? 'Tap a defence to see what it does' : 'Point at a defence to see its reach'}.</span>`;
       if (coarse) {
         say.insertAdjacentHTML('beforeend', '<button type="button" class="hg-dismiss" data-build-no aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>');
       }
@@ -5961,7 +5955,7 @@ export function createHiveGame(o: Opts) {
     if (coarse && radialPick !== k) { radialPick = k; radialPreview(k); return; }
     buildFromRadial(k);
   });
-  // the first midday with wasps coming: a pointer at the reducer, and the clock waits
+  // the first midday with wasps coming: a pointer at the reducer
   const nudge = () => {
     if (oneSlot.matches || save.tips.includes('reducer') || !wantReducer()) return; // on a phone it's a dot on the reducer, and the sheet says why
     if ((day === 1 && !learned('coach-pm')) || newBuild()) return; // one new thing a day
@@ -6604,15 +6598,13 @@ export function createHiveGame(o: Opts) {
         }
       } else if (Math.hypot(P.x, P.z + ARC) < 0.6) midday();
     } else if (phase === 'build') {
-      // the first midday: once the reducer's dealt with, the coach shows how to build, and the clock waits for a first defence
-      if (!coach && !nudgeOn() && !learned('coach-pm') && stageT > 6) {
+      // the first midday: once the reducer's dealt with, the coach shows how to build, and there's no clock: the afternoon starts when they say
+      if (!coach && !nudgeOn() && !learned('coach-pm')) {
         if (canSpend() >= priceOf('guard')) startCoach('coach-pm', pmSteps());
       }
       // and each day after, the new thing to build, if there's the honey and a ring for it
-      const nb = !coach && !nudgeOn() && stageT > 6 ? newBuild() : undefined;
+      const nb = !coach && !nudgeOn() ? newBuild() : undefined;
       if (nb && learned('coach-pm') && canSpend() >= priceOf(nb) && freeRing() >= 0) startCoach(`coach-${nb}`, buildSteps(nb));
-      if (!nudgeOn() && !coachHold() && !choosing()) stageT -= dtRaw;
-      if (stageT <= 0) afternoon();
     } else if (phase === 'defend') {
       if (!coach && sighted() && sharpEye >= 1 && !learned('coach-focus') && enemies.filter((e) => e.alive).length > 2) startCoach('coach-focus', focusSteps());
       if (!coach && heat >= 1 && heatOn() && save.bestDay < HORNET_DAY && !learned('coach-heat')
@@ -7969,30 +7961,15 @@ export function createHiveGame(o: Opts) {
           : phase === 'build' ? `Day ${day}, midday`
             : phase === 'defend' ? `Day ${day}, afternoon · ${waves - wavesDone ? `${waves - wavesDone} ${waves - wavesDone === 1 ? 'wave' : 'waves'} to sundown` : 'last of them'}`
               : phase === 'evening' ? `Day ${day - 1}, evening` : '');
-    // the time left, as a bar that drains: red for the last 10 seconds, and
-    // the last 5 of midday counted down big in the middle
+    // the time left, as a bar that drains: red for the last 10 seconds.
+    // Midday hasn't one: it lasts till they press Afternoon
     const timed = (phase === 'forage' && !o.runs) || phase === 'defend';
-    // midday's clock is the Afternoon button: it fills as midday runs out, and goes when it's full
-    if (phase === 'build') {
-      const waiting = nudgeOn() || coachHold() || choosing(), left = Math.max(0, Math.ceil(stageT));
-      elGoFill.style.transform = `scaleX(${THREE.MathUtils.clamp(1 - stageT / BUILD_T, 0, 1).toFixed(4)})`;
-      const say = waiting ? 'Waiting for you' : `Starts in 0:${String(left).padStart(2, '0')}`;
-      if (elGoT.textContent !== say) elGoT.textContent = say;
-      elGo.classList.toggle('is-low', !waiting && stageT <= 5);
-    }
     elTime.classList.toggle('is-on', timed || !!elClock.textContent);
     elTime.classList.toggle('is-timed', timed);
     if (timed) {
       const frac = phase === 'forage' ? Math.min(1, Math.max(0, stageT) / forageT()) : 1 - wavesDone / Math.max(1, waves);
       elTimeFill.style.transform = `scaleX(${THREE.MathUtils.clamp(frac, 0, 1)})`;
       elTime.classList.toggle('is-low', phase !== 'defend' && stageT <= 10);
-    }
-    const cnt = phase === 'build' && stageT <= 5 ? Math.max(1, Math.ceil(stageT)) : 0;
-    if (cnt !== countShown) {
-      countShown = cnt;
-      elCount.innerHTML = cnt ? `<small>${GUIDE.find((g) => g.key === foesToday()[0])!.name}s in</small>${cnt}` : '';
-      elCount.classList.remove('is-tick');
-      if (cnt) { void elCount.offsetWidth; elCount.classList.add('is-tick'); }
     }
     if (toastT > 0 && (toastT -= dtRaw) <= 0) elToast.classList.remove('is-on');
     // the message slot: something waiting cuts the one showing short, once it's had a second
