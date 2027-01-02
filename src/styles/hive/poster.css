@@ -12,6 +12,13 @@
 .ps-lead b { font: inherit; }
 .ps-sheet ul { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; margin: 8px 0 0; padding: 6px 0 0; border-top: 3px solid; list-style: none; font-size: 17px; font-weight: 600; line-height: 1.5; }
 .ps-sheet li { display: flex; align-items: center; justify-content: space-between; }
+/* the 1st: everything they sell, 3 to a row */
+.ps-sheet .ps-all { flex: 1; min-height: 0; grid-template: repeat(3, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr)); gap: 8px 12px; margin: 6px 0 0; padding: 0; border: 0; }
+.ps-all li { flex-direction: column; justify-content: flex-end; min-width: 0; min-height: 0; }
+.ps-all img { flex: 1; min-height: 0; width: 100%; object-fit: contain; object-position: 50% 100%; }
+.hg .ps-all p { display: flex; align-items: center; justify-content: space-between; align-self: stretch; margin-top: 4px; padding-top: 2px; border-top: 2px solid; font-size: 13.5px; white-space: nowrap; }
+.ps-all .is-suit { grid-row: span 2; }
+.ps-all .is-topbar { grid-column: span 2; }
 
 /* on the wall, with a pin in each top corner */
 .hg-shed-it.is-poster > .hg-shed-far { inset: 0; }

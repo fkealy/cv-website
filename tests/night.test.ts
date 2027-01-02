@@ -29,13 +29,13 @@ test('the raid slide says who came, who got in and who died, in 2 lines at most'
 
 test("the honey's shared out: the bees eat first, and the rest is yours to take", () => {
   const h = sharedOut(toldOf(100, 40));
-  expect([h.fed, h.keep]).toEqual([1, 'All 10']);
-  expect([h.take, h.yours[0].was]).toEqual(['20g', 0]);
+  expect([h.fedCells, h.keep]).toEqual([10, 'All 10']);
+  expect([h.take, h.yours, h.wasYours]).toEqual(['20g', 2, 0]);
   // not enough yet: it's who there's honey for, never how many grams short
   const few = sharedOut(toldOf(47, 34));
-  expect([few.take, few.keep, few.fed]).toEqual(['0g', '5 of 10', 0.5]);
+  expect([few.take, few.keep, few.fedCells]).toEqual(['0g', '5 of 10', 5]);
   const text = textOf(slidesOf(quiet, toldOf(47, 34))[0].html);
   expect(text).toContain('Winter in 4 days 5 of 10 bees fed');
   const many = sharedOut(toldOf(80 + 227 * 6 + 10, 10));
-  expect([many.yours.length, many.take, many.and]).toEqual([3, '6 jars', 'and 10g']);
+  expect([many.yours, many.take, many.and]).toEqual([171, '6 jars', 'and 10g']);
 });

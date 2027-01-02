@@ -113,7 +113,7 @@ import '../styles/hive/print.css';
   .hg-wrap.is-held .hg-wrap-bars i.is-on::after { animation-play-state: paused; }
   .hg-wrap.is-still .hg-wrap-bars i.is-on::after { animation: none; transform: none; }
   @keyframes hg-wrap-fill { to { transform: none; } }
-  .hg-wrap-x { position: absolute; z-index: 4; top: 0.45rem; right: 0.55rem; }
+  .hg-wrap-x { border: 0; position: absolute; z-index: 4; top: 0.45rem; right: 0.55rem; }
   .hg-wrap-stage { position: absolute; inset: 0; }
   /* tap the left to go back, anywhere else to go on */
   .hg .hg-wrap-tap { position: absolute; z-index: 2; top: 0; bottom: 0; padding: 0; border: 0; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -130,7 +130,7 @@ import '../styles/hive/print.css';
   .hg-ws::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle, var(--under) 0 2.2px, transparent 2.6px) 0 0 / 11px 11px; -webkit-mask: linear-gradient(to bottom, transparent 40%, #000 105%); mask: linear-gradient(to bottom, transparent 40%, #000 105%); opacity: 0.55; pointer-events: none; }
   .hg-ws > * { position: relative; }
   /* the painting takes whatever room the words leave, so it never runs over them */
-  .hg-ws-art { order: 10; flex: 1 1 0; min-height: 0; width: calc(100% + 1.6rem); margin: 0.6rem -1.6rem -1.6rem 0; object-fit: contain; object-position: right bottom; pointer-events: none; }
+  .hg-ws-art { order: 10; flex: 1 1 0; min-height: 0; width: calc(100% + 3.2rem); margin: 0.8rem -1.6rem -3rem; object-fit: cover; object-position: 50% 0; pointer-events: none; }
   .hg-ws-tag { display: flex; justify-content: space-between; margin: 0; font-size: 0.66rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.16em; }
   .hg-ws-tag span { font-family: var(--font-mono); font-weight: 400; letter-spacing: 0.04em; color: var(--dim); }
   .hg-ws-n { margin: 0.6rem 0 0; font-family: var(--font-display); font-weight: 800; font-size: clamp(7rem, 34vw, 10.5rem); line-height: 0.82; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
@@ -141,8 +141,10 @@ import '../styles/hive/print.css';
   .hg-ws-mem { max-width: 12.5rem; margin: 1.1rem 0 0; padding: 0.6rem 0.7rem; border: 1.5px solid var(--ink); background: var(--paper); font-size: 0.76rem; line-height: 1.35; }
   .hg-ws-mem span { display: block; font-size: 0.58rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.16em; color: var(--dim); }
   .hg-ws-mem b { display: block; margin: 0.1rem 0 0.15rem; font-family: var(--font-display); font-size: 1.6rem; line-height: 1; text-transform: uppercase; }
-  .hg-ws-fact { position: absolute !important; z-index: 1; left: 1.6rem; bottom: 2.3rem; max-width: 13.5rem; margin: 0; padding: 0.55rem 0.65rem; background: var(--ink); color: var(--paper); font-size: 0.72rem; line-height: 1.4; }
-  .hg-ws-fact span { display: block; margin-bottom: 0.15rem; font-size: 0.56rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.16em; color: var(--under); }
+  .hg-ws-fact { order: 11; z-index: 1; margin: 0 -1.6rem -3rem; padding: 0.7rem 1.6rem max(1rem, env(safe-area-inset-bottom)); background: var(--ink); color: var(--paper); font-size: 0.85rem; line-height: 1.4; }
+  .hg-ws:has(.hg-ws-fact) .hg-ws-art { margin-bottom: 0; }
+  .hg-ws-art[src*="keeper-comb"], .hg-ws:has(.hg-ws-mem) .hg-ws-art { object-fit: contain; object-position: 50% 100%; }
+  .hg-ws-fact span { display: block; margin-bottom: 0.15rem; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--under); }
   /* the printer's colour bar: a block of each ink, where a sheet's trimmed */
   .hg-ws-tape { position: absolute !important; left: 1.6rem; bottom: 1rem; width: 4.5rem; height: 0.9rem; background: linear-gradient(90deg, #f7c21b 0 25%, #f0612a 0 50%, #141013 0 75%, #efeae0 0); box-shadow: 0 0 0 1px var(--ink); }
   .hg-ws.is-end { justify-content: center; }
@@ -172,9 +174,11 @@ import '../styles/hive/print.css';
     .hg-wrap-x { top: max(0.45rem, calc(env(safe-area-inset-top) - 0.35rem)); }
     .hg-ws { padding-top: max(2.4rem, calc(env(safe-area-inset-top) + 1.6rem)); padding-bottom: max(3rem, calc(env(safe-area-inset-bottom) + 2.4rem)); }
     .hg-ws-tape { bottom: max(1rem, env(safe-area-inset-bottom)); }
-    .hg-ws-fact { bottom: max(2.3rem, calc(env(safe-area-inset-bottom) + 0.9rem)); }
+    .hg-ws-fact { margin-bottom: calc(-1 * max(3rem, calc(env(safe-area-inset-bottom) + 2.4rem))); }
   }
   @media (prefers-reduced-motion: reduce) { .hg-wrap, .hg-ws, .hg-ws > *, .hg-ws-art { animation: none !important; } }
+  /* no room for the fact and the picture */
+  @media (max-height: 520px) { .hg-ws-fact { display: none; } .hg-ws:has(.hg-ws-fact) .hg-ws-art { margin-bottom: -3rem; } }
   @media (max-width: 640px) {
     .hg-sheet { align-items: end; padding: 0; }
     .hg-sheet-box { grid-template-columns: 1fr; gap: 1rem; width: 100%; padding: 1.2rem 1.2rem max(1.2rem, env(safe-area-inset-bottom)); border-radius: var(--r) var(--r) 0 0; max-height: 92%; overflow: auto; }
@@ -1524,22 +1528,28 @@ import '../styles/hive/print.css';
   .nw-say b { font: inherit; }
   .nw-say em { font-style: normal; color: var(--under); }
   /* the hive takes the room that's left, with what's yours beside its top boxes and the bees' beside the bottom one */
-  .nw-hive { flex: 1 1 0; min-height: 0; max-height: 19rem; display: grid; grid-template: minmax(0, 106fr) minmax(0, 64fr) / auto minmax(0, 1fr); column-gap: 1.1rem; margin-top: 0.9rem; }
-  .nw-hive svg { grid-row: 1 / 3; height: 100%; width: auto; aspect-ratio: 110 / 170; }
-  .nw-hive > div { display: flex; flex-direction: column; justify-content: center; font-size: 0.9rem; line-height: 1.25; font-weight: 600; }
-  .nw-hive b { font-family: var(--font-display); font-weight: 800; font-size: clamp(2rem, 11vw, 3rem); line-height: 1.08; }
-  .nw-keep b { font-size: clamp(1.5rem, 7.5vw, 2.1rem); }
-  .nw-hive em { font-style: normal; margin-top: 0.3rem; }
-  .nw-hive em span { display: block; }
-  .nw-hive em i { display: inline-block; width: 0.95rem; height: 0.95rem; margin-right: 0.35rem; vertical-align: -0.12rem; border: 2px solid var(--ink); background: repeating-linear-gradient(135deg, var(--under) 0 2px, #fbdc74 2px 4px); }
-  .nw-hive path[class] { transform-box: fill-box; transform-origin: 50% 100%; transform: scaleY(var(--k)); }
+  .nw-comb { flex: 0 1 auto; min-height: 0; max-height: 24rem; display: flex; flex-direction: column; gap: 0.45rem; margin-top: 0.7rem; }
+  .nw-comb > svg { flex: 0 1 auto; min-height: 0; width: 100%; overflow: visible; }
+  .nw-key { width: 1rem; height: 1rem; margin-right: 0.35rem; vertical-align: -0.16rem; }
+  .nw-key path { stroke: var(--ink); stroke-width: 2; }
+  .nw-key .is-jar { fill: var(--under); }
+  .nw-key .is-bee { fill: var(--ink); }
+  .nw-comb > div { flex: none; white-space: nowrap; display: flex; align-items: baseline; gap: 0.35rem; font-size: clamp(0.85rem, 4vw, 0.95rem); line-height: 1.1; font-weight: 600; }
+  .nw-comb b { font-family: var(--font-display); font-weight: 800; font-size: clamp(1.5rem, 7.5vw, 2.3rem); line-height: 1; }
+  .nw-comb > div > span:first-child { margin-right: auto; }
+  .nw-wax { fill: #fbdc74; stroke: var(--ink); stroke-width: 0.9; }
+  .nw-bee { fill: none; stroke: var(--ink); stroke-width: 0.9; }
+  .nw-full > path { fill: var(--under); stroke: var(--ink); stroke-width: 0.9; }
+  .nw-full.is-bees > path { fill: var(--ink); }
+  .nw-full > path + path, .nw-full.is-bees > path + path { fill: none; stroke: var(--ink); stroke-width: 0.75; }
+  .nw-full.is-bees > path + path { stroke: var(--paper); }
   .nw-who { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; margin-top: 0.8rem; font-size: 0.95rem; font-weight: 600; }
   .nw-who span { display: inline-flex; align-items: center; gap: 0.5rem; }
   .nw-who svg { width: 2.75rem; height: 2.75rem; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px var(--under); }
   .nw-cells { display: flex; flex-wrap: wrap; gap: 3px; max-width: 19rem; margin-top: 0.8rem; }
   .nw-cells i { width: 1.15rem; height: 1.3rem; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); background: var(--ink); opacity: 0.3; }
   .nw-cells i.is-in { background: var(--under); opacity: 1; }
-  .hg-nsay .hg-ws-art { margin-bottom: 0; }
+  .hg-nsay .hg-ws-art { flex-shrink: 1; margin-bottom: -6.2rem; }
   .hg-nsay .hg-ws-mem { max-width: 17rem; font-size: 0.85rem; }
   .hg-nsay .hg-ws-mem span { font-size: 0.75rem; letter-spacing: 0.06em; }
   @media (min-width: 760px) { .hg-nsay .hg-ws { padding-left: clamp(1.5rem, 4vw, 4rem); } }
@@ -1549,10 +1559,6 @@ import '../styles/hive/print.css';
     .nw-bars { margin-bottom: 0.5rem; }
     .hg-nsay .hg-ws-n { font-size: clamp(3.4rem, 17vh, 5.5rem); margin-top: 0.3rem; }
     .hg-nsay .hg-ws-label { margin-top: 0.3rem; font-size: 0.9rem; }
-    .nw-hive, .nw-who, .nw-cells { margin-top: 0.5rem; }
-    .nw-hive > div { font-size: 0.8rem; line-height: 1.15; }
-    .nw-hive b { font-size: 1.7rem; }
-    .nw-keep b { font-size: 1.3rem; }
     .nw-who { gap: 0.25rem 0.8rem; font-size: 0.85rem; }
     .nw-who span { gap: 0.35rem; }
     .nw-who svg { width: 1.8rem; height: 1.8rem; }
@@ -1562,12 +1568,9 @@ import '../styles/hive/print.css';
     .hg-nsay .hg-ws-line { font-size: 0.85rem; }
   }
   @media (prefers-reduced-motion: no-preference) {
-    .nw-now { animation: nw-pour 1.1s cubic-bezier(0.3, 0.7, 0.2, 1) 0.5s backwards; }
-    .nw-to { animation: nw-rise 0.9s cubic-bezier(0.3, 0.7, 0.2, 1) 1.4s backwards; }
+    .nw-full.is-new { animation: nw-pop 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.2) calc(0.5s + var(--d) * 1.1s / var(--n)) backwards; }
     .nw-cells i { animation: nw-pop 0.25s ease-out calc(0.35s + var(--d) * 18ms) backwards; }
-    .nw-hive { animation: hg-ws-up 0.6s 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-    @keyframes nw-pour { from { transform: scaleY(var(--was)); } }
-    @keyframes nw-rise { from { transform: scaleY(0); } }
+    .nw-comb { animation: hg-ws-up 0.6s 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
     @keyframes nw-pop { from { opacity: 0; scale: 0; } }
   }
   .hg-nsay .hg-night-actions { position: relative; display: flex; align-items: center; justify-content: flex-start; gap: 1.2rem; margin-top: 1.4rem; flex: none; }

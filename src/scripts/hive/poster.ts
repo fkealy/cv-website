@@ -9,7 +9,7 @@ import type { Page } from './pages';
 
 /** how big it's set, and where it goes on the shed's wall: left, right, bottom and top, in metres on the bench's wall */
 export const SHEET = { w: 360, h: 514 }, ON_WALL = [0.86, 1.42, 0.14, 0.94] as const;
-/** what each puts first, and what it says about it */
+/** the 1st is everything they sell, so you know what there is. Each after that puts 1 thing first, and says something about it */
 const LEADS: [GoodKey, string][] = [
   ['wbc', 'The white one with the pointed roof.'], ['trap', 'Catches the first few that come close.'], ['floor', "Mites drop through it and can't climb back."],
   ['suit', 'White cotton, with a hat and a veil.'], ['skep', 'Woven straw, the old way.'], ['topbar', 'A long box with bars across the top.'],
@@ -24,14 +24,19 @@ export const editionOf = (n: number): Edition => {
 /** which is out, after this many days */
 export const editionAt = (days: number, season: number) => 1 + Math.floor(Math.max(0, days) / season);
 
+/** the order they go in on the 1st, 3 to a row: the suit's 2 rows tall and the top bar hive's 2 wide */
+const SPREAD: GoodKey[] = ['wbc', 'national', 'suit', 'skep', 'trap', 'topbar', 'floor'];
+const pic = (k: GoodKey) => `<img alt="" draggable="false" src="/assets/hive/shop/${k}.webp">`;
 export const posterHTML = (n: number) => {
   const e = editionOf(n), rest = GOODS.filter((g) => g !== e.lead);
-  return `<div class="ps-sheet is-${e.ground}"><b class="ps-name">“Finders Keepers”</b><p class="ps-when"><span>Beekeeping supplies</span><span>${e.when}</span></p>
-    <img alt="" draggable="false" src="/assets/hive/shop/${e.lead.key}.webp"><div class="ps-lead"><b>${e.lead.name}</b>${bob(e.lead.price)}</div><p class="ps-say">${e.say}</p>
+  const head = `<b class="ps-name">“Finders Keepers”</b><p class="ps-when"><span>${n === 1 ? 'The first issue' : `Issue ${n}`}</span><span>${e.when}</span></p>`;
+  if (n === 1) return `<div class="ps-sheet is-${e.ground} is-first">${head}<ul class="ps-all">${SPREAD.map((k) => `<li class="is-${k}">${pic(k)}<p><span>${goodOf(k)!.name}</span>${bob(goodOf(k)!.price)}</p></li>`).join('')}</ul></div>`;
+  return `<div class="ps-sheet is-${e.ground}">${head}
+    ${pic(e.lead.key)}<div class="ps-lead"><b>${e.lead.name}</b>${bob(e.lead.price)}</div><p class="ps-say">${e.say}</p>
     <ul>${rest.map((g) => `<li><span>${g.name}</span>${bob(g.price)}</li>`).join('')}</ul></div>`;
 };
 /** what it says, in words, for a button that's the whole of it */
-export const posterSay = (n: number) => { const e = editionOf(n); return `The Finders Keepers poster, ${e.when.toLowerCase()}: ${e.lead.full}, ${e.lead.price} bob`; };
+export const posterSay = (n: number) => { const e = editionOf(n); return n === 1 ? `The first Finders Keepers, ${e.when.toLowerCase()}: ${SPREAD.map((k) => `${goodOf(k)!.full}, ${goodOf(k)!.price} bob`).join('; ')}` : `The Finders Keepers poster, ${e.when.toLowerCase()}: ${e.lead.full}, ${e.lead.price} bob`; };
 /** the sheet, from w by h of room: how much bigger it goes */
 export const posterFit = (w: number, h: number) => Math.max(0.3, Math.min(w / SHEET.w, h / SHEET.h, 1.7));
 

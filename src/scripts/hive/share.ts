@@ -207,10 +207,10 @@ export function createShare({ hud, reduceMotion, run, places: PLACES }: Deps) {
     const fell = mine.find((f) => f.how === LOST) ?? mine[0];
     const lost = tally.lost;
     return [
-      { paper: '#efeae0', ink: '#141013', under: '#f7c21b', dim: '#6f6a64', art: '/hive-app/card/queen-hero.webp', tag: 'Your run', n: d, label: d === 1 ? 'Day held' : 'Days held', line: `Queen ${escHTML(queen.n)}'s colony, ${place === 1 ? 'on' : place === 3 ? 'at' : 'in'} ${PLACES[place].name}. The ${lastFoe} got in on day ${day}.`, fact: 'In summer a worker bee lives about six weeks, and works for most of them.' },
-      { paper: '#100e10', ink: '#f2efe8', under: '#f0612a', dim: '#8f8a84', art: '/hive-app/card/keeper-stand.webp', tag: 'The afternoons', n: tally.down, label: 'Brought down', line: cameLine, fact: "A honeybee's sting is barbed. In your skin it stays put and she dies. In a wasp she can pull it out and go again." },
-      { paper: '#f7c21b', ink: '#141013', under: '#f0612a', dim: '#5a4310', art: '/hive-app/card/keeper-frame.webp', tag: 'The mornings', n: tally.honey, label: 'Honey made', line: `${BREEDS[breed].many} in a ${HIVES[hiveKind].short}${keeperName ? `, kept by ${keeperName}` : ''}.`, fact: 'One bee makes about a twelfth of a teaspoon of honey in her whole life.' },
-      { paper: '#f0612a', ink: '#141013', under: '#f7c21b', dim: '#4a1d0c', art: '/hive-app/card/queen-crest.webp', tag: 'The nights', n: tally.raised, label: tally.raised === 1 ? 'Bee raised' : 'Bees raised', line: `${lost ? `${plural(lost, 'bee')} lost` : 'Not one bee lost'}. ${plural(peak, 'bee')} at the biggest.`,
+      { paper: '#efeae0', ink: '#141013', under: '#f7c21b', dim: '#6f6a64', art: '/hive-app/card/queen-above.webp', tag: 'Your run', n: d, label: d === 1 ? 'Day held' : 'Days held', line: `Queen ${escHTML(queen.n)}'s colony, ${place === 1 ? 'on' : place === 3 ? 'at' : 'in'} ${PLACES[place].name}. The ${lastFoe} got in on day ${day}.`, fact: 'In summer a worker bee lives about six weeks, and works for most of them.' },
+      { paper: '#100e10', ink: '#f2efe8', under: '#f0612a', dim: '#8f8a84', art: '/hive-app/card/keeper-guard.webp', tag: 'The afternoons', n: tally.down, label: 'Brought down', line: cameLine, fact: "A honeybee's sting is barbed. In your skin it stays put and she dies. In a wasp she can pull it out and go again." },
+      { paper: '#f7c21b', ink: '#141013', under: '#f0612a', dim: '#5a4310', art: '/hive-app/card/keeper-comb.webp', tag: 'The mornings', n: tally.honey, label: 'Honey made', line: `${BREEDS[breed].many} in a ${HIVES[hiveKind].short}${keeperName ? `, kept by ${keeperName}` : ''}.`, fact: 'One bee makes about a twelfth of a teaspoon of honey in her whole life.' },
+      { paper: '#f0612a', ink: '#141013', under: '#f7c21b', dim: '#4a1d0c', art: '/hive-app/card/queen-puffer.webp', tag: 'The nights', n: tally.raised, label: tally.raised === 1 ? 'Bee raised' : 'Bees raised', line: `${lost ? `${plural(lost, 'bee')} lost` : 'Not one bee lost'}. ${plural(peak, 'bee')} at the biggest.`,
         extra: fell ? `<p class="hg-ws-mem"><span>Remembered</span><b>${escHTML(fell.n)}</b>${plural(fell.age, 'day')} old. ${escHTML(fell.how)}${fell.at !== undefined ? `, ${PLACES[fell.at]?.short ?? ''}` : ''}, day ${fell.day}.</p>` : '', fact: 'In high summer a queen can lay 2,000 eggs a day.' },
       { paper: '#100e10', ink: '#f2efe8', under: '#f0612a', dim: '#8f8a84', tag: 'Hold the hive', line: 'Pick a cover and send it to someone who thinks they would last longer.', end: true },
     ];
@@ -237,7 +237,7 @@ export function createShare({ hud, reduceMotion, run, places: PLACES }: Deps) {
       <p class="hg-ws-line" style="--i:3">${sl.line}</p>
       ${sl.extra ?? ''}
       ${sl.fact ? `<p class="hg-ws-fact" style="--i:5"><span>Bee fact</span>${sl.fact}</p>` : ''}
-      <i class="hg-ws-tape" aria-hidden="true"></i>
+      
     </section>`;
   };
   const countUp = (el: HTMLElement, to: number) => {
