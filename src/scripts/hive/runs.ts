@@ -28,6 +28,3 @@ export function saidHome(full: boolean, fulls: number, left: number): string {
 }
 /** the button: what pressing it does */
 export const homeSay = (load: number) => (load > 0.5 ? 'Take them home' : 'Call it a morning');
-
-/** a bee with a bar: amber for nectar, paler for pollen */
-export const LOAD_HTML = `<span class="hg-stat hg-load" data-load role="img" aria-label="Nothing yet" hidden><i class="hg-beeic"></i><span class="hg-load-bar" aria-hidden="true"><s class="is-p"></s><s class="is-n"></s></span><b aria-hidden="true">0%</b></span>`;
